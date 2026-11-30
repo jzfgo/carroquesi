@@ -29,7 +29,7 @@
       "y": 0,
       "w": 402,
       "h": 760,
-      "title": "3 · Tras escanear: código, marca y formato"
+      "title": "3 · Tras escanear: código, marca y formato, sin guardar"
     },
     "Nombre.dc.html": {
       "x": 0,
@@ -50,7 +50,7 @@
       "y": 1180,
       "w": 402,
       "h": 760,
-      "title": "6 · Código que el catálogo no conoce"
+      "title": "6 · Código que el catálogo no conoce, sin guardar"
     },
     "Plegado.dc.html": {
       "x": 0,
@@ -72,12 +72,20 @@
       "w": 402,
       "h": 520,
       "title": "7 · Escribir o corregir el código a mano"
+    },
+    "Guardado.dc.html": {
+      "x": 1434,
+      "y": 2360,
+      "w": 402,
+      "h": 760,
+      "title": "3b · Tras guardar: la ficha se cierra, el aviso sale sobre la lista"
     }
   },
   "order": [
     "Main.dc.html",
     "Escaner.dc.html",
     "Rellenada.dc.html",
+    "Guardado.dc.html",
     "Nombre.dc.html",
     "Reemplazar.dc.html",
     "Desconocido.dc.html",
@@ -115,7 +123,7 @@
       "y": 0,
       "w": 300,
       "fill": "blue",
-      "text": "Reglas\n\n· Solo se rellenan campos vacíos: marca y formato. Nunca el nombre.\n· Sin pantalla de confirmación: se aplica y lo dice un aviso.\n· El formato muestra su origen; la marca no tiene campo de origen.\n· Código desconocido: se guarda igual.\n· Otro código ya puesto: se pregunta antes.\n· Botones de acción: la negativa a la izquierda, la afirmativa a la derecha.\n· Tooltip: ✕ rojo / ✓ verde, los círculos de 10d (adjust-suggest__disc).\n· Línea pendiente o comprada: mismo flujo.\n· Si el catálogo dice otra cosa en un campo ya relleno (nombre, marca, formato): tooltip con Ignorar / Usar. Tocar fuera lo pliega en una bombilla en esa fila; tocar la bombilla lo vuelve a abrir.\n· Tras ✓, la bombilla pasa a deshacer (↺, mismo azul, nunca con onda): su tooltip muestra «Antes» y ✓ restaura (vuelve la bombilla). Solo mientras la ficha está abierta; al cerrarla, el cambio queda.\n· Tras escanear (o escribir el código), se abre solo el tooltip del primer campo distinto; el resto, plegado. Al reabrir la ficha más tarde, todo plegado.\n· Bombilla recién aparecida tras escanear: onda expansiva (círculo relleno que crece por debajo y se desvanece) 2–3 veces (~1,4 s cada una) y para. En 4b va en bucle solo para verla. Con «reducir movimiento», sin onda.\n· Tocar la fila «Código» lo escribe a mano; el icono abre el escáner. Escrito o escaneado, se rellena igual.\n\nContorno discontinuo = UI nueva."
+      "text": "Reglas\n\n· Solo se rellenan campos vacíos: marca y formato. Nunca el nombre.\n· Nada se guarda al momento: el código y lo rellenado quedan en la ficha hasta pulsar «Guardar». Al guardar, la ficha se cierra y un aviso dice qué se ha rellenado (3b). Cerrar sin guardar descarta los cambios, sin avisar.\n· Pie: con cambios sin guardar, «Guardar» (icono Check) en el sitio y con el estilo de «Volver a comprar»; también en una línea pendiente. Sin cambios, o si se deshacen a mano, el pie vuelve a ser el de siempre.\n· Mientras se consulta Open Food Facts, «Guardar» está desactivado.\n· Los subeditores (nombre, marca, cantidad, código, tiendas, formato) terminan en «Hecho»: preparan el cambio, no lo guardan.\n· El formato muestra su origen; la marca no tiene campo de origen.\n· Código desconocido: se guarda igual al pulsar «Guardar».\n· Otro código ya puesto: se pregunta antes.\n· Botones de acción: la negativa a la izquierda, la afirmativa a la derecha.\n· Tooltip: ✕ rojo / ✓ verde, los círculos de 10d (adjust-suggest__disc).\n· Línea pendiente o comprada: mismo flujo.\n· Si el catálogo dice otra cosa en un campo ya relleno (nombre, marca, formato): tooltip con Ignorar / Usar. Ignorar o usar solo cambia el borrador. Tocar fuera lo pliega en una bombilla en esa fila; tocar la bombilla lo vuelve a abrir.\n· Tras ✓, la bombilla pasa a deshacer (↺, mismo azul, nunca con onda): su tooltip muestra «Antes» y ✓ restaura (vuelve la bombilla). Solo mientras la ficha está abierta; el cambio queda solo si se pulsa «Guardar».\n· Tras escanear (o escribir el código), se abre solo el tooltip del primer campo distinto; el resto, plegado. Al reabrir la ficha más tarde, todo plegado.\n· Bombilla recién aparecida tras escanear: onda expansiva (círculo relleno que crece por debajo y se desvanece) 2–3 veces (~1,4 s cada una) y para. En 4b va en bucle solo para verla. Con «reducir movimiento», sin onda.\n· Tocar la fila «Código» lo escribe a mano; el icono abre el escáner. Escrito o escaneado, se rellena igual.\n\nContorno discontinuo = UI nueva."
     }
   },
   "designSystems": []

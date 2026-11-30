@@ -18,27 +18,41 @@ in `cqs.css`. A dashed accent outline marks UI that does not exist yet.
 | --------------------- | ----------------------------------------------------------------------------- |
 | `Main.dc.html`        | 1 · Item sheet: «Sin código», row edits by hand, `ScanBarcode` button scans   |
 | `Escaner.dc.html`     | 2 · Scanner opened from the sheet, «Código para · <name>»                     |
-| `Rellenada.dc.html`   | 3 · After the scan: code, brand and format filled; toast says what was filled |
+| `Rellenada.dc.html`   | 3 · After the scan: code, brand and format filled, not saved; footer «Guardar» |
+| `Guardado.dc.html`    | 3b · After «Guardar»: sheet closed, toast over the list says what was filled  |
 | `Nombre.dc.html`      | 4 · Catalogue disagrees on «Nombre»: bulb + tooltip open (✕ / ✓ discs)        |
 | `Plegado.dc.html`     | 4b · Tooltips folded: a bulb per field, ripple on a bulb that just appeared   |
 | `Deshacer.dc.html`    | 4c · Suggestion applied: bulb turns into undo, tooltip shows «Antes»          |
 | `Reemplazar.dc.html`  | 5 · The line already had another code: confirm before replacing               |
-| `Desconocido.dc.html` | 6 · Code unknown to the catalogue: stored anyway, toast says so               |
-| `AMano.dc.html`       | 7 · Type or correct the code by hand                                          |
+| `Desconocido.dc.html` | 6 · Code unknown to the catalogue: kept anyway, footer «Guardar»              |
+| `AMano.dc.html`       | 7 · Type or correct the code by hand; «Hecho» keeps it in the sheet           |
 
 `canvas.json` keeps the layout and the notes. They are restated below.
 
 ## Rules the frames encode
 
-- **One flow, typed or scanned.** The EAN is stored, looked up, and only
-  empty fields (brand, format) are filled. No confirmation step; a toast says
-  what was filled. An unknown code is stored anyway. A line that already has a
-  different EAN asks first. Pending or purchased line: same flow.
+- **One flow, typed or scanned.** The EAN is looked up and only empty fields
+  (brand, format) are filled. The code and the filled fields stay in the sheet
+  until «Guardar» is tapped; nothing is stored on the spot. Saving closes the
+  sheet, and then a toast over the list says what was filled (3b). An unknown
+  code is kept anyway. A line that already has a different EAN asks first.
+  Pending or purchased line: same flow.
+- **Save.** Every edit in the sheet is a draft. While the draft differs from
+  the line, the footer's main button is «Guardar» (lucide `Check`), with the
+  style and the place of «Volver a comprar». A pending line, which has no
+  footer button, gets it too. With no changes, or once the user undoes them
+  by hand, the footer is as before: «Volver a comprar» on a purchased line,
+  nothing on a pending one. «Guardar» is disabled while Open Food Facts is
+  being looked up. Closing the sheet without saving drops the draft, with no
+  warning.
+- **Sub-editors.** Name, brand, quantity, code (7) and stores end in «Hecho»,
+  like Formato. They only put the change in the sheet; they do not save it.
 - **Suggestions.** When the catalogue disagrees with a field the line already
   has (name, brand, format), nothing is overwritten. The field gets a bulb
   (lucide `Lightbulb`; Sparkles is reserved for AI) before its chevron.
   Tapping it opens a tooltip with the catalogue value, «de Open Food Facts»,
   and the 10d discs: ✕ red (ignore) on the left, ✓ green (use) on the right.
+  Either one changes only the draft.
 - **Opening.** Right after a scan, the first differing field's tooltip opens
   on its own; the rest show folded. Tapping outside folds it. Reopening the
   sheet later shows no bulbs (see the note below).
@@ -62,3 +76,10 @@ code makes, and live while the sheet stays open. Reopening the sheet shows no
 bulbs, so an ignored one comes back only if the same code is scanned again.
 The canvas sticky still says the sheet reopens with the bulbs folded; this
 note wins over it.
+
+## Changed after approval (2026-11-30)
+
+Sheet edits no longer save on the spot; they save on «Guardar». Frames 3, 4,
+4b, 4c and 6 now show «Guardar» in the footer, 3 and 6 lose their toast, and
+the new 3b shows that toast over the list once the sheet has closed. Frame 7's
+button reads «Hecho». The canvas sticky is updated to match.
