@@ -1034,9 +1034,21 @@ export function ItemFichaSheet({
               disabled={draftPack === undefined}
               onClick={() => {
                 if (draftPack === undefined) return
-                // A format typed by hand clears the code: that code named the
-                // old format. The server does the same.
-                if (!samePack(draftPack, shown.pack ?? null)) {
+                if (
+                  draft.pack !== undefined &&
+                  samePack(draftPack, item.pack ?? null)
+                ) {
+                  // Put back as it was: the line's own format and code return.
+                  setDraft((d) => {
+                    const next = { ...d }
+                    delete next.pack
+                    delete next.pack_source
+                    delete next.ean
+                    return next
+                  })
+                } else if (!samePack(draftPack, shown.pack ?? null)) {
+                  // A format typed by hand clears the code: that code named
+                  // the old format. The server does the same.
                   edit({ pack: draftPack, pack_source: 'manual', ean: null })
                 }
                 go('main')

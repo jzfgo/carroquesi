@@ -462,6 +462,20 @@ test('a typed format is saved as typed, and the code goes with the old one', asy
   })
 })
 
+test('a format put back as it was keeps the code and leaves nothing to save', () => {
+  renderSheet({ pack: { count: 6, content: 1.5, unit: 'l' } })
+  for (const count of ['4', '6']) {
+    fireEvent.click(screen.getByRole('button', { name: /formato/i }))
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Unidades por envase' }),
+      { target: { value: count } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  }
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
+  expect(screen.getByText('8410188012374')).toBeInTheDocument()
+})
+
 test('a weight with no unit is refused and Hecho stays disabled', () => {
   renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /formato/i }))
