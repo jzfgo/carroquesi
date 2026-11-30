@@ -33,19 +33,14 @@ import { PrimaryButton, SheetBackButton } from './PurchaseSheetParts'
 import { QuantityPriceRow } from './QuantityPriceRow'
 import { ScanLabelButton } from './WeightChip'
 
-// A quantity must open with a number: «6», «0,346 kg». The factor parse
-// cannot judge this, since it reads unknown text as one unit.
 const LEADING_NUMBER = /^\d+(?:[.,]\d+)?/
 
 interface Props {
   line: ReceiptLine
-  /** Items still free to link (already-linked ones are filtered out upstream). */
   candidateItems: ItemRef[]
   radioId: string | null
   createText: string
-  /** True once the user typed in the bar; a prefill never filters the list. */
   userEdited?: boolean
-  /** Catalogue matches for the typed text, offered above the bar. */
   suggestions?: Suggestion[]
   onPickSuggestion?: (suggestion: Suggestion) => void
   onSelectRadio: (id: string | null) => void
@@ -53,43 +48,25 @@ interface Props {
   onRequestScan?: () => void
   onAssign: () => void
   onBack: () => void
-  /** The line's review state, carrying any quantity or total correction. */
   state: LineState | undefined
-  /** Corrects how much was bought («el papel no se discute»: this edits the
-   *  interpretation, never the raw line above). Null clears the correction.
-   *  Commits like the header store/date controls: on leaving the field. */
   onChangeQuantity: (quantity: string | null) => void
-  /** Sets the typed unit price and the total it makes. A null total means
-   *  the total matches the paper again. */
   onChangePrice: (price: number, total: number | null) => void
-  /** The format the line starts from: one typed here, or the item's. */
   pack: PackFormat | null
-  /** Sets the line's format; null removes it. */
   onChangePack: (pack: PackFormat | null) => void
-  /** «Escanear etiqueta»: always offered, for lines the chip rule misses. */
   onScanLabel?: () => void
-  /** The back galón names the review it returns to; the targeted review has
-   *  its own title. */
   backLabel?: string
-  /** The review completes a settled purchase: the list holds that trip's own
-   *  lines, labelled by their recorded price. */
   targeted?: boolean
 }
 
-/** Case- and accent-insensitive "name contains the typed text". */
 function matchesQuery(name: string, query: string): boolean {
   return foldText(name).includes(foldText(query))
 }
 
 function itemSubLabel(item: ItemRef, targeted: boolean): string {
-  // A trip line is told apart by what the record already says it cost: the
-  // receipt line's partner usually prints the same figure.
   if (targeted) {
     if (item.price == null) return 'sin precio'
     return formatUnitPrice(item.price, item.price_per, true)
   }
-  // An in-cart item's store isn't settled until the receipt closes the trip, so
-  // it reads bare — only a still-pending item names the store it's tagged for.
   if (item.purchased) return 'en el carro'
   const store = item.stores[0]
   return store ? `pendiente · ${store}` : 'pendiente'
@@ -117,11 +94,6 @@ export function ReceiptLineResolveBody({
   backLabel = 'Revisar ticket',
   targeted = false,
 }: Props) {
-  // Both drafts start from what the review works with and follow it when it
-  // changes: a new quantity re-derives the price, never the total. A field
-  // commits on blur; matching the paper clears the correction (typing the
-  // paper's own figure back is undoing, not overriding); invalid text
-  // reverts.
   const qtyBase = effectiveQuantityDisplay(line, state)
   const priceBase = formatFigure(effectiveUnitPrice(line, state))
   const [qtyDraft, setQtyDraft] = useState(qtyBase)
@@ -141,8 +113,6 @@ export function ReceiptLineResolveBody({
       setQtyDraft(qtyBase)
       return
     }
-    // The same amount written another way is no change, and must not drop a
-    // typed price.
     if (sameQuantityText(text, effectiveQuantity(line, state))) {
       setQtyDraft(qtyBase)
       return
@@ -156,7 +126,6 @@ export function ReceiptLineResolveBody({
   }
 
   function commitPrice() {
-    // A field left untouched must not round its own figure into a correction.
     if (priceDraft === priceBase) return
     const price = parseAmount(priceDraft)
     const total =
@@ -172,24 +141,13 @@ export function ReceiptLineResolveBody({
 
   const total = effectiveLineTotal(line, state)
   const corrected = total !== lineTotal(line)
-  // The main add bar keeps its sigils silent, but this bar arrives prefilled
-  // with raw OCR text the user has to clean by hand — so it earns a short,
-  // collapsed reminder of the syntax that helps. Only the sigils this path
-  // uses: brand, quantity, quotes.
   const [helpOpen, setHelpOpen] = useState(false)
   const parsed = parseInput(createText)
   const previewName = parsed.name.trim()
   const canAssign = radioId != null || previewName.length > 0
-  // The preview is "lo que se va a crear", so it only appears once the parser
-  // has actually recognised structure — a #marca/+cant/quote sigil that shifts
-  // the cleaned name off the raw text — not while the bar still holds the
-  // prefilled OCR line verbatim.
   const showPreview =
     previewName.length > 0 &&
     (parsed.brand != null || previewName !== createText.trim())
-  // «Escribe y filtra»: typed text narrows the link list in place, so the
-  // answer is one tap whether the product was on the list or not. Prefills
-  // never filter — the raw OCR line would hide the items worth linking.
   const visibleItems =
     userEdited && previewName.length > 0
       ? candidateItems.filter((item) => matchesQuery(item.name, previewName))
@@ -209,8 +167,6 @@ export function ReceiptLineResolveBody({
         </div>
       </div>
 
-      {/* The raw line above is the paper and stays as read; this corrects what
-          the app understood — how much, and at what price. */}
       <div className="rss-qtyprice">
         <QuantityPriceRow
           id="rss-qty"
@@ -240,9 +196,6 @@ export function ReceiptLineResolveBody({
             </div>
           )}
         </QuantityPriceRow>
-        {/* The same block as 10d, under «Cantidad y precio». A weighed
-            line is priced per kg whatever its package. It restarts when
-            the line is linked to another item, whose format it shows. */}
         {deriveUnit(qtyBase).pricePer !== 'KILOGRAM' && (
           <div className="rss-pack">
             <PackFormatField

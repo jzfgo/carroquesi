@@ -143,6 +143,20 @@ test('a null rescue posts a null store and null total, dated today', async () =>
   await waitFor(() => expect(onDone).toHaveBeenCalled())
 })
 
+test('a failed save keeps the sheet open with the figures and says so', async () => {
+  vi.mocked(manualPurchase).mockRejectedValueOnce(new Error('500'))
+  const showToast = vi.fn()
+  const { onDone } = renderSheet({ showToast })
+
+  fireEvent.click(screen.getByText('Guardar solo la tienda y el total'))
+
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith('No se pudo guardar la compra'),
+  )
+  expect(onDone).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: /41,60/ })).toBeInTheDocument()
+})
+
 test('«Descartar» exits without saving; «Repetir la foto» reopens the picker', () => {
   const { onDiscard, onRetakePhoto } = renderSheet()
 
