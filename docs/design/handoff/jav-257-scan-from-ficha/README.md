@@ -116,8 +116,9 @@ the brand, or shows only «Código guardado.».
 
 Cases with no row above (decided 2026-11-30):
 
-- The code is known to Open Food Facts but nothing is filled (brand and
-  format already set, or it brings neither): the toast shows only «Código
+- The code is known to Open Food Facts but nothing is filled (nothing is
+  left empty: the brand is set and the format was typed by hand, or it brings
+  neither): the toast shows only «Código
   guardado.».
 - A save that does not change the code (a rename, a store): no toast.
 - A suggestion accepted with ✓ (4, 4c): no toast. The change is visible in the
