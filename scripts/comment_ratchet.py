@@ -134,7 +134,20 @@ def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
     return errors
 
 
+def moved(grown: list[str], current: dict[str, int], baseline: dict[str, int]) -> bool:
+    gone = [p for p in baseline if not (ROOT / p).exists()]
+    if not gone or any(p in baseline for p in grown):
+        return False
+    return sum(current[p] for p in grown) <= sum(baseline[p] for p in gone)
+
+
 def main() -> int:
+    if sys.version_info < (3, 14):
+        print(
+            "comment_ratchet.py needs Python 3.14+ to parse the backend;"
+            f" this is {sys.version.split()[0]}."
+        )
+        return 1
     parser = argparse.ArgumentParser(
         description="Ban comments in Python and CSS, ratcheted per file by"
         " scripts/comment-baseline.json. A file's count may only go down."
@@ -161,7 +174,7 @@ def main() -> int:
 
     if args.update:
         grown = [p for p, n in current.items() if n > baseline.get(p, 0)]
-        if baseline and grown:
+        if baseline and grown and not moved(grown, current, baseline):
             print("New comments cannot enter the baseline:", *grown, sep="\n  ")
             return 1
         BASELINE.write_text(json.dumps(current, indent=2) + "\n")

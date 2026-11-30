@@ -1,5 +1,5 @@
 const DIRECTIVE =
-  /^\s*(eslint|global\s|@ts-|\/\s*<reference|@vitest-environment|@vite-ignore|prettier-ignore|c8 |istanbul |Stryker |[#@]__PURE__)/
+  /^\s*(eslint|@ts-|\/\s*<reference|@vitest-environment|@vite-ignore|prettier-ignore|c8 |istanbul |Stryker |[#@]__PURE__)/
 
 export default {
   meta: {
@@ -14,7 +14,11 @@ export default {
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
-          if (comment.type === 'Shebang' || DIRECTIVE.test(comment.value))
+          if (
+            comment.type === 'Shebang' ||
+            DIRECTIVE.test(comment.value) ||
+            (comment.type === 'Block' && /^\s*globals?\s/.test(comment.value))
+          )
             continue
           context.report({ loc: comment.loc, messageId: 'banned' })
         }
