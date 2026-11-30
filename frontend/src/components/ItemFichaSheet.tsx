@@ -22,6 +22,7 @@ import {
   parseQuantityFactor,
   unitPrice,
 } from '../lib/itemCost'
+import { withOwnBrandStore } from '../lib/ownBrands'
 import { formatPack, samePack } from '../lib/packFormat'
 import { formatChartDate, PriceBand } from '../lib/priceChart'
 import { normalizeEntries } from '../lib/priceNormalization'
@@ -436,7 +437,17 @@ export function ItemFichaSheet({
   const [subState, setSubState] = useState<SubState>('main')
   const [draft, setDraft] = useState<ItemDraft>({})
   // The line as the ficha shows it: the saved one under the unsaved edits.
-  const shown: ListItem = useMemo(() => ({ ...item, ...draft }), [item, draft])
+  const shown: ListItem = useMemo(() => {
+    const line = { ...item, ...draft }
+    // The save adds a new own brand's store; the ficha shows it already.
+    if (!draft.brand || draft.brand === item.brand) return line
+    return { ...line, stores: withOwnBrandStore(draft.brand, line.stores) }
+  }, [item, draft])
+  // What a lookup reads once it answers: edits may land while it waits.
+  const shownRef = useRef(shown)
+  useEffect(() => {
+    shownRef.current = shown
+  }, [shown])
   const patch = changes(item, draft)
   const dirty = Object.keys(patch).length > 0
   // Stays on once a save lands, so a second tap while the sheet slides away
@@ -562,8 +573,10 @@ export function ItemFichaSheet({
     } finally {
       setLooking(false)
     }
-    // An empty brand is filled, as the save would; a typed one stays.
-    const brand = product?.brand && !shown.brand ? product.brand : null
+    // An empty brand is filled, as the save would; a typed one stays, even
+    // one typed while the lookup ran.
+    const now = shownRef.current
+    const brand = product?.brand && !now.brand ? product.brand : null
     if (brand) edit({ brand })
     setScan({ ean, known, brand })
     if (!product) return
@@ -574,10 +587,7 @@ export function ItemFichaSheet({
       pack: product.pack,
     }
     // What was filled is no suggestion.
-    const fields = differingFields(
-      { ...shown, brand: brand ?? shown.brand },
-      found,
-    )
+    const fields = differingFields({ ...now, brand: brand ?? now.brand }, found)
     setCatalogue(found)
     setIgnored(new Set())
     setUndo({})

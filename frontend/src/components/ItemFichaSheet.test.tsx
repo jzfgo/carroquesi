@@ -267,6 +267,16 @@ function editBrand(to: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
 }
 
+test('a new own brand shows its store before the save', () => {
+  renderSheet({ stores: [] })
+  const stores = () => screen.getByRole('button', { name: /tiendas/i })
+  expect(stores()).not.toHaveTextContent('Mercadona')
+  editBrand('Hacendado')
+  expect(stores()).toHaveTextContent('Mercadona')
+  editBrand('Puleva')
+  expect(stores()).not.toHaveTextContent('Mercadona')
+})
+
 test('«Guardar» takes the place of «Volver a comprar» while there are edits', () => {
   renderSheet({ purchased: true })
   expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
@@ -612,6 +622,41 @@ test('the save waits while a read code is looked up', async () => {
 
   await act(async () => answer(leche))
   expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
+})
+
+test('a brand typed while the code is looked up stays', async () => {
+  let answer: (product: typeof leche) => void = () => {}
+  vi.mocked(getBarcode).mockImplementation(
+    () => new Promise((resolve) => (answer = resolve)),
+  )
+  const { onSave } = renderSheet(blank)
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  editBrand('Pascual')
+  await act(async () => answer(leche))
+
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith(
+    expect.objectContaining({ ean: leche.ean, brand: 'Pascual' }),
+  )
+})
+
+test('a format typed after a scan saves no code, so no code toast', async () => {
+  const { onSave, onToast } = await scanLeche({})
+  fireEvent.click(screen.getByRole('button', { name: /^formato/i }))
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Unidades por envase' }),
+    { target: { value: '12' } },
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith(
+    expect.not.objectContaining({ ean: expect.anything() }),
+  )
+  expect(onToast).not.toHaveBeenCalled()
 })
 
 test('a code the catalogue does not know is saved anyway', async () => {
