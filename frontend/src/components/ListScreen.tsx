@@ -78,13 +78,11 @@ interface Props {
   listName: string
   listEmoji?: string | null
   listOwnerId: string
-  /** The caller's board for this list; unknown or absent values land on kraft. */
   board?: string | null
   isDefault?: boolean
   onRename?: (newName: string) => void
   onSetDefault?: (isDefault: boolean) => void
   onBack?: () => void
-  /** The list stopped being the reader's after mount — confirmed, not suspected. */
   onListGone?: (reason: 'not_found' | 'forbidden') => void
 }
 
@@ -92,6 +90,8 @@ type EanLookupState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
+
+const keepPrevious = () => undefined
 
 interface ToastState {
   message: string
@@ -135,11 +135,7 @@ export function ListScreen({
   }, [listEmoji])
   const { isEnabled } = useFeatureFlags()
   const { isIOS, isInstalled } = usePWAInstall()
-  // Resets the push unseen watermark and clears this list's tray notifications
-  // whenever the list is actually on screen.
   useListSeen(listId, getToken)
-  // Own-brand lookups read the served chain table once it lands; until then
-  // they read the bundled snapshot.
   useEffect(() => {
     void loadChains(getToken)
   }, [getToken])
@@ -147,36 +143,17 @@ export function ListScreen({
   const [inputValue, setInputValue] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [toast, setToastState] = useState<ToastState | null>(null)
-  // Plain string entry point — almost every notice is text-only, and the
-  // hooks and child sheets take a (msg: string) => void.
   const setToast = useCallback((msg: string | null) => {
     setToastState(msg === null ? null : { message: msg })
   }, [])
-  // Held in state, not read inline in JSX: the priming card gates on this, and
-  // only a state change after enablePush settles re-renders it away. Otherwise
-  // the card keeps offering «Activar avisos» after a grant — or after a denial,
-  // when the browser will never show the prompt again.
   const [pushPermission, setPushPermission] = useState(() => permissionState())
   const [menuOpen, setMenuOpen] = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
-  // The 21b search pill takes over the title-area slot. `searching` is the
-  // whole mode: it filters strictly (a typed @tienda excludes storeless items),
-  // while the chips filter loosely — so strictStore is just `searching`, and no
-  // separate filterMode state is needed.
   const [searching, setSearching] = useState(false)
-  // Set on the first search and never cleared: it marks the chips' return as
-  // a return (animated) rather than a plain screen load (still).
   const [everSearched, setEverSearched] = useState(false)
-  // A same-name hit in another of the user's lists, shown as the third line of
-  // the no-results search state (16c). Null unless a search came back empty and
-  // the lookup found something.
   const [elsewhereMatch, setElsewhereMatch] = useState<ElsewhereMatch | null>(
     null,
   )
-  // What the stack's search read found (reported by <Stack>): null while a
-  // query's answer is in flight, else its count. The no-results card is
-  // suppressed until this settles at zero — over history results, or before
-  // the read answers, saying «nothing» would be premature.
   const [stackHits, setStackHits] = useState<number | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
   type ScanTarget = { kind: 'add' } | { kind: 'receipt-line'; index: number }
@@ -187,12 +164,6 @@ export function ListScreen({
   } | null>(null)
   const [dueSuggestions, setDueSuggestions] = useState<DueSuggestion[]>([])
 
-  // A write answering 403/404 only *suggests* the list is gone — the missing
-  // thing is often the item. Re-read the list itself and evict only when that
-  // second, independent answer agrees: a membership check that is wrong once
-  // costs somebody their shopping screen mid-aisle. Answers whether it
-  // evicted, so a caller holding a failure message can stand down when the
-  // terminal screen is about to say something better.
   const confirmListGone = useCallback(async (): Promise<boolean> => {
     if (!onListGone) return false
     try {
@@ -292,15 +263,11 @@ export function ListScreen({
         setMenuOpen(false)
         onBack?.()
       } catch (err) {
-        // Deleting a list that is already gone is success arriving late —
-        // finish the tap instead of blaming it.
         if (err instanceof ApiError && err.status === 404) {
           setMenuOpen(false)
           onBack?.()
           return
         }
-        // The failure toast is right for a transient 403 but wrong next to
-        // the terminal screen — when the confirm evicts, let it answer alone.
         if (err instanceof ApiError && err.status === 403) {
           if (await confirmListGone()) return
         }
@@ -314,46 +281,33 @@ export function ListScreen({
     status: 'idle',
   })
   const eanRequestIdRef = useRef(0)
+  const resetEanLookup = useCallback(() => {
+    eanRequestIdRef.current++
+    setEanLookup({ status: 'idle' })
+  }, [])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const [receiptScanResult, setReceiptScanResult] =
     useState<ReceiptScanResult | null>(null)
-  // The settled purchase a dashed-thumb scan completes (25b targeted attach).
-  // Null for the generic funnel; every exit from a scan session clears it so
-  // the next generic scan cannot inherit a stale target.
   const [receiptScanTarget, setReceiptScanTarget] =
     useState<ReceiptScanTarget | null>(null)
-  // The captured file, kept in memory only for the review thumbnail and its
-  // lightbox; the file itself is never stored. Revoked when the session ends
-  // (see setReceiptImage).
   const [receiptImageUrl, setReceiptImageUrl] = useState<string | null>(null)
   const [receiptIsPdf, setReceiptIsPdf] = useState(false)
-  // Page count of a PDF capture, printed on the review thumb. Null when the
-  // count could not be read; the pager still opens and counts for itself.
   const [receiptPdfPages, setReceiptPdfPages] = useState<number | null>(null)
-  // Rescued store/date/total from a scan that read zero lines — the 18c
-  // illegible path. Non-null mounts <ReceiptIllegibleSheet>; the review sheet
-  // never opens for these.
   const [illegibleRescue, setIllegibleRescue] = useState<{
     store: string | null
     date: string | null
     total: number | null
-    // The lineless scan holding the stored capture; the 18c save links it to
-    // the record it writes. Null when storing the paper failed.
     scanId: string | null
   } | null>(null)
   const receiptImageUrlRef = useRef<string | null>(null)
   const [receiptUploading, setReceiptUploading] = useState(false)
   const [receiptSourcePickerOpen, setReceiptSourcePickerOpen] = useState(false)
   const receiptSourceSheetRef = useRef<SheetHandle>(null)
-  // Whether the picker closed because a source was chosen. Only an abandoned
-  // picker drops the scan target — a chosen source still rides on it.
   const receiptSourcePickedRef = useRef(false)
   const [consentSheetOpen, setConsentSheetOpen] = useState(false)
   const [consentBusy, setConsentBusy] = useState(false)
   const consentSheetRef = useRef<ReceiptConsentSheetHandle>(null)
-  // Set when a granted consent has been persisted, so the scan the user came
-  // for continues once the disclosure sheet has finished its exit.
   const scanAfterConsentRef = useRef(false)
   const currentUserId = user!.id
 
@@ -378,12 +332,6 @@ export function ListScreen({
     retry,
   } = useListItems(listId, getToken, setToast, confirmListGone)
 
-  // The pending list (items) and the trip stack are two independent reads with
-  // their own refresh handles. A mutation that closes, settles, or re-buys a
-  // trip changes BOTH, so every such site invalidates them together through
-  // this one call — updating only one leaves a trip reading as open until a
-  // manual refresh. `stackRef.refetch` is imperative because the stack hook
-  // lives inside <Stack>, not here.
   const stackRef = useRef<StackHandle>(null)
   const invalidateAfterTripChange = useCallback(() => {
     retry()
@@ -406,21 +354,15 @@ export function ListScreen({
     [applyStoreRename, getToken, isOffline, listId, setToast],
   )
 
-  // Debounced suggestions — only when name has 2+ chars
   useEffect(() => {
     const q = parsed.name.trim()
     const timer = setTimeout(
-      async () => {
+      () => {
         if (q.length < 2) {
           setSuggestions([])
           return
         }
-        try {
-          const data = await getSuggestions(getToken, q)
-          setSuggestions(data)
-        } catch {
-          // suggestion errors are non-critical
-        }
+        void getSuggestions(getToken, q).then(setSuggestions, keepPrevious)
       },
       q.length < 2 ? 0 : 300,
     )
@@ -428,23 +370,14 @@ export function ListScreen({
   }, [parsed.name, getToken])
 
   useEffect(() => {
-    void getDueSuggestions(getToken, listId)
-      .then(setDueSuggestions)
-      .catch(() => {
-        /* non-critical */
-      })
+    void getDueSuggestions(getToken, listId).then(
+      setDueSuggestions,
+      keepPrevious,
+    )
   }, [listId, getToken])
 
-  // The single choke point for every scan entry point (list options, the
-  // save-ticket door, close-trip). Only a granted account scans; otherwise —
-  // undecided or previously declined — the disclosure is shown, so a declined
-  // user can reconsider in place rather than being sent to Ajustes.
   const handleReceiptScan = useCallback(
     (target?: ReceiptScanTarget) => {
-      // Generic entries pass no target, which doubles as the reset: a scan
-      // launched from the list options can never land on a purchase a
-      // previous session aimed at. The target rides in state, so it survives
-      // the consent-sheet detour below.
       setReceiptScanTarget(target ?? null)
       if (user?.receiptConsent === 'granted') {
         setReceiptSourcePickerOpen(true)
@@ -457,12 +390,6 @@ export function ListScreen({
 
   const handleConsentDecision = useCallback(
     (consent: 'granted' | 'declined') => {
-      // Continue into the scan only once the write persists — never on the
-      // sheet's exit animation, which can outrun a slow or failed PUT and open
-      // the source picker (firing the Gemini parse) with consent never saved.
-      // So: disable the actions, await the write, and only on success play the
-      // exit; the picker then opens in handleConsentClose. A failure re-enables
-      // the actions and keeps the sheet open to retry.
       setConsentBusy(true)
       recordReceiptConsent(consent)
         .then(() => {
@@ -484,14 +411,10 @@ export function ListScreen({
       scanAfterConsentRef.current = false
       setReceiptSourcePickerOpen(true)
     } else {
-      // Declined or dismissed: the scan this target was riding on never
-      // happens, so the aim must not survive into a later session.
       setReceiptScanTarget(null)
     }
   }, [])
 
-  // Swaps the in-memory receipt file, revoking the previous object URL so a
-  // re-read or a finished session never leaks one.
   const setReceiptImage = useCallback(
     (url: string | null, isPdf: boolean, pdfPages: number | null = null) => {
       if (receiptImageUrlRef.current) {
@@ -524,37 +447,20 @@ export function ListScreen({
       }
       setReceiptUploading(true)
       try {
-        // Two phases, two messages: reading the image is a Gemini call and
-        // saving it is ours, so a failure in one must not accuse the other.
         let parsed: ReceiptScanRequest
         try {
           parsed = await parseReceiptWithAi(file)
         } catch (e) {
           console.error('Receipt scan AI read failed:', e)
           setToast('No se pudo leer el ticket')
-          // The session ended without a review; the aim ends with it.
           setReceiptScanTarget(null)
           return
         }
 
-        // A PDF gets no image preview — its thumb is a badge with the page
-        // count, and tapping it pages through the file in the viewer.
         const isPdf = file.type === 'application/pdf'
 
-        // Zero lines is the "illegible" signal: the parse prompt omits unreadable
-        // lines rather than throwing, so an empty list means the photo couldn't
-        // be read. There is nothing to match — skip the matcher and offer 18c,
-        // where what was rescued (store/date/total) saves as a manual purchase.
-        // Not in a targeted scan, though: its purchase already exists, and the
-        // 18c rescue would write a duplicate — an unreadable paper just says so.
         if (parsed.lines.length === 0) {
-          // Store the paper anyway: an unreadable ticket is exactly the paper
-          // worth keeping. Best-effort — losing this bonus must never cost the
-          // rescue, so the catch is local (the outer one would toast a
-          // processing error and never mount the 18c sheet).
           let scanId: string | null = null
-          // The server's checked date, never the raw read: a misread year
-          // comes back repaired, or null when it cannot be trusted.
           let checkedDate: string | null = null
           try {
             const result = await submitParsedReceipt(getToken, listId, {
@@ -575,9 +481,6 @@ export function ListScreen({
             console.error('Illegible receipt store failed:', e)
           }
           if (receiptScanTarget) {
-            // The server attached the capture to the named purchase when it
-            // wrote the scan row, so the card's thumb turns solid on refresh —
-            // but only promise the photo when that write actually landed.
             if (scanId) {
               setToast(
                 'No se pudo leer el ticket, pero la foto queda guardada en la compra',
@@ -597,23 +500,16 @@ export function ListScreen({
             total: parsed.receipt_total ?? null,
             scanId,
           })
-          // The illegible sheet renders a static «no se lee» thumbnail, never the
-          // capture — so create no blob here; just clear any prior one.
           setReceiptImage(null, isPdf)
           setPendingScan(null)
           return
         }
 
-        // Count the PDF's pages while the match request is on the wire. The
-        // read is header-only and never throws, so by the time the server
-        // answers the count is ready and the review opens with no extra wait.
         const pdfPagesPromise = isPdf ? countPdfPages(file) : null
         const result = await submitParsedReceipt(getToken, listId, {
           ...parsed,
           purchase_id: receiptScanTarget?.purchaseId ?? null,
         })
-        // Store the paper itself, best-effort: a failed upload must never
-        // take down the review that is about to open.
         void uploadReceiptFile(getToken, listId, result.scan_id, file).catch(
           (e: unknown) => {
             console.error('Receipt file upload failed:', e)
@@ -622,9 +518,6 @@ export function ListScreen({
         const pdfPages = pdfPagesPromise
           ? ((await pdfPagesPromise) ?? null)
           : null
-        // A receipt from a past day completes that day's purchase when the
-        // server could tell which one it was: from here on the session runs
-        // as a targeted attach on it, exactly as if its card had been tapped.
         const inferred = result.target_purchase
         if (!receiptScanTarget && inferred) {
           setReceiptScanTarget({
@@ -635,10 +528,6 @@ export function ListScreen({
           })
         }
         setReceiptScanResult(result)
-        // Hold the file in memory for the review thumbnail and its lightbox.
-        // Clearing pendingScan is belt-and-suspenders alongside the exit-path
-        // clears: a fresh session never starts primed with a scan from a stale
-        // one.
         setReceiptImage(URL.createObjectURL(file), isPdf, pdfPages)
         setPendingScan(null)
       } catch (e) {
@@ -659,8 +548,6 @@ export function ListScreen({
     ],
   )
 
-  // The resolve bar's catalogue lookup — the same machinery as the add bar's
-  // suggestions, handed down so the sheet never touches auth itself.
   const fetchResolveSuggestions = useCallback(
     (q: string) => getSuggestions(getToken, q),
     [getToken],
@@ -678,14 +565,11 @@ export function ListScreen({
         const data = await submitReceiptPrices(getToken, listId, {
           scan_id: receiptScanResult.scan_id,
           receipt_date: meta.receiptDate,
-          // Store and paper total close the trip these lines settle onto. The
-          // review UI requires a store; the total rides from the parsed receipt.
           store: meta.store,
           receipt_total: receiptScanResult.receipt_total,
           patches,
           new_items: newItems,
           mappings,
-          // A targeted apply completes this settled purchase instead.
           purchase_id: receiptScanTarget?.purchaseId ?? null,
         })
         setReceiptScanResult(null)
@@ -705,9 +589,6 @@ export function ListScreen({
             `${c} artículo${c !== 1 ? 's' : ''} añadido${c !== 1 ? 's' : ''}`,
           )
         }
-        // Refused patches (the item settled under a ticket in the meantime)
-        // are said out loud — a line the user reviewed must not vanish
-        // silently.
         const s = data.items_skipped
         if (s > 0) {
           parts.push(`${s} línea${s !== 1 ? 's' : ''} ya en otro ticket`)
@@ -716,9 +597,6 @@ export function ListScreen({
         invalidateAfterTripChange()
         return true
       } catch {
-        // The sheet stays mounted and awaits our return value — signalling
-        // failure re-enables its confirm button instead of stranding the
-        // user with edits they'd otherwise lose by closing and rescanning.
         setToast('No se pudieron guardar los precios')
         return false
       }
@@ -760,11 +638,6 @@ export function ListScreen({
     [items, addItem],
   )
 
-  // Re-buy from the stack (18a/22a): a past trip's line goes back onto the
-  // pending list. Unlike handleCloneItem, the line is not in `items` (it comes
-  // from the trip's own fetch), so this hits the dedicated endpoint — the
-  // server derives store + quantity and stays idempotent — then refetches so
-  // the re-added line appears on the sheet.
   const handleStackRebuy = useCallback(
     async (purchaseId: string, itemId: string) => {
       if (isOffline) {
@@ -785,11 +658,13 @@ export function ListScreen({
     setMenuOpen((prev) => !prev)
   }, [])
 
-  const handleChange = useCallback((value: string) => {
-    eanRequestIdRef.current++
-    setEanLookup({ status: 'idle' })
-    setInputValue(value)
-  }, [])
+  const handleChange = useCallback(
+    (value: string) => {
+      resetEanLookup()
+      setInputValue(value)
+    },
+    [resetEanLookup],
+  )
 
   const handleSubmit = useCallback(() => {
     if (!parsed.name.trim()) return
@@ -801,12 +676,9 @@ export function ListScreen({
       ? [...new Set([...parsed.stores, storeToAdd])]
       : parsed.stores
     void addItem({ ...parsed, stores })
-    // A save in EAN mode may leave a lookup error behind; the next typed
-    // code must not inherit it.
-    eanRequestIdRef.current++
-    setEanLookup({ status: 'idle' })
+    resetEanLookup()
     setInputValue('')
-  }, [parsed, addItem, storeToAdd, isOffline, setToast])
+  }, [parsed, addItem, storeToAdd, isOffline, setToast, resetEanLookup])
 
   const handleInputSuggestionAdd = useCallback(
     (suggestion: Suggestion) => {
@@ -826,12 +698,6 @@ export function ListScreen({
     setScanTarget({ kind: 'add' })
   }, [])
 
-  // A found product goes straight onto the list (20a) — no confirmation
-  // sheet. The lookup's own store list is ignored, so it usually lands in
-  // «Sin tienda» at the tail, where its position says it is new. An own
-  // brand still brings its chain, as on every path that sets a brand. The
-  // toast's one CTA opens the ficha; undo lives there, so a second action
-  // would be the same door twice.
   const addScanned = useCallback(
     async (input: ParsedInput) => {
       const created = await addItem(input)
@@ -870,9 +736,6 @@ export function ListScreen({
     [scanTarget, addScanned],
   )
 
-  // The code was read but nobody knows the product: hand the EAN to the
-  // input bar as its sigil, so naming it there creates the association. A
-  // receipt-line scan has its own naming flow, so it keeps the plain notice.
   const handleScanNotFound = useCallback(
     (ean: string) => {
       const target = scanTarget
@@ -898,10 +761,6 @@ export function ListScreen({
     setScanTarget({ kind: 'receipt-line', index })
   }, [])
 
-  // Closing (or completing) a receipt session must drop any pendingScan —
-  // otherwise a stale scanned product from a finished session would get
-  // applied to whichever row shares its index the next time a fresh
-  // ReceiptScanSheet mounts, since the sheet only compares by identity.
   const handleReceiptSheetClose = useCallback(() => {
     setReceiptScanResult(null)
     setReceiptScanTarget(null)
@@ -909,8 +768,6 @@ export function ListScreen({
     setPendingScan(null)
   }, [setReceiptImage])
 
-  // "Volver a leer el ticket" — reopen the source picker for a fresh read; a
-  // new file yields a new scan_id, remounting the keyed sheet.
   const handleReReadReceipt = useCallback(() => {
     setReceiptSourcePickerOpen(true)
   }, [])
@@ -918,8 +775,6 @@ export function ListScreen({
   const handleReceiptSourceClose = useCallback(() => {
     setReceiptSourcePickerOpen(false)
     if (!receiptSourcePickedRef.current) {
-      // Abandoned: the scan this target was riding on never happens, so the
-      // aim must not survive into a later session.
       setReceiptScanTarget(null)
     }
     receiptSourcePickedRef.current = false
@@ -957,10 +812,6 @@ export function ListScreen({
         if (requestId !== eanRequestIdRef.current) return
         setEanLookup({ status: 'idle' })
         setInputValue('')
-        // Sigils typed next to the code are the user's word over the lookup's.
-        // A typed own brand carries its inferred store here too, the same as
-        // a plain save, unless its chip was dismissed. With no typed brand,
-        // the looked-up one brings its store.
         let stores = parsed.stores
         if (parsed.brand) {
           if (storeToAdd) stores = [...new Set([...stores, storeToAdd])]
@@ -987,10 +838,9 @@ export function ListScreen({
   )
 
   const handleClear = useCallback(() => {
-    eanRequestIdRef.current++
-    setEanLookup({ status: 'idle' })
+    resetEanLookup()
     setInputValue('')
-  }, [])
+  }, [resetEanLookup])
 
   const handleSuggestionAdd = useCallback(
     (s: DueSuggestion) => {
@@ -1010,9 +860,6 @@ export function ListScreen({
     setDueSuggestions((prev) => prev.filter((x) => x.name !== s.name))
   }, [])
 
-  // The close-trip sheet (10b): no id closes the open cart, an id closes a
-  // torn-off proto-trip named by the stack's seal. A proto also carries the day
-  // it covered, so its close back-dates there instead of defaulting to today.
   const [closeTrip, setCloseTrip] = useState<{
     purchaseId?: string
     initialDate?: string
@@ -1023,12 +870,11 @@ export function ListScreen({
     },
     [],
   )
-  // The save-a-ticket door (26a): records a shop that was never tracked here.
   const [saveTicketOpen, setSaveTicketOpen] = useState(false)
   const handleSaveTicket = useCallback(() => setSaveTicketOpen(true), [])
 
   const { purchasedCount, totalCount } = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10) // 'YYYY-MM-DD' UTC
+    const today = new Date().toISOString().slice(0, 10)
     const isPurchasedToday = (i: (typeof items)[number]) =>
       !!i.purchased_at && i.purchased_at.slice(0, 10) === today
     let purchased = 0
@@ -1045,8 +891,6 @@ export function ListScreen({
   }, [items])
 
   const stores = useMemo(() => {
-    // One chip per store, not per spelling: dedupe by key and label with
-    // the registry's canonical name.
     const seen = new Set<string>()
     const result: string[] = []
     for (const item of items.filter((i) => !i.purchased)) {
@@ -1075,10 +919,6 @@ export function ListScreen({
     [dueSuggestions],
   )
 
-  // Cross-list lookup for the no-results search state (16c). Only a search that
-  // came back empty asks the question; debounced so keystrokes don't each hit
-  // the endpoint, and guarded by `cancelled` so a slow answer for an old query
-  // can't overwrite a newer one. A failed lookup just drops the extra line.
   useEffect(() => {
     const query = filterQuery.trim()
     if (!searching || query === '' || filteredItems.length > 0) {
@@ -1102,9 +942,6 @@ export function ListScreen({
     }
   }, [searching, filterQuery, filteredItems.length, getToken, listId])
 
-  // Only the pending subtotal lives here now: settled trips carry their own
-  // confirmed totals in the stack (18a), so there is no per-date settled
-  // subtotal to compute from the item list any more.
   const pendingCost = useMemo(
     () => computeCostSummary(filteredItems.filter((item) => !item.purchased)),
     [filteredItems],
@@ -1119,9 +956,6 @@ export function ListScreen({
     setSearching(false)
     setFilterQuery('')
   }
-  // "Añadir «query»" from the no-results state (16c): searching for something
-  // absent is wanting to add it. Parses the query like the input bar so any
-  // @tienda/#marca sigils carry over, then leaves search for the filled list.
   const handleAddFromSearch = () => {
     const parsedSearch = parseInput(filterQuery)
     if (!parsedSearch.name.trim()) return
@@ -1161,23 +995,12 @@ export function ListScreen({
         <NotificationPrimingCard
           canReceive={canReceivePush({ isIOS, isInstalled })}
           permission={pushPermission}
-          // Sharing intent, not just a shared list: every list starts solo, so
-          // gating on member count alone would only offer notifications to an
-          // owner AFTER they had already missed the first change.
-          // Known limitation, accepted: push-sharing-intent is one global key,
-          // not per-list, so sharing list A makes the card eligible on solo
-          // list B too. Permission is per-origin anyway and the card disappears
-          // for good after any grant or dismissal, so a per-list key is not
-          // worth the storage complexity.
           hasSharingIntent={
             members.size > 1 ||
             Boolean(localStorage.getItem('push-sharing-intent'))
           }
           isIOS={isIOS}
           listName={localListName}
-          // enablePush must run first in the gesture: an await before its
-          // Notification.requestPermission() call makes Safari drop the
-          // transient activation and never show the prompt.
           onEnable={() =>
             void enablePush(getToken)
               .catch(() => setToast('No se pudieron activar los avisos'))
@@ -1239,13 +1062,8 @@ export function ListScreen({
         (() => {
           const activeItem = items.find((i) => i.id === activeItemId)
           if (!activeItem) return null
-          // Prices belong to closed-trip records only: until the trip closes
-          // there is no amount to record, so pending and in-cart items get no
-          // price entry at all.
           const isRecord =
             activeItem.purchased && !isTripOpen(activeItem.purchase_ends_at)
-          // A bought line is painted from the stack, a read of its own: an
-          // edit here reaches the list only once the stack reads again.
           const refreshLine = <T,>(write: Promise<T>): Promise<T> =>
             activeItem.purchased
               ? write.finally(() => void stackRef.current?.refetch())
@@ -1304,8 +1122,6 @@ export function ListScreen({
           onDefaultLocked={() =>
             setToast('Para cambiarla, marca otra lista como predeterminada')
           }
-          // Leaving the list is the person's own act to end the relationship —
-          // leaving the screen completes the tap.
           onLeftList={() => onBack?.()}
           onListSuspect={() => void confirmListGone()}
           onReceiptScan={
@@ -1483,16 +1299,8 @@ export function ListScreen({
 
       {receiptScanResult && (
         <ReceiptScanSheet
-          // A fresh read (re-read the ticket) yields a new scan_id, so the
-          // sheet remounts rather than reconciling edits against new lines.
           key={receiptScanResult.scan_id}
           result={receiptScanResult}
-          // Link targets mirror the backend matcher's pool: items still in play
-          // — pending, or purchased but still in an open cart no scan has
-          // claimed — never ones already settled under a ticket, which a
-          // receipt does not re-file. A targeted scan inverts that: its pool
-          // is exactly the named purchase's own lines, current prices included
-          // so the review can tell a fill from a correction.
           candidateItems={items
             .filter((i) =>
               receiptScanTarget

@@ -120,6 +120,9 @@ shows it is needed; it composes on top of this design without rework.
   home-screen-installed PWA, and permission is per-origin, granted once, denied
   permanently. Activation is therefore gated on demonstrated sharing intent rather
   than shown to every user — a denial forecloses every list the user will ever join.
+- **Watch:** Safari shows the permission prompt only inside the user's gesture.
+  `enablePush` must call `Notification.requestPermission()` before any `await`;
+  an await first drops the transient activation, and the prompt never appears.
 - **Watch:** This does not supersede [ADR-001](001-short-polling-for-list-sync.md).
   Polling remains the mechanism for an open app; push reaches a closed one. If push
   were ever treated as a sync mechanism, users on iOS Safari without an installed PWA
