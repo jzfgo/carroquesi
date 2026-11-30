@@ -162,10 +162,10 @@ header.
 - A line closed with a dash is bought with no confirmed price. The close
   clears `price`, `price_per`, `price_store`, `price_reduced` and
   `price_before`: any figure the item still held came from an earlier shop.
-  Pricing a line on a close never stamps `updated_at`, so filing a purchase
-  does not reopen its un-purchase grace window. An impulse buy created on a
-  close gets no `stores`: that column says where to buy a product, and this
-  one is already bought.
+  Pricing a line on a manual close never stamps `updated_at`, so filing a
+  purchase does not reopen its un-purchase grace window. An impulse buy
+  created on a close gets no `stores`: that column says where to buy a
+  product, and this one is already bought.
 - A trip summary carries two figures. `total` is the confirmed one.
   `PurchaseSummary.items_total` is provisional: the sum of each priced
   line's amount (`quantity.line_amount`, the figure the row draws), NULL
