@@ -216,21 +216,22 @@ export default function ReceiptScanSheet({
   useEffect(() => {
     if (resolvingIndex == null || !resolveDirty || !onFetchSuggestions) return
     const q = parseInput(resolveText).name.trim()
+    let stale = false
     const timer = setTimeout(
       async () => {
         if (q.length < 2) {
           setResolveSuggestions([])
           return
         }
-        try {
-          setResolveSuggestions(await onFetchSuggestions(q))
-        } catch {
-          setResolveSuggestions([])
-        }
+        const found = await onFetchSuggestions(q).catch(() => [])
+        if (!stale) setResolveSuggestions(found)
       },
       q.length < 2 ? 0 : 300,
     )
-    return () => clearTimeout(timer)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
   }, [resolveText, resolveDirty, resolvingIndex, onFetchSuggestions])
 
   const includedCount = lineStates.filter((ls) => ls.included).length

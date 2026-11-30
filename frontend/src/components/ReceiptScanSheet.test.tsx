@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLabel } from '../lib/api'
 import { reportRequestOutcome } from '../lib/connectivity'
 import type { ItemRef } from '../lib/receiptReview'
-import type { LabelRead, ReceiptScanResult } from '../types'
+import type { LabelRead, ReceiptScanResult, Suggestion } from '../types'
 import ReceiptScanSheet from './ReceiptScanSheet'
 import { ADD_STORE } from './StoreSelect'
 
@@ -734,6 +734,44 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     expect(
       screen.getByDisplayValue('Cacahuetes fritos #"El Corte Inglés"'),
     ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Cacahuetes fritos/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('a failed lookup empties the strip and a stale answer never lands', async () => {
+    let answerStale: (rows: Suggestion[]) => void = () => {}
+    const answers: Array<() => Promise<Suggestion[]>> = [
+      async () => [{ name: 'Cacahuetes fritos', brand: null, stores: [] }],
+      async () => Promise.reject(new Error('offline')),
+      () =>
+        new Promise((resolve) => {
+          answerStale = resolve
+        }),
+      async () => [],
+    ]
+    const onFetchSuggestions = vi.fn(() => answers.shift()!())
+    renderSheet({ onFetchSuggestions })
+    fireEvent.click(openRow('MANI DULCE'))
+    const input = screen.getByPlaceholderText(/Nombre del producto/)
+
+    fireEvent.change(input, { target: { value: 'Cacahu' } })
+    await screen.findByRole('button', { name: /Cacahuetes fritos/ })
+
+    fireEvent.change(input, { target: { value: 'Cacahue' } })
+    await waitFor(() => expect(onFetchSuggestions).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Cacahuetes fritos/ }),
+      ).not.toBeInTheDocument(),
+    )
+
+    fireEvent.change(input, { target: { value: 'Cacahuet' } })
+    await waitFor(() => expect(onFetchSuggestions).toHaveBeenCalledTimes(3))
+    fireEvent.change(input, { target: { value: 'Cacahuete' } })
+    await waitFor(() => expect(onFetchSuggestions).toHaveBeenCalledTimes(4))
+    answerStale([{ name: 'Cacahuetes fritos', brand: null, stores: [] }])
+    await new Promise((r) => setTimeout(r, 0))
     expect(
       screen.queryByRole('button', { name: /Cacahuetes fritos/ }),
     ).not.toBeInTheDocument()
