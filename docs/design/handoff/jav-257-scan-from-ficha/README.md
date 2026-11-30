@@ -14,18 +14,19 @@ in `cqs.css`. A dashed accent outline marks UI that does not exist yet.
 
 ## Frames
 
-| File                  | What it shows                                                                 |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `Main.dc.html`        | 1 · Item sheet: «Sin código», row edits by hand, `ScanBarcode` button scans   |
-| `Escaner.dc.html`     | 2 · Scanner opened from the sheet, «Código para · <name>»                     |
-| `Rellenada.dc.html`   | 3 · After the scan: code, brand and format filled, not saved; footer «Guardar» |
-| `Guardado.dc.html`    | 3b · After «Guardar»: sheet closed, toast over the list says what was filled  |
-| `Nombre.dc.html`      | 4 · Catalogue disagrees on «Nombre»: bulb + tooltip open (✕ / ✓ discs)        |
-| `Plegado.dc.html`     | 4b · Tooltips folded: a bulb per field, ripple on a bulb that just appeared   |
-| `Deshacer.dc.html`    | 4c · Suggestion applied: bulb turns into undo, tooltip shows «Antes»          |
-| `Reemplazar.dc.html`  | 5 · The line already had another code: confirm before replacing               |
-| `Desconocido.dc.html` | 6 · Code unknown to the catalogue: kept anyway, footer «Guardar»              |
-| `AMano.dc.html`       | 7 · Type or correct the code by hand; «Hecho» keeps it in the sheet           |
+| File                     | What it shows                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `Main.dc.html`           | 1 · Item sheet: «Sin código», row edits by hand, `ScanBarcode` button scans    |
+| `Escaner.dc.html`        | 2 · Scanner opened from the sheet, «Código para · <name>»                      |
+| `Rellenada.dc.html`      | 3 · After the scan: code, brand and format filled, not saved; footer «Guardar» |
+| `Guardado.dc.html`       | 3b · After «Guardar»: sheet closed, toast over the list says what was filled   |
+| `RellenadaLista.dc.html` | 3c · Format copied from another line of the list, not saved; footer «Guardar»  |
+| `Nombre.dc.html`         | 4 · Catalogue disagrees on «Nombre»: bulb + tooltip open (✕ / ✓ discs)         |
+| `Plegado.dc.html`        | 4b · Tooltips folded: a bulb per field, ripple on a bulb that just appeared    |
+| `Deshacer.dc.html`       | 4c · Suggestion applied: bulb turns into undo, tooltip shows «Antes»           |
+| `Reemplazar.dc.html`     | 5 · The line already had another code: confirm before replacing                |
+| `Desconocido.dc.html`    | 6 · Code unknown to the catalogue: kept anyway, footer «Guardar»               |
+| `AMano.dc.html`          | 7 · Type or correct the code by hand; «Hecho» keeps it in the sheet            |
 
 `canvas.json` keeps the layout and the notes. They are restated below.
 
@@ -37,6 +38,10 @@ in `cqs.css`. A dashed accent outline marks UI that does not exist yet.
   sheet, and then a toast over the list says what was filled (3b). An unknown
   code is kept anyway. A line that already has a different EAN asks first.
   Pending or purchased line: same flow.
+- **Where the format comes from.** The server first copies the format of the
+  latest line in the list with the same code; if there is none, it uses the
+  size Open Food Facts gives. The format row shows its origin («de tu lista»
+  or «de Open Food Facts»). A line sold by weight (€/kg) never gets a format.
 - **Save.** Every edit in the sheet is a draft. While the draft differs from
   the line, the footer's main button is «Guardar» (lucide `Check`), with the
   style and the place of «Volver a comprar». A pending line, which has no
@@ -74,8 +79,7 @@ in `cqs.css`. A dashed accent outline marks UI that does not exist yet.
 Suggestions are not stored. They come only from the lookup a scan or a typed
 code makes, and live while the sheet stays open. Reopening the sheet shows no
 bulbs, so an ignored one comes back only if the same code is scanned again.
-The canvas sticky still says the sheet reopens with the bulbs folded; this
-note wins over it.
+The canvas sticky now says so too.
 
 ## Changed after approval (2026-11-30)
 
@@ -83,3 +87,21 @@ Sheet edits no longer save on the spot; they save on «Guardar». Frames 3, 4,
 4b, 4c and 6 now show «Guardar» in the footer, 3 and 6 lose their toast, and
 the new 3b shows that toast over the list once the sheet has closed. Frame 7's
 button reads «Hecho». The canvas sticky is updated to match.
+
+## Toast after «Guardar» (added 2026-11-21, shown over the list since 2026-11-30)
+
+Every toast leads with «Código guardado.» and appears over the list once the
+sheet has closed (3b). The canvas sticky next to 3c lists all of them.
+
+| Case                                             | Text after the lead                                                               |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Brand and format from Open Food Facts (3 → 3b)   | «Marca y formato añadidos desde Open Food Facts.»                                 |
+| Brand from Open Food Facts                       | «Marca añadida desde Open Food Facts.»                                            |
+| Format from Open Food Facts                      | «Formato añadido desde Open Food Facts.»                                          |
+| Format copied from the list (3c)                 | «Formato copiado de otra línea de tu lista.»                                      |
+| Brand from Open Food Facts, format from the list | «Marca añadida desde Open Food Facts. Formato copiado de otra línea de tu lista.» |
+| Unknown to Open Food Facts (6)                   | «Open Food Facts no lo conoce, así que no hay más datos que añadir.»              |
+| Unknown to Open Food Facts, format from the list | «Open Food Facts no lo conoce. Formato copiado de otra línea de tu lista.»        |
+
+A line sold by weight (€/kg) never mentions the format: the toast names only
+the brand, or carries no message.
