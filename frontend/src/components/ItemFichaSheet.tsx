@@ -1038,12 +1038,13 @@ export function ItemFichaSheet({
                   draft.pack !== undefined &&
                   samePack(draftPack, item.pack ?? null)
                 ) {
-                  // Put back as it was: the line's own format and code return.
+                  // Put back as it was: the line's own format returns, and its
+                  // code too if a typed format cleared it. A scanned one stays.
                   setDraft((d) => {
                     const next = { ...d }
                     delete next.pack
                     delete next.pack_source
-                    delete next.ean
+                    if (next.ean === null) delete next.ean
                     return next
                   })
                 } else if (!samePack(draftPack, shown.pack ?? null)) {

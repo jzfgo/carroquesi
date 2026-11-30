@@ -800,6 +800,25 @@ test('a taken suggestion can be undone while the sheet is open', async () => {
   })
 })
 
+test('typing the old format back after a taken suggestion keeps the scanned code', async () => {
+  const { onSave } = await scanLeche({
+    pack: { count: 12, content: 1, unit: 'l' },
+  })
+  await screen.findByRole('group', { name: 'Formato en Open Food Facts' })
+  fireEvent.click(screen.getByRole('button', { name: 'Usar' }))
+  fireEvent.click(screen.getByRole('button', { name: /^formato/i }))
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Unidades por envase' }),
+    { target: { value: '12' } },
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({
+    ean: '8480000118325',
+    brand: 'Hacendado',
+  })
+})
+
 test('a taken suggestion folds its tip, leaving only the undo', async () => {
   await scanLeche({ name: 'Leche' })
   await screen.findByRole('group', { name: 'Nombre en Open Food Facts' })
