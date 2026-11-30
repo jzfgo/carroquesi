@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { ApiError, getBarcode, getPriceHistory } from '../lib/api'
 import type { ListItem, Member, PriceHistoryResponse } from '../types'
@@ -77,11 +77,7 @@ function renderSheet(
   filled: Partial<ListItem> = {},
 ) {
   const handlers = {
-    onRename: vi.fn(),
-    onSetTag: vi.fn(),
-    onSetStores: vi.fn(),
-    onSetPack: vi.fn(),
-    onCorrect: vi.fn(async (patch: object): Promise<ListItem | null> => ({
+    onSave: vi.fn(async (patch: object): Promise<ListItem | null> => ({
       ...item,
       ...over,
       ...patch,
@@ -111,6 +107,13 @@ function renderSheet(
   const update = (next: Partial<ListItem>) =>
     rerender(sheet({ ...over, ...next }))
   return { ...handlers, update }
+}
+
+/** Sends the draft with the footer's «Guardar», once it can be sent. */
+async function saveDraft() {
+  const button = await screen.findByRole('button', { name: 'Guardar' })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
 }
 
 beforeEach(() => {
@@ -208,8 +211,8 @@ test('the Nombre field opens the rename editor in place and steps back', () => {
   expect(screen.getByRole('button', { name: /nombre/i })).toBeInTheDocument()
 })
 
-test('renaming calls onRename with the trimmed value', () => {
-  const { onRename } = renderSheet()
+test('renaming saves the trimmed value', async () => {
+  const { onSave } = renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
   fireEvent.change(
     screen.getByRole('textbox', { name: 'Nombre del producto' }),
@@ -217,37 +220,93 @@ test('renaming calls onRename with the trimmed value', () => {
       target: { value: '  Leche desnatada  ' },
     },
   )
-  fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
-  expect(onRename).toHaveBeenCalledWith('Leche desnatada')
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ name: 'Leche desnatada' })
 })
 
-test('Marca and Cantidad edit inside the sheet and step back on save', () => {
-  const { onSetTag, onClose } = renderSheet()
+test('Marca and Cantidad edit inside the sheet, and «Guardar» sends both at once', async () => {
+  const { onSave, onClose } = renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /marca/i }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Marca' }), {
     target: { value: 'Pascual' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-  expect(onSetTag).toHaveBeenCalledWith('brand', 'Pascual')
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
 
   fireEvent.click(screen.getByRole('button', { name: /cantidad/i }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Cantidad' }), {
     target: { value: '2' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-  expect(onSetTag).toHaveBeenCalledWith('quantity', '2')
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  // Back on the sheet, showing what is not saved yet.
+  expect(onSave).not.toHaveBeenCalled()
   expect(onClose).not.toHaveBeenCalled()
-  expect(screen.getByText('Producto')).toBeInTheDocument()
+  expect(screen.getAllByText(/Pascual/).length).toBeGreaterThan(0)
+
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledTimes(1)
+  expect(onSave).toHaveBeenCalledWith({ brand: 'Pascual', quantity: '2' })
 })
 
-test('Tiendas edits inside the sheet', () => {
-  const { onSetStores } = renderSheet()
+test('Tiendas edits inside the sheet', async () => {
+  const { onSave } = renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /tiendas/i }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Nueva tienda' }), {
     target: { value: 'Lidl' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Añadir tienda' }))
-  expect(onSetStores).toHaveBeenCalledWith(['Mercadona', 'Lidl'])
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ stores: ['Mercadona', 'Lidl'] })
+})
+
+function editBrand(to: string) {
+  fireEvent.click(screen.getByRole('button', { name: /marca/i }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Marca' }), {
+    target: { value: to },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+}
+
+test('«Guardar» takes the place of «Volver a comprar» while there are edits', () => {
+  renderSheet({ purchased: true })
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
+  editBrand('Pascual')
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /volver a comprar/i })).toBeNull()
+})
+
+test('an edit put back as it was leaves nothing to save', () => {
+  renderSheet({ purchased: true })
+  editBrand('Pascual')
+  editBrand('Puleva')
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
+  expect(
+    screen.getByRole('button', { name: /volver a comprar/i }),
+  ).toBeInTheDocument()
+})
+
+test('a save closes the sheet; a failed one keeps the edits', async () => {
+  const { onSave, onClose } = renderSheet()
+  onSave.mockResolvedValueOnce(null)
+  editBrand('Pascual')
+
+  await saveDraft()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled(),
+  )
+  expect(onClose).not.toHaveBeenCalled()
+
+  await saveDraft()
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect(onSave).toHaveBeenCalledTimes(2)
+})
+
+test('closing the sheet with edits saves nothing', async () => {
+  const { onSave, onClose } = renderSheet()
+  editBrand('Pascual')
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect(onSave).not.toHaveBeenCalled()
 })
 
 test('a dismiss inside an editor goes back to the sheet, not the list', () => {
@@ -281,8 +340,8 @@ const sibling = (name: string, brand: string | null, id: string) => ({
   brand,
 })
 
-test('renaming suggests the products the list already has', () => {
-  const { onRename } = renderSheet(
+test('renaming suggests the products the list already has', async () => {
+  const { onSave } = renderSheet(
     {},
     {
       listItems: [
@@ -307,7 +366,11 @@ test('renaming suggests the products the list already has', () => {
   expect(screen.queryByRole('button', { name: /^pan/i })).toBeNull()
 
   fireEvent.click(suggestions[0])
-  expect(onRename).toHaveBeenCalledWith('LECHE semidesnatada', 'Pascual')
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({
+    name: 'LECHE semidesnatada',
+    brand: 'Pascual',
+  })
 })
 
 test('renaming a purchased record warns that its prices move', () => {
@@ -383,18 +446,19 @@ test('the Formato row shows the format and opens its editor', () => {
   ).toHaveValue('1,5 L')
 })
 
-test('Hecho saves the typed format', () => {
-  const { onSetPack } = renderSheet()
+test('a typed format is saved as typed, and the code goes with the old one', async () => {
+  const { onSave } = renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /formato/i }))
   fireEvent.change(
     screen.getByRole('textbox', { name: 'Unidades por envase' }),
     { target: { value: '12' } },
   )
   fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
-  expect(onSetPack).toHaveBeenCalledWith({
-    count: 12,
-    content: null,
-    unit: null,
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({
+    pack: { count: 12, content: null, unit: null },
+    pack_source: 'manual',
+    ean: null,
   })
 })
 
@@ -409,8 +473,8 @@ test('a weight with no unit is refused and Hecho stays disabled', () => {
   expect(screen.getByRole('button', { name: 'Hecho' })).toBeDisabled()
 })
 
-test('emptying both fields removes the format', () => {
-  const { onSetPack } = renderSheet({
+test('emptying both fields removes the format', async () => {
+  const { onSave } = renderSheet({
     pack: { count: 6, content: 1.5, unit: 'l' },
   })
   fireEvent.click(screen.getByRole('button', { name: /formato/i }))
@@ -423,7 +487,8 @@ test('emptying both fields removes the format', () => {
     { target: { value: '' } },
   )
   fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
-  expect(onSetPack).toHaveBeenCalledWith(null)
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ pack: null }))
 })
 
 test('a closed purchase can still correct its format', () => {
@@ -474,7 +539,7 @@ const blank = { name: 'Leche semidesnatada', brand: null, ean: null }
 
 test('the Código row types a code by hand and fills only empty fields', async () => {
   vi.mocked(getBarcode).mockResolvedValue(leche)
-  const { onCorrect, onToast } = renderSheet(
+  const { onSave, onToast } = renderSheet(
     blank,
     {},
     { pack: leche.pack, pack_source: 'off' },
@@ -483,16 +548,19 @@ test('the Código row types a code by hand and fills only empty fields', async (
   fireEvent.click(screen.getByRole('button', { name: /código\s*sin código/i }))
   const input = screen.getByRole('textbox', { name: 'Código' })
   fireEvent.change(input, { target: { value: '8480000' } })
-  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Hecho' })).toBeDisabled()
   fireEvent.change(input, { target: { value: '8480000118325' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
 
-  await waitFor(() =>
-    expect(onCorrect).toHaveBeenCalledWith({
-      ean: '8480000118325',
-      brand: 'Hacendado',
-    }),
-  )
+  // The code and the brand it fills wait for «Guardar».
+  await waitFor(() => expect(getBarcode).toHaveBeenCalled())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(onToast).not.toHaveBeenCalled()
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({
+    ean: '8480000118325',
+    brand: 'Hacendado',
+  })
   expect(onToast).toHaveBeenCalledWith({
     lead: 'Código guardado.',
     message: 'Marca y formato añadidos desde Open Food Facts.',
@@ -501,33 +569,48 @@ test('the Código row types a code by hand and fills only empty fields', async (
 
 test('the scan button reads a code with the same flow', async () => {
   vi.mocked(getBarcode).mockResolvedValue(leche)
-  const { onCorrect } = renderSheet(blank)
+  const { onSave } = renderSheet(blank)
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Escanear el código de barras' }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
 
-  await waitFor(() =>
-    expect(onCorrect).toHaveBeenCalledWith({
-      ean: '8480000118325',
-      brand: 'Hacendado',
-    }),
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({
+    ean: '8480000118325',
+    brand: 'Hacendado',
+  })
+})
+
+test('the save waits while a read code is looked up', async () => {
+  let answer: (product: typeof leche) => void = () => {}
+  vi.mocked(getBarcode).mockImplementation(
+    () => new Promise((resolve) => (answer = resolve)),
   )
+  renderSheet(blank)
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+
+  await act(async () => answer(leche))
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
 })
 
 test('a code the catalogue does not know is saved anyway', async () => {
   vi.mocked(getBarcode).mockRejectedValue(new ApiError(404, 'Not found'))
-  const { onCorrect, onToast } = renderSheet(blank)
+  const { onSave, onToast } = renderSheet(blank)
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Escanear el código de barras' }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
 
-  await waitFor(() =>
-    expect(onCorrect).toHaveBeenCalledWith({ ean: '8480000118325' }),
-  )
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ ean: '8480000118325' })
   expect(onToast).toHaveBeenCalledWith({
     lead: 'Código guardado.',
     message:
@@ -537,7 +620,7 @@ test('a code the catalogue does not know is saved anyway', async () => {
 
 test('another code on the line asks before replacing it', async () => {
   vi.mocked(getBarcode).mockResolvedValue(leche)
-  const { onCorrect } = renderSheet({ ...blank, ean: '8480000118318' })
+  const { onSave } = renderSheet({ ...blank, ean: '8480000118318' })
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Escanear el código de barras' }),
@@ -547,14 +630,18 @@ test('another code on the line asks before replacing it', async () => {
   expect(screen.getByText('Escaneado')).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Dejar el que tiene' }))
-  expect(onCorrect).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Escanear el código de barras' }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
-  await waitFor(() => expect(onCorrect).toHaveBeenCalled())
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({
+    ean: '8480000118325',
+    brand: 'Hacendado',
+  })
 })
 
 test.each([
@@ -584,6 +671,7 @@ test.each([
     )
     fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+    await saveDraft()
 
     await waitFor(() =>
       expect(onToast).toHaveBeenCalledWith({
@@ -620,6 +708,7 @@ test.each([
       screen.getByRole('button', { name: 'Escanear el código de barras' }),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+    await saveDraft()
 
     await waitFor(() =>
       expect(onToast).toHaveBeenCalledWith({
@@ -642,6 +731,7 @@ test('a code Open Food Facts does not know still says the list gave a format', a
     screen.getByRole('button', { name: 'Escanear el código de barras' }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  await saveDraft()
 
   await waitFor(() =>
     expect(onToast).toHaveBeenCalledWith({
@@ -659,12 +749,12 @@ async function scanLeche(over: Partial<ListItem>) {
     screen.getByRole('button', { name: 'Escanear el código de barras' }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
-  await waitFor(() => expect(handlers.onCorrect).toHaveBeenCalled())
+  await waitFor(() => expect(getBarcode).toHaveBeenCalled())
   return handlers
 }
 
 test('a name the catalogue spells otherwise is a suggestion, open after the scan', async () => {
-  const { onRename } = await scanLeche({ name: 'Leche' })
+  const { onSave } = await scanLeche({ name: 'Leche' })
 
   const tip = await screen.findByRole('group', {
     name: 'Nombre en Open Food Facts',
@@ -673,38 +763,41 @@ test('a name the catalogue spells otherwise is a suggestion, open after the scan
   expect(tip).toHaveTextContent('de Open Food Facts')
 
   fireEvent.click(screen.getByRole('button', { name: 'Usar' }))
-  expect(onRename).toHaveBeenCalledWith('Leche semidesnatada')
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'Leche semidesnatada' }),
+  )
 })
 
 test('a taken suggestion can be undone while the sheet is open', async () => {
-  const { onRename, update } = await scanLeche({ name: 'Leche' })
+  const { onSave } = await scanLeche({ name: 'Leche' })
   await screen.findByRole('group', { name: 'Nombre en Open Food Facts' })
   fireEvent.click(screen.getByRole('button', { name: 'Usar' }))
-  update({ name: 'Leche semidesnatada' })
   fireEvent.click(screen.getByRole('button', { name: 'Deshacer nombre' }))
   expect(
     screen.getByRole('group', { name: 'Nombre anterior' }),
   ).toHaveTextContent('Antes')
-  onRename.mockClear()
   fireEvent.click(screen.getByRole('button', { name: 'Restaurar' }))
-  expect(onRename).toHaveBeenCalledWith('Leche')
+  await saveDraft()
+  // Only the code is left to save: the name is back as it was.
+  expect(onSave).toHaveBeenCalledWith({
+    ean: '8480000118325',
+    brand: 'Hacendado',
+  })
 })
 
 test('a taken suggestion folds its tip, leaving only the undo', async () => {
-  const { onRename, update } = await scanLeche({ name: 'Leche' })
+  await scanLeche({ name: 'Leche' })
   await screen.findByRole('group', { name: 'Nombre en Open Food Facts' })
   fireEvent.click(screen.getByRole('button', { name: 'Usar' }))
-  // Before the save lands: no tip still offers the old suggestion.
+  // The undo waits, closed, so a second tap restores nothing.
   expect(
     screen.queryByRole('group', { name: 'Nombre en Open Food Facts' }),
   ).toBeNull()
-  update({ name: 'Leche semidesnatada' })
-  // After it: the undo waits, closed, so a second tap restores nothing.
   expect(screen.queryByRole('group', { name: 'Nombre anterior' })).toBeNull()
   expect(
     screen.getByRole('button', { name: 'Deshacer nombre' }),
   ).toBeInTheDocument()
-  expect(onRename).toHaveBeenCalledTimes(1)
 })
 
 test('a tap outside an open tip folds it and opens nothing beneath', async () => {
@@ -751,7 +844,7 @@ test('a filled brand is no suggestion, a different one is', async () => {
 })
 
 test('a different format keeps the typed one and is offered with its source', async () => {
-  const { onCorrect } = await scanLeche({
+  const { onSave } = await scanLeche({
     brand: 'Hacendado',
     pack: { count: 12, content: 1, unit: 'l' },
     pack_source: 'manual',
@@ -760,9 +853,9 @@ test('a different format keeps the typed one and is offered with its source', as
     name: 'Formato en Open Food Facts',
   })
   expect(tip).toHaveTextContent('6 × 1 L')
-  onCorrect.mockClear()
   fireEvent.click(screen.getByRole('button', { name: 'Usar' }))
-  expect(onCorrect).toHaveBeenCalledWith({
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({
     pack: leche.pack,
     pack_source: 'off',
     ean: '8480000118325',

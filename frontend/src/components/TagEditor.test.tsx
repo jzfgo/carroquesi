@@ -61,7 +61,7 @@ test('Save button calls onSave with trimmed value', () => {
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: '  Danone  ' },
   })
-  fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+  fireEvent.click(screen.getByRole('button', { name: /hecho/i }))
   expect(onSave).toHaveBeenCalledWith('Danone')
 })
 
@@ -76,7 +76,7 @@ test('clearing input and saving calls onSave(null)', () => {
     />,
   )
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } })
-  fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+  fireEvent.click(screen.getByRole('button', { name: /hecho/i }))
   expect(onSave).toHaveBeenCalledWith(null)
 })
 
