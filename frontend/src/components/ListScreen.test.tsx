@@ -190,10 +190,6 @@ const emptyHookResult = {
   applyStoreRename: vi.fn(),
   togglePurchased: vi.fn(),
   addItem: vi.fn(),
-  updateTag: vi.fn(),
-  updateStores: vi.fn(),
-  renameItem: vi.fn(),
-  updatePack: vi.fn(),
   correctItem: vi.fn(async (): Promise<ListItem | null> => null),
   removeItem: vi.fn(),
   savePrice: vi.fn(),
@@ -304,22 +300,23 @@ async function renameInFicha(from: string, to: string) {
   const input = screen.getByDisplayValue(from)
   fireEvent.change(input, { target: { value: to } })
   fireEvent.keyDown(input, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 }
 
 describe('ListScreen', () => {
   it('reads the stack again once a ficha edit on a bought line lands', async () => {
     const bought = boughtInStack()
-    const renameItem = vi.fn(async () => {})
+    const correctItem = vi.fn(async () => bought)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [bought],
-      renameItem,
+      correctItem,
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
 
     await renameInFicha('Leche', 'Leche entera')
 
-    expect(renameItem).toHaveBeenCalledWith('b1', 'Leche entera', undefined)
+    expect(correctItem).toHaveBeenCalledWith('b1', { name: 'Leche entera' })
     await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(2))
   })
 
@@ -344,17 +341,18 @@ describe('ListScreen', () => {
   })
 
   it('leaves the stack alone after a ficha edit on a pending line', async () => {
-    const renameItem = vi.fn(async () => {})
+    const pan = makeItem({ id: 'i1', name: 'Pan' })
+    const correctItem = vi.fn(async () => pan)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
-      items: [makeItem({ id: 'i1', name: 'Pan' })],
-      renameItem,
+      items: [pan],
+      correctItem,
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
     await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(1))
 
     await renameInFicha('Pan', 'Pan integral')
-    expect(renameItem).toHaveBeenCalledWith('i1', 'Pan integral', undefined)
+    expect(correctItem).toHaveBeenCalledWith('i1', { name: 'Pan integral' })
     // Let the write settle, so a re-read it set off would have started.
     await act(async () => {})
     expect(api.getPurchases).toHaveBeenCalledTimes(1)
@@ -445,12 +443,12 @@ describe('ListScreen', () => {
     vi.useRealTimers()
   })
 
-  it('opens the brand editor inside the ficha → Marca and calls updateTag on save', async () => {
-    const updateTagMock = vi.fn()
+  it('opens the brand editor inside the ficha → Marca and saves it with «Guardar»', async () => {
+    const correctItemMock = vi.fn(async () => null)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [makeItem({ id: 'i1', name: 'Manzanas', brand: 'Hacendado' })],
-      updateTag: updateTagMock,
+      correctItem: correctItemMock,
     })
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
@@ -463,8 +461,10 @@ describe('ListScreen', () => {
     const input = document.querySelector('.tag-editor__input')!
     fireEvent.change(input, { target: { value: 'Danone' } })
     fireEvent.click(document.querySelector('.tag-editor__save')!)
+    expect(correctItemMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(updateTagMock).toHaveBeenCalledWith('i1', 'brand', 'Danone')
+    expect(correctItemMock).toHaveBeenCalledWith('i1', { brand: 'Danone' })
   })
 
   it('adding a missing search term with an own brand carries its store', async () => {
@@ -497,12 +497,12 @@ describe('ListScreen', () => {
     )
   })
 
-  it('opens the stores editor inside the ficha → Tiendas and calls updateStores on save', async () => {
-    const updateStoresMock = vi.fn()
+  it('opens the stores editor inside the ficha → Tiendas and saves it with «Guardar»', async () => {
+    const correctItemMock = vi.fn(async () => null)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [makeItem({ id: 'i1', name: 'Manzanas', stores: ['Mercadona'] })],
-      updateStores: updateStoresMock,
+      correctItem: correctItemMock,
     })
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
@@ -515,11 +515,11 @@ describe('ListScreen', () => {
     const input = screen.getByRole('textbox', { name: /nueva tienda/i })
     fireEvent.change(input, { target: { value: 'Carrefour' } })
     fireEvent.click(screen.getByRole('button', { name: /añadir tienda/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(updateStoresMock).toHaveBeenCalledWith('i1', [
-      'Mercadona',
-      'Carrefour',
-    ])
+    expect(correctItemMock).toHaveBeenCalledWith('i1', {
+      stores: ['Mercadona', 'Carrefour'],
+    })
   })
 
   it('renders one filter chip per store across spelling variants', () => {
@@ -574,11 +574,11 @@ describe('ListScreen', () => {
   })
 
   it('opens the product ficha when the row is tapped and handles rename', async () => {
-    const renameItemMock = vi.fn()
+    const correctItemMock = vi.fn(async () => null)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [makeItem({ id: 'i1', name: 'Manzanas' })],
-      renameItem: renameItemMock,
+      correctItem: correctItemMock,
     })
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
@@ -592,13 +592,12 @@ describe('ListScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
     const input = screen.getByRole('textbox', { name: 'Nombre del producto' })
     fireEvent.change(input, { target: { value: 'Manzanas Rojas' } })
-    fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(renameItemMock).toHaveBeenCalledWith(
-      'i1',
-      'Manzanas Rojas',
-      undefined,
-    )
+    expect(correctItemMock).toHaveBeenCalledWith('i1', {
+      name: 'Manzanas Rojas',
+    })
   })
 
   it('opens the product ficha when the row is tapped and handles delete', async () => {

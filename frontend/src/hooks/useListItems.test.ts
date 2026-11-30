@@ -397,96 +397,6 @@ describe('useListItems — addItem', () => {
   })
 })
 
-describe('useListItems — updateTag', () => {
-  it('optimistically updates a tag field', async () => {
-    vi.mocked(api.updateItem).mockResolvedValue({} as never)
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    await act(async () => {
-      await result.current.updateTag('item-1', 'brand', 'Danone')
-    })
-
-    expect(result.current.items[0].brand).toBe('Danone')
-  })
-
-  it('supports setting a tag to null (remove)', async () => {
-    const itemWithBrand: ListItem = { ...item1, brand: 'Hacendado' }
-    vi.mocked(api.getListItems).mockResolvedValue([itemWithBrand] as never)
-    vi.mocked(api.updateItem).mockResolvedValue({} as never)
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    await act(async () => {
-      await result.current.updateTag('item-1', 'brand', null)
-    })
-
-    expect(result.current.items[0].brand).toBeNull()
-  })
-
-  it('adds the store of an own brand in the same write', async () => {
-    vi.mocked(api.updateItem).mockResolvedValue({} as never)
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    await act(async () => {
-      await result.current.updateTag('item-1', 'brand', 'Hacendado')
-    })
-
-    expect(result.current.items[0].stores).toEqual(['Mercadona'])
-    expect(api.updateItem).toHaveBeenCalledWith(
-      mockGetToken,
-      'list-1',
-      'item-1',
-      { brand: 'Hacendado', stores: ['Mercadona'] },
-    )
-  })
-
-  it('leaves stores alone when the own brand store is already there', async () => {
-    const itemInStore: ListItem = { ...item1, stores: ['mercadona'] }
-    vi.mocked(api.getListItems).mockResolvedValue([itemInStore] as never)
-    vi.mocked(api.updateItem).mockResolvedValue({} as never)
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    await act(async () => {
-      await result.current.updateTag('item-1', 'brand', 'Hacendado')
-    })
-
-    expect(api.updateItem).toHaveBeenCalledWith(
-      mockGetToken,
-      'list-1',
-      'item-1',
-      { brand: 'Hacendado' },
-    )
-  })
-
-  it('reverts and shows toast on API failure', async () => {
-    vi.mocked(api.updateItem).mockRejectedValue(new Error('Network'))
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    await act(async () => {
-      await result.current.updateTag('item-1', 'brand', 'Danone')
-    })
-
-    expect(result.current.items[0].brand).toBeNull()
-    expect(mockShowToast).toHaveBeenCalledWith(
-      'No se pudo actualizar el producto',
-    )
-  })
-})
-
 describe('useListItems — polling', () => {
   beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
   afterEach(() => {
@@ -1473,64 +1383,6 @@ describe('useListItems — list-gone suspicion', () => {
   })
 })
 
-describe('useListItems — updatePack', () => {
-  const SIX = { count: 6, content: 1.5, unit: 'l' as const }
-
-  it('paints the format and clears the EAN that named the old one', async () => {
-    const scanned: ListItem = { ...item1, ean: '8410188011111' }
-    vi.mocked(api.getListItems).mockResolvedValue([scanned] as never)
-    vi.mocked(api.updateItem).mockResolvedValue({} as never)
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    await act(async () => {
-      await result.current.updatePack('item-1', SIX)
-    })
-
-    expect(result.current.items[0].pack).toEqual(SIX)
-    expect(result.current.items[0].ean).toBeNull()
-    expect(api.updateItem).toHaveBeenCalledWith(
-      mockGetToken,
-      'list-1',
-      'item-1',
-      { pack: SIX },
-    )
-  })
-
-  it('keeps the EAN when the same format is saved again', async () => {
-    const scanned: ListItem = { ...item1, ean: '8410188011111', pack: SIX }
-    vi.mocked(api.getListItems).mockResolvedValue([scanned] as never)
-    vi.mocked(api.updateItem).mockResolvedValue({} as never)
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    await act(async () => {
-      await result.current.updatePack('item-1', { ...SIX })
-    })
-
-    expect(result.current.items[0].ean).toBe('8410188011111')
-  })
-
-  it('reverts and shows a toast on API failure', async () => {
-    vi.mocked(api.updateItem).mockRejectedValue(new Error('boom'))
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    await act(async () => {
-      await result.current.updatePack('item-1', SIX)
-    })
-
-    expect(result.current.items[0].pack ?? null).toBeNull()
-    expect(mockShowToast).toHaveBeenCalledWith('No se pudo guardar el formato')
-  })
-})
-
 describe('useListItems — correctItem', () => {
   const SIX = { count: 6, content: 1, unit: 'l' as const }
 
@@ -1587,6 +1439,50 @@ describe('useListItems — correctItem', () => {
       'list-1',
       'item-1',
       { ean: '8480000118325' },
+    )
+  })
+
+  it('adds an own brand store to the stores the patch sends', async () => {
+    vi.mocked(api.updateItem).mockResolvedValue(item1 as never)
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+
+    await act(async () => {
+      await result.current.correctItem('item-1', {
+        brand: 'Hacendado',
+        stores: ['Lidl'],
+      })
+    })
+
+    expect(api.updateItem).toHaveBeenCalledWith(
+      mockGetToken,
+      'list-1',
+      'item-1',
+      { brand: 'Hacendado', stores: ['Lidl', 'Mercadona'] },
+    )
+  })
+
+  it('leaves stores alone when the own brand store is already there', async () => {
+    vi.mocked(api.updateItem).mockResolvedValue(item1 as never)
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+
+    await act(async () => {
+      await result.current.correctItem('item-1', {
+        brand: 'Hacendado',
+        stores: ['mercadona'],
+      })
+    })
+
+    expect(api.updateItem).toHaveBeenCalledWith(
+      mockGetToken,
+      'list-1',
+      'item-1',
+      { brand: 'Hacendado', stores: ['mercadona'] },
     )
   })
 

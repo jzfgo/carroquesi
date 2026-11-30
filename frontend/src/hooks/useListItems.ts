@@ -15,9 +15,7 @@ import { AVATAR_COLORS } from '../lib/avatarColors'
 import { isOnline } from '../lib/connectivity'
 import { foldText } from '../lib/foldText'
 import { isTripOpen } from '../lib/isTripOpen'
-import type { PackFormat } from '../lib/itemCost'
 import { withOwnBrandStore } from '../lib/ownBrands'
-import { samePack } from '../lib/packFormat'
 import { reconcileItems } from '../lib/reconcileItems'
 import { parseServerInstant } from '../lib/serverInstant'
 import { storeKey } from '../lib/storeKey'
@@ -27,7 +25,6 @@ import type {
   ListStoreEntry,
   Member,
   ParsedInput,
-  TagField,
 } from '../types'
 
 const DUPLICATE_TOAST = 'Ya está en la lista'
@@ -409,119 +406,9 @@ export function useListItems(
     [getToken, listId, showToast, markWritten, suspectListGone],
   )
 
-  const updateTag = useCallback(
-    async (itemId: string, field: TagField, value: string | null) => {
-      if (!isOnline()) {
-        showToast(OFFLINE_TOAST)
-        return
-      }
-      const snapshot = itemsRef.current
-      const current = snapshot.find((i) => i.id === itemId)
-      const changes: Partial<Pick<ListItem, TagField | 'stores'>> = {
-        [field]: value,
-      }
-      if (field === 'brand' && current) {
-        const stores = withOwnBrandStore(value, current.stores)
-        if (stores !== current.stores) changes.stores = stores
-      }
-      setItems(
-        snapshot.map((i) => (i.id === itemId ? { ...i, ...changes } : i)),
-      )
-      markWritten(itemId)
-      try {
-        await updateItem(getToken, listId, itemId, changes)
-      } catch (err) {
-        setItems(snapshot)
-        showToast('No se pudo actualizar el producto')
-        suspectListGone(err)
-      } finally {
-        markWritten(itemId)
-      }
-    },
-    [getToken, listId, showToast, markWritten, suspectListGone],
-  )
-
-  const updateStores = useCallback(
-    async (itemId: string, stores: string[]) => {
-      if (!isOnline()) {
-        showToast(OFFLINE_TOAST)
-        return
-      }
-      const snapshot = itemsRef.current
-      setItems(snapshot.map((i) => (i.id === itemId ? { ...i, stores } : i)))
-      markWritten(itemId)
-      try {
-        await updateItem(getToken, listId, itemId, { stores })
-      } catch (err) {
-        setItems(snapshot)
-        showToast('No se pudo actualizar el producto')
-        suspectListGone(err)
-      } finally {
-        markWritten(itemId)
-      }
-    },
-    [getToken, listId, showToast, markWritten, suspectListGone],
-  )
-
-  const renameItem = useCallback(
-    // A brand comes along when the new name is another product's: name +
-    // brand is the product key, so both move together.
-    async (itemId: string, name: string, brand?: string | null) => {
-      if (!isOnline()) {
-        showToast(OFFLINE_TOAST)
-        return
-      }
-      const patch = brand === undefined ? { name } : { name, brand }
-      const snapshot = itemsRef.current
-      setItems(snapshot.map((i) => (i.id === itemId ? { ...i, ...patch } : i)))
-      markWritten(itemId)
-      try {
-        await updateItem(getToken, listId, itemId, patch)
-      } catch (err) {
-        setItems(snapshot)
-        showToast('No se pudo renombrar el producto')
-        suspectListGone(err)
-      } finally {
-        markWritten(itemId)
-      }
-    },
-    [getToken, listId, showToast, markWritten, suspectListGone],
-  )
-
-  // A format typed by hand. The server clears the EAN when the format
-  // changes, since that code named the old one; the paint does the same.
-  const updatePack = useCallback(
-    async (itemId: string, pack: PackFormat | null) => {
-      if (!isOnline()) {
-        showToast(OFFLINE_TOAST)
-        return
-      }
-      const snapshot = itemsRef.current
-      setItems(
-        snapshot.map((i) =>
-          i.id === itemId && !samePack(i.pack ?? null, pack)
-            ? { ...i, pack, ean: null }
-            : i,
-        ),
-      )
-      markWritten(itemId)
-      try {
-        await updateItem(getToken, listId, itemId, { pack })
-      } catch (err) {
-        setItems(snapshot)
-        showToast('No se pudo guardar el formato')
-        suspectListGone(err)
-      } finally {
-        markWritten(itemId)
-      }
-    },
-    [getToken, listId, showToast, markWritten, suspectListGone],
-  )
-
-  // A correction from the item sheet's catalogue: a code with what it
-  // fills, or a catalogue format taken or put back. The server may fill more
-  // (the format a new code names), so its answer replaces the paint and is
-  // returned: null when nothing was saved.
+  // The item sheet's save: every field it changed, in one request. The
+  // server may fill more (the format a new code names), so its answer
+  // replaces the paint and is returned: null when nothing was saved.
   const correctItem = useCallback(
     async (itemId: string, patch: Parameters<typeof updateItem>[3]) => {
       if (!isOnline()) {
@@ -531,8 +418,9 @@ export function useListItems(
       const snapshot = itemsRef.current
       const current = snapshot.find((i) => i.id === itemId)
       if (patch.brand && current) {
-        const stores = withOwnBrandStore(patch.brand, current.stores)
-        if (stores !== current.stores) patch = { ...patch, stores }
+        const base = patch.stores ?? current.stores
+        const stores = withOwnBrandStore(patch.brand, base)
+        if (stores !== base) patch = { ...patch, stores }
       }
       setItems(
         snapshot.map((i) =>
@@ -666,10 +554,6 @@ export function useListItems(
     applyStoreRename,
     togglePurchased,
     addItem,
-    updateTag,
-    updateStores,
-    renameItem,
-    updatePack,
     correctItem,
     removeItem,
     savePrice,
