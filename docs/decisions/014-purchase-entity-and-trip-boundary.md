@@ -143,3 +143,31 @@ header.
 - Per-member trips stay reachable later without a schema change, since
   `list_items.purchased_by` is already populated and trips could be
   re-derived.
+- A declared shop is dated the same way on every path. A close with a
+  `date`, a receipt apply with a receipt date, and a manual purchase map
+  the day in the client zone: its local midnight opens the trip and
+  `trips.tears_off_at_for` ends it. All three refuse a future day. No shop
+  happened there, and the stack sorts by `coalesce(closed_at,
+  tears_off_at)`, so a future boundary would sort above the live cart.
+- A dated close and a receipt apply set `closed_at` to `min(tears_off_at,
+  now)`. A same-day close's tear-off is tonight, and with `closed_at` there
+  `is_open` would read the closed trip as open until midnight. A manual
+  purchase keeps `closed_at = tears_off_at`, even for today: it holds no
+  lines, the stack tells it from the cart by its non-NULL `closed_at`, and
+  that non-NULL value keeps it out of `uq_purchases_open_per_list`. Setting
+  either to `now` would file a back-dated shop under the day it was typed.
+- A close checks every amount it carries before it writes anything, and so
+  does a receipt apply. A bad figure cannot leave half a sheet applied, and
+  a stored NaN would break the feed for every member.
+- A line closed with a dash is bought with no confirmed price. The close
+  clears `price`, `price_per`, `price_store`, `price_reduced` and
+  `price_before`: any figure the item still held came from an earlier shop.
+  Pricing a line on a close never stamps `updated_at`, so filing a purchase
+  does not reopen its un-purchase grace window. An impulse buy created on a
+  close gets no `stores`: that column says where to buy a product, and this
+  one is already bought.
+- A trip summary carries two figures. `total` is the confirmed one.
+  `PurchaseSummary.items_total` is provisional: the sum of each priced
+  line's amount (`quantity.line_amount`, the figure the row draws), NULL
+  when no line contributes. It is summed in Python, because the amount
+  needs the quantity string parsed.
