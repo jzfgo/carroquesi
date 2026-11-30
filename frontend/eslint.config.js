@@ -5,6 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import noComments from './eslint-rules/no-comments.js'
 
 export default defineConfig([
   globalIgnores([
@@ -47,5 +48,10 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    plugins: { local: { rules: { 'no-comments': noComments } } },
+    rules: { 'local/no-comments': 'error' },
   },
 ])

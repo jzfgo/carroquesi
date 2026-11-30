@@ -51,7 +51,9 @@ seen with a valid zone falls back to `REPORT_DEFAULT_TIMEZONE`, then UTC.
 
 **Who gets a report is a feature flag on the owner** (`monthly_report`, off by
 default), until the email's final design ships. An owner who followed the
-unsubscribe link for a list is skipped before anything is claimed.
+unsubscribe link for a list is skipped before anything is claimed. The
+opt-out is keyed by user and list, not by list alone: the report goes to the
+owner, and a new owner after a transfer has not opted out of anything.
 
 ## Alternatives considered
 

@@ -122,3 +122,9 @@ Implementation is tracked in JAV-223; the first decoder user is JAV-222.
 - Barcode scans of in-store labels need the network, like every other write.
 - A chain the registry does not know gets the generic profile: no own brands,
   no in-store decoders. Ordinary EAN lookups are unaffected.
+- `list_items.price_reduced` stays internal. Only one chain's label says a
+  price was reduced, and no screen may depend on one chain. A reduced price
+  stays out of every comparison and suggestion: it is what was paid, once.
+  `price_before` is the old price, in the basis of `price`, only when someone
+  copied it from the old label. It is never inferred from an earlier
+  purchase, because list prices move.

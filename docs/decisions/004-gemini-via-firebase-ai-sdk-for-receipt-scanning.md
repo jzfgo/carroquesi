@@ -18,6 +18,15 @@ Receipt scanning requires a multimodal model that can read a photo of a receipt 
 
 Use **Gemini** as the model, called **client-side via the Firebase AI SDK** (`firebase/ai`). Firebase App Check (reCAPTCHA v3 in production) authorizes the request without exposing an API key in the bundle. The backend is not in the critical path for the AI call — it only receives the parsed result for fuzzy matching and price application.
 
+**Scanning needs the user's consent.** `users.receipt_consent` is NULL when the
+user was never asked, else `granted` or `declined`. `receipt_consent_at`
+records when the current answer was given: a consent record needs a date to
+be accountable. Declining after granting does not delete earlier scans.
+Consent gates future processing, not history.
+
+`receipt_scans.inference_source` keeps what the SDK reported: `on_device` or
+`in_cloud`, NULL when it did not say.
+
 ## Rationale
 
 **No backend proxy needed.** Routing the image through the backend would add latency, bandwidth cost (receipt images are large), and a surface area for rate-limit errors. The Firebase AI SDK lets the client call Gemini directly with App Check as the auth gate.

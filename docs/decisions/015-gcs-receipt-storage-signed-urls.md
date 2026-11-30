@@ -38,6 +38,12 @@ membership — and the consent model when it lands — before minting any URL.
   constrained to this shape.
 - **Object layout:** `receipts/{list_id}/{scan_id}.<ext>`. Keyed by list, not
   by user, so access and retention follow the list the receipt belongs to.
+- **The scan row records the path when the upload URL is minted.** The
+  backend never sees the bytes, so a `file_path` proves a URL was issued,
+  not that the upload finished. Minting again signs the same deterministic
+  path, which is how a failed upload heals. `file_pages` is the page count
+  the client reports, NULL for images: display metadata the server cannot
+  check.
 - **Limits:** 10 MB per file; `image/jpeg`, `image/png`, `image/webp`, or
   `application/pdf`. Both are enforced inside the signature — the signed URL
   binds the exact `Content-Type` and an `X-Goog-Content-Length-Range`
