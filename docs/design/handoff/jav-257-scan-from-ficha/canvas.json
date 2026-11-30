@@ -32,7 +32,7 @@
       "title": "3 · Tras escanear: código, marca y formato, sin guardar"
     },
     "RellenadaLista.dc.html": {
-      "x": 1814,
+      "x": 2296,
       "y": 0,
       "w": 402,
       "h": 760,
@@ -81,8 +81,8 @@
       "title": "7 · Escribir o corregir el código a mano"
     },
     "Guardado.dc.html": {
-      "x": 1434,
-      "y": 2360,
+      "x": 1814,
+      "y": 0,
       "w": 402,
       "h": 760,
       "title": "3b · Tras guardar: la ficha se cierra, el aviso sale sobre la lista"
@@ -108,7 +108,7 @@
       "y": -300,
       "text": "Escanear y rellenar",
       "w": 400,
-      "maxW": 2636
+      "maxW": 3118
     },
     "t2": {
       "kind": "title1",
@@ -127,11 +127,11 @@
       "maxW": 1354
     },
     "n2": {
-      "x": 2296,
+      "x": 2778,
       "y": 0,
       "w": 340,
       "fill": "blue",
-      "text": "Avisos tras guardar el código\n\nSalen sobre la lista al pulsar «Guardar» (3b). Lead siempre «Código guardado.».\n\nFormato de la lista (nuevos):\n· Solo formato (3c): «Formato copiado de otra línea de tu lista.»\n· Marca de OFF + formato de la lista: «Marca añadida desde Open Food Facts. Formato copiado de otra línea de tu lista.»\n· OFF no lo conoce + formato de la lista (variante del caso de 6): «Open Food Facts no lo conoce. Formato copiado de otra línea de tu lista.»\n\nSin cambios:\n· «Marca y formato añadidos desde Open Food Facts.» (caso de 3; es el de 3b)\n· «Marca añadida desde Open Food Facts.»\n· «Formato añadido desde Open Food Facts.»\n· «Open Food Facts no lo conoce, así que no hay más datos que añadir.» (caso de 6)\n\nLínea al peso (€/kg): nunca se habla de formato. El aviso solo menciona la marca, o no lleva mensaje."
+      "text": "Avisos tras guardar el código\n\nSalen sobre la lista al pulsar «Guardar» (3b). Lead siempre «Código guardado.».\n\nFormato de la lista (nuevos):\n· Solo formato (3c): «Formato copiado de otra línea de tu lista.»\n· Marca de OFF + formato de la lista: «Marca añadida desde Open Food Facts. Formato copiado de otra línea de tu lista.»\n· OFF no lo conoce + formato de la lista (variante del caso de 6): «Open Food Facts no lo conoce. Formato copiado de otra línea de tu lista.»\n\nSin cambios:\n· «Marca y formato añadidos desde Open Food Facts.» (caso de 3; es el de 3b)\n· «Marca añadida desde Open Food Facts.»\n· «Formato añadido desde Open Food Facts.»\n· «Open Food Facts no lo conoce, así que no hay más datos que añadir.» (caso de 6)\n\nLínea al peso (€/kg): nunca se habla de formato. El aviso solo menciona la marca, o muestra solo «Código guardado.»."
     },
     "n1": {
       "x": 1434,

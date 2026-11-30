@@ -104,4 +104,4 @@ sheet has closed (3b). The canvas sticky next to 3c lists all of them.
 | Unknown to Open Food Facts, format from the list | «Open Food Facts no lo conoce. Formato copiado de otra línea de tu lista.»        |
 
 A line sold by weight (€/kg) never mentions the format: the toast names only
-the brand, or carries no message.
+the brand, or shows only «Código guardado.».
