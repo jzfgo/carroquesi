@@ -33,22 +33,30 @@ in `cqs.css`. A dashed accent outline marks UI that does not exist yet.
 ## Rules the frames encode
 
 - **One flow, typed or scanned.** The EAN is looked up and only empty fields
-  (brand, format) are filled. The code and the filled fields stay in the sheet
+  (brand, format) are filled. A format that was guessed (from Open Food Facts
+  or copied from another line) counts as empty, so a new code that brings its
+  own replaces it, as the backend does (ADR-019). This includes 5, replacing
+  a code. A format the user typed is never replaced. The code and the filled fields stay in the sheet
   until «Guardar» is tapped; nothing is stored on the spot. Saving closes the
   sheet, and then a toast over the list says what was filled (3b). An unknown
   code is kept anyway. A line that already has a different EAN asks first.
   Pending or purchased line: same flow.
 - **Where the format comes from.** The server first copies the format of the
   latest line in the list with the same code; if there is none, it uses the
-  size Open Food Facts gives. The format row shows its origin («de tu lista»
+  size Open Food Facts gives. The sheet needs this before anything is saved
+  (3c), so the code lookup takes the list and answers with both: the list's
+  format and the Open Food Facts data, in one request. The rule stays on the
+  server; the client never searches its own lines for it. The format row shows its origin («de tu lista»
   or «de Open Food Facts»). A line sold by weight (€/kg) never gets a format.
 - **Save.** Every edit in the sheet is a draft. While the draft differs from
   the line, the footer's main button is «Guardar» (lucide `Check`), with the
   style and the place of «Volver a comprar». A pending line, which has no
   footer button, gets it too. With no changes, or once the user undoes them
   by hand, the footer is as before: «Volver a comprar» on a purchased line,
-  nothing on a pending one. «Guardar» is disabled while Open Food Facts is
-  being looked up. Closing the sheet without saving drops the draft, with no
+  nothing on a pending one. «Guardar» is disabled while the code lookup
+  (list and Open Food Facts) has not answered. It uses the design system's
+  disabled style (40–50% opacity, `cursor: not-allowed`), with no spinner: no
+  frame draws it. Closing the sheet without saving drops the draft, with no
   warning.
 - **Sub-editors.** Name, brand, quantity, code (7) and stores end in «Hecho»,
   like Formato. They only put the change in the sheet; they do not save it.
@@ -105,3 +113,12 @@ sheet has closed (3b). The canvas sticky next to 3c lists all of them.
 
 A line sold by weight (€/kg) never mentions the format: the toast names only
 the brand, or shows only «Código guardado.».
+
+Cases with no row above (decided 2026-11-30):
+
+- The code is known to Open Food Facts but nothing is filled (brand and
+  format already set, or it brings neither): the toast shows only «Código
+  guardado.».
+- A save that does not change the code (a rename, a store): no toast.
+- A suggestion accepted with ✓ (4, 4c): no toast. The change is visible in the
+  sheet before saving.
