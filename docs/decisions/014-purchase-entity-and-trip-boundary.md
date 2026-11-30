@@ -82,7 +82,12 @@ was never confirmed is exactly what the column exists not to be).
 with *purchased ⇒ `purchase_id` set* enforced in-app the way
 `list_members.is_default` is ([ADR-007](007-per-user-default-list.md));
 "at most one open trip per list and boundary" is a partial unique index
-(`uq_purchases_open_per_list`) rather than application discipline; and
+(`uq_purchases_open_per_list`) rather than application discipline, because
+two members tapping at the same instant can both miss a SELECT and both
+INSERT. The index declares `sqlite_where` beside `postgresql_where`: tests
+build the schema with `create_all`, and without it SQLite would enforce a
+plain unique `(list_id, tears_off_at)`, which forbids a closed trip and a
+fresh one sharing a boundary; and
 `receipt_scans.purchase_id` links a scan to the one trip it reconciled, NULL
 when it reconciled none or several. Reconciling is either the close the
 scan's apply performed, or — since the targeted attach (JAV-180) — the

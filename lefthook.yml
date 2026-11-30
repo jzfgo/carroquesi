@@ -90,6 +90,10 @@ pre-commit:
           exit 1
         fi
 
+    - name: comment-ratchet
+      glob: "*.{py,css}"
+      run: python3 scripts/comment_ratchet.py
+
     - name: secrets
       run: |
         if ! command -v gitleaks >/dev/null 2>&1; then

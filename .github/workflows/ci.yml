@@ -95,6 +95,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Comment ratchet
+        run: python3 ../scripts/comment_ratchet.py
+
       - name: Format check
         run: pnpm format:check
 
@@ -141,6 +144,9 @@ jobs:
       - name: Lint
         run: uv run ruff check
 
+      - name: Comment ratchet
+        run: python3 ../scripts/comment_ratchet.py
+
       - name: Format check
         run: uv run ruff format --check
 
@@ -166,6 +172,9 @@ jobs:
 
       - name: Test CI changed-area filter
         run: python3 scripts/test-ci-changed-areas.py
+
+      - name: Comment ratchet
+        run: python3 scripts/comment_ratchet.py
 
   # E2E. Shares the `changes` classifier with everything else rather than
   # carrying its own `paths:` list — two encodings of one rule drift, and the

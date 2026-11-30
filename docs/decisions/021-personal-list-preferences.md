@@ -1,0 +1,32 @@
+# ADR-021: A list's identity is shared, its orientation is personal
+
+**Status:** Accepted
+**Date:** 2026-11-30
+
+## Context
+
+The redesign gives each list a board: the paper backdrop a member sees behind
+it. Members of one list may want different boards. Name and emoji, on the
+other hand, are the list itself, and every member sees the same ones.
+
+## Decision
+
+**Personal presentation lives in `user_list_prefs`, not on `list_members`.**
+One row per (user, list). Keeping it in its own table makes the
+shared/personal split explicit in the schema. A member's board is never sent
+to the other members.
+
+**Writes here never bump `lists.updated_at`.** That timestamp drives every
+member's poll ([ADR-001](001-short-polling-for-list-sync.md)); a personal
+choice must not make the others re-fetch. `list_members.is_default` follows
+the same rule.
+
+**The board is plain TEXT, validated at the API.** The palette lives in
+`app/services/list_board.py` and the request schema, not in a database
+constraint, so a new board never needs a migration. A board is assigned
+lazily on the first single-list read, walking the palette before repeating.
+
+## Consequences
+
+- A new personal preference goes into this table, not onto the membership.
+- The database accepts any board string; only the API keeps the palette.
