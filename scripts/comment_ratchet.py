@@ -134,11 +134,25 @@ def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
     return errors
 
 
+def renames() -> dict[str, str]:
+    out = subprocess.run(
+        ["git", "diff", "-M", "--name-status", "--diff-filter=R", "origin/develop"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    ).stdout
+    rows = [line.split("\t") for line in out.splitlines()]
+    return {new: old for _, old, new in rows}
+
+
 def moved(grown: list[str], current: dict[str, int], baseline: dict[str, int]) -> bool:
-    gone = [p for p in baseline if not (ROOT / p).exists()]
-    if not gone or any(p in baseline for p in grown):
-        return False
-    return sum(current[p] for p in grown) <= sum(baseline[p] for p in gone)
+    sources = renames()
+    return all(
+        p in sources
+        and not (ROOT / sources[p]).exists()
+        and current[p] <= baseline.get(sources[p], 0)
+        for p in grown
+    )
 
 
 def main() -> int:
@@ -184,6 +198,7 @@ def main() -> int:
     errors = check(current, baseline)
     if errors:
         print("Comments are banned. Put the why in an ADR (see /delete-comment).")
+        print("After a git mv, `just comments-baseline` carries the count over.")
         print(*errors, sep="\n")
         return 1
     return 0
