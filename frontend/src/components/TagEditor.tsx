@@ -63,9 +63,9 @@ export function TagEditor({ item, field, items, onSave }: Props) {
         <button
           className="tag-editor__save"
           onClick={handleSave}
-          aria-label="Guardar"
+          aria-label="Hecho"
         >
-          Guardar
+          Hecho
         </button>
       </div>
 

@@ -372,10 +372,6 @@ export function ListScreen({
     applyStoreRename,
     togglePurchased,
     addItem,
-    updateTag,
-    updateStores,
-    renameItem,
-    updatePack,
     correctItem,
     removeItem,
     savePrice,
@@ -1263,21 +1259,7 @@ export function ListScreen({
               listId={listId}
               listItems={items}
               purchased={activeItem.purchased}
-              onRename={(name, brand) =>
-                void refreshLine(renameItem(activeItemId, name, brand))
-              }
-              onSetTag={(field, value) =>
-                void refreshLine(updateTag(activeItemId, field, value))
-              }
-              onSetStores={(stores) =>
-                void refreshLine(updateStores(activeItemId, stores))
-              }
-              onSetPack={(pack) =>
-                void refreshLine(updatePack(activeItemId, pack))
-              }
-              onCorrect={(patch) =>
-                refreshLine(correctItem(activeItemId, patch))
-              }
+              onSave={(patch) => refreshLine(correctItem(activeItemId, patch))}
               onSavePrice={
                 isRecord
                   ? (amount, pricePer, store, qty) =>
