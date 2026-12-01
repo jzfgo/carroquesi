@@ -16,7 +16,6 @@ interface Props {
   onSave: (value: string | null) => void
 }
 
-/** Edits a line's brand or quantity: a sub-state of the item sheet. */
 export function TagEditor({ item, field, items, onSave }: Props) {
   const tagValues = {
     brand: item.brand,

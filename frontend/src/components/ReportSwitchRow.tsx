@@ -7,21 +7,14 @@ import { Toast } from './Toast'
 
 interface Props {
   listId: string
-  /** A 403/404 answer: the list may be gone, or no longer the caller's. */
   onListSuspect?: () => void
 }
 
-/** The owner's "Informe mensual" switch. It writes
-    the same opt-out the email's unsubscribe link does, so it is also the way
-    back after an unsubscribe. The setting is personal: no list read changes. */
 export function ReportSwitchRow({ listId, onListSuspect }: Props) {
   const { getToken } = useAuth()
-  // null while the first read is in flight, or after it failed.
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
-  // Callers pass a fresh arrow each render; reading it through a ref keeps
-  // the read below from running again on every render.
   const suspectRef = useRef(onListSuspect)
   useEffect(() => {
     suspectRef.current = onListSuspect
@@ -36,7 +29,6 @@ export function ReportSwitchRow({ listId, onListSuspect }: Props) {
       .catch((err: unknown) => {
         if (!live) return
         if (isGone(err)) suspectRef.current?.()
-        // Say why the switch stays dimmed. Reopening the sheet reads again.
         else setToast('No se pudo cargar el informe mensual')
       })
     return () => {

@@ -73,7 +73,6 @@ export function InviteScreen() {
     })()
   }, [inviteId, retryCount, showError])
 
-  // Auto-accept after sign-in completes (unauthenticated flow)
   useEffect(() => {
     if (authLoading || !user || !pendingAcceptRef.current || !inviteId) return
     pendingAcceptRef.current = false
@@ -81,7 +80,6 @@ export function InviteScreen() {
       setScreenState('accepting')
       try {
         const data = await acceptInvite(getToken, inviteId)
-        // Accepting an invite is sharing intent: enable notification priming.
         localStorage.setItem('push-sharing-intent', '1')
         navigate(`/lists/${data.list_id}`)
       } catch (err) {
@@ -114,7 +112,6 @@ export function InviteScreen() {
     setScreenState('accepting')
     try {
       const data = await acceptInvite(getToken, inviteId)
-      // Accepting an invite is sharing intent: enable notification priming.
       localStorage.setItem('push-sharing-intent', '1')
       navigate(`/lists/${data.list_id}`)
     } catch (err) {
@@ -122,8 +119,6 @@ export function InviteScreen() {
     }
   }
 
-  // The invite token lives in the URL, so after signing out a refetch lands
-  // back on the preview with its sign-in button.
   async function handleSwitchAccount() {
     await signOut().catch(() => undefined)
     setRetryCount((c) => c + 1)

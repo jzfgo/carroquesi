@@ -19,29 +19,9 @@
       "count": 3
     }
   },
-  "src/components/BarcodeScanner.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/CameraScanner.tsx": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
   "src/components/CreateListCard.test.tsx": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/components/CreateListCard.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/components/CreateListSheet.tsx": {
-    "local/no-comments": {
-      "count": 13
     }
   },
   "src/components/DashboardScreen.test.tsx": {
@@ -49,22 +29,7 @@
       "count": 21
     }
   },
-  "src/components/DashboardScreen.tsx": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
-  "src/components/EnvironmentBand.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "src/components/FilterBar.test.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/FilterBar.tsx": {
     "local/no-comments": {
       "count": 2
     }
@@ -72,11 +37,6 @@
   "src/components/InviteScreen.test.tsx": {
     "local/no-comments": {
       "count": 4
-    }
-  },
-  "src/components/InviteScreen.tsx": {
-    "local/no-comments": {
-      "count": 5
     }
   },
   "src/components/ItemCard.test.tsx": {
@@ -104,19 +64,9 @@
       "count": 2
     }
   },
-  "src/components/LabelScanner.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/components/ListActionSheet.test.tsx": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/components/ListActionSheet.tsx": {
-    "local/no-comments": {
-      "count": 20
     }
   },
   "src/components/ListCard.test.tsx": {
@@ -124,29 +74,9 @@
       "count": 2
     }
   },
-  "src/components/ListCard.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/ListHeader.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/ListMembersSheet.tsx": {
-    "local/no-comments": {
-      "count": 18
-    }
-  },
   "src/components/ListRoute.test.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/components/ListRoute.tsx": {
-    "local/no-comments": {
-      "count": 5
     }
   },
   "src/components/ListScreen.test.tsx": {
@@ -159,24 +89,9 @@
       "count": 1
     }
   },
-  "src/components/NewStoreStep.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/NotificationPrimingCard.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
   "src/components/OfflineBand.test.tsx": {
     "local/no-comments": {
       "count": 4
-    }
-  },
-  "src/components/OfflineBand.tsx": {
-    "local/no-comments": {
-      "count": 5
     }
   },
   "src/components/PriceHistoryBlock.test.tsx": {
@@ -184,29 +99,9 @@
       "count": 6
     }
   },
-  "src/components/PriceHistoryBlock.tsx": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
-  "src/components/ReceiptConsentBody.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/components/ReceiptConsentSheet.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
   "src/components/ReceiptFileViewer.test.tsx": {
     "local/no-comments": {
       "count": 3
-    }
-  },
-  "src/components/ReceiptFileViewer.tsx": {
-    "local/no-comments": {
-      "count": 15
     }
   },
   "src/components/ReceiptIllegibleSheet.test.tsx": {
@@ -224,11 +119,6 @@
       "count": 2
     }
   },
-  "src/components/ReportSwitchRow.tsx": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
   "src/components/SaveTicketSheet.test.tsx": {
     "local/no-comments": {
       "count": 3
@@ -239,19 +129,9 @@
       "count": 18
     }
   },
-  "src/components/SettingsSheet.tsx": {
-    "local/no-comments": {
-      "count": 52
-    }
-  },
   "src/components/Sheet.test.tsx": {
     "local/no-comments": {
       "count": 6
-    }
-  },
-  "src/components/Sheet.tsx": {
-    "local/no-comments": {
-      "count": 11
     }
   },
   "src/components/SmartInputBar.test.tsx": {
@@ -259,29 +139,9 @@
       "count": 10
     }
   },
-  "src/components/SmartInputBar.tsx": {
-    "local/no-comments": {
-      "count": 26
-    }
-  },
-  "src/components/SmartSearchPill.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/SortableListCard.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "src/components/Stack.test.tsx": {
     "local/no-comments": {
       "count": 23
-    }
-  },
-  "src/components/StoreEditor.tsx": {
-    "local/no-comments": {
-      "count": 3
     }
   },
   "src/components/StoreSelect.test.tsx": {
@@ -294,34 +154,14 @@
       "count": 1
     }
   },
-  "src/components/SuggestionRow.tsx": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
   "src/components/TagEditor.test.tsx": {
     "local/no-comments": {
       "count": 2
     }
   },
-  "src/components/TagEditor.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "src/components/ThemeManager.test.tsx": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/components/ThemeManager.tsx": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/components/Toast.tsx": {
-    "local/no-comments": {
-      "count": 3
     }
   },
   "src/components/TripCard.test.tsx": {
@@ -332,16 +172,6 @@
   "src/components/WaitlistScreen.test.tsx": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/components/WaitlistScreen.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/WeightChip.tsx": {
-    "local/no-comments": {
-      "count": 3
     }
   },
   "src/contexts/AuthContext.test.tsx": {

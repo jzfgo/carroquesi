@@ -10,9 +10,7 @@ import type { PriceEntry } from '../types'
 
 interface Props {
   entries: PriceEntry[]
-  /** Resolves a raw store string to the list's canonical display name. */
   displayStore: (raw: string) => string
-  /** When present, a "Registrar un precio" row opens the price editor. */
   onLogPrice?: () => void
 }
 
@@ -32,13 +30,6 @@ function recordAt(record: DisplayRecord): string | null {
   return record.at
 }
 
-/**
- * Groups a product's price history by store — spelling variants share one
- * group via the store key, labelled with the registry's display name. A store
- * keeps both its priced records (for the curve and the min/max/last figures)
- * and every record including the price-less ones, because a purchase that left
- * no price is history worth showing, not a gap to hide.
- */
 function groupByStore(
   entries: PriceEntry[],
   displayStore: (raw: string) => string,
@@ -102,9 +93,6 @@ function ExpandedStore({ group }: { group: StoreGroup }) {
     group.priced,
   )
   const pricedForCurve = group.priced.filter((r) => r.displayAmount !== null)
-  // With a format in the history, each row leads with the shelf-label price
-  // and explains it: the format under the date, the price per unit bought
-  // under the figure (22b).
   const packMode = group.priced.some((r) => r.pack !== null)
   const left = group.priced.filter((r) => r.displayAmount === null)
 
@@ -214,8 +202,6 @@ function ExpandedStore({ group }: { group: StoreGroup }) {
           en la curva.
         </p>
       )}
-      {/* The minimum can sit above the last price, so a hollow point is
-          explained wherever one shows. */}
       {hasReduced && (
         <p className="phb__note">
           <span className="phb__hollow" aria-hidden />
@@ -226,10 +212,6 @@ function ExpandedStore({ group }: { group: StoreGroup }) {
   )
 }
 
-/**
- * One record of a history with formats (22b). An entry on another basis, or
- * with no format, keeps its own price in grey: it is out of the curve.
- */
 function PackRecord({
   entry,
   date,
@@ -281,12 +263,6 @@ function PackRecord({
   )
 }
 
-/**
- * Per-store price history that expands in place. Tapping a store opens its
- * curve, figures, and records beneath it; the other stores stay exactly where
- * they are and keep their full ink — no dimming, because dimming is a change of
- * ink, not a drop in opacity, and here nothing needs to recede.
- */
 export function PriceHistoryBlock({
   entries,
   displayStore,

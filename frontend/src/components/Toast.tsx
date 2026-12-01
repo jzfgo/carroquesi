@@ -6,11 +6,8 @@ const AUTO_DISMISS_MS = 3000
 
 interface Props {
   message: string
-  /** Emphasised tail of the message, e.g. the name of the item just added. */
   strong?: string
-  /** Emphasised head of the message: what happened, before the detail. */
   lead?: string
-  /** Single optional CTA, rendered between the text and the dismiss cross. */
   action?: { label: string; onClick: () => void }
   onDismiss: () => void
 }

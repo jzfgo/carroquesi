@@ -10,17 +10,10 @@ type PdfDocument = Awaited<ReturnType<Pdfjs['getDocument']>['promise']>
 interface Props {
   url: string
   contentType: string
-  /** Recorded page count; the opened document has the last word. */
   pages: number | null
   onClose: () => void
 }
 
-/**
- * The stored paper, fullscreen — reached from a 25b solid thumbnail or the
- * review sheet's miniature. An image fills the screen as-is; a PDF loads
- * pdf.js on demand and lays its pages on a horizontal snap track, so paging
- * is a swipe with a «n / N» counter and no gesture code.
- */
 export function ReceiptFileViewer({ url, contentType, pages, onClose }: Props) {
   const pdf = contentType === 'application/pdf'
   const [doc, setDoc] = useState<PdfDocument | null>(null)
@@ -33,8 +26,6 @@ export function ReceiptFileViewer({ url, contentType, pages, onClose }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      // A sheet under the viewer also listens for Escape; capture phase plus
-      // stopPropagation keeps one press from closing both layers.
       e.stopPropagation()
       onClose()
     }
@@ -67,7 +58,6 @@ export function ReceiptFileViewer({ url, contentType, pages, onClose }: Props) {
 
   const numPages = doc?.numPages ?? pages ?? 0
 
-  // Which snap slot the track rests on — that is the counter's «n».
   const handleScroll = () => {
     const el = trackRef.current
     if (!el || el.clientWidth === 0) return
@@ -100,16 +90,12 @@ export function ReceiptFileViewer({ url, contentType, pages, onClose }: Props) {
           src={url}
           alt="Ticket"
           className="rfv__img"
-          // A mint-recorded file the bucket cannot serve (the PUT failed or
-          // never finished) must say so, not sit as a silent broken image.
           onError={() => setFailed(true)}
         />
       )}
 
       {failed && <p className="rfv__error">No se pudo cargar el ticket</p>}
 
-      {/* pdf.js and the document arrive over the network; on a slow link an
-          empty black overlay reads as a hang, so say what is happening. */}
       {pdf && !doc && !failed && <p className="rfv__loading">Cargando…</p>}
 
       {pdf && doc && (
@@ -120,8 +106,6 @@ export function ReceiptFileViewer({ url, contentType, pages, onClose }: Props) {
                 key={i + 1}
                 doc={doc}
                 pageNo={i + 1}
-                // Only the resting page and its neighbours hold a rendered
-                // canvas — a long PDF must not rasterise whole on open.
                 active={Math.abs(i + 1 - current) <= 1}
               />
             ))}
@@ -157,23 +141,17 @@ function PdfPage({
       .then((page) => {
         const canvas = canvasRef.current
         if (cancelled || !canvas) return
-        // Scale to the slot's width at device resolution, so the paper stays
-        // sharp when the browser fits it back down.
         const base = page.getViewport({ scale: 1 })
         const slot = canvas.parentElement?.clientWidth ?? base.width
         const scale = (slot / base.width) * (window.devicePixelRatio || 1)
         const viewport = page.getViewport({ scale })
         canvas.width = viewport.width
         canvas.height = viewport.height
-        // Marked drawn only once the render resolves, so a failed attempt
-        // is retried the next time the page comes back into reach.
         return page.render({ canvas, viewport }).promise.then(() => {
           rendered.current = true
         })
       })
-      .catch(() => {
-        /* a page that fails to draw stays blank until it is revisited */
-      })
+      .catch(() => undefined)
     return () => {
       cancelled = true
     }

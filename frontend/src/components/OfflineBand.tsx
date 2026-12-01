@@ -6,11 +6,8 @@ import './OfflineBand.css'
 const RECONNECTED_MS = 2000
 const EXIT_MS = 300
 
-// hidden → offline → reconnected → leaving → hidden. The reconnected and
-// leaving phases exist so the user sees the recovery, not just an absence.
 type Phase = 'hidden' | 'offline' | 'reconnected' | 'leaving'
 
-/** App-wide band shown while offline; the app is read-only underneath it. */
 export function OfflineBand() {
   const online = useOnline()
   const [phase, setPhase] = useState<Phase>(online ? 'hidden' : 'offline')
@@ -21,8 +18,6 @@ export function OfflineBand() {
       setPhase('offline')
       return
     }
-    // Back online: announce it briefly, then slide the band away. The guards
-    // make these no-ops when the band was never shown (a cold online start).
     setPhase((prev) => (prev === 'offline' ? 'reconnected' : prev))
     const toLeaving = window.setTimeout(
       () => setPhase((prev) => (prev === 'reconnected' ? 'leaving' : prev)),

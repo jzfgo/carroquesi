@@ -31,7 +31,6 @@ export function WaitlistScreen({
     const cleanEmail = email.trim()
     if (!cleanEmail) return
 
-    // Simple client side validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(cleanEmail)) {
       setErrorMsg('Introduce un correo válido.')
