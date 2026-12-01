@@ -22,18 +22,9 @@
   align-items: center;
   justify-content: center;
   gap: 20px;
-
-  /* Deliberately transparent: the dim is painted by __frame's spread shadow
-     so the reticle interior stays clear. A background here would cover the
-     cutout — which is what it used to do. */
   background: transparent;
 }
 
-/* Spotlight: an oversized spread shadow dims everything *outside* the frame,
-   leaving its interior at full camera brightness. The dim must live here and
-   not on the overlay — that is the whole mechanism. 2000px covers any
-   viewport; the frame is centred, so half the largest realistic dimension is
-   ample. */
 .barcode-scanner__frame {
   width: 260px;
   height: 160px;
@@ -43,13 +34,11 @@
   background: transparent;
 }
 
-/* A label's barcode is long and low. */
 .barcode-scanner__frame--wide {
   width: min(320px, calc(100vw - 40px));
   height: 110px;
 }
 
-/* The line a label scan is for, top left, clear of the close button. */
 .barcode-scanner__caption {
   position: absolute;
   top: 20px;
@@ -104,7 +93,6 @@
 }
 
 .barcode-scanner__hint {
-  /* Above the frame's shadow, which would otherwise dim the text. */
   position: relative;
   z-index: 1;
   color: #fff;

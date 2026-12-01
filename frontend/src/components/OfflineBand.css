@@ -11,10 +11,6 @@
   line-height: 1.35;
 }
 
-/* Overlays instead of sitting in flow: spotty connectivity would otherwise
-   shift the whole layout on every flip. Anchored to the bottom edge; over the
-   input panel it may cover the lowest pixels of the controls, which offline
-   cannot submit anything through anyway. */
 .offline-banner--overlay {
   position: fixed;
   right: 0;
@@ -26,8 +22,6 @@
   transition: color 0.3s ease;
 }
 
-/* Recovery keeps the paper ground; only the ink turns green. The icon
-   inherits currentColor, so one declaration recolours both. */
 .offline-banner--back-online {
   color: var(--success);
 }
@@ -60,8 +54,6 @@
   }
 }
 
-/* Unmounting is timer-driven, not animation-driven, so stripping the
-   animations here cannot strand the band on screen. */
 @media (prefers-reduced-motion: reduce) {
   .offline-banner--overlay,
   .offline-banner--leaving {

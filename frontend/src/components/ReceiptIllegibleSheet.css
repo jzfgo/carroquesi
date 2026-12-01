@@ -1,13 +1,7 @@
-/* Panel chrome (surface, corners, shadow, grabber, slide) comes from the shared
-   Sheet primitive. This file styles only the 18c content: the failure header,
-   the rescued store/date/total card, the three actions, and the photo tips.
-   Every colour maps to a token, so light matches the handoff frame and dark
-   renders correctly for free. */
 .rill {
   max-height: 92dvh;
 }
 
-/* ── header: unreadable-thumb + title + subtitle ── */
 .rill-head {
   display: flex;
   align-items: center;
@@ -28,8 +22,6 @@
   background: var(--paper-1);
   border: 1px solid var(--paper-edge);
   box-shadow: var(--shadow-sm);
-
-  /* Amber as iconography, never as a text colour (per the token's own note). */
   color: var(--miel-0);
 }
 
@@ -54,7 +46,6 @@
   color: var(--ink-2);
 }
 
-/* ── rescued data: store / date / total, all editable ── */
 .rill-card {
   margin: 16px 20px 0;
   display: flex;
@@ -109,7 +100,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Inline editors reuse the pill's footprint so the row doesn't jump on tap. */
 .rill-field__input {
   height: 32px;
   min-width: 0;
@@ -149,7 +139,6 @@
   text-align: right;
 }
 
-/* ── the three actions ── */
 .rill-actions {
   margin: 16px 20px 0;
   display: flex;
@@ -201,7 +190,6 @@
   line-height: 1;
 }
 
-/* ── failure-time photo tips ── */
 .rill-tips {
   margin: 6px 20px 0;
   padding-top: 18px;

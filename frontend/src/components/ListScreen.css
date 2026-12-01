@@ -1,12 +1,7 @@
 .list-screen {
-  /* The board this list's paper lies on. Kraft is the default; data-board
-     picks the caller's hue. The pair is personal and per-list, and it never
-     leaves this screen — the confinement is the point. */
   --board: var(--board-kraft);
   --board-ink: var(--board-ink-kraft);
 
-  /* Full width at every viewport — no column cap. The sheets span the screen
-     minus the board gutter, and the board owns everything behind them. */
   width: 100%;
   min-height: 100svh;
   display: flex;
@@ -16,10 +11,6 @@
   isolation: isolate;
 }
 
-/* The board paints edge-to-edge of the viewport: a fixed underlay covers
-   whatever the root would otherwise show (the app's flat ground, overscroll).
-   isolation above keeps the negative z-index inside this screen's stacking
-   context, and the layer unmounts with the list — the board never leaves it. */
 .list-screen::before {
   content: '';
   position: fixed;
@@ -53,16 +44,10 @@
   --board-ink: var(--board-ink-pizarra);
 }
 
-/* Chrome between the header and the sheets sits on the board: transparent
-   grounds, board ink, dashed hairlines where a rule is needed. Scoped to the
-   list screen on purpose — the board never restyles these components
-   anywhere else in the app. */
 .list-screen .progress-bar {
   background: color-mix(in srgb, var(--board-ink) 18%, transparent);
 }
 
-/* The priming card is a card on the board, not board chrome — it keeps its
-   own paper styling; only placement is scoped here. */
 .list-screen .push-priming {
   margin: 10px 12px 0;
 }
@@ -94,8 +79,6 @@
   z-index: 100;
 }
 
-/* The source picker rides the Sheet primitive: the panel supplies paper,
-   radius, and the safe-area padding — this only lays out the buttons. */
 .receipt-source-picker {
   gap: 8px;
   padding-left: 16px;

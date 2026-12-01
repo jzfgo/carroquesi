@@ -620,12 +620,19 @@ last option; where the store is optional, «Sin tienda» is the first. Decided
 - **Placeholder:** `--ink-2`. Not `--ink-3` — the shipped components still use
   `--ink-3` and that is recorded as a defect (see _Neutral_).
 - **Error:** `--danger` text beneath, never colour alone.
+- **The input pill** (`5d`) has no border: its cast is its elevation. With the
+  keyboard open it takes a 2px accent `outline`. Not a shadow ring: a ring
+  antialiases unevenly against the cast's own layers, and an outline follows
+  the radius without joining the shadow stack.
 
 ### Navigation
 
 The list header is 56px, sticky, `--paper-0`, with a 1px bottom hairline. Back
 is an accent-coloured text button on the left; the title is Bree Serif at the
 headline size, absolutely centred and truncated; the menu is on the right.
+The side clusters reserve a fixed width, not a percentage, so the title
+truncates before it reaches them: the icons are fixed-width, and on a narrow
+phone a percentage still overlaps.
 
 **Searching takes the title slot** (`21b`, placed by `5c`): the pill replaces
 the title and the action cluster inside the same 56px row — back stays as the
@@ -699,6 +706,19 @@ Every bottom sheet builds on the shared `Sheet` primitive
 (`frontend/src/components/Sheet.tsx`) — portal, scrim, grabber, dismissal,
 focus trap, scroll lock and the open/close slide live there once. See
 AGENTS.md for the behavioural contract.
+
+**The panel's relief and its skirt** (`Sheet.css`). A modal panel carries the
+lit top edge and the cast; the theme zeroes the one it does not draw. Its
+bottom edge stays undrawn, because the panel is anchored to the screen edge.
+The spring entrance overshoots by up to about 10% of the panel's height, so
+no fixed sink covers every sheet. Instead, the skirt paints solid copies of the
+panel, stepped down by 8vh, before the cast: the bounce shows more sheet,
+never the wall behind it, and the sheet never casts onto its own skirt. They
+are offset copies, not one spread shadow, because a spread inflates the
+corner radius and paints into the notches beside the rounded top corners.
+The exit is a transition, not an animation, so a dismiss mid-entrance slides
+down from where the panel is; `Sheet.tsx` reads that transition's duration to
+time the unmount.
 
 **Set-only switch** (list options sheet, `21a`). The default-list switch has
 no off gesture — the default moves by marking *another* list (ADR-007). While

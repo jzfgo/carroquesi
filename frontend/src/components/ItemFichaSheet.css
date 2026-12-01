@@ -1,14 +1,7 @@
-/* The panel, scrim, grabber and slide come from the shared Sheet primitive
-   (.modal-sheet). This file styles only what sits inside it. */
-
-/* The curve borrows the row's own ink rather than a blue accent: inside a sheet
-   only a status mark keeps colour. Setting these variables here retargets the
-   shared Sparkline for the ficha without touching the price-history sheet. */
 .item-ficha-sheet {
   --color-primary: var(--ink-1);
   --color-primary-bg: color-mix(in srgb, var(--ink-1) 10%, transparent);
 
-  /* A sub-state slides in from the side: no sideways scroll meanwhile. */
   overflow-x: clip;
 }
 
@@ -33,7 +26,6 @@
   color: var(--ink-2);
 }
 
-/* ── Header ─────────────────────────────────────────────── */
 .ficha__header {
   padding: 0 20px 16px;
   border-bottom: 1px solid var(--paper-edge);
@@ -52,7 +44,6 @@
   margin-top: 3px;
 }
 
-/* ── Block 1 · Último precio ────────────────────────────── */
 .ficha__last {
   display: flex;
   align-items: flex-end;
@@ -82,7 +73,6 @@
   color: var(--ink-2);
 }
 
-/* The old price of a reduced one, and the saving (22a, JAV-226). */
 .ficha__before {
   display: inline-flex;
   align-items: center;
@@ -114,7 +104,6 @@
   padding-bottom: 4px;
 }
 
-/* ── Block 2 · Per-store price history ──────────────────── */
 .phb {
   padding: 6px 20px 0;
 }
@@ -236,8 +225,6 @@
   color: var(--ink-0);
 }
 
-/* A reduced price: lighter ink beside a hollow ring, the old price before
-   it when known (22b, JAV-226). */
 .phb__record-figure--reduced {
   font-weight: 400;
   color: var(--ink-1);
@@ -302,7 +289,6 @@
   font-weight: 500;
 }
 
-/* ── Block 3 · Producto ─────────────────────────────────── */
 .ficha__section {
   padding: 22px 0 0;
 }
@@ -354,7 +340,6 @@
   color: var(--ink-3);
 }
 
-/* ── Block 4 · Rastro ───────────────────────────────────── */
 .ficha__rastro {
   font-size: 12px;
   line-height: 1.6;
@@ -368,7 +353,6 @@
   color: var(--ink-0);
 }
 
-/* ── Footer ─────────────────────────────────────────────── */
 .ficha__footer {
   display: flex;
   flex-direction: column;
@@ -406,7 +390,6 @@
   cursor: pointer;
 }
 
-/* ── Sub-states · rename & confirm delete ───────────────── */
 .ficha__input-row {
   display: flex;
   gap: 8px;
@@ -526,7 +509,6 @@
   font-family: inherit;
 }
 
-/* ── Formato sub-state (22a): the same block as 10d ─────── */
 .ficha--format .pack-field {
   padding: 0 20px 16px;
 }
@@ -549,7 +531,6 @@
   cursor: default;
 }
 
-/* ── A history with formats (22b) ──────────────────────── */
 .phb__record-when {
   display: flex;
   flex-direction: column;
@@ -575,16 +556,11 @@
   gap: 8px;
 }
 
-/* Out of the curve and the minimum: its own price, in grey ink. */
 .phb__record-figure--left {
   font-weight: 400;
   color: var(--ink-2);
 }
 
-/* ── Sub-states slide ─────────────────────────────────────
-   A pane comes in from the side it leads to: a sub-state from the right,
-   the main view back from the left. The same timing as the sheet's own
-   entrance. */
 .ficha-pane {
   animation: ficha-pane-in var(--dur-slow) var(--ease-spring);
 }
@@ -607,7 +583,6 @@
   }
 }
 
-/* ── Product rows: empty values, sources, actions ───────── */
 .ficha__field-values {
   display: flex;
   align-items: baseline;
@@ -629,8 +604,6 @@
   white-space: nowrap;
 }
 
-/* The action sits over the row, just before the chevron; the value makes
-   room for it. */
 .ficha__field-wrap {
   position: relative;
 }
@@ -666,8 +639,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-
-  /* Opaque, so the ripple beneath never shows through. */
   background: color-mix(in srgb, var(--accent) 16%, var(--paper-lift));
   color: var(--accent);
 }
@@ -677,8 +648,6 @@
   color: var(--accent-fg);
 }
 
-/* A bulb that just appeared: a filled disc grows from under it and fades,
-   three times, then rests. */
 .ficha__badge--pulse::before {
   content: '';
   position: absolute;
@@ -705,7 +674,6 @@
   }
 }
 
-/* The catalogue's value, under the row, pointing at its bulb. */
 .ficha__tip {
   position: absolute;
   z-index: 2;
@@ -753,7 +721,6 @@
   opacity: 0.7;
 }
 
-/* No on the left, yes on the right: the discs of 10d. */
 .ficha__tip-actions {
   display: flex;
   justify-content: flex-end;
@@ -775,7 +742,6 @@
   cursor: pointer;
 }
 
-/* A 44 px target around a 28 px disc. */
 .ficha__disc::after {
   content: '';
   position: absolute;
@@ -790,7 +756,6 @@
   background: var(--tomate-0);
 }
 
-/* ── Código sub-states (frames 5 and 7) ─────────────────── */
 .ficha__header--plain {
   display: flex;
   flex-direction: column;
