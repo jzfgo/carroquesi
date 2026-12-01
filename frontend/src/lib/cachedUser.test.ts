@@ -30,6 +30,11 @@ describe('cachedUser', () => {
     expect(loadCachedUser('fb-2')).toBeNull()
   })
 
+  it('returns nothing for an entry with the uid but no profile', () => {
+    localStorage.setItem('cqs_user', JSON.stringify({ uid: 'fb-1' }))
+    expect(loadCachedUser('fb-1')).toBeNull()
+  })
+
   it('returns nothing after clearing', () => {
     saveCachedUser('fb-1', user)
     clearCachedUser()
