@@ -29,12 +29,17 @@ No path takes a lock.
   the caller's write too.
 - `flush()` inside the savepoint, so the unique violation is raised there and
   caught, not at a later autoflush somewhere else.
-- On `IntegrityError`, read the winner's row with `.first()`, not `.one()`.
-  `IntegrityError` covers any constraint, not only the race. When the second
-  read finds nothing, the code raises the original error, so an unrelated
-  failure (a foreign key, say) shows as itself.
-- When the loser needs no row back (`report_opt_out`, `monthly_report`), it
-  just stops: the row it wanted exists.
+- On `IntegrityError`, `open_trip_for` and `_insert_guarded` read the
+  winner's row with `.first()`, not `.one()`. `IntegrityError` covers any
+  constraint, not only the race. When the second read finds nothing, the code
+  raises the original error, so an unrelated failure (a foreign key, say)
+  shows as itself.
+- `opt_out` and `_claim` need no row back, so they do not read again: on any
+  `IntegrityError` they stop. An unrelated failure, such as a foreign key on
+  a list deleted mid-request, is swallowed there.
+
+For `open_trip_for`, the rule is the partial unique index
+`uq_purchases_open_per_list`: at most one open trip per list and boundary.
 
 **A racing UPDATE is conditional.** `trips.close` and the retry branch of
 `monthly_report._claim` write with a `WHERE` that re-checks the state they
