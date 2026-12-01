@@ -14,14 +14,6 @@ interface BuiltNotification {
   url: string
 }
 
-/**
- * The title is always the list name: with several shared lists, "which list"
- * is the first thing the reader needs. The tag is per list so notifications
- * from different lists collapse independently rather than replacing each other.
- *
- * DOM-free and WebWorker-safe on purpose: imported by both the app and the
- * service worker. Keep it free of `window`, `document` and Node APIs.
- */
 export function buildNotification(payload: PushPayload): BuiltNotification {
   const count = Number(payload.unseen_count ?? '1') || 1
   const verb = payload.event === 'purchased' ? 'compró' : 'añadió'

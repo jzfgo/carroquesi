@@ -128,6 +128,17 @@ shows it is needed; it composes on top of this design without rework.
   `enablePush` must call `Notification.requestPermission()` before any `await`;
   an await first drops the transient activation, and the prompt never appears.
   The same holds for its callers: nothing may `await` before `enablePush` runs.
+- **Watch:** OS permission cannot say whether a device is on. An in-app
+  disable deletes the token but leaves permission `granted`. So
+  `lib/push.ts` keeps its own per-device flag (`push-device-subscribed`),
+  and a toggle reads on only when both hold. The flag is set only after the
+  backend accepted the token, and cleared before the token delete, so a
+  failed delete never leaves the device looking subscribed.
+  `syncPushToken` refreshes the token on start only while the flag is set.
+  When permission was revoked in the OS settings it clears the flag, but it
+  cannot delete the backend row (`getToken` rejects once permission is
+  denied); the send path's typed-verdict pruning removes it on the first
+  failed delivery.
 - **Watch:** This does not supersede [ADR-001](001-short-polling-for-list-sync.md).
   Polling remains the mechanism for an open app; push reaches a closed one. If push
   were ever treated as a sync mechanism, users on iOS Safari without an installed PWA
