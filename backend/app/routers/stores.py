@@ -40,8 +40,6 @@ def rename_store(
     row.display_name = body.display_name
     row.updated_at = now
     session.add(row)
-    # Other members' open lists must repaint with the new label; the poll
-    # watches lists.updated_at.
     lst.updated_at = now
     session.add(lst)
     session.commit()

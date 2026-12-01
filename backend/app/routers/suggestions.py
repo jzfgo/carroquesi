@@ -41,17 +41,10 @@ def get_suggestions(
     if not list_ids:
         return []
 
-    # A query of only spaces or accent marks folds to nothing, and an empty
-    # prefix would match every name. That is not a search; answer empty.
     prefix = fold_name(q)
     if not prefix:
         return []
 
-    # Fold names in Python, newest first, keeping the first spelling of each
-    # name. Accent folding defeats a plain SQL LIKE, and SQLite has no
-    # unaccent. This reads the user's whole history on every call, which a
-    # household's few thousand rows allow. If the bar ever feels slow, store a
-    # folded name column and filter on it in SQL.
     items = session.exec(
         select(ListItem.name, ListItem.brand, ListItem.stores)
         .where(col(ListItem.list_id).in_(list_ids))
@@ -77,11 +70,6 @@ def get_elsewhere_match(
     list_and_user: MemberDep,
     session: CurrentSession,
 ):
-    """Find the searched name on another of the caller's lists.
-
-    Answers the empty-search line ("you have this on <list>") with the single
-    most relevant match, or null when the name appears nowhere else.
-    """
     lst, current_user = list_and_user
 
     memberships = session.exec(
@@ -91,9 +79,6 @@ def get_elsewhere_match(
     if not other_list_ids:
         return None
 
-    # Fetch every item on the other lists and fold names in Python. Accent
-    # folding defeats a plain SQL index, and a household's lists hold tens of
-    # items — don't optimise this.
     rows = session.exec(
         select(ListItem, List)
         .join(List, col(List.id) == ListItem.list_id)

@@ -8,8 +8,6 @@ from app.schemas.chains import ChainRead, LabelRead
 
 router = APIRouter(prefix="/chains", tags=["chains"])
 
-# The table changes only with a deploy, and a stale copy is harmless: it
-# can only miss a brand added since.
 _CHAINS_CACHE_CONTROL = "private, max-age=86400"
 
 
@@ -33,9 +31,6 @@ def get_label(
     current_user: CurrentUser,
     store: Annotated[str | None, Query(min_length=1)] = None,
 ) -> LabelRead:
-    """Decode an in-store label's code, as the camera read it: a barcode's
-    digits or a QR's text. `store` is the one store the scan is tied to, if
-    any; with it, only that chain's decoders run."""
     return _decoded(code, store)
 
 
@@ -51,7 +46,6 @@ def get_label_by_digits(
     current_user: CurrentUser,
     store: Annotated[str | None, Query(min_length=1)] = None,
 ) -> LabelRead:
-    """The digits-only form, for clients from before QR labels."""
     return _decoded(digits, store)
 
 

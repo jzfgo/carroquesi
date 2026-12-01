@@ -13,23 +13,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Issue Api Key
-         * @description Issue an API key only if the user doesn't already have one — never rotates.
-         *
-         *     First-time issuance and regeneration are deliberately separate: this endpoint is
-         *     idempotent so the "Añadir atajo a Siri" flow can't silently invalidate a key the
-         *     user already pasted into their Shortcut (which would happen if the client's
-         *     has_api_key state were stale or its /users/me load had failed). Rotation is only
-         *     ever triggered by the explicit /account/api-key/regenerate call. When a key
-         *     already exists we return key=None, since the stored hash can't be reversed to
-         *     re-display the plaintext.
-         *
-         *     Gated on the user having a default list: the shortcut sends list_id="default",
-         *     which only resolves for a user with an explicit default. Setting Siri up without
-         *     one would just produce a shortcut that 404s, so we block the flow here (detail
-         *     "no_default_list") and the client nudges the user to mark a list as default first.
-         */
+        /** Issue Api Key */
         post: operations["issue_api_key_account_api_key_post"];
         delete?: never;
         options?: never;
@@ -80,10 +64,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Sync User
-         * @description Called by the frontend immediately after Firebase login.
-         */
+        /** Sync User */
         post: operations["sync_user_auth_sync_post"];
         delete?: never;
         options?: never;
@@ -132,12 +113,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Label
-         * @description Decode an in-store label's code, as the camera read it: a barcode's
-         *     digits or a QR's text. `store` is the one store the scan is tied to, if
-         *     any; with it, only that chain's decoders run.
-         */
+        /** Get Label */
         get: operations["get_label_chains_labels_get"];
         put?: never;
         post?: never;
@@ -154,10 +130,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Label By Digits
-         * @description The digits-only form, for clients from before QR labels.
-         */
+        /** Get Label By Digits */
         get: operations["get_label_by_digits_chains_labels__digits__get"];
         put?: never;
         post?: never;
@@ -225,10 +198,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Invite Preview
-         * @description Public endpoint — no auth required. Used to show invite details before login.
-         */
+        /** Get Invite Preview */
         get: operations["get_invite_preview_invites__invite_id__get"];
         put?: never;
         post?: never;
@@ -266,14 +236,7 @@ export interface paths {
         /** Get Lists */
         get: operations["get_lists_lists_get"];
         put?: never;
-        /**
-         * Create List
-         * @description Create a list. A repeat of the same Idempotency-Key answers 200 with
-         *     the list the first request made.
-         *
-         *     The response can be lost after the commit. The client then sees a failure
-         *     for a list that exists, and a retry must not make a second one.
-         */
+        /** Create List */
         post: operations["create_list_lists_post"];
         delete?: never;
         options?: never;
@@ -308,13 +271,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Set Default List
-         * @description Mark this list as the caller's default (for Siri), clearing any prior one.
-         *
-         *     Per-user membership state — deliberately does NOT bump lists.updated_at, since
-         *     the flag is invisible to co-members and shouldn't trigger their polls.
-         */
+        /** Set Default List */
         put: operations["set_default_list_lists__list_id__default_put"];
         post?: never;
         delete?: never;
@@ -382,13 +339,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Elsewhere Match
-         * @description Find the searched name on another of the caller's lists.
-         *
-         *     Answers the empty-search line ("you have this on <list>") with the single
-         *     most relevant match, or null when the name appears nowhere else.
-         */
+        /** Get Elsewhere Match */
         get: operations["get_elsewhere_match_lists__list_id__items_elsewhere_get"];
         put?: never;
         post?: never;
@@ -496,14 +447,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Set Board Pref
-         * @description Pick the board this list sits on, for the caller only.
-         *
-         *     Personal presentation state — deliberately does NOT bump lists.updated_at,
-         *     the same rule as set_default_list: the board is invisible to co-members
-         *     and must not trigger their polls.
-         */
+        /** Set Board Pref */
         put: operations["set_board_pref_lists__list_id__prefs_board_put"];
         post?: never;
         delete?: never;
@@ -519,17 +463,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Report Pref
-         * @description Whether the monthly report for this list is on. Owner only: the
-         *     report goes to the owner, so nobody else has a setting to see.
-         */
+        /** Get Report Pref */
         get: operations["get_report_pref_lists__list_id__prefs_report_get"];
-        /**
-         * Set Report Pref
-         * @description Turn the monthly report on or off: the same opt-out row the email's
-         *     unsubscribe link writes. Personal, so it does not bump lists.updated_at.
-         */
+        /** Set Report Pref */
         put: operations["set_report_pref_lists__list_id__prefs_report_put"];
         post?: never;
         delete?: never;
@@ -751,16 +687,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Mark List Seen
-         * @description Reset the caller's unseen watermark for this list.
-         *
-         *     Deliberately an explicit endpoint rather than a side effect of GET
-         *     /lists/{id}/items: hanging it off the GET would make notification
-         *     correctness depend on the visibilityState guard in useListItems.ts, an
-         *     implicit cross-module invariant a refactor could remove silently. It also
-         *     keeps a write out of a GET, which must stay safe to retry. See ADR-010.
-         */
+        /** Mark List Seen */
         post: operations["mark_list_seen_lists__list_id__seen_post"];
         delete?: never;
         options?: never;
@@ -878,10 +805,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Me
-         * @description Polled by the frontend every 60 s to pick up flag changes mid-session.
-         */
+        /** Get Me */
         get: operations["get_me_users_me_get"];
         put?: never;
         post?: never;
@@ -899,13 +823,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Set Receipt Consent
-         * @description Record the user's receipt-scanning consent decision.
-         *
-         *     Re-sending the same decision is fine; the timestamp always reflects the
-         *     most recent time the user stated it.
-         */
+        /** Set Receipt Consent */
         put: operations["set_receipt_consent_users_me_receipt_consent_put"];
         post?: never;
         delete?: never;

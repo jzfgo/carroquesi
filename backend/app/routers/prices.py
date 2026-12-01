@@ -28,8 +28,6 @@ def _write_price(item: ListItem, price_in: PriceCreate, session: Session) -> Pri
     item.price = price_in.amount
     item.price_per = price_in.price_per
     item.price_store = price_in.store
-    # A price typed here is not a reduced label's, so what that label said
-    # no longer describes it.
     item.price_reduced = False
     item.price_before = None
     drop_format_when_weighed(item)
@@ -88,8 +86,6 @@ def delete_price(
     if item.price is None:
         raise HTTPException(status_code=404, detail="Item has no price to delete")
     if item.purchased_at is not None:
-        # A purchased item whose trip row is missing counts as closed —
-        # refusing a delete is recoverable, erasing settled spend is not.
         now = datetime.now(UTC)
         trip = session.get(Purchase, item.purchase_id) if item.purchase_id else None
         if trip is None or not trips.is_open(trip, now):
@@ -123,7 +119,6 @@ def get_price_history(
         PriceEntry(
             amount=i.price,
             price_per=i.price_per,
-            # A sin-precio line has no price_store; its trip carries the store.
             store=i.price_store if i.price_store is not None else purchase_store,
             purchased_at=i.purchased_at,
             quantity=i.quantity,
@@ -134,8 +129,6 @@ def get_price_history(
         )
         for i, purchase_store in rows
     ]
-    # Dated rows first, oldest to newest; dateless manual logs trail behind.
-    # purchased_at is ISO 8601, so string order is chronological order.
     entries.sort(key=lambda e: (e.purchased_at is None, e.purchased_at or ""))
     return PriceHistoryResponse(entries=entries)
 
@@ -145,8 +138,6 @@ router.get("", response_model=PriceHistoryResponse)(get_price_history)
 
 def _query_by_scope(session, item: ListItem, scope: str, user_id: str) -> list:
     base = _base_conditions(item)
-    # LEFT OUTER JOIN so priced manual logs (no trip) still come through, while
-    # purchase-linked rows can read their trip's store for attribution.
     stmt = select(ListItem, Purchase.store).outerjoin(
         Purchase, col(ListItem.purchase_id) == Purchase.id
     )
@@ -160,15 +151,9 @@ def _query_by_scope(session, item: ListItem, scope: str, user_id: str) -> list:
         ).all()
         return session.exec(stmt.where(col(ListItem.list_id).in_(my_list_ids), *base)).all()
 
-    # scope == "all"
     return session.exec(stmt.where(*base)).all()
 
 
 def _base_conditions(item: ListItem):
-    # Surface purchase-linked OR priced rows: keeps manually-logged prices,
-    # surfaces sin-precio purchase rows as gaps, and still excludes
-    # pending-never-bought rows (both price and purchase_id null).
     surfaced = or_(col(ListItem.price).isnot(None), col(ListItem.purchase_id).isnot(None))
-    # Name and brand name the product; the EAN names only one of its formats,
-    # so grouping by it would split one history by size (ADR-019).
     return (ListItem.name == item.name, ListItem.brand == item.brand, surfaced)
