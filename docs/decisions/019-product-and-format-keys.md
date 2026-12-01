@@ -48,7 +48,10 @@ the new line's name («Agua 6x1,5L») still replaces it.
 
 **The pending-duplicate guard stays at name level.** One product, one
 pending line, whatever the format. The pending list says what to buy, not
-which format.
+which format. Names compare folded: case and accents ignored, whitespace
+collapsed (`fold_name` in `app/services/fold.py`). `addItem` in
+`useListItems` repeats that fold to refuse a duplicate before it sends, so
+a change to one must change the other.
 
 ## Considered
 
