@@ -369,32 +369,7 @@
       "count": 40
     }
   },
-  "src/lib/avatarColors.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/boards.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/lib/cachedUser.ts": {
-    "local/no-comments": {
-      "count": 10
-    }
-  },
-  "src/lib/catalogueSuggestions.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/lib/clipboard.test.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/lib/clipboard.ts": {
     "local/no-comments": {
       "count": 2
     }
@@ -404,44 +379,9 @@
       "count": 6
     }
   },
-  "src/lib/connectivity.ts": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/lib/defaultPriceStore.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/environment.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/lib/firebase.ts": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/lib/foldText.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/formatPrice.ts": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
   "src/lib/formatQuantity.test.ts": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/lib/formatQuantity.ts": {
-    "local/no-comments": {
-      "count": 10
     }
   },
   "src/lib/isTripOpen.test.ts": {
@@ -449,19 +389,9 @@
       "count": 6
     }
   },
-  "src/lib/isTripOpen.ts": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
   "src/lib/itemCost.test.ts": {
     "local/no-comments": {
       "count": 8
-    }
-  },
-  "src/lib/itemCost.ts": {
-    "local/no-comments": {
-      "count": 14
     }
   },
   "src/lib/listSubtitle.test.ts": {
@@ -469,49 +399,14 @@
       "count": 2
     }
   },
-  "src/lib/listSubtitle.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/lib/missingToSave.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/lib/ownBrands.test.ts": {
     "local/no-comments": {
       "count": 1
     }
   },
-  "src/lib/ownBrands.ts": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/lib/packFormat.ts": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
   "src/lib/packText.test.ts": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/lib/packText.ts": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/lib/parseInput.ts": {
-    "local/no-comments": {
-      "count": 17
-    }
-  },
-  "src/lib/pdfjs.ts": {
-    "local/no-comments": {
-      "count": 3
     }
   },
   "src/lib/priceChart.test.ts": {
@@ -529,34 +424,14 @@
       "count": 8
     }
   },
-  "src/lib/priceNormalization.ts": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
   "src/lib/push.test.ts": {
     "local/no-comments": {
       "count": 9
     }
   },
-  "src/lib/push.ts": {
-    "local/no-comments": {
-      "count": 18
-    }
-  },
-  "src/lib/pushCopy.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "src/lib/rastro.test.ts": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/lib/rastro.ts": {
-    "local/no-comments": {
-      "count": 10
     }
   },
   "src/lib/receiptAi.test.ts": {
@@ -579,11 +454,6 @@
       "count": 7
     }
   },
-  "src/lib/receiptDate.ts": {
-    "local/no-comments": {
-      "count": 8
-    }
-  },
   "src/lib/receiptReview.test.ts": {
     "local/no-comments": {
       "count": 1
@@ -599,24 +469,9 @@
       "count": 2
     }
   },
-  "src/lib/receiptUpload.ts": {
-    "local/no-comments": {
-      "count": 8
-    }
-  },
-  "src/lib/reconcileItems.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/lib/serverInstant.test.ts": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/lib/serverInstant.ts": {
-    "local/no-comments": {
-      "count": 9
     }
   },
   "src/lib/storeKey.test.ts": {
@@ -624,39 +479,14 @@
       "count": 1
     }
   },
-  "src/lib/storeKey.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/lib/storeOffer.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/lib/suggestions.test.ts": {
     "local/no-comments": {
       "count": 6
     }
   },
-  "src/lib/suggestions.ts": {
-    "local/no-comments": {
-      "count": 10
-    }
-  },
-  "src/lib/theme.ts": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
   "src/lib/weighedLabel.test.ts": {
     "local/no-comments": {
       "count": 6
-    }
-  },
-  "src/lib/weighedLabel.ts": {
-    "local/no-comments": {
-      "count": 7
     }
   },
   "src/main.tsx": {

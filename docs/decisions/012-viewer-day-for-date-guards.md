@@ -14,14 +14,13 @@ server clock.
 
 The app's date semantics everywhere else are the viewer's calendar:
 receipt dates are built from local components and rendered back into the
-viewer's calendar (`lib/receiptDate.ts` documents why a UTC reduction
-"answers the wrong question"), and the E2E suite pins a timezone because
-rendered days are viewer-relative. A Madrid user who bought something at
-00:30 could not delete its price at 10:00 the same morning — in UTC the
-purchase happened "yesterday". The frontend mirrors had meanwhile
-drifted three ways: the un-purchase mirror compared local days, the
-price-delete mirror compared UTC days, and the backend compared UTC days
-(JAV-63).
+viewer's calendar (see the receipt dates consequence below), and the E2E
+suite pins a timezone because rendered days are viewer-relative. A Madrid
+user who bought something at 00:30 could not delete its price at 10:00
+the same morning — in UTC the purchase happened "yesterday". The frontend
+mirrors had meanwhile drifted three ways: the un-purchase mirror compared
+local days, the price-delete mirror compared UTC days, and the backend
+compared UTC days (JAV-63).
 
 ## Decision
 
@@ -61,6 +60,18 @@ The day in a date-based guard is the **viewer's calendar day**.
 - Any future date-based rule must resolve the viewer's zone through
   `app/services/client_day.py` rather than reducing timestamps to UTC
   days.
+- **Receipt dates live in the viewer's calendar too** (`lib/receiptDate.ts`).
+  `toReceiptInstant` builds the scanned date and time from local
+  components and sends a UTC instant, so a receipt printed at 00:30 in
+  Madrid arrives as `T22:30Z` on the previous UTC day. Every day read from
+  it is the local one: the sheet and `<input type="date">` both show the
+  viewer's calendar, and a UTC day would disagree with them. A bare
+  `YYYY-MM-DD` is already a day and passes through untouched; parsing it
+  would pin it to UTC midnight, a day early west of Greenwich. The
+  picker's `max` is the local today, or the viewer cannot pick their own
+  today near midnight. A date correction keeps the receipt's local time
+  and re-encodes it like `toReceiptInstant`; splicing the UTC time onto
+  the new day would land it a day late.
 - **Update (JAV-125):** the two guards that motivated this record now ask
   a stored trip boundary instead of computing a day at request time — see
   [ADR-014](014-purchase-entity-and-trip-boundary.md). The decision here
