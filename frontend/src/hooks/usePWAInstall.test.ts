@@ -2,7 +2,6 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePWAInstall } from './usePWAInstall'
 
-// jsdom doesn't implement matchMedia — provide a mock
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: vi.fn((query: string) => ({
@@ -111,7 +110,6 @@ describe('usePWAInstall', () => {
 
   it('promptInstall is a no-op when no deferred prompt exists', async () => {
     const { result } = renderHook(() => usePWAInstall())
-    // Should not throw
     await act(async () => {
       await result.current.promptInstall()
     })
@@ -128,7 +126,6 @@ describe('usePWAInstall', () => {
     act(() => {
       window.dispatchEvent(fakeEvent)
     })
-    // Call twice without awaiting — second call should be a no-op
     const [p1, p2] = [
       result.current.promptInstall(),
       result.current.promptInstall(),
@@ -151,7 +148,6 @@ describe('usePWAInstall', () => {
     act(() => {
       window.dispatchEvent(fakeEvent)
     })
-    // First call rejects — should not permanently lock
     await act(async () => {
       try {
         await result.current.promptInstall()
@@ -159,9 +155,6 @@ describe('usePWAInstall', () => {
         void error
       }
     })
-    // promptingRef should be reset so a second call is not permanently blocked
-    // (isInstallable is false because deferredPrompt was cleared, but ref is unlocked)
-    // Verify by dispatching a new event and checking isInstallable
     const fakeEvent2 = makeInstallEvent()
     act(() => {
       window.dispatchEvent(fakeEvent2)

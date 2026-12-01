@@ -3,8 +3,6 @@ import { createElement } from 'react'
 import { expect, test, vi } from 'vitest'
 import { useSwipeToDismissRow } from './useSwipeToDismissRow'
 
-// A tiny harness component: the hook wants a real element to receive the
-// pointer events (it reads currentTarget), so renderHook alone won't do.
 function Row({ onDismiss }: { onDismiss: () => void }) {
   const { handlers, style, dismissing } = useSwipeToDismissRow(onDismiss)
   return createElement('div', {
@@ -34,12 +32,10 @@ test('a past-threshold horizontal swipe commits and calls onDismiss', () => {
 
   act(() => {
     pointer(row, 'pointerdown', 200, 100)
-    pointer(row, 'pointermove', 90, 102) // dx -110, dominantly horizontal
+    pointer(row, 'pointermove', 90, 102)
     pointer(row, 'pointerup', 90, 102)
   })
 
-  // Committed: row is marked dismissing and slides fully off-screen. onDismiss
-  // fires once the slide-out transition ends.
   expect(row.dataset.dismissing).toBe('true')
   expect(row.style.transform).toBe('translateX(-100%)')
   expect(onDismiss).not.toHaveBeenCalled()
@@ -55,7 +51,7 @@ test('a short horizontal swipe snaps back without dismissing', () => {
 
   act(() => {
     pointer(row, 'pointerdown', 200, 100)
-    pointer(row, 'pointermove', 170, 100) // dx -30, below the 96px fallback
+    pointer(row, 'pointermove', 170, 100)
     pointer(row, 'pointerup', 170, 100)
   })
 
@@ -71,12 +67,11 @@ test('a dominantly vertical move never dismisses (list keeps scrolling)', () => 
 
   act(() => {
     pointer(row, 'pointerdown', 200, 100)
-    pointer(row, 'pointermove', 210, 200) // dy 100 >> dx 10 -> vertical lock
+    pointer(row, 'pointermove', 210, 200)
     pointer(row, 'pointerup', 210, 260)
   })
 
   expect(row.dataset.dismissing).toBe('false')
-  // Never entered the drag phase, so no inline transform was written.
   expect(row.style.transform).toBe('')
   expect(onDismiss).not.toHaveBeenCalled()
 })

@@ -3,11 +3,6 @@ import { useEffect } from 'react'
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-/**
- * Keeps Tab focus inside the element while it is mounted.
- * Focuses the element on mount (give it tabIndex={-1}) and returns focus
- * to the previously focused element on unmount.
- */
 export function useFocusTrap(ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current
@@ -25,8 +20,6 @@ export function useFocusTrap(ref: React.RefObject<HTMLElement | null>) {
       const first = items[0]
       const last = items[items.length - 1]
       const active = document.activeElement
-      // A content swap can unmount the focused element; focus then falls to
-      // <body> and Tab would walk the page behind the trap. Pull it back in.
       if (!(active instanceof HTMLElement) || !el.contains(active)) {
         e.preventDefault()
         ;(e.shiftKey ? last : first).focus()

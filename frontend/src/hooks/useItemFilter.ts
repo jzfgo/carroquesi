@@ -21,8 +21,6 @@ export function filterItems(
 
     if (stores.length > 0) {
       const itemStores = item.stores.map((s) => storeKey(s))
-      // chip filter: items with no store assigned pass through
-      // search filter (strictStore): items with no store are excluded
       if (
         strictStore
           ? !itemStores.some((s) => stores.includes(s))

@@ -1,17 +1,6 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-/**
- * Routes the app when the service worker reports a notification tap.
- *
- * The worker posts {type:'NAVIGATE', url} rather than calling client.navigate(),
- * which would force a full page reload and lose in-memory state.
- *
- * Mounted app-wide, not on the list screen: a tap can arrive while the user is
- * on the dashboard, an invite page, or a different list, and the listener has to
- * exist wherever they happen to be. Scoping it to ListScreen would silently drop
- * every tap made from anywhere else.
- */
 export function usePushNavigation() {
   const navigate = useNavigate()
 

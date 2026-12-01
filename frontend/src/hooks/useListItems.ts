@@ -29,7 +29,6 @@ import type {
 
 const DUPLICATE_TOAST = 'Ya está en la lista'
 const OFFLINE_TOAST = 'Sin conexión'
-// Must match UNPURCHASE_GRACE in the backend items router.
 const UNPURCHASE_GRACE_MS = 15 * 60 * 1000
 
 type Status = 'loading' | 'error' | 'success'
@@ -47,7 +46,6 @@ function toMember(m: BackendMember, index: number): Member {
 interface ListCache {
   items: ListItem[]
   members: BackendMember[]
-  // Optional: caches written before the store registry existed lack it.
   stores?: ListStoreEntry[]
 }
 
@@ -64,7 +62,7 @@ function saveListCache(listId: string, data: ListCache) {
   try {
     localStorage.setItem(`cqs_list_cache_${listId}`, JSON.stringify(data))
   } catch {
-    /* storage unavailable */
+    return
   }
 }
 
@@ -84,22 +82,6 @@ export function useListItems(
     itemsRef.current = items
   }, [items])
 
-  // A read that is in flight while the user writes carries the list from
-  // before that write, so painting the response whole would undo the write on
-  // screen. Every write stamps its item with a counter and every read
-  // remembers the counter it started at; an item stamped later than that keeps
-  // its local value when the read lands.
-  //
-  // A write that paints first stamps twice: once when the item changes on
-  // screen and once when the server answers. Between the two the server may or
-  // may not have applied it, so a read that started in that window cannot be
-  // trusted for that item either.
-  //
-  // Stamps name the list as well as the item. Opening a list from a push tap
-  // only changes the route parameter, so this hook stays mounted and the items
-  // of the list left behind are still in state when the new list is read. A
-  // stamp that named the item alone would keep one of them, putting a row from
-  // another list on screen and into the new list's cache.
   const writeClock = useRef(0)
   const writtenAt = useRef(new Map<string, number>())
   const cachedMeta = useRef<{
@@ -109,10 +91,6 @@ export function useListItems(
   } | null>(null)
   const rereadOnNextPoll = useRef(false)
 
-  // A 403 or 404 may mean the list itself is gone or no longer the user's —
-  // or only that the item is. This reports the suspicion; the caller confirms
-  // with a re-read of the list before evicting anyone, so a single odd answer
-  // never costs somebody their screen.
   const suspectListGone = useCallback(
     (err: unknown) => {
       if (
@@ -169,10 +147,6 @@ export function useListItems(
       setMembers(map)
       setStoreEntries(rawStores)
       lastUpdatedAt.current = updatedAtData.updated_at
-      // The merge keeps the whole item, so a change another shopper made to one
-      // the user also wrote goes with it. The timestamp cannot be trusted to
-      // bring it back — it may already cover the write — so ask the next poll
-      // to read again. By then the write has settled and the server wins.
       if (writeClock.current !== clockAtStart) rereadOnNextPoll.current = true
       cachedMeta.current = { listId, members: rawMembers, stores: rawStores }
       setStatus('success')
@@ -186,14 +160,6 @@ export function useListItems(
     void fetchAll()
   }, [fetchAll])
 
-  // The next open paints this cache before the network answers, so it has to
-  // hold what is on screen, writes included. Saving the read instead would put
-  // a write the read raced back on screen for a moment.
-  //
-  // Save only once both halves are known to belong to the list in the URL.
-  // Switching lists changes listId a render before the new items arrive, and a
-  // read that fails leaves the previous list's members behind, so each half
-  // has to say which list it came from or the other list lands under this key.
   useEffect(() => {
     const cached = cachedMeta.current
     const itemsAreThisList = items.every((i) => i.list_id === listId)
@@ -206,9 +172,6 @@ export function useListItems(
     }
   }, [items, listId])
 
-  // 5-second polling: re-fetch items only when updated_at changes.
-  // Skips requests while the tab is hidden to avoid unnecessary load;
-  // triggers an immediate catch-up poll when the tab becomes visible again.
   useEffect(() => {
     const poll = async () => {
       if (document.visibilityState === 'hidden') return
@@ -220,8 +183,6 @@ export function useListItems(
           lastUpdatedAt.current !== null &&
           data.updated_at !== lastUpdatedAt.current
         if (changed || rereadOnNextPoll.current) {
-          // Stores ride along: a rename elsewhere bumps the list, and the
-          // labels on screen must follow it.
           const [raw, rawStores] = await Promise.all([
             getListItems(getToken, listId) as Promise<ListItem[]>,
             getListStores(getToken, listId) as Promise<ListStoreEntry[]>,
@@ -231,22 +192,10 @@ export function useListItems(
           if (cachedMeta.current?.listId === listId) {
             cachedMeta.current.stores = rawStores
           }
-          // Settled only once a read has landed and nothing raced it. A read
-          // that failed leaves the request standing, and one a write raced
-          // renews it — the poll drops the same changes fetchAll does, because
-          // a write already in flight can settle inside its own read.
-          //
-          // This asks the clock, while the merge above runs at the next render.
-          // A write settling in between is not counted, so treat the request as
-          // a close guess at what the merge kept rather than a report from it.
           rereadOnNextPoll.current = writeClock.current !== clockAtStart
         }
         lastUpdatedAt.current = data.updated_at
       } catch (err) {
-        // Polling failures are silent — a blip must not blank the list. But a
-        // typed 403/404 is the server answering, not a blip, and the poll is
-        // the only arrival for someone who idles on a list they lost. The
-        // confirming re-read still decides.
         suspectListGone(err)
       }
     }
@@ -269,11 +218,6 @@ export function useListItems(
       const targetItem = snapshot.find((i) => i.id === itemId)
       const prevPurchased = targetItem?.purchased ?? false
 
-      // A purchase whose trip has ended cannot be undone — unless its
-      // record was written within the grace window, because a receipt scan
-      // backdates purchases and a wrong link must stay reversible. The
-      // server enforces the same rule against the same stored boundary;
-      // this copy only saves the round-trip.
       if (prevPurchased && targetItem?.purchased_at) {
         const writtenAt = parseServerInstant(targetItem.updated_at).getTime()
         const withinGrace = Date.now() - writtenAt <= UNPURCHASE_GRACE_MS
@@ -311,16 +255,12 @@ export function useListItems(
     [getToken, listId, showToast, markWritten, suspectListGone],
   )
 
-  // Answers with the created item so a caller can point at it (the scan-to-add
-  // toast opens its ficha), or null when nothing was added.
   const addItem = useCallback(
     async (parsed: ParsedInput): Promise<ListItem | null> => {
       if (!isOnline()) {
         showToast(OFFLINE_TOAST)
         return null
       }
-      // Accent-blind, like search: «Pimentón» is already «pimenton». Spaces
-      // collapse too, so this agrees with the server's duplicate check.
       const dupKey = (name: string) =>
         foldText(name).replace(/\s+/g, ' ').trim()
       const nameKey = dupKey(parsed.name)
@@ -379,15 +319,11 @@ export function useListItems(
           price_per: null,
           price_store: null,
         })) as ListItem
-        // A read that landed while this was in flight may already carry the
-        // created item, so drop that copy before the temporary row becomes it.
         setItems((prev) =>
           prev
             .filter((i) => i.id !== created.id)
             .map((i) => (i.id === tempId ? created : i)),
         )
-        // The item carries a new id from here on, so stamp both: a read that
-        // predates the swap knows it only by the temporary one.
         markWritten(tempId, created.id)
         return created
       } catch (err) {
@@ -397,7 +333,6 @@ export function useListItems(
         } else {
           showToast('No se pudo añadir el producto')
         }
-        // A 404 here can only be about the list — the item does not exist yet.
         suspectListGone(err)
         markWritten(tempId)
         return null
@@ -406,9 +341,6 @@ export function useListItems(
     [getToken, listId, showToast, markWritten, suspectListGone],
   )
 
-  // The item sheet's save: every field it changed, in one request. The
-  // server may fill more (the format a new code names), so its answer
-  // replaces the paint and is returned: null when nothing was saved.
   const correctItem = useCallback(
     async (itemId: string, patch: Parameters<typeof updateItem>[3]) => {
       if (!isOnline()) {
@@ -490,8 +422,6 @@ export function useListItems(
           })
         }
       } catch (err) {
-        // The caller owns the rollback and the toast; only the suspicion
-        // report belongs here.
         suspectListGone(err)
         throw err
       }
@@ -511,16 +441,11 @@ export function useListItems(
             : i,
         ),
       )
-      // This sends to the server before it paints, so one stamp is
-      // enough: by the time a later read starts, the server already answered.
       markWritten(itemId)
     },
     [getToken, listId, markWritten, showToast, suspectListGone],
   )
 
-  // Item rows keep whatever spelling was typed; rendering resolves it to the
-  // registry's canonical name. Unknown keys fall back to the raw string, so a
-  // store the registry has not caught up with still shows something real.
   const displayStore = useMemo(() => {
     const byKey = new Map(
       storeEntries.map((e) => [e.store_key, e.display_name]),
@@ -528,7 +453,6 @@ export function useListItems(
     return (raw: string) => byKey.get(storeKey(raw)) ?? raw
   }, [storeEntries])
 
-  // Local echo of a rename this client just made; the poll confirms it.
   const applyStoreRename = useCallback(
     (renamedKey: string, displayName: string) => {
       setStoreEntries((prev) =>

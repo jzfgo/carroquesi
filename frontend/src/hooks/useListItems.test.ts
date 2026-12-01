@@ -144,8 +144,6 @@ describe('useListItems — togglePurchased', () => {
   })
 
   it('reads the write grace from timestamps that carry a zone suffix', async () => {
-    // The same backdated record as below, serialized with a 'Z'. Adding a
-    // second 'Z' would make the grace NaN and refuse the un-purchase.
     const awareUtc = (msAgo: number) =>
       new Date(Date.now() - msAgo).toISOString()
     const backdated: ListItem = {
@@ -172,8 +170,6 @@ describe('useListItems — togglePurchased', () => {
   })
 
   it('allows unpurchasing a backdated purchase while the write grace holds', async () => {
-    // A receipt scanned days after shopping: purchased_at is backdated onto
-    // a trip that has ended, but the record was written a minute ago.
     const backdated: ListItem = {
       ...item1,
       purchased: true,
@@ -230,7 +226,6 @@ describe('useListItems — addItem', () => {
     const newItem = result.current.items.find((i) => i.id === 'item-real')
     expect(newItem?.id).toBe('item-real')
     expect(newItem?.name).toBe('Leche Real')
-    // The caller gets the created item back, so it can point at it.
     expect(created).toEqual(realItem)
   })
 
@@ -298,7 +293,6 @@ describe('useListItems — addItem', () => {
 
     expect(api.createItem).not.toHaveBeenCalled()
     expect(mockShowToast).toHaveBeenCalledWith('Ya está en la lista')
-    // A refused add answers null — nothing to point at.
     expect(created).toBeNull()
   })
 
@@ -413,25 +407,21 @@ describe('useListItems — polling', () => {
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
 
-    // First poll: initialises lastUpdatedAt from original mock ('2026-01-01T00:00:00')
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000)
     })
 
-    // Now swap to a newer timestamp and updated items
     const updatedItem: ListItem = { ...item1, name: 'Leche Updated' }
     vi.mocked(api.getListUpdatedAt).mockResolvedValue({
       updated_at: '2026-01-02T00:00:00',
     } as never)
     vi.mocked(api.getListItems).mockResolvedValue([updatedItem] as never)
 
-    // Second poll: detects timestamp change, re-fetches
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000)
     })
 
     expect(result.current.items[0].name).toBe('Leche Updated')
-    // Members must never be re-fetched by polling
     expect(vi.mocked(api.getListMembers)).toHaveBeenCalledTimes(1)
   })
 
@@ -452,7 +442,6 @@ describe('useListItems — polling', () => {
       await vi.advanceTimersByTimeAsync(5000)
     })
 
-    // No additional calls should have been made while hidden
     expect(vi.mocked(api.getListUpdatedAt).mock.calls.length).toBe(callsBefore)
   })
 
@@ -462,7 +451,6 @@ describe('useListItems — polling', () => {
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
 
-    // Hide the tab and advance past a poll tick — should be skipped
     Object.defineProperty(document, 'visibilityState', {
       get: () => 'hidden',
       configurable: true,
@@ -471,7 +459,6 @@ describe('useListItems — polling', () => {
       await vi.advanceTimersByTimeAsync(5000)
     })
 
-    // Tab becomes visible again with updated data
     const updatedItem: ListItem = { ...item1, name: 'Leche Catch-Up' }
     vi.mocked(api.getListUpdatedAt).mockResolvedValue({
       updated_at: '2026-01-02T00:00:00',
@@ -512,11 +499,9 @@ describe('useListItems — stale-while-revalidate cache', () => {
       useListItems('list-1', mockGetToken, mockShowToast),
     )
 
-    // Should immediately show cached items in success state (no spinner)
     await waitFor(() => expect(result.current.status).toBe('success'))
     expect(result.current.items[0].name).toBe('Cached Leche')
 
-    // Resolve fresh data
     resolveItems([item1] as never)
     await waitFor(() => expect(result.current.items[0].name).toBe('Leche'))
 
@@ -575,7 +560,6 @@ describe('useListItems — store registry', () => {
 
     expect(result.current.displayStore('Ahorra Más')).toBe('Ahorramas')
     expect(result.current.displayStore('AHORRAMAS')).toBe('Ahorramas')
-    // Unknown stores fall back to the typed string.
     expect(result.current.displayStore('Frutería de Ana')).toBe(
       'Frutería de Ana',
     )
@@ -615,7 +599,6 @@ describe('useListItems — store registry', () => {
       { store_key: 'lidl', display_name: 'Lidl' },
     ])
 
-    // A hung network still paints the cached registry.
     vi.mocked(api.getListStores).mockReturnValue(new Promise(() => {}) as never)
     vi.mocked(api.getListItems).mockReturnValue(new Promise(() => {}) as never)
     const second = renderHook(() =>
@@ -674,7 +657,6 @@ describe('useListItems — errors roll back the optimistic write', () => {
       })
     })
 
-    // temp item should be removed (rolled back)
     expect(result.current.items).toHaveLength(1)
   })
 
@@ -721,15 +703,11 @@ describe('useListItems — errors roll back the optimistic write', () => {
 const item2: ListItem = { ...item1, id: 'item-2', name: 'Pan' }
 
 describe('useListItems — a read that lands after a write', () => {
-  // Earlier suites leave rejecting write mocks behind; clearAllMocks drops the
-  // recorded calls but keeps the implementation.
   beforeEach(() => {
     vi.mocked(api.updateItem).mockResolvedValue(undefined as never)
     vi.mocked(api.deleteItem).mockResolvedValue(undefined as never)
   })
 
-  // The read is made to resolve with an extra item, so waiting for that item
-  // proves the response was applied before the write is checked.
   function pendingItemsRead() {
     let resolve!: (items: ListItem[]) => void
     vi.mocked(api.getListItems).mockReturnValue(
@@ -819,8 +797,6 @@ describe('useListItems — a read that lands after a write', () => {
     expect(result.current.items[0].id).toBe('item-2')
   })
 
-  // savePrice reaches the server before it paints, so it stamps once where
-  // the others stamp twice. This pins that difference.
   it('keeps a price logged while the initial read was in flight', async () => {
     seedCache()
     const landRead = pendingItemsRead()
@@ -874,7 +850,6 @@ describe('useListItems — a read that lands after a write', () => {
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
 
-    // The second list is still reading, so its items are the first list's.
     pendingItemsRead()
     rerender({ id: 'list-2' })
     await waitFor(() => expect(api.getListItems).toHaveBeenCalledTimes(2))
@@ -882,9 +857,6 @@ describe('useListItems — a read that lands after a write', () => {
     expect(localStorage.getItem('cqs_list_cache_list-2')).toBeNull()
   })
 
-  // Opening a list from a push tap changes only the route parameter, so the
-  // hook stays mounted and the previous list's items are still in state when
-  // the new list is read.
   it('does not carry a written item into the list opened next', async () => {
     localStorage.removeItem('cqs_list_cache_list-2')
 
@@ -915,7 +887,6 @@ describe('useListItems — a read that lands after a write', () => {
     rerender({ id: 'list-2' })
     await waitFor(() => expect(api.getListItems).toHaveBeenCalledTimes(2))
 
-    // The write on the list left behind settles while the new list is read.
     await act(async () => {
       ackUpdate()
       await toggle
@@ -937,8 +908,6 @@ describe('useListItems — a read that lands after a write', () => {
     expect(cached.items.map((i) => i.id)).toEqual(['item-9'])
   })
 
-  // The merge keeps the whole local item, so a change another shopper made to
-  // that same item is dropped with the rest of the server row.
   it('reads again when a write raced the read, to pick up what it dropped', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
@@ -959,13 +928,10 @@ describe('useListItems — a read that lands after a write', () => {
         await result.current.togglePurchased('item-1')
       })
 
-      // The read carries a rename by someone else, which the merge discards
-      // along with the rest of the row it kept locally.
       await act(async () => landRead([{ ...item1, name: 'Leche entera' }]))
       await waitFor(() => expect(result.current.items[0].purchased).toBe(true))
       expect(result.current.items[0].name).toBe('Leche')
 
-      // updated_at is unchanged, so only the forced re-read can recover it.
       vi.mocked(api.getListItems).mockResolvedValue([
         { ...item1, name: 'Leche entera', purchased: true },
       ] as never)
@@ -1004,7 +970,6 @@ describe('useListItems — a read that lands after a write', () => {
       await act(async () => landRead([{ ...item1, name: 'Leche entera' }]))
       await waitFor(() => expect(result.current.items[0].purchased).toBe(true))
 
-      // The tick that owed the re-read cannot reach the server.
       vi.mocked(api.getListItems).mockRejectedValue(new Error('Network'))
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000)
@@ -1026,8 +991,6 @@ describe('useListItems — a read that lands after a write', () => {
     }
   })
 
-  // A write already in flight when the tick begins can settle inside the poll's
-  // own items read, so reading updated_at first does not protect it.
   it('reads again when a write settled inside the poll read', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
@@ -1073,7 +1036,6 @@ describe('useListItems — a read that lands after a write', () => {
       await waitFor(() => expect(result.current.items[0].purchased).toBe(true))
       expect(result.current.items[0].name).toBe('Leche')
 
-      // updated_at no longer moves, so only a renewed request can recover it.
       vi.mocked(api.getListItems).mockResolvedValue([
         { ...item1, name: 'Leche entera', purchased: true },
       ] as never)
@@ -1090,8 +1052,6 @@ describe('useListItems — a read that lands after a write', () => {
   })
 
   it('does not cache a list whose items belong to another one', async () => {
-    // The second list paints from its cache and then fails to read, so the
-    // members of the first list are the last ones this hook saw.
     localStorage.setItem(
       'cqs_list_cache_list-2',
       JSON.stringify({
@@ -1110,7 +1070,6 @@ describe('useListItems — a read that lands after a write', () => {
     rerender({ id: 'list-2' })
     await waitFor(() => expect(result.current.items[0].id).toBe('item-8'))
 
-    // Back on the first list, whose cache is gone and whose read never lands.
     localStorage.removeItem('cqs_list_cache_list-1')
     rerender({ id: 'list-1' })
     await waitFor(() => expect(api.getListItems).toHaveBeenCalledTimes(3))
@@ -1145,7 +1104,6 @@ describe('useListItems — a read that lands after a write', () => {
     })
     expect(result.current.items).toHaveLength(2)
 
-    // The read already carries the created item, under its real id.
     act(() => landRead())
     await waitFor(() => expect(result.current.items).toHaveLength(3))
 
@@ -1181,9 +1139,6 @@ describe('useListItems — a poll that lands after a write settles', () => {
   beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
   afterEach(() => vi.useRealTimers())
 
-  // The write starts before the poll does and is acknowledged while the poll
-  // is in flight. The server may or may not have applied it when the poll ran,
-  // so the poll cannot be trusted for that item either.
   it('keeps a purchase acknowledged while the poll was in flight', async () => {
     let ackUpdate!: () => void
     vi.mocked(api.updateItem).mockReturnValue(
@@ -1282,8 +1237,6 @@ describe('useListItems — offline guard', () => {
 describe('useListItems — list-gone suspicion', () => {
   const onListSuspect = vi.fn()
 
-  // The automocked ApiError constructor sets nothing, so give the instance
-  // the status the real one would carry.
   function apiError(status: number) {
     const err = new ApiError(status, 'answer')
     err.status = status
