@@ -78,6 +78,14 @@ remains the right tool in the *page*, where it manages token lifecycle and rotat
   re-verification rather than assumption.
 - **Gained:** One worker, in `src/`, linted and typechecked; Firebase from
   `node_modules`; no CDN compat build; no reload-loop exposure.
+- **The backend `NetworkOnly` route changes nothing today.** A request no route
+  matches already goes to the network, and `registerRoute` matches only GET, so
+  writes were never covered. It stays so that a catch handler or offline fallback
+  added later cannot start swallowing backend calls. Offline behaviour lives in
+  the app ([ADR-011](011-offline-is-read-only.md)), not in the worker.
+- **The worker repeats the backend URL** instead of importing
+  `lib/environment.ts`. Importing it would tie that module to the WebWorker lib
+  forever; one repeated string is the smaller cost. Change both together.
 - **Watch — diff the precache manifest, and do not "fix" it with `globPatterns`.**
   The PWA icons and `manifest.webmanifest` do *not* come from `globPatterns`. The
   plugin injects them as `additionalManifestEntries`, derived from `manifest.icons`
