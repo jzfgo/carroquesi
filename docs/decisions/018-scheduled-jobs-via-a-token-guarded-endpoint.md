@@ -46,8 +46,12 @@ sends. Statuses are `running`, `sent` and `failed`.
   pending when email is set up is still sent.
 
 **The owner's zone is the one their browser last declared.** Authentication
-stores `X-Client-Timezone` in `users.timezone` when it changes. An owner never
-seen with a valid zone falls back to `REPORT_DEFAULT_TIMEZONE`, then UTC.
+stores `X-Client-Timezone` in `users.timezone` when it changes, so a normal
+request costs no write. A missing or unknown zone never overwrites a good one.
+`get_current_user` reads the header off the request instead of declaring it
+as a `Header` parameter: declared, it would appear on every authenticated
+operation in the API schema. An owner never seen with a valid zone falls back
+to `REPORT_DEFAULT_TIMEZONE`, then UTC.
 
 **Who gets a report is a feature flag on the owner** (`monthly_report`, off by
 default), until the email's final design ships. An owner who followed the

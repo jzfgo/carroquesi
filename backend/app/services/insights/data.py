@@ -1,10 +1,3 @@
-"""Load one list's trips and purchased lines for a window, as plain data.
-
-The insights run in Python over these records because a line's money needs
-its free-text quantity parsed, which SQL cannot do. Loading once and
-computing in memory also keeps every rule in one language.
-"""
-
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
@@ -28,7 +21,6 @@ NO_STORE = "Sin tienda"
 
 
 def month_bounds(month: str, tz: tzinfo) -> tuple[datetime, datetime]:
-    """`[start, end)` of a "YYYY-MM" month in `tz`, in UTC."""
     year, mon = _parse_month(month)
     nxt_year, nxt_mon = _parse_month(shift_month(month, 1))
     return _utc(datetime(year, mon, 1, tzinfo=tz)), _utc(datetime(nxt_year, nxt_mon, 1, tzinfo=tz))
@@ -41,8 +33,6 @@ def shift_month(month: str, delta: int) -> str:
 
 
 def local_month(instant: datetime, tz: tzinfo) -> str:
-    """The "YYYY-MM" an instant falls in, seen from `tz`."""
-    # A naive value would be read in the server's own zone, silently.
     if instant.tzinfo is None:
         raise ValueError("local_month needs an aware instant")
     return instant.astimezone(tz).strftime("%Y-%m")
@@ -75,8 +65,6 @@ class Trip:
 class Line:
     id: str
     trip_id: str
-    # The trip's day, not the tap time: a back-dated close moves the trip and
-    # leaves each tap alone, and every insight must file a line the same way.
     day: datetime
     month: str
     product: tuple[str, str]
@@ -88,14 +76,9 @@ class Line:
     amount: float | None
     unit_price: float | None
     basis: Basis | None
-    # How much was bought: units, or kilograms on a weighed line. None when a
-    # weighed line names no weight.
     quantity: float | None = 1.0
     measure: Literal["ud", "kg"] = "ud"
-    # A price from a reduced label: real money, but a one-off, so no
-    # comparison may read it as a store's usual price.
     reduced: bool = False
-    # What the line would have cost at the price before, when known.
     amount_before: float | None = None
 
 
@@ -110,7 +93,6 @@ class Window:
     user_names: dict[str, str]
 
     def store_name(self, key: str | None, raw: str | None) -> str:
-        """The registry's name for a store, else the typed one (ADR-013)."""
         if key is None:
             return NO_STORE
         return self.store_names.get(key) or raw or key
@@ -119,7 +101,6 @@ class Window:
 def load_window(
     session: Session, list_id: str, start: datetime, end: datetime, tz: tzinfo
 ) -> Window:
-    """Trips opened in `[start, end)` and their lines."""
     purchases = session.exec(
         select(Purchase).where(
             Purchase.list_id == list_id,
@@ -163,11 +144,6 @@ def load_window(
 
 
 def count_tripless(session: Session, list_id: str, start: datetime, end: datetime) -> int:
-    """Purchased lines with no trip, bought in `[start, end)`.
-
-    They predate trips; their day and store cannot be trusted, so no figure
-    uses them. They are only counted, for coverage.
-    """
     return session.exec(
         select(func.count())
         .select_from(ListItem)
@@ -194,7 +170,6 @@ def _line(item: ListItem, trip: Trip, tz: tzinfo) -> Line:
             item.pack_content,
             item.pack_content_unit,
         )
-    # The same factor the money uses: a count, or kilograms when weighed.
     weighed = item.price_per == "KILOGRAM"
     bought = parse_quantity_factor(quantity, "KILOGRAM" if weighed else None)
     amount_before = None

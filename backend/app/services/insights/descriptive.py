@@ -1,5 +1,3 @@
-"""What happened in the month: totals, stores, products, requesters, cadence."""
-
 from collections import defaultdict
 from datetime import date
 from statistics import mean
@@ -60,9 +58,6 @@ def totals(w: Window, month: str) -> Totals:
 
 
 def by_store(w: Window, month: str) -> ByStore:
-    # Grouped by the trip's store, not each line's: a trip's money is its
-    # confirmed total, which belongs to one shop. Savings compare line prices,
-    # so they read each line's own store instead.
     money: dict[str | None, float] = defaultdict(float)
     counts: dict[str | None, int] = defaultdict(int)
     raw: dict[str | None, str] = {}
@@ -88,8 +83,6 @@ def top_products(w: Window, month: str) -> TopProducts:
     lines = _lines_in(w, month)
     months = _baseline_months(w, month)
     averages = _product_averages(w, months)
-    # "New" looks at every earlier month in reach, complete or not: a
-    # product bought in a month with an unconfirmed trip is not new.
     lookback = {shift_month(month, -k) for k in range(1, BASELINE_MONTHS + 1)}
     seen_before = {line.product for line in w.lines if line.month in lookback}
     has_past = _has_history(w, shift_month(month, -1))
@@ -111,7 +104,6 @@ def top_products(w: Window, month: str) -> TopProducts:
             amount=round(amount, 2),
             average=round(average, 2) if average is not None else None,
             vs_average=_delta(amount, average),
-            # With no earlier month to look at, nothing can be called new.
             new=has_past and p not in seen_before,
             quantity=round(sum(x.quantity or 0.0 for x in group), 3) if known else None,
             measure=measures.pop() if len(measures) == 1 else "ud",
@@ -132,8 +124,6 @@ def top_products(w: Window, month: str) -> TopProducts:
 
 
 def product_moves(w: Window, month: str) -> ProductMoves:
-    """Each product's money this month against its mean over the same
-    months the total is compared with, so the movers explain that figure."""
     months = _baseline_months(w, month)
     if not months:
         return ProductMoves(list_id=w.list_id, period=month, rises=[], falls=[])
@@ -142,7 +132,6 @@ def product_moves(w: Window, month: str) -> ProductMoves:
     for line in _lines_in(w, month):
         if line.amount is not None:
             current[line.product] += line.amount
-    # The name as last written, from this month or else the baseline.
     names: dict[Product, Line] = {}
     for line in sorted(w.lines, key=lambda x: x.day):
         if line.month == month or line.month in months:
@@ -167,7 +156,6 @@ def product_moves(w: Window, month: str) -> ProductMoves:
 
 
 def _product_averages(w: Window, months: list[str]) -> dict[Product, float]:
-    """Each product's money per baseline month, absent months counting as 0."""
     if not months:
         return {}
     picked = set(months)
@@ -209,7 +197,6 @@ def coverage(w: Window, month: str, tripless_lines: int) -> Coverage:
     trips = _trips_in(w, month)
     lines = _lines_in(w, month)
     confirmed = [t for t in trips if t.total is not None]
-    # Rounded per trip, so float noise on a trip that matches is not a gap.
     gaps = [round(_trip_money(w, t)[0] - _lines_money(w, t), 2) for t in confirmed]
     under = round(sum(g for g in gaps if g > 0), 2) if confirmed else None
     over = round(-sum(g for g in gaps if g < 0), 2) if confirmed else None
@@ -236,9 +223,6 @@ def cadence(w: Window, month: str) -> Cadence:
     )
 
 
-# --- helpers ---------------------------------------------------------------
-
-
 def _trips_in(w: Window, month: str) -> list[Trip]:
     return [t for t in w.trips if t.month == month]
 
@@ -253,7 +237,6 @@ def _lines_money(w: Window, t: Trip) -> float:
 
 
 def _trip_money(w: Window, t: Trip) -> tuple[float, bool]:
-    """A trip's confirmed total, or its line sum flagged approximate."""
     if t.total is not None:
         return t.total, False
     return _lines_money(w, t), True
@@ -269,14 +252,11 @@ def _has_history(w: Window, month: str) -> bool:
 
 
 def _complete(w: Window, month: str) -> bool:
-    """A month a comparison can trust: it has trips, all with a confirmed
-    total. Empty months are left out too: a summer away is not a normal month."""
     trips = _trips_in(w, month)
     return bool(trips) and all(t.total is not None for t in trips)
 
 
 def _baseline_months(w: Window, month: str) -> list[str]:
-    """The complete months among the twelve before `month`, oldest first."""
     candidates = [shift_month(month, -k) for k in range(BASELINE_MONTHS, 0, -1)]
     return [m for m in candidates if _complete(w, m)]
 

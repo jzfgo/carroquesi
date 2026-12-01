@@ -32,6 +32,10 @@ list X and want different defaults. So the flag lives on `list_members`, not
   membership. There is **no most-recently-updated fallback** — a non-deterministic
   fallback is precisely the behavior this feature removes. If the user has no
   default, the resolver returns 404.
+- **Only the Siri routes take `"default"`.** `require_member_or_default` is a
+  separate dependency from `require_member`. Folding it in would silently
+  widen `"default"` to every list-scoped router (members, invites, …), which
+  nobody needs or reviewed for that use.
 - **Auto-assign on first list:** when a user first creates *or* first joins a
   list, if they have no default yet, that membership becomes the default. This is
   the *only* automatic assignment and it is unambiguous (their one and only list).

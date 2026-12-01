@@ -41,6 +41,7 @@ Use Firebase exclusively for authentication (Google Sign-In + JWT issuance). All
 
 ## Consequences
 
+- **Accepted:** The backend initializes the Firebase Admin SDK at startup (`lifespan` in `app/main.py`), so a missing or invalid credential fails at startup, not on the first authenticated request.
 - **Accepted:** Backend infrastructure to manage (Docker, Cloud Run, database).
 - **Accepted:** `is_admin` cannot be stored in the DB — it's a Firebase custom claim read from the JWT, making it a transient attribute on the `User` model.
 - **Gained:** Full SQL expressiveness, transactional writes, standard migration tooling, and a single authoritative data store.
