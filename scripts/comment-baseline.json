@@ -21,8 +21,6 @@
   "backend/app/routers/members.py": 13,
   "backend/app/routers/notifications.py": 10,
   "backend/app/routers/prices.py": 15,
-  "backend/app/routers/purchases.py": 101,
-  "backend/app/routers/receipt.py": 119,
   "backend/app/routers/report_opt_out.py": 2,
   "backend/app/routers/share.py": 4,
   "backend/app/routers/shortcuts.py": 6,

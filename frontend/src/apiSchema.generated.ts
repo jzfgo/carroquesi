@@ -545,21 +545,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Purchases
-         * @description The list's trips, newest shop first.
-         *
-         *     The sort key is when each trip stopped (or will stop) taking items —
-         *     the same instant the trip-open rule compares against. An open cart's
-         *     boundary is in the future, so it naturally sorts first; a trip that
-         *     tore off with nobody writing it down sorts by the day it covered, not
-         *     by whenever someone later looks at it. The id tie-break keeps pages
-         *     stable when two trips share a boundary.
-         *
-         *     `include_items` carries each trip's lines in the same answer: the stack
-         *     renders its first page's trips expanded, so one batched read here beats
-         *     one lines request per card.
-         */
+        /** List Purchases */
         get: operations["list_purchases_lists__list_id__purchases_get"];
         put?: never;
         post?: never;
@@ -578,25 +564,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Close Purchase
-         * @description Declare what a shop was — claim lines out of a trip and file them.
-         *
-         *     Claiming every item in the cart closes the trip in place; claiming fewer
-         *     splits the selection onto its own ticket and leaves the rest in the
-         *     cart. Absent a `date`, the ticket's dates derive from the claimed lines'
-         *     purchased_at and the close instant. A `date` back-dates it to a stated
-         *     day — its boundaries are mapped in the client timezone (ADR-012), the same
-         *     mapping a manual purchase uses, so it sorts under the day it covered.
-         *
-         *     A line may also carry a corrected name/brand (the adjust-product editor):
-         *     applied to the claimed item alongside its price and quantity.
-         *
-         *     No push fires here. Like the receipt apply, a close records a shop that
-         *     already happened — nothing joins the list unpurchased, and the impulse
-         *     buys it creates are born bought, the same shape that path creates
-         *     silently.
-         */
+        /** Close Purchase */
         post: operations["close_purchase_lists__list_id__purchases_close_post"];
         delete?: never;
         options?: never;
@@ -613,16 +581,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Create Manual Purchase
-         * @description Write down a shop by hand — a trip born closed, holding no lines.
-         *
-         *     Unlike a close, this claims nothing from the cart: it records that a shop
-         *     happened on a stated calendar day, optionally where and for how much. The
-         *     day is mapped to the trip's boundaries in the request's client timezone
-         *     (ADR-012), so a back-dated entry files under the day it covered rather than
-         *     under now.
-         */
+        /** Create Manual Purchase */
         post: operations["create_manual_purchase_lists__list_id__purchases_manual_post"];
         delete?: never;
         options?: never;
@@ -637,16 +596,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Search Purchases
-         * @description Search the list's whole purchase history (21b).
-         *
-         *     Every settled trip holding at least one line that matches the query, newest
-         *     shop first, each carrying only its matching lines and — through the summary's
-         *     line_count — how many it holds in all. The open cart is left out: its lines
-         *     live in the pending sheet, not the history, so showing them here would double
-         *     them. The query speaks the same sigils as the in-list search.
-         */
+        /** Search Purchases */
         get: operations["search_purchases_lists__list_id__purchases_search_get"];
         put?: never;
         post?: never;
@@ -663,10 +613,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Purchase Items
-         * @description The lines of one ticket, in the order they went into the cart.
-         */
+        /** Get Purchase Items */
         get: operations["get_purchase_items_lists__list_id__purchases__purchase_id__items_get"];
         put?: never;
         post?: never;
@@ -685,27 +632,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Rebuy Item
-         * @description Put a settled purchase's line back onto the pending list.
-         *
-         *     Re-buy takes one line of a past trip — a ListItem filed under it — and
-         *     creates a fresh pending row carrying the product's identity, the quantity
-         *     last bought, and the store it was bought at. The source line stays where
-         *     it is: this reorders the product, it does not un-file the shop.
-         *
-         *     An open cart is off limits. Its lines wear the green undo disc, and taking
-         *     one back onto the list is undo territory, not re-buy — so a line still in
-         *     the open trip is refused with a nudge to undo instead. A trip that closed
-         *     earlier today is already closed, so is_open is False and the re-buy goes
-         *     through; that is the same-day ficha exception, falling out of the open
-         *     rule rather than needing a rule of its own.
-         *
-         *     Idempotent against the add-item duplicate guard: if the product is already
-         *     on the pending list (same trimmed-lower name, or same ean), that existing
-         *     row is returned with 200 rather than a second copy created. A genuine
-         *     create answers 201.
-         */
+        /** Rebuy Item */
         post: operations["rebuy_item_lists__list_id__purchases__purchase_id__items__item_id__rebuy_post"];
         delete?: never;
         options?: never;
@@ -720,10 +647,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Purchase Receipt Scans
-         * @description The scans that reconciled one trip, oldest first. Membership only.
-         */
+        /** List Purchase Receipt Scans */
         get: operations["list_purchase_receipt_scans_lists__list_id__purchases__purchase_id__receipt_scans_get"];
         put?: never;
         post?: never;
@@ -774,15 +698,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Receipt File Url
-         * @description Mint a signed GET URL for a stored receipt file.
-         *
-         *     Membership only — no flag, no consent. Consent gates the act of
-         *     processing a receipt; viewing what the household already stored is not
-         *     that act, and a member who declined consent may still need to check a
-         *     price against the paper someone else scanned.
-         */
+        /** Get Receipt File Url */
         get: operations["get_receipt_file_url_lists__list_id__receipts__scan_id__file_url_get"];
         put?: never;
         post?: never;
@@ -799,15 +715,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Receipt Thumb Url
-         * @description Mint a signed GET URL for a small JPEG of a stored receipt image.
-         *
-         *     Gated like file-url: membership only. The original stays the one the
-         *     viewer opens; this is for the small box in the trip header. 404 when no
-         *     miniature can be made — no file recorded, the upload has not landed, or
-         *     the file is not an image (a PDF shows its page count instead).
-         */
+        /** Get Receipt Thumb Url */
         get: operations["get_receipt_thumb_url_lists__list_id__receipts__scan_id__thumb_url_get"];
         put?: never;
         post?: never;
@@ -826,17 +734,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Create Receipt Upload Url
-         * @description Mint a signed PUT URL so the client can store the original receipt.
-         *
-         *     Storing the file is part of processing the receipt, so the same flag and
-         *     consent gates as the scan apply. The file's path is recorded now, at mint
-         *     time: the bytes go straight to GCS, so the backend never learns whether
-         *     the PUT finished. There is no confirm step — re-minting overwrites the
-         *     same deterministic path, which both heals a failed upload and replaces a
-         *     stored file idempotently.
-         */
+        /** Create Receipt Upload Url */
         post: operations["create_receipt_upload_url_lists__list_id__receipts__scan_id__upload_url_post"];
         delete?: never;
         options?: never;

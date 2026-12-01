@@ -6813,7 +6813,6 @@
     },
     "/lists/{list_id}/purchases": {
       "get": {
-        "description": "The list's trips, newest shop first.\n\nThe sort key is when each trip stopped (or will stop) taking items —\nthe same instant the trip-open rule compares against. An open cart's\nboundary is in the future, so it naturally sorts first; a trip that\ntore off with nobody writing it down sorts by the day it covered, not\nby whenever someone later looks at it. The id tie-break keeps pages\nstable when two trips share a boundary.\n\n`include_items` carries each trip's lines in the same answer: the stack\nrenders its first page's trips expanded, so one batched read here beats\none lines request per card.",
         "operationId": "list_purchases_lists__list_id__purchases_get",
         "parameters": [
           {
@@ -6942,7 +6941,6 @@
     },
     "/lists/{list_id}/purchases/close": {
       "post": {
-        "description": "Declare what a shop was — claim lines out of a trip and file them.\n\nClaiming every item in the cart closes the trip in place; claiming fewer\nsplits the selection onto its own ticket and leaves the rest in the\ncart. Absent a `date`, the ticket's dates derive from the claimed lines'\npurchased_at and the close instant. A `date` back-dates it to a stated\nday — its boundaries are mapped in the client timezone (ADR-012), the same\nmapping a manual purchase uses, so it sorts under the day it covered.\n\nA line may also carry a corrected name/brand (the adjust-product editor):\napplied to the claimed item alongside its price and quantity.\n\nNo push fires here. Like the receipt apply, a close records a shop that\nalready happened — nothing joins the list unpurchased, and the impulse\nbuys it creates are born bought, the same shape that path creates\nsilently.",
         "operationId": "close_purchase_lists__list_id__purchases_close_post",
         "parameters": [
           {
@@ -7064,7 +7062,6 @@
     },
     "/lists/{list_id}/purchases/manual": {
       "post": {
-        "description": "Write down a shop by hand — a trip born closed, holding no lines.\n\nUnlike a close, this claims nothing from the cart: it records that a shop\nhappened on a stated calendar day, optionally where and for how much. The\nday is mapped to the trip's boundaries in the request's client timezone\n(ADR-012), so a back-dated entry files under the day it covered rather than\nunder now.",
         "operationId": "create_manual_purchase_lists__list_id__purchases_manual_post",
         "parameters": [
           {
@@ -7186,7 +7183,6 @@
     },
     "/lists/{list_id}/purchases/search": {
       "get": {
-        "description": "Search the list's whole purchase history (21b).\n\nEvery settled trip holding at least one line that matches the query, newest\nshop first, each carrying only its matching lines and — through the summary's\nline_count — how many it holds in all. The open cart is left out: its lines\nlive in the pending sheet, not the history, so showing them here would double\nthem. The query speaks the same sigils as the in-list search.",
         "operationId": "search_purchases_lists__list_id__purchases_search_get",
         "parameters": [
           {
@@ -7292,7 +7288,6 @@
     },
     "/lists/{list_id}/purchases/{purchase_id}/items": {
       "get": {
-        "description": "The lines of one ticket, in the order they went into the cart.",
         "operationId": "get_purchase_items_lists__list_id__purchases__purchase_id__items_get",
         "parameters": [
           {
@@ -7401,7 +7396,6 @@
     },
     "/lists/{list_id}/purchases/{purchase_id}/items/{item_id}/rebuy": {
       "post": {
-        "description": "Put a settled purchase's line back onto the pending list.\n\nRe-buy takes one line of a past trip — a ListItem filed under it — and\ncreates a fresh pending row carrying the product's identity, the quantity\nlast bought, and the store it was bought at. The source line stays where\nit is: this reorders the product, it does not un-file the shop.\n\nAn open cart is off limits. Its lines wear the green undo disc, and taking\none back onto the list is undo territory, not re-buy — so a line still in\nthe open trip is refused with a nudge to undo instead. A trip that closed\nearlier today is already closed, so is_open is False and the re-buy goes\nthrough; that is the same-day ficha exception, falling out of the open\nrule rather than needing a rule of its own.\n\nIdempotent against the add-item duplicate guard: if the product is already\non the pending list (same trimmed-lower name, or same ean), that existing\nrow is returned with 200 rather than a second copy created. A genuine\ncreate answers 201.",
         "operationId": "rebuy_item_lists__list_id__purchases__purchase_id__items__item_id__rebuy_post",
         "parameters": [
           {
@@ -7515,7 +7509,6 @@
     },
     "/lists/{list_id}/purchases/{purchase_id}/receipt-scans": {
       "get": {
-        "description": "The scans that reconciled one trip, oldest first. Membership only.",
         "operationId": "list_purchase_receipt_scans_lists__list_id__purchases__purchase_id__receipt_scans_get",
         "parameters": [
           {
@@ -7834,7 +7827,6 @@
     },
     "/lists/{list_id}/receipts/{scan_id}/file-url": {
       "get": {
-        "description": "Mint a signed GET URL for a stored receipt file.\n\nMembership only — no flag, no consent. Consent gates the act of\nprocessing a receipt; viewing what the household already stored is not\nthat act, and a member who declined consent may still need to check a\nprice against the paper someone else scanned.",
         "operationId": "get_receipt_file_url_lists__list_id__receipts__scan_id__file_url_get",
         "parameters": [
           {
@@ -7939,7 +7931,6 @@
     },
     "/lists/{list_id}/receipts/{scan_id}/thumb-url": {
       "get": {
-        "description": "Mint a signed GET URL for a small JPEG of a stored receipt image.\n\nGated like file-url: membership only. The original stays the one the\nviewer opens; this is for the small box in the trip header. 404 when no\nminiature can be made — no file recorded, the upload has not landed, or\nthe file is not an image (a PDF shows its page count instead).",
         "operationId": "get_receipt_thumb_url_lists__list_id__receipts__scan_id__thumb_url_get",
         "parameters": [
           {
@@ -8044,7 +8035,6 @@
     },
     "/lists/{list_id}/receipts/{scan_id}/upload-url": {
       "post": {
-        "description": "Mint a signed PUT URL so the client can store the original receipt.\n\nStoring the file is part of processing the receipt, so the same flag and\nconsent gates as the scan apply. The file's path is recorded now, at mint\ntime: the bytes go straight to GCS, so the backend never learns whether\nthe PUT finished. There is no confirm step — re-minting overwrites the\nsame deterministic path, which both heals a failed upload and replaces a\nstored file idempotently.",
         "operationId": "create_receipt_upload_url_lists__list_id__receipts__scan_id__upload_url_post",
         "parameters": [
           {

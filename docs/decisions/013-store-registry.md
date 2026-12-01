@@ -66,3 +66,6 @@ harmless; making the keys converge is aliasing, which is deferred.
   backfill; one introduced later enters on its first write. There is no
   path that displays a key the registry cannot resolve — the raw string
   fallback covers the gap between a write and its poll.
+- A write registers a store only where it lands. The receipt apply
+  registers its header store only when the close writes it onto a ticket;
+  a string that lands nowhere would leave a phantom entry in the registry.
