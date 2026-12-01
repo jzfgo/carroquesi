@@ -53,6 +53,9 @@ membership — and the consent model when it lands — before minting any URL.
   export multi-page receipts as PDF, and a page count carried as scan
   metadata covers the multi-page display need. Same 10 MB cap; a PDF receipt
   is no heavier than a photo.)*
+  The request's `content_type` is a plain string, not a list of the allowed
+  types. The allowed set lives in `receipt_storage`, and an unknown type
+  answers 415, which says what is wrong, not a 422.
 - **Thumbnails are made by the backend, on first view.** *(Amended
   2026-10-12.)* The trip header shows a small box per stored receipt. Pointing
   that box at the original made every list view download multi-megabyte

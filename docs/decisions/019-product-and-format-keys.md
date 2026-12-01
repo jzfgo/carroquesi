@@ -78,6 +78,9 @@ which format.
 - A receipt name mapping learned before formats left names may still say
   «Agua 6x1,5L» for an item now called «Agua». The matcher compares both
   without their format.
+- `PackFormat` bounds its figures: `count` from 1 to 1000, `content` from
+  0,001 to 100 000. A price per L, kg or ud divides by them, and a near-zero
+  content would give an infinite price, which no JSON response can carry.
 - A weighed line whose quantity is a volume counts its litres as kilos when
   its amount is computed (`quantity.parse_quantity_factor`), as it did before
   formats.
