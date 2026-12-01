@@ -21,6 +21,12 @@ Three things about this are load-bearing and easy to break by accident:
 
 When changing what a job covers, edit the classifier and add a case to `scripts/test-ci-changed-areas.py` — run both with `just test-tooling`. Both are dependency-free on purpose so they run on a bare checkout; if a test needs a dependency to reach the thing it tests, the thing is in the wrong place.
 
+The test pins the fail-open paths more than the happy path:
+
+- **A broken `grep` at both call sites.** `at_shared` fails at the first call, the `SHARED` check. `per_area` lets `SHARED` miss cleanly and fails only the per-area calls. Both give the right answer, so the test also counts the stderr lines to prove `per_area` reached the per-area branch. If `SHARED` is rewritten so the stub no longer tells the calls apart, that count fails.
+- **Three shells.** GitHub runs `run:` steps as `bash -e`, and `set -u` does not clear an inherited `-e`. This once made the classifier fail closed in CI while a local `bash -c` run looked healthy. Also, `/bin/sh` is bash on macOS but dash on the runner, so a bashism passes locally and breaks in CI. The test runs dash when it is installed (`brew install dash`).
+- **A nested `AGENTS.md` runs its area's suite**, unlike the root one, because it matches the area prefix. That is the fail-open direction, so it stays.
+
 Playwright is currently **advisory** — it is not in `CI gate`'s `needs`, so a PR can merge with E2E red. Promote it deliberately, not as a side effect of another change.
 
 CI runs the suite on two workers, and `retries: 2` means a first-attempt failure still reports as a pass. So judge any change to parallelism on a `--retries=0` run: the retries exist to absorb noise, and they absorb real defects just as well. `frontend/tests/README.md` records what the numbers were and which bug this hid.
