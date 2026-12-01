@@ -7,6 +7,5 @@ class BarcodeRead(BaseModel):
     ean: str
     name: str
     brand: str | None
-    stores: list[str]  # parsed from comma-separated DB field; [] if None
-    # The package size, when Open Food Facts gives a plain one.
+    stores: list[str]
     pack: PackFormat | None = None

@@ -156,6 +156,18 @@ header.
   lines, the stack tells it from the cart by its non-NULL `closed_at`, and
   that non-NULL value keeps it out of `uq_purchases_open_per_list`. Setting
   either to `now` would file a back-dated shop under the day it was typed.
+- A close needs a store; a manual purchase does not. Whoever closes a trip
+  was in the shop, and a ticket belongs to one shop, so the store is stated
+  once on the close and its lines carry none. Someone writing a shop down
+  days later may not recall where, and a bare date is still a record. A
+  close may name a `purchase_id`: a trip that tore off with nobody closing
+  it, written down later. Without one it closes the open cart.
+- `PurchaseSummary.has_receipt` derives from `receipt_scans.purchase_id`.
+  Scans made before that link existed have none, so their trips read False.
+- The stack's first page asks for its trips' lines in the same read
+  (`include_items`), because it shows them expanded: one batched read, not
+  one request per card. `items` is null when not asked for, and an empty
+  list when the trip has no lines.
 - A close checks every amount it carries before it writes anything, and so
   does a receipt apply. A bad figure cannot leave half a sheet applied, and
   a stored NaN would break the feed for every member.

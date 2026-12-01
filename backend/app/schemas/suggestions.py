@@ -10,8 +10,6 @@ class SuggestionRead(BaseModel):
 
 
 class ElsewhereMatchRead(BaseModel):
-    """The searched name found on another list the caller belongs to."""
-
     list_id: str
     list_name: str
     last_purchased_at: datetime | None

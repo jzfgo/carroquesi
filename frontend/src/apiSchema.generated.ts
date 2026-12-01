@@ -1015,10 +1015,7 @@ export interface components {
             /** Stores */
             stores: string[];
         };
-        /**
-         * ElsewhereMatchRead
-         * @description The searched name found on another list the caller belongs to.
-         */
+        /** ElsewhereMatchRead */
         ElsewhereMatchRead: {
             /** Last Purchased At */
             last_purchased_at: string | null;
@@ -1228,13 +1225,7 @@ export interface components {
             /** Name */
             name: string;
         };
-        /**
-         * ListMemberBrief
-         * @description A member as shown on list overviews: id and display name, nothing else.
-         *
-         *     Deliberately carries no email and no photo — the overview payload must not
-         *     leak contact details of co-members.
-         */
+        /** ListMemberBrief */
         ListMemberBrief: {
             /** Display Name */
             display_name: string;
@@ -1387,14 +1378,7 @@ export interface components {
             /** Id */
             id: string;
         };
-        /**
-         * PackFormat
-         * @description A line's pack format: 6 × 1,5 L, 108 g, or a pack of 12.
-         *
-         *     The content is sent as a figure and a unit; the client reads what was
-         *     typed («1,5 L», «108 gramos»). A format with count 1 and no content says
-         *     nothing, so it is refused: send null to remove a format.
-         */
+        /** PackFormat */
         PackFormat: {
             /** Content */
             content?: number | null;
@@ -1498,15 +1482,7 @@ export interface components {
             /** Total */
             total?: number | null;
         };
-        /**
-         * PurchaseLine
-         * @description One claimed line of the close sheet.
-         *
-         *     Unlike a receipt's PricePatch, `price` is optional: a line without an
-         *     amount is a legitimate outcome — bought, nobody kept the figure — and no
-         *     amount is invented for it. No store either: a ticket belongs to one shop,
-         *     stated once on the close.
-         */
+        /** PurchaseLine */
         PurchaseLine: {
             /** Article */
             article?: string | null;
@@ -1531,15 +1507,7 @@ export interface components {
              */
             reduced: boolean;
         };
-        /**
-         * PurchaseManualBody
-         * @description A shop entered by hand — a trip born closed, holding no lines.
-         *
-         *     Unlike a close, this names no items: it records that a shop happened on a
-         *     given calendar day, optionally where and for how much, without touching the
-         *     cart. `date` is the day the household lived through; the handler maps it to
-         *     the trip's boundaries in the request's client timezone (ADR-012).
-         */
+        /** PurchaseManualBody */
         PurchaseManualBody: {
             /**
              * Date
@@ -1553,10 +1521,7 @@ export interface components {
             /** Total */
             total?: number | null;
         };
-        /**
-         * PurchaseNewItem
-         * @description Something bought that was never on the list. Born already purchased.
-         */
+        /** PurchaseNewItem */
         PurchaseNewItem: {
             /** Article */
             article?: string | null;
@@ -1611,35 +1576,18 @@ export interface components {
             /** Total */
             total: number | null;
         };
-        /**
-         * PurchaseSearchResults
-         * @description Every settled trip that matched a stack search, newest shop first.
-         */
+        /** PurchaseSearchResults */
         PurchaseSearchResults: {
             /** Results */
             results: components["schemas"]["PurchaseSearchTrip"][];
         };
-        /**
-         * PurchaseSearchTrip
-         * @description One trip in a stack search (21b).
-         *
-         *     Carries the trip's summary and only the lines whose name, brand or store
-         *     matched the query. How many lines the trip holds in all rides in the
-         *     summary's line_count, so the client can print «N de M» — N being the
-         *     number of matched lines here, M the trip's whole line count.
-         */
+        /** PurchaseSearchTrip */
         PurchaseSearchTrip: {
             /** Lines */
             lines: components["schemas"]["ItemRead"][];
             trip: components["schemas"]["PurchaseSummary"];
         };
-        /**
-         * PurchaseSummary
-         * @description One row of the purchase history page.
-         *
-         *     Carries what the page renders per ticket without fetching its lines:
-         *     how many lines it holds, and whether a receipt scan reconciled it.
-         */
+        /** PurchaseSummary */
         PurchaseSummary: {
             /** Closed At */
             closed_at: string | null;
@@ -1763,10 +1711,7 @@ export interface components {
             /** Unmatched */
             unmatched: components["schemas"]["UnmatchedLine"][];
         };
-        /**
-         * ReceiptScanSummary
-         * @description One scan of a trip, as the purchase page's thumbnails need it.
-         */
+        /** ReceiptScanSummary */
         ReceiptScanSummary: {
             /**
              * Created At
@@ -1786,10 +1731,7 @@ export interface components {
             /** Store */
             store: string | null;
         };
-        /**
-         * ReceiptScanTargetPurchase
-         * @description The settled purchase a past-dated scan was matched against.
-         */
+        /** ReceiptScanTargetPurchase */
         ReceiptScanTargetPurchase: {
             /** Id */
             id: string;
@@ -1822,10 +1764,7 @@ export interface components {
             /** Upload Url */
             upload_url: string;
         };
-        /**
-         * ReportPref
-         * @description Whether the list's owner gets the monthly report for it.
-         */
+        /** ReportPref */
         ReportPref: {
             /** Enabled */
             enabled: boolean;

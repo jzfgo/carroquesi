@@ -197,7 +197,6 @@
         "type": "object"
       },
       "ElsewhereMatchRead": {
-        "description": "The searched name found on another list the caller belongs to.",
         "properties": {
           "last_purchased_at": {
             "anyOf": [
@@ -965,7 +964,6 @@
         "type": "object"
       },
       "ListMemberBrief": {
-        "description": "A member as shown on list overviews: id and display name, nothing else.\n\nDeliberately carries no email and no photo — the overview payload must not\nleak contact details of co-members.",
         "properties": {
           "display_name": {
             "title": "Display Name",
@@ -1392,7 +1390,6 @@
         "type": "object"
       },
       "PackFormat": {
-        "description": "A line's pack format: 6 × 1,5 L, 108 g, or a pack of 12.\n\nThe content is sent as a figure and a unit; the client reads what was\ntyped («1,5 L», «108 gramos»). A format with count 1 and no content says\nnothing, so it is refused: send null to remove a format.",
         "properties": {
           "content": {
             "anyOf": [
@@ -1807,7 +1804,6 @@
         "type": "object"
       },
       "PurchaseLine": {
-        "description": "One claimed line of the close sheet.\n\nUnlike a receipt's PricePatch, `price` is optional: a line without an\namount is a legitimate outcome — bought, nobody kept the figure — and no\namount is invented for it. No store either: a ticket belongs to one shop,\nstated once on the close.",
         "properties": {
           "article": {
             "anyOf": [
@@ -1917,7 +1913,6 @@
         "type": "object"
       },
       "PurchaseManualBody": {
-        "description": "A shop entered by hand — a trip born closed, holding no lines.\n\nUnlike a close, this names no items: it records that a shop happened on a\ngiven calendar day, optionally where and for how much, without touching the\ncart. `date` is the day the household lived through; the handler maps it to\nthe trip's boundaries in the request's client timezone (ADR-012).",
         "properties": {
           "date": {
             "format": "date",
@@ -1966,7 +1961,6 @@
         "type": "object"
       },
       "PurchaseNewItem": {
-        "description": "Something bought that was never on the list. Born already purchased.",
         "properties": {
           "article": {
             "anyOf": [
@@ -2164,7 +2158,6 @@
         "type": "object"
       },
       "PurchaseSearchResults": {
-        "description": "Every settled trip that matched a stack search, newest shop first.",
         "properties": {
           "results": {
             "items": {
@@ -2181,7 +2174,6 @@
         "type": "object"
       },
       "PurchaseSearchTrip": {
-        "description": "One trip in a stack search (21b).\n\nCarries the trip's summary and only the lines whose name, brand or store\nmatched the query. How many lines the trip holds in all rides in the\nsummary's line_count, so the client can print «N de M» — N being the\nnumber of matched lines here, M the trip's whole line count.",
         "properties": {
           "lines": {
             "items": {
@@ -2202,7 +2194,6 @@
         "type": "object"
       },
       "PurchaseSummary": {
-        "description": "One row of the purchase history page.\n\nCarries what the page renders per ticket without fetching its lines:\nhow many lines it holds, and whether a receipt scan reconciled it.",
         "properties": {
           "closed_at": {
             "anyOf": [
@@ -2616,7 +2607,6 @@
         "type": "object"
       },
       "ReceiptScanSummary": {
-        "description": "One scan of a trip, as the purchase page's thumbnails need it.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -2690,7 +2680,6 @@
         "type": "object"
       },
       "ReceiptScanTargetPurchase": {
-        "description": "The settled purchase a past-dated scan was matched against.",
         "properties": {
           "id": {
             "title": "Id",
@@ -2788,7 +2777,6 @@
         "type": "object"
       },
       "ReportPref": {
-        "description": "Whether the list's owner gets the monthly report for it.",
         "properties": {
           "enabled": {
             "title": "Enabled",

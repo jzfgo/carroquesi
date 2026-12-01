@@ -25,7 +25,8 @@ be accountable. Declining after granting does not delete earlier scans.
 Consent gates future processing, not history.
 
 `receipt_scans.inference_source` keeps what the SDK reported: `on_device` or
-`in_cloud`, NULL when it did not say.
+`in_cloud`, NULL when it did not say. It is audit only, so the API takes any
+string: a value a later SDK adds is recorded, not refused with a 422.
 
 ## Rationale
 
