@@ -28,8 +28,8 @@ def engine_fixture():
     SQLModel.metadata.drop_all(engine)
 
 
-@pytest.fixture
-def foreign_keys_enforced(engine):
+@pytest.fixture(name="foreign_keys_enforced")
+def foreign_keys_enforced_fixture(engine):
     with engine.connect() as conn:
         conn.exec_driver_sql("PRAGMA foreign_keys=ON")
 
