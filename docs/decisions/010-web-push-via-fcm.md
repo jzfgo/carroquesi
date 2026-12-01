@@ -159,3 +159,8 @@ shows it is needed; it composes on top of this design without rework.
 - **An ownership transfer reads as a change, not a departure.** The new owner
   gets `ownership_transferred`, the others `owner_changed`, so the copy stays
   true whether or not the old owner then leaves.
+- **A tap routes inside the open app.** The worker posts
+  `{type: 'NAVIGATE', url}` to the client instead of calling
+  `client.navigate()`, which would reload the page and lose its state.
+  `usePushNavigation` listens app-wide, not on the list screen, because a tap
+  can arrive on any screen.

@@ -71,10 +71,10 @@ describe('useItemFilter', () => {
 
   test('multiple @store sigils OR together', () => {
     const ids = filterItems(items, '@Mercadona @Lidl').map((i) => i.id)
-    expect(ids).toContain('a') // Mercadona
-    expect(ids).toContain('b') // Mercadona
-    expect(ids).toContain('c') // Lidl
-    expect(ids).toContain('d') // no stores — always passes
+    expect(ids).toContain('a')
+    expect(ids).toContain('b')
+    expect(ids).toContain('c')
+    expect(ids).toContain('d')
   })
 
   test('#brand filter matches by brand (case-insensitive)', () => {
@@ -102,8 +102,6 @@ describe('useItemFilter', () => {
   })
 
   test('@store and #brand AND together', () => {
-    // Only item b is at Mercadona AND has brand Danone
-    // Item d passes the store filter (no stores) but fails brand filter (brand is null)
     expect(filterItems(items, '@Mercadona #Danone').map((i) => i.id)).toEqual([
       'b',
     ])

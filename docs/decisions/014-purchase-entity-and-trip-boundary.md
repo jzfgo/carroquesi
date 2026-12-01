@@ -178,7 +178,9 @@ header.
 - The stack's first page asks for its trips' lines in the same read
   (`include_items`), because it shows them expanded: one batched read, not
   one request per card. `items` is null when not asked for, and an empty
-  list when the trip has no lines.
+  list when the trip has no lines. The first page asks for 12 trips: the
+  stack expands ten, and the open cart, which the client filters out, may
+  take a slot. Later pages ask for 20, without lines.
 - A close checks every amount it carries before it writes anything, and so
   does a receipt apply. A bad figure cannot leave half a sheet applied, and
   a stored NaN would break the feed for every member.

@@ -44,7 +44,7 @@ export function usePWAInstall(): UsePWAInstallResult {
     if (!deferredPrompt || promptingRef.current) return
     promptingRef.current = true
     const prompt = deferredPrompt
-    setDeferredPrompt(null) // clear before any await
+    setDeferredPrompt(null)
     try {
       await prompt.prompt()
       const { outcome } = await prompt.userChoice
