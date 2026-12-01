@@ -51,4 +51,11 @@ def set_receipt_consent(
     return _user_read(current_user, session)
 
 
-users_router.put("/users/me/receipt-consent", response_model=UserRead)(set_receipt_consent)
+users_router.put(
+    "/users/me/receipt-consent",
+    response_model=UserRead,
+    description=(
+        "Records the user's receipt-scanning decision. Sending the same decision "
+        "again is fine: the timestamp moves to the latest one."
+    ),
+)(set_receipt_consent)

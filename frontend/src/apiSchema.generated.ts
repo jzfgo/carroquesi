@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Issue Api Key */
+        /**
+         * Issue Api Key
+         * @description Issues a key only when the user has none, and never rotates one. When a key already exists it answers key=null, because the stored hash cannot be shown again. Rotation goes through /account/api-key/regenerate. Answers 409 no_default_list when the user has no default list.
+         */
         post: operations["issue_api_key_account_api_key_post"];
         delete?: never;
         options?: never;
@@ -823,7 +826,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set Receipt Consent */
+        /**
+         * Set Receipt Consent
+         * @description Records the user's receipt-scanning decision. Sending the same decision again is fine: the timestamp moves to the latest one.
+         */
         put: operations["set_receipt_consent_users_me_receipt_consent_put"];
         post?: never;
         delete?: never;

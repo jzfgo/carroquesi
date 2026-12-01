@@ -44,7 +44,15 @@ def issue_api_key(current_user: CurrentUser, session: CurrentSession) -> dict:
     return {"key": plaintext, "created": True}
 
 
-router.post("/account/api-key")(issue_api_key)
+router.post(
+    "/account/api-key",
+    description=(
+        "Issues a key only when the user has none, and never rotates one. "
+        "When a key already exists it answers key=null, because the stored hash "
+        "cannot be shown again. Rotation goes through /account/api-key/regenerate. "
+        "Answers 409 no_default_list when the user has no default list."
+    ),
+)(issue_api_key)
 
 
 def regenerate_api_key(current_user: CurrentUser, session: CurrentSession) -> dict:
