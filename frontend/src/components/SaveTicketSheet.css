@@ -1,9 +1,3 @@
-/* 26a — «Guardar un ticket». A short form: a store (optional), the day, and an
-   optional total, or the receipt-scan path when it is on. Kept visually in step
-   with the close-trip sheet — same chips, same date control, same save button. */
-
-/* Sheet↔sub-sheet: the surface never re-presents; only its contents swap. A
-   quick fade sells it as «the sheet's page turned», not a new sheet. */
 .save-sheet__view {
   animation: sheet-view-in 140ms ease;
 }
@@ -107,7 +101,6 @@
   color: var(--ink-2);
 }
 
-/* The «Nueva tienda» step: a single field, mirroring the close sheet's. */
 .save-sheet__back {
   display: inline-flex;
   align-items: center;

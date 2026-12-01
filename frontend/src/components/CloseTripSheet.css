@@ -1,12 +1,3 @@
-/* 10b — «Cerrar compra». The head, table, total and save button are the parts
-   it shares with the receipt review (PurchaseSheetParts). What is left here is
-   its own: the line names and the two action rows.
-
-   Sheet↔sub-sheet swaps only the contents (the app-wide rule); the surface
-   never re-presents, and the swap itself carries no animation — the shared
-   Sheet primitive owns all sheet motion. */
-
-/* The table scrolls if the trip is long; the head and footer stay put. */
 .close-sheet__table {
   padding: 0 20px;
   overflow-y: auto;
@@ -28,8 +19,6 @@
   color: var(--ink-2);
 }
 
-/* The «Confirmar…» and «Añadir producto» rows: a tinta label + a trailing disc,
-   spanning the table as a single button. */
 .close-action {
   display: flex;
   align-items: center;

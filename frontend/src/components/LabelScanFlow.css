@@ -1,5 +1,3 @@
-/* What a scanned weighed label says, against its line (frames Coincide,
-   NoCuadra, SinTicket and Error). */
 .label-read {
   display: flex;
   flex-direction: column;
@@ -185,8 +183,6 @@
   cursor: default;
 }
 
-/* A reduced label's optional old price (frames Rebajada, Pareja and
-   Rechazada, JAV-226). */
 .label-before {
   display: flex;
   flex-direction: column;

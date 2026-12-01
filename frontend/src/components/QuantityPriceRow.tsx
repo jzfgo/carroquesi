@@ -3,33 +3,23 @@ import './PurchaseSheetParts.css'
 import './QuantityPriceRow.css'
 
 interface Props {
-  /** Ties the visible label to the quantity input. */
   id: string
   quantity: string
   priceText: string
-  /** '/kg' or '/ud', from the unit the quantity draft derives. */
   suffix: string
   onQuantityChange: (text: string) => void
   onPriceChange: (text: string) => void
   onQuantityBlur?: () => void
   onPriceBlur?: () => void
   pricePlaceholder?: string
-  /** The dashed opt-in look of a price that is only a suggestion. */
   suggested?: boolean
-  /** What sits under the help text: a suggestion, a line total, a correction. */
   children?: ReactNode
 }
 
-// Enter commits a field the way leaving it does.
 function blurOnEnter(e: KeyboardEvent<HTMLInputElement>) {
   if (e.key === 'Enter') e.currentTarget.blur()
 }
 
-/**
- * The «Cantidad y precio» row: a quantity times a price per unit or per
- * kilo. The adjust-product editor and the receipt line detail share it, so
- * both read and type a line the same way. The caller owns the state.
- */
 export function QuantityPriceRow({
   id,
   quantity,
@@ -77,7 +67,6 @@ export function QuantityPriceRow({
             placeholder={pricePlaceholder}
             inputMode="decimal"
           />
-          {/* One span, so the flex gap never splits «€» from «/kg». */}
           <span className="qtyprice__euro">
             €<span className="qtyprice__suffix">{suffix}</span>
           </span>

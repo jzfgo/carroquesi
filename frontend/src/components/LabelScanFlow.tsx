@@ -13,8 +13,6 @@ import type { LabelRead } from '../types'
 import './LabelScanFlow.css'
 import { LabelScanner } from './LabelScanner'
 
-/** A label someone chose to use on a line: its code, to spot it twice, what
- * it says, and, from a reduced label, the price before in €/kg. */
 export interface UsedLabel {
   code: string
   label: LabelRead
@@ -23,19 +21,13 @@ export interface UsedLabel {
 
 interface Props {
   getToken: () => Promise<string>
-  /** The trip's store. A known chain's refusal is final. */
   store: string | null
   lineName: string
-  /** The receipt's amount for the line; null without a receipt, where the
-   *  label sets the amount. */
   lineTotal: number | null
-  /** The product on another line that already carries this code, or null. */
   usedOn: (code: string) => string | null
   showToast: (message: string) => void
   onUse: (used: UsedLabel) => void
-  /** «Escribir a mano»: type the weight and price instead. */
   onManual: () => void
-  /** The camera was closed without a read. */
   onCancel: () => void
 }
 
@@ -47,13 +39,6 @@ type Step =
 
 const OFFLINE_TOAST = 'Sin conexión'
 
-/**
- * Scanning one weighed label for the line the user tapped: the camera, then
- * what the label says against the line. The content of a step in the
- * caller's sheet, never a sheet of its own. A label that does not match, or
- * that is already on another line, warns once and the user decides: two
- * articles that weigh and cost the same give the same code.
- */
 export function LabelScanFlow({
   getToken,
   store,
@@ -81,13 +66,9 @@ export function LabelScanFlow({
     setStep({ kind: 'reading' })
     try {
       const label = await getLabel(getToken, code, store)
-      // This flow records a weight. A label that gives none (a price-only
-      // label) cannot fill the line, so it fails like any refusal.
-      setStep(
+      const givesWeight =
         label?.weight_g != null && label.price_per_kg_cents != null
-          ? { kind: 'read', code, label }
-          : { kind: 'error' },
-      )
+      setStep(givesWeight ? { kind: 'read', code, label } : { kind: 'error' })
     } catch (err) {
       if (err instanceof TypeError) {
         showToast(OFFLINE_TOAST)
@@ -152,12 +133,8 @@ export function LabelScanFlow({
   const mismatch = lineTotal != null && !labelAgrees(label, lineTotal)
   const repeatedOn = usedOn(code)
   const warn = mismatch || repeatedOn != null
-  // What the user paid for this weight: the receipt's amount, or without
-  // one, the label's. The old price is a total for the same weight.
   const paid = lineTotal ?? labelTotal(label)
   const kilos = label.weight_g! / 1000
-  // The €/kg the line will save: the label's, unless a receipt amount it
-  // does not match sets it.
   const paidPerKg =
     lineTotal == null || labelAgrees(label, lineTotal)
       ? labelPricePerKg(label)
@@ -372,8 +349,6 @@ export function LabelScanFlow({
           Con una cifra imposible no se guarda nada hasta corregirla o borrarla.
         </p>
       ) : warn && lineTotal != null ? (
-        // Without a receipt the label sets the amount, so the note about
-        // keeping the receipt's would be wrong.
         <p className="label-read__small label-read__small--foot">
           Usarla guarda el peso y el €/kg. El importe sigue siendo el del
           ticket.

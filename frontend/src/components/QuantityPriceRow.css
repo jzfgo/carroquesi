@@ -12,8 +12,6 @@
   gap: 8px;
 }
 
-/* The same field box the editor's other fields use. The price box is a div
-   wrapping its own input, so it can hold the € and the unit suffix. */
 .qtyprice__box {
   box-sizing: border-box;
   display: flex;
@@ -55,7 +53,6 @@
   gap: 6px;
 }
 
-/* Focus is the accent ring the design system already defines — border + halo. */
 .qtyprice__qty:focus,
 .qtyprice__price:focus-within {
   box-shadow: var(--focus-ring);
@@ -89,8 +86,6 @@
   color: var(--ink-1);
 }
 
-/* Dashed/tinta while a suggestion waits: «esto aún no es real». Declared after
-   the base fields so the compound overrides don't descend in specificity. */
 .qtyprice__price--suggested {
   background: transparent;
   border-style: dashed;

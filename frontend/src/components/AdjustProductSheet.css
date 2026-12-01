@@ -1,8 +1,3 @@
-/* 10d — «Ajustar producto». A sub-sheet of the close sheet (10b): its header is
-   a back-galón, not a title, and dismissing it returns to 10b. Four fields, only
-   the name required; the /ud·/kg suffix is derived from the quantity, never a
-   toggle (rule 10a). All values printed type — no handwriting. */
-
 .adjust-sheet__body {
   display: flex;
   flex-direction: column;
@@ -24,8 +19,6 @@
   letter-spacing: 0;
 }
 
-/* The shared field box. `input.adjust-field__box` is a text field; the price box
-   is a div wrapping its own input, so it can hold the € and the unit suffix. */
 .adjust-field__box {
   box-sizing: border-box;
   display: flex;
@@ -44,7 +37,6 @@
   outline: none;
 }
 
-/* Focus is the accent ring the design system already defines — border + halo. */
 input.adjust-field__box:focus {
   box-shadow: var(--focus-ring);
   border-color: var(--tinta-0);
@@ -54,7 +46,6 @@ input.adjust-field__box:focus {
   color: var(--ink-3);
 }
 
-/* The derived line total, on the verde ground the frame uses. */
 .adjust-linetotal {
   display: flex;
   align-items: baseline;
@@ -79,7 +70,6 @@ input.adjust-field__box:focus {
   color: var(--ink-0);
 }
 
-/* The inherited-price opt-in (6c): a question and two discs, on the tinta tint. */
 .adjust-suggest {
   display: flex;
   align-items: center;
