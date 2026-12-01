@@ -25,8 +25,6 @@ LIST_ID = "list-receipt-test"
 
 @pytest.fixture(autouse=True)
 def enable_receipt_flag(session, user):
-    """Enable ai_receipt_scanning and grant consent so the endpoint tests
-    exercise their own behaviour, not the gates in front of it."""
     row = _UserFeature(
         user_id=user.id,
         feature="ai_receipt_scanning",
@@ -39,8 +37,6 @@ def enable_receipt_flag(session, user):
     session.commit()
 
 
-# The fixtures below date their receipts in April 2026. The date check judges a
-# receipt against today, so it is pinned here, a few days after them.
 PINNED_TODAY = date(2026, 4, 15)
 
 
@@ -53,10 +49,6 @@ def pin_receipt_today(monkeypatch):
 def seed_list(session, user):
     lst = List(id=LIST_ID, name="Test List", owner_id=user.id)
     member = ListMember(list_id=LIST_ID, user_id=user.id)
-    # Pending, not purchased: the receipt matcher draws from what is still in
-    # play — pending items and the open cart — so the canonical candidate is a
-    # list item awaiting a shop. Scanning it is what marks it purchased and
-    # closes the trip.
     item = ListItem(
         id="item-almendras",
         list_id=LIST_ID,
@@ -171,8 +163,6 @@ def test_post_receipt_store_stays_null_when_items_have_mixed_stores(client, sess
 
 
 def test_post_receipt_infers_store_across_spelling_variants(client, session):
-    """Two members spelled the same shop differently; inference must still
-    see one store, and answer with a raw typed form, not the key."""
     item2 = ListItem(
         id="item-bacon",
         list_id=LIST_ID,
@@ -251,8 +241,6 @@ def test_post_receipt_returns_kilogram_price_type(client, session):
 
 
 def test_post_receipt_infers_store_when_one_item_has_no_store(client, session):
-    """Store is inferred when matched items have a mix of null and non-null price_store,
-    as long as all non-null values agree."""
     item2 = ListItem(
         id="item-leche",
         list_id=LIST_ID,
@@ -329,7 +317,6 @@ def test_post_receipt_prices_writes_unit_price(client, session):
 
 
 def test_receipt_prices_updates_quantity(client, session):
-    """patch.quantity now goes to purchased_quantity, not quantity."""
     body = {
         "scan_id": None,
         "patches": [
@@ -348,11 +335,10 @@ def test_receipt_prices_updates_quantity(client, session):
     session.expire_all()
     item = session.get_one(ListItem, "item-almendras")
     assert item.purchased_quantity == "2"
-    assert item.quantity is None  # was never set on this item in seed
+    assert item.quantity is None
 
 
 def test_receipt_prices_preserves_quantity_when_null(client, session):
-    """When patch.quantity is None, quantity (planned) is left untouched."""
     item = session.get_one(ListItem, "item-almendras")
     item.quantity = "500g"
     session.add(item)
@@ -375,14 +361,13 @@ def test_receipt_prices_preserves_quantity_when_null(client, session):
     assert response.status_code == 200
     session.expire_all()
     item = session.get_one(ListItem, "item-almendras")
-    assert item.quantity == "500g"  # planning qty untouched
-    assert item.purchased_quantity is None  # no receipt qty provided
+    assert item.quantity == "500g"
+    assert item.purchased_quantity is None
 
 
 def test_receipt_prices_writes_purchased_quantity_not_quantity(client, session):
-    """patch.quantity should go to purchased_quantity, leaving quantity unchanged."""
     item = session.get_one(ListItem, "item-almendras")
-    item.quantity = "2"  # planned qty — must survive the receipt apply
+    item.quantity = "2"
     session.add(item)
     session.commit()
 
@@ -394,7 +379,7 @@ def test_receipt_prices_writes_purchased_quantity_not_quantity(client, session):
                 "price": 1.15,
                 "price_per": None,
                 "store": "Mercadona",
-                "quantity": "487g",  # actual qty from receipt
+                "quantity": "487g",
             }
         ],
         "mappings": [],
@@ -403,12 +388,11 @@ def test_receipt_prices_writes_purchased_quantity_not_quantity(client, session):
     assert response.status_code == 200
     session.expire_all()
     item = session.get_one(ListItem, "item-almendras")
-    assert item.purchased_quantity == "487g"  # written to new field
-    assert item.quantity == "2"  # planning qty preserved
+    assert item.purchased_quantity == "487g"
+    assert item.quantity == "2"
 
 
 def test_receipt_prices_purchased_quantity_null_when_patch_quantity_null(client, session):
-    """When patch.quantity is None, purchased_quantity should not be set."""
     body = {
         "scan_id": None,
         "patches": [
@@ -428,9 +412,6 @@ def test_receipt_prices_purchased_quantity_null_when_patch_quantity_null(client,
 
 
 def test_post_receipt_matches_the_most_recently_updated_duplicate(client, session):
-    """Two rows can share a name (a re-buy, say). Both are in the candidate pool,
-    so the tiebreak is recency: match_lines keeps the first per name from a pool
-    ordered pending-first then most-recently-updated, so the recent row wins."""
     old_item = session.get_one(ListItem, "item-almendras")
     old_item.name = "Leche entera"
     old_item.updated_at = datetime(2026, 4, 9, 9, 0, 0, tzinfo=UTC)
@@ -470,8 +451,6 @@ def test_post_receipt_matches_the_most_recently_updated_duplicate(client, sessio
 
 
 def test_post_receipt_excludes_items_settled_on_a_closed_purchase(client, session):
-    """An item already filed on a closed (or torn-off) trip is out of the pool:
-    a receipt records a new shop, it does not re-price a settled one."""
     from app.db.models import Purchase
 
     trip = Purchase(
@@ -495,15 +474,12 @@ def test_post_receipt_excludes_items_settled_on_a_closed_purchase(client, sessio
 
 
 def test_post_receipt_includes_items_in_the_open_cart(client, session):
-    """Items already in the open cart (purchased this trip, not yet closed) stay
-    matchable — the receipt is what closes that cart."""
     from app.db.models import Purchase
 
     trip = Purchase(
         id="trip-open",
         list_id=LIST_ID,
         opened_at=datetime(2026, 4, 11, 9, 0, 0, tzinfo=UTC),
-        # Far-future tear-off so the cart reads as open whenever the suite runs.
         tears_off_at=datetime(2099, 1, 1, 0, 0, 0, tzinfo=UTC),
     )
     item = session.get_one(ListItem, "item-almendras")
@@ -520,8 +496,6 @@ def test_post_receipt_includes_items_in_the_open_cart(client, session):
 
 
 def test_post_receipt_excludes_open_cart_items_whose_trip_has_a_scan(client, session, user):
-    """A scan attached to a trip means the paper already claimed it: its lines
-    leave the pool even while the trip's boundary is still ahead."""
     trip = Purchase(
         id="trip-open-scanned",
         list_id=LIST_ID,
@@ -543,8 +517,6 @@ def test_post_receipt_excludes_open_cart_items_whose_trip_has_a_scan(client, ses
 
 
 def test_receipt_prices_skips_an_item_settled_under_a_ticket(client, session):
-    """An ordinary apply never rewrites figures a closed ticket already
-    confirmed — the patch is refused and reported, not applied."""
     trip = Purchase(
         id="trip-ticketed",
         list_id=LIST_ID,
@@ -598,10 +570,6 @@ def test_post_receipt_returns_403_when_flag_disabled(session, other_user, other_
 
 
 def test_receipt_prices_returns_403_when_flag_disabled(session, other_user, other_client):
-    """The apply step must gate on ai_receipt_scanning too, not just the scan
-    step. other_user is a member of their own list but lacks the flag, so a
-    direct call to /receipt-prices (bypassing the UI's scan-first flow) must be
-    rejected before it can write prices or create impulse buys."""
     from app.db.models import List, ListMember
 
     lst = List(id="list-receipt-other", name="Other List", owner_id=other_user.id)
@@ -625,9 +593,6 @@ RECEIPT_ENDPOINT_BODIES = [
 @pytest.mark.parametrize("consent", [None, "declined"])
 @pytest.mark.parametrize(("endpoint", "body"), RECEIPT_ENDPOINT_BODIES)
 def test_endpoints_return_403_without_consent(client, session, user, consent, endpoint, body):
-    """With the flag on but consent unset or declined, both receipt endpoints
-    must refuse with a detail distinct from the flag's, so the UI can tell
-    "not available to you" from "you have not agreed yet"."""
     user.receipt_consent = consent
     session.add(user)
     session.commit()
@@ -639,7 +604,6 @@ def test_endpoints_return_403_without_consent(client, session, user, consent, en
 
 @pytest.mark.parametrize(("endpoint", "body"), RECEIPT_ENDPOINT_BODIES)
 def test_endpoints_pass_consent_gate_when_granted(client, endpoint, body):
-    # The autouse fixture grants both the flag and consent.
     response = client.post(f"/lists/{LIST_ID}/{endpoint}", json=body)
     assert response.status_code == 200
 
@@ -649,8 +613,6 @@ def test_endpoints_pass_consent_gate_when_granted(client, endpoint, body):
 def test_flag_gate_answers_first_regardless_of_consent(
     session, other_user, other_client, consent, endpoint, body
 ):
-    """Without the flag, the flag's own 403 detail is the answer even for a
-    user who granted consent — the two refusals must never blur."""
     from app.db.models import List, ListMember
 
     lst = List(id="list-receipt-other", name="Other List", owner_id=other_user.id)
@@ -665,8 +627,6 @@ def test_flag_gate_answers_first_regardless_of_consent(
 
 
 def test_receipt_prices_is_backward_compatible_with_pre_new_items_clients(client, session):
-    """A cached PWA client deployed before this change omits new_items and
-    receipt_date. The endpoint must still succeed and must not create anything."""
     before = len(session.exec(select(ListItem).where(ListItem.list_id == LIST_ID)).all())
 
     response = client.post(
@@ -680,8 +640,6 @@ def test_receipt_prices_is_backward_compatible_with_pre_new_items_clients(client
 
 
 def test_receipt_price_batch_parses_new_items_and_receipt_date():
-    """Guards the schema itself: the endpoint tolerates unknown keys either way,
-    so only direct model validation distinguishes parsed from silently dropped."""
     batch = ReceiptPriceBatch.model_validate(
         {
             "scan_id": None,
@@ -713,7 +671,6 @@ def test_receipt_price_batch_parses_new_items_and_receipt_date():
 
 
 def test_receipt_price_batch_defaults_new_fields():
-    """An older cached client omits both new fields entirely."""
     batch = ReceiptPriceBatch.model_validate({"scan_id": None})
     assert batch.receipt_date is None
     assert batch.new_items == []
@@ -737,7 +694,6 @@ def test_parse_receipt_at(raw, expected):
 
 
 def test_parse_receipt_at_returns_utc_datetimes():
-    """Stored timestamps are aware UTC throughout the codebase."""
     parsed = _parse_receipt_at("2026-04-11T19:42:00+02:00")
     assert parsed is not None
     assert parsed.utcoffset() == timedelta(0)
@@ -783,13 +739,8 @@ def test_receipt_prices_marks_unpurchased_item_as_purchased(client, session, use
 
 
 def test_receipt_prices_does_not_rewrite_an_existing_purchase_timestamp(client, session):
-    """A co-shopper may already have this line in the open cart; applying the
-    receipt closes the trip but must not rewrite its purchased_at. updated_at
-    must not move either: bumping it would reopen the unpurchase grace window
-    and let the co-shopper's purchase be reverted."""
     from app.db.models import Purchase
 
-    # Already in the open cart, purchased by someone earlier in the trip.
     trip = Purchase(
         id="trip-open-ts",
         list_id=LIST_ID,
@@ -829,14 +780,11 @@ def test_receipt_prices_does_not_rewrite_an_existing_purchase_timestamp(client, 
     item = session.get_one(ListItem, "item-almendras")
     assert item.purchased_at == original
     assert item.updated_at == original_updated_at
-    # The line was the whole cart, so the receipt closes that trip in place.
     assert item.purchase_id == "trip-open-ts"
     assert session.get_one(Purchase, "trip-open-ts").closed_at is not None
 
 
 def test_receipt_prices_stamps_updated_at(client, session, user):
-    """The unpurchase grace window keys off updated_at. If this write does not
-    move it, a backdated purchase can never be reverted."""
     session.add(
         ListItem(
             id="item-queso",
@@ -876,7 +824,6 @@ def test_receipt_prices_stamps_updated_at(client, session, user):
 
 
 def test_receipt_prices_falls_back_to_now_without_a_receipt_date(client, session, user):
-    """Older clients omit receipt_date; the purchase still gets a timestamp."""
     session.add(
         ListItem(
             id="item-leche",
@@ -1028,8 +975,6 @@ def test_scan_audit_counts_created_and_updated_items(client, session, user):
 
 
 def test_post_receipt_matches_when_the_date_is_a_full_instant(client):
-    """An instant must not fall through the ValueError handler and disable the
-    match window."""
     body = _unit_body()
     body["receipt_date"] = "2026-04-11T17:42:00Z"
     response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
@@ -1039,26 +984,13 @@ def test_post_receipt_matches_when_the_date_is_a_full_instant(client):
 
 
 def test_post_receipt_still_matches_with_a_bare_date(client):
-    """Cached older clients keep sending YYYY-MM-DD."""
     response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body())
     assert len(response.json()["matched"]) == 1
 
 
 def test_post_receipt_full_instant_excludes_items_outside_match_window(client, session):
-    """Discriminating case for the two tests above: a full ISO instant must
-    still enforce the +-3 day match window, not silently disable it.
-
-    Without the fix, `date.fromisoformat` raises on the "T...Z" suffix, the
-    bare `except ValueError: pass` swallows it, `receipt_date` stays None,
-    and the window filter is skipped entirely -- so this item (purchased 41
-    days before the receipt) would still be an eligible fuzzy-match
-    candidate and this test would fail with `matched` non-empty. Mirrors
-    test_post_receipt_ignores_items_purchased_outside_match_window, but sent
-    as an instant instead of a bare date so it actually exercises the parser
-    used by the bug fix.
-    """
     item = session.get_one(ListItem, "item-almendras")
-    item.purchased_at = datetime(2026, 3, 1, 9, 0, 0, tzinfo=UTC)  # 41 days before receipt
+    item.purchased_at = datetime(2026, 3, 1, 9, 0, 0, tzinfo=UTC)
     session.add(item)
     session.commit()
 
@@ -1133,8 +1065,6 @@ def test_receipt_prices_upsert_folds_spelling_variants(client, session):
 
 
 def test_mapping_written_by_apply_is_found_by_the_next_scan(client, session, user):
-    """The whole point of the table: confirm once, match forever. The write
-    and the read must derive the same key from different spellings."""
     session.add(
         ListItem(
             id="item-bombones",
@@ -1174,10 +1104,6 @@ def test_mapping_written_by_apply_is_found_by_the_next_scan(client, session, use
 
 
 def test_receipt_apply_closes_the_trip_back_dated_to_the_receipt(client, session, user):
-    """A receipt records a finished shop, so applying it settles the line onto a
-    CLOSED trip filed under the receipt's day — not a lingering open cart. The
-    line's purchased_at is the receipt instant; the trip's boundaries are that
-    day's midnight and tear-off (client tz defaults to UTC here)."""
     from app.db.models import Purchase
 
     session.add(
@@ -1304,14 +1230,11 @@ def test_receipt_apply_stamps_the_trip_boundary_in_the_clients_zone(client, sess
     session.expire_all()
     item = session.get_one(ListItem, "item-pan-trip3")
     trip = session.get_one(Purchase, item.purchase_id)
-    # 17:42 UTC is 05:42 on 11 Apr at UTC-12, whose midnight is 12:00 UTC.
     assert trip.opened_at == datetime(2026, 4, 11, 12, 0, tzinfo=UTC)
     assert trip.tears_off_at == tears_off_at_for(trip.opened_at, ZoneInfo("Etc/GMT+12"))
 
 
 def test_apply_with_nothing_to_settle_closes_no_trip(client, session):
-    """A body that settles no line — only a mapping to learn — claims nothing
-    about a shop, so no cart is opened or closed as a side effect."""
     from sqlmodel import select as sql_select
 
     from app.db.models import Purchase
@@ -1325,7 +1248,6 @@ def test_apply_with_nothing_to_settle_closes_no_trip(client, session):
 
 
 def test_receipt_apply_links_the_scan_to_the_trip_it_filed(client, session, user):
-    """The link is what the purchase page's has_receipt reads."""
     session.add(
         ListItem(
             id="item-pan-link",
@@ -1366,8 +1288,6 @@ def test_receipt_apply_links_the_scan_to_the_trip_it_filed(client, session, user
 
 
 def test_apply_with_nothing_to_settle_leaves_the_scan_unlinked(client, session):
-    """No trip was closed, so the scan reconciled nothing — the link stays NULL
-    rather than pointing at a trip this apply never touched."""
     scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()["scan_id"]
 
     response = client.post(
@@ -1383,16 +1303,12 @@ def test_apply_with_nothing_to_settle_leaves_the_scan_unlinked(client, session):
     assert session.get_one(ReceiptScan, scan_id).purchase_id is None
 
 
-# --- Targeted attach: a scan completes a settled purchase (25b) ---
-
 SETTLED_ID = "trip-settled"
 SETTLED_WRITE = datetime(2026, 4, 1, 10, 0, 0, tzinfo=UTC)
 
 
 @pytest.fixture
 def settled_trip(session, user):
-    """A closed purchase with one priced and one unpriced line, plus a pending
-    look-alike of the unpriced one to prove the targeted pool excludes it."""
     trip = Purchase(
         id=SETTLED_ID,
         list_id=LIST_ID,
@@ -1479,8 +1395,6 @@ def _price_patch(item_id, price, store="Mercadona"):
 
 
 def test_targeted_scan_matches_only_the_purchases_lines(client, settled_trip):
-    """The targeted pool is the named ticket's own lines — a pending item with
-    the same name never steals the match."""
     response = client.post(f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body())
     assert response.status_code == 200
     body = response.json()
@@ -1531,8 +1445,6 @@ def test_targeted_scan_returns_409_for_the_open_cart(client, session):
 
 
 def test_targeted_scan_does_not_link_the_scan_before_apply(client, session, settled_trip):
-    """The link still means "the trip this scan reconciled" — an abandoned
-    review reconciled nothing, so only the apply writes it."""
     response = client.post(f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body())
     scan_id = response.json()["scan_id"]
 
@@ -1543,9 +1455,6 @@ def test_targeted_scan_does_not_link_the_scan_before_apply(client, session, sett
 def test_targeted_apply_fills_and_updates_prices_without_stamping_updated_at(
     client, session, settled_trip
 ):
-    """Prices fill and correct, but the lines stay settled exactly as written:
-    purchased_at, purchase_id, and updated_at untouched — a stamped updated_at
-    would reopen the unpurchase grace window on an old purchase."""
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
         json=_targeted_batch(
@@ -1587,8 +1496,6 @@ def test_targeted_apply_skips_a_patch_for_an_item_not_on_the_purchase(
 
 
 def test_targeted_apply_files_new_lines_on_the_purchase(client, session, settled_trip):
-    """A line the record never had files onto the named ticket at its opening,
-    with a fresh updated_at so the just-written line stays revertible."""
     before = datetime.now(UTC)
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
@@ -1638,7 +1545,6 @@ def test_targeted_apply_updates_a_differing_total(client, session, settled_trip)
 
 
 def test_targeted_apply_keeps_the_total_when_the_paper_had_none(client, session, settled_trip):
-    """An unreadable paper total never blanks a figure someone confirmed."""
     settled_trip.total = 10.00
     session.add(settled_trip)
     session.commit()
@@ -1650,8 +1556,6 @@ def test_targeted_apply_keeps_the_total_when_the_paper_had_none(client, session,
 
 
 def test_targeted_apply_leaves_store_and_dating_untouched(client, session, settled_trip):
-    """The record's identity — store and every boundary timestamp — stays where
-    reconciliation wrote it, even when the body carries a different store."""
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
         json=_targeted_batch(
@@ -1667,13 +1571,10 @@ def test_targeted_apply_leaves_store_and_dating_untouched(client, session, settl
     assert trip.opened_at == datetime(2026, 4, 1, 9, 0, 0, tzinfo=UTC)
     assert trip.tears_off_at == datetime(2026, 4, 2, 0, 0, 0, tzinfo=UTC)
     assert trip.closed_at == datetime(2026, 4, 2, 0, 0, 0, tzinfo=UTC)
-    # The line's own store note does take the paper's word.
     assert session.get_one(ListItem, "item-settled-unpriced").price_store == "Lidl"
 
 
 def test_targeted_apply_closes_no_trip(client, session, settled_trip, user):
-    """A concurrently open cart stays open and unclaimed, and no new purchase
-    row appears — the targeted apply settles nothing new."""
     cart = Purchase(
         id="trip-cart",
         list_id=LIST_ID,
@@ -1742,12 +1643,7 @@ def test_receipt_price_batch_defaults_purchase_id_none():
     assert batch.purchase_id is None
 
 
-# --- Illegible captures: a zero-line scan still leaves a record (18c) ---
-
-
 def test_zero_line_scan_persists_a_lineless_record(client, session):
-    """An unreadable ticket is still a scan: the row exists so the capture has
-    somewhere to live, and the 18c save can later name it."""
     response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body() | {"lines": []})
     assert response.status_code == 200
     result = response.json()
@@ -1760,16 +1656,12 @@ def test_zero_line_scan_persists_a_lineless_record(client, session):
 
 
 def test_zero_line_scan_survives_store_inference_with_no_store(client, session):
-    """No store and no lines: the inference pass has nothing to work with and
-    must pass through rather than crash."""
     response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body(store=None) | {"lines": []})
     assert response.status_code == 200
     assert response.json()["store"] is None
 
 
 def test_targeted_zero_line_scan_links_at_creation(client, session, settled_trip):
-    """Zero lines means no review opens, so no apply will ever write the link —
-    creation is the one chance to give the named record its capture."""
     response = client.post(f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body(lines=[]))
     assert response.status_code == 200
     scan_id = response.json()["scan_id"]
@@ -1779,18 +1671,10 @@ def test_targeted_zero_line_scan_links_at_creation(client, session, settled_trip
 
 
 def _post_raw_json(client, url: str, body: str):
-    # httpx's `json=` kwarg serialises with allow_nan=False and refuses to
-    # build a request containing inf/nan at all — which is exactly why the
-    # *server* needs its own rejection: a client not built on httpx (or on
-    # Python's stdlib json, which emits Infinity/NaN by default) can still
-    # send one. Raw bytes let this test reach the server instead of failing
-    # client-side before the request is built.
     return client.post(url, content=body.encode(), headers={"content-type": "application/json"})
 
 
 def test_a_nan_or_infinite_receipt_total_is_rejected(client):
-    """Both receipt endpoints store the paper's total and later serialize it
-    back out, so they refuse the same money the manual close refuses."""
     for endpoint, template in (
         ("receipt", '{"lines": [], "receipt_total": BAD}'),
         ("receipt-prices", '{"store": "Mercadona", "receipt_total": BAD}'),
@@ -1802,8 +1686,6 @@ def test_a_nan_or_infinite_receipt_total_is_rejected(client):
 
 
 def test_a_patch_with_a_nan_price_is_rejected(client, session):
-    """Not merely an untidy error: Postgres stores NaN, and the items feed
-    then fails to serialize for everyone on the list."""
     body = '{"store": "Mercadona", "patches": [{"item_id": "item-almendras", "price": NaN}]}'
     response = _post_raw_json(client, f"/lists/{LIST_ID}/receipt-prices", body)
 
@@ -1822,7 +1704,6 @@ def test_a_negative_price_or_total_is_rejected(client, session):
     ):
         response = client.post(f"/lists/{LIST_ID}/receipt-prices", json=body)
         assert response.status_code == 422, body
-    # Refused before anything was written: no half-applied sheet.
     session.expire_all()
     assert session.get_one(ListItem, "item-almendras").price is None
     assert session.exec(select(ListItem).where(ListItem.name == "Choc")).first() is None
@@ -1841,8 +1722,6 @@ def test_the_header_store_lands_in_the_registry_when_a_close_writes_it(client, s
 
 
 def test_a_mappings_only_apply_registers_no_header_store(client, session):
-    """A body that settles nothing closes nothing, so the header store is
-    written nowhere — the registry must not carry a phantom entry for it."""
     body = {
         "store": "Eroski",
         "mappings": [
@@ -1861,8 +1740,6 @@ def test_a_mappings_only_apply_registers_no_header_store(client, session):
 
 
 def test_receipt_prices_rejects_two_patches_for_one_item(client, session):
-    """Patches apply in order over one row, so a second patch would silently
-    overwrite the first and lose its line's spend."""
     patch = _price_patch("item-almendras", 1.15)
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
@@ -1879,8 +1756,6 @@ PAST_DAY_ID = "trip-past-day"
 
 
 def _past_day_trip(session, user, *, store="Ahorramas", closed=True, trip_id=PAST_DAY_ID):
-    """A purchase from 1 Apr holding a «Pan integral» line, plus a pending
-    look-alike that a past-dated receipt must not claim."""
     trip = Purchase(
         id=trip_id,
         list_id=LIST_ID,
@@ -1962,7 +1837,6 @@ def test_past_dated_scan_falls_back_when_the_day_is_ambiguous(client, session, u
 
 
 def test_past_dated_scan_reads_the_day_in_the_clients_zone(client, session, user):
-    # 23:30 UTC on 31 Mar is already 1 Apr in Madrid.
     _past_day_trip(session, user)
 
     body = client.post(
@@ -1983,8 +1857,6 @@ def test_undated_scan_aims_at_nothing(client, session, user):
 
 
 def test_targeted_apply_writes_down_a_torn_off_trip(client, session, user):
-    """The paper closes a trip nobody closed: at its own boundary, with the
-    receipt's store and total."""
     _past_day_trip(session, user, store=None, closed=False)
 
     response = client.post(
@@ -2009,9 +1881,6 @@ def test_targeted_apply_writes_down_a_torn_off_trip(client, session, user):
 
 
 def test_targeted_zero_line_scan_writes_down_a_torn_off_trip(client, session, user):
-    """Paper attached means closed: a lineless read links at creation, so it
-    must close the trip too, or the trip could later be pruned as empty while
-    the scan still points at it."""
     _past_day_trip(session, user, store=None, closed=False)
 
     response = client.post(
@@ -2027,11 +1896,7 @@ def test_targeted_zero_line_scan_writes_down_a_torn_off_trip(client, session, us
     assert session.get_one(ReceiptScan, response.json()["scan_id"]).purchase_id == PAST_DAY_ID
 
 
-# --- Receipt date plausibility (JAV-218) ---
-
-
 def test_scan_repairs_a_misread_year(client, session):
-    """«26» read as «20»: the same day this year is plausible, so it is used."""
     body = _unit_body()
     body["receipt_date"] = "2020-04-11T17:42:00Z"
     result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
@@ -2058,7 +1923,6 @@ def test_scan_echoes_a_plausible_date_as_sent(client):
 
 
 def test_scan_drops_a_date_it_cannot_repair(client, session):
-    """No plausible year for 30 Dec on 15 Apr: the review asks for the date."""
     body = _unit_body()
     body["receipt_date"] = "2020-12-30T10:00:00Z"
     result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
@@ -2068,8 +1932,6 @@ def test_scan_drops_a_date_it_cannot_repair(client, session):
 
 
 def test_scan_repairs_the_day_in_the_clients_zone(client):
-    """22:30 UTC on 31 Mar 2020 is 00:30 on 1 Apr in Madrid (CEST); the repair
-    keeps that day and its local time."""
     body = _unit_body()
     body["receipt_date"] = "2020-03-31T22:30:00Z"
     result = client.post(
@@ -2078,7 +1940,6 @@ def test_scan_repairs_the_day_in_the_clients_zone(client):
         headers={"X-Client-Timezone": "Europe/Madrid"},
     ).json()
 
-    # 1 Apr 00:30 Madrid in 2026 is CEST (UTC+2).
     assert result["receipt_date"] == "2026-03-31T22:30:00+00:00"
 
 
@@ -2216,7 +2077,6 @@ def _mark_reduced(session, item_id, before):
 def test_targeted_apply_keeps_a_reduced_mark_the_patch_does_not_mention(
     client, session, settled_trip
 ):
-    """The client cannot see a closed line's flag, so leaving it out keeps it."""
     _mark_reduced(session, "item-settled-priced", 3.10)
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
@@ -2256,7 +2116,6 @@ def test_apply_clears_a_reduced_mark_when_the_patch_says_not_reduced(client, ses
 
 
 def test_an_ordinary_apply_clears_a_reduced_mark_left_from_an_undone_close(client, session):
-    """An un-purchase keeps the price fields, so a pending line can carry a stale mark."""
     _mark_reduced(session, "item-almendras", 3.10)
     assert _apply(client, patches=[_price_patch("item-almendras", 2.75)]).status_code == 200
 
@@ -2285,8 +2144,6 @@ def _patch_body(**patch):
 
 
 def test_a_receipt_patch_sets_the_format_and_clears_the_old_ean(client, session):
-    """A format corrected in 13b lands on the item; the old EAN named the
-    old format."""
     item = session.get_one(ListItem, "item-almendras")
     item.ean = "8410188011111"
     session.add(item)
@@ -2330,8 +2187,6 @@ def test_a_created_receipt_item_carries_its_format(client, session):
 
 
 def test_a_receipt_read_format_fills_a_line_without_one(client, session):
-    """Kept as the receipt's guess: the EAN stays, since nobody changed the
-    format by hand."""
     item = session.get_one(ListItem, "item-almendras")
     item.ean = "8410188011111"
     session.add(item)
@@ -2456,9 +2311,6 @@ def test_a_name_typed_later_replaces_a_receipt_read_format(client, session):
     assert item.pack == {"count": 1, "content": 200, "unit": "g"}
 
 
-# --- Gaps found by mutation testing (JAV-249) ---
-
-
 def _leche_line():
     return {
         "name": "LECHE ENTERA",
@@ -2481,7 +2333,6 @@ def _open_cart(session, trip_id="trip-open"):
 
 
 def test_today_is_read_in_the_given_zone():
-    # UTC+14 and UTC-12 are 26 hours apart, so their dates always differ.
     assert real_today(timezone(timedelta(hours=14))) != real_today(timezone(timedelta(hours=-12)))
 
 
@@ -2496,7 +2347,6 @@ def test_scan_records_what_it_read_and_matched(client, session):
 
 
 def test_scan_keeps_the_store_the_receipt_names(client, session):
-    """Store inference fills only a missing store; it never replaces the paper's."""
     item = session.get_one(ListItem, "item-almendras")
     item.price_store = "Mercadona"
     session.add(item)
@@ -2556,7 +2406,6 @@ def test_scan_prefers_a_pending_item_to_a_newer_one_in_the_cart(client, session,
 
 
 def test_targeted_scan_matches_the_most_recently_updated_line(client, session, user, settled_trip):
-    # Inserted oldest first, so only the ordering puts the recent line first.
     for item_id, updated in (("old", 9), ("recent", 11)):
         session.add(
             ListItem(
@@ -2578,8 +2427,6 @@ def test_targeted_scan_matches_the_most_recently_updated_line(client, session, u
 
 
 def test_scan_judges_the_date_in_the_clients_zone(client):
-    """23:30 UTC the day before the window opens is already its first day in
-    Madrid, so the date stands. Read in UTC it would be dropped."""
     earliest = PINNED_TODAY - timedelta(days=PLAUSIBLE_PAST_DAYS)
     instant = datetime.combine(earliest - timedelta(days=1), time(23, 30), tzinfo=UTC)
     receipt_date = instant.isoformat().replace("+00:00", "Z")
@@ -2635,8 +2482,6 @@ def test_past_dated_scan_counts_a_purchase_opened_at_midnight(client, session, u
 
 
 def test_past_dated_scan_ignores_the_next_days_purchase(client, session, user):
-    """A purchase opened at the next midnight belongs to the next day. Counting
-    it would make the receipt's day look ambiguous."""
     _past_day_trip(session, user)
     _past_day_trip(session, user, trip_id="trip-next-day")
     nxt = session.get_one(Purchase, "trip-next-day")
@@ -2650,7 +2495,6 @@ def test_past_dated_scan_ignores_the_next_days_purchase(client, session, user):
 
 
 def test_past_dated_scan_starts_the_day_at_the_clients_midnight(client, session, user):
-    # 22:30 UTC on 31 Mar is 00:30 on 1 Apr in Madrid.
     trip = _past_day_trip(session, user)
     trip.opened_at = datetime(2026, 3, 31, 22, 30, 0, tzinfo=UTC)
     session.add(trip)
@@ -2666,8 +2510,6 @@ def test_past_dated_scan_starts_the_day_at_the_clients_midnight(client, session,
 
 
 def test_a_scan_dated_today_aims_at_nothing(client, session, user, monkeypatch):
-    """Today's shop is still the ordinary flow, even if a purchase from today
-    is already closed."""
     today = PINNED_TODAY
     noon = datetime.combine(today, time(12, 0), tzinfo=UTC)
 
@@ -2676,7 +2518,6 @@ def test_a_scan_dated_today_aims_at_nothing(client, session, user, monkeypatch):
         def now(cls, tz=None):
             return noon.astimezone(tz)
 
-    # The router reads the clock itself, so freeze it on the pinned day.
     monkeypatch.setattr(receipt_router, "datetime", _FrozenDatetime)
     opened = datetime.combine(today, time.min, tzinfo=UTC)
     session.add(
@@ -2699,7 +2540,6 @@ def test_a_scan_dated_today_aims_at_nothing(client, session, user, monkeypatch):
 
 
 def test_targeted_apply_keeps_the_store_of_a_torn_off_trip(client, session, user):
-    """Writing a trip down fills a missing store only."""
     _past_day_trip(session, user, store="Ahorramas", closed=False)
 
     response = client.post(
@@ -2726,7 +2566,6 @@ def test_apply_accepts_a_receipt_dated_today(client):
 
 
 def test_apply_reads_the_future_in_the_clients_zone(client):
-    """10:00 UTC on 15 Apr is already 16 Apr at UTC+14."""
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
         json={
@@ -2750,8 +2589,6 @@ def test_undated_apply_closes_a_cart_stamped_in_the_clients_zone(client, session
     item = session.get_one(ListItem, "item-almendras")
     trip = session.get_one(Purchase, item.purchase_id)
     assert trip.closed_at is not None
-    # Local midnight at UTC-12 is 12:00 UTC. Check the offset first, so a
-    # naive value fails here instead of being read in the machine's zone.
     assert trip.tears_off_at.utcoffset() == timedelta(0)
     assert trip.tears_off_at.hour == 12
 
@@ -2793,7 +2630,6 @@ def test_apply_counts_every_patch_for_a_settled_item(client, settled_trip):
 
 
 def test_apply_skips_a_settled_item_while_another_cart_is_open(client, session, settled_trip):
-    """The pool joins each item to its own trip, not to whichever trip is open."""
     _open_cart(session)
     session.commit()
 
