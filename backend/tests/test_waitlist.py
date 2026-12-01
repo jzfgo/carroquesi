@@ -106,25 +106,21 @@ def test_list_signups_requires_admin(
     session.add(WaitlistSignup(email="wait2@example.com"))
     session.commit()
 
-    # Non-admin request
     resp1 = client.get("/waitlist/signups")
     assert resp1.status_code == 403
 
-    # Admin request
     resp2 = admin_client.get("/waitlist/signups")
     assert resp2.status_code == 200
     data = resp2.json()
     assert len(data) == 2
-    assert data[0]["email"] == "wait2@example.com"  # ordered desc
+    assert data[0]["email"] == "wait2@example.com"
 
 
 def test_get_current_user_gate_blocked(session: Session, monkeypatch):
     from app.dependencies import CurrentUser
 
-    # Enable waitlist
     monkeypatch.setattr(get_settings(), "waitlist_enabled", True)
 
-    # Build a test app that runs the real dependency
     gate_app = FastAPI()
 
     @gate_app.get("/test-gate")
@@ -136,7 +132,6 @@ def test_get_current_user_gate_blocked(session: Session, monkeypatch):
 
     gate_app.dependency_overrides[get_session] = _get_session
 
-    # Mock Firebase verification to return a new user
     monkeypatch.setattr(
         "app.dependencies.verify_id_token",
         lambda token: {"uid": "new-uid-123", "email": "new@example.com", "name": "New User"},
@@ -152,10 +147,8 @@ def test_get_current_user_gate_blocked(session: Session, monkeypatch):
 def test_get_current_user_gate_allowed_for_existing(session: Session, monkeypatch):
     from app.dependencies import CurrentUser
 
-    # Enable waitlist
     monkeypatch.setattr(get_settings(), "waitlist_enabled", True)
 
-    # Seed an existing user
     existing_user = User(
         firebase_uid="existing-uid", display_name="Existing", email="existing@example.com"
     )
@@ -174,7 +167,6 @@ def test_get_current_user_gate_allowed_for_existing(session: Session, monkeypatc
 
     gate_app.dependency_overrides[get_session] = _get_session
 
-    # Mock Firebase verification to return the existing user's UID
     monkeypatch.setattr(
         "app.dependencies.verify_id_token",
         lambda token: {"uid": "existing-uid", "email": "existing@example.com", "name": "Existing"},
@@ -190,10 +182,8 @@ def test_get_current_user_gate_allowed_for_existing(session: Session, monkeypatc
 def test_get_current_user_gate_allowed_for_new_admin(session: Session, monkeypatch):
     from app.dependencies import CurrentUser
 
-    # Enable waitlist
     monkeypatch.setattr(get_settings(), "waitlist_enabled", True)
 
-    # Do NOT seed user in DB. We test if a new user with is_admin claim is allowed.
     gate_app = FastAPI()
 
     @gate_app.get("/test-gate")
@@ -205,7 +195,6 @@ def test_get_current_user_gate_allowed_for_new_admin(session: Session, monkeypat
 
     gate_app.dependency_overrides[get_session] = _get_session
 
-    # Mock Firebase verification to return user with is_admin = True
     monkeypatch.setattr(
         "app.dependencies.verify_id_token",
         lambda token: {
@@ -228,15 +217,12 @@ def test_get_current_user_gate_allowed_for_approved_waitlist_user(session: Sessi
 
     from app.dependencies import CurrentUser
 
-    # Enable waitlist
     monkeypatch.setattr(get_settings(), "waitlist_enabled", True)
 
-    # Seed an approved waitlist signup
     signup = WaitlistSignup(email="approved-waitlist@example.com", allowed_at=datetime.now(UTC))
     session.add(signup)
     session.commit()
 
-    # Do NOT seed user in DB.
     gate_app = FastAPI()
 
     @gate_app.get("/test-gate")
@@ -248,7 +234,6 @@ def test_get_current_user_gate_allowed_for_approved_waitlist_user(session: Sessi
 
     gate_app.dependency_overrides[get_session] = _get_session
 
-    # Mock Firebase verification
     monkeypatch.setattr(
         "app.dependencies.verify_id_token",
         lambda token: {
@@ -268,15 +253,12 @@ def test_get_current_user_gate_allowed_for_approved_waitlist_user(session: Sessi
 def test_get_current_user_gate_blocked_for_unapproved_waitlist_user(session: Session, monkeypatch):
     from app.dependencies import CurrentUser
 
-    # Enable waitlist
     monkeypatch.setattr(get_settings(), "waitlist_enabled", True)
 
-    # Seed an unapproved waitlist signup
     signup = WaitlistSignup(email="unapproved-waitlist@example.com", allowed_at=None)
     session.add(signup)
     session.commit()
 
-    # Do NOT seed user in DB.
     gate_app = FastAPI()
 
     @gate_app.get("/test-gate")
@@ -288,7 +270,6 @@ def test_get_current_user_gate_blocked_for_unapproved_waitlist_user(session: Ses
 
     gate_app.dependency_overrides[get_session] = _get_session
 
-    # Mock Firebase verification
     monkeypatch.setattr(
         "app.dependencies.verify_id_token",
         lambda token: {
@@ -310,7 +291,6 @@ def test_waitlist_signup_returns_the_row_a_concurrent_signup_wrote(
 ):
     session.add(WaitlistSignup(email="other@example.com"))
     session.commit()
-    # Another request inserts the same email between our lookup and our commit.
     lose_commit_race(WaitlistSignup(email="race@example.com", invite_token="theirs"))
 
     response = client.post("/waitlist", json={"email": "race@example.com"})

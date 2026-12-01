@@ -57,11 +57,7 @@ def secret(monkeypatch):
 
 
 def sp(text: str) -> str:
-    """Figures keep a non-breaking space before their unit; compare as plain."""
     return text.replace(" ", " ")
-
-
-# --- builders ----------------------------------------------------------------
 
 
 def _totals(**fields) -> Totals:
@@ -220,9 +216,6 @@ def _confirmed_months(session: Session, user: User, months: list[tuple[datetime,
     return lst
 
 
-# --- formatting --------------------------------------------------------------
-
-
 def test_formats():
     assert sp(eur(1234.5)) == "1.234,50 €"
     assert sp(eur(0.8)) == "0,80 €"
@@ -260,9 +253,6 @@ def test_a_leader_cuts_the_name_and_keeps_the_suffix():
 
 def test_a_short_leader_ends_at_the_same_column():
     assert leader("Gasto", "681,95 €") == "  Gasto ............................. 681,95 €"
-
-
-# --- headline, preheader, lede -------------------------------------------------
 
 
 def test_the_headline_names_a_rise_against_the_baseline():
@@ -350,9 +340,6 @@ def test_the_lede_counts_the_movers_it_has():
 
 
 def test_movers_that_outweigh_the_difference_are_not_said_to_be_part_of_it():
-    # 90 € over the mean, but the top rises add up to 180 €: other products
-    # fell, or the lines run over the tickets. "Suman 180 € de la diferencia"
-    # would be false.
     t = _totals(total=190.0, baseline=Baseline(months=FIVE, mean=100.0), vs_average=0.9)
     moves = _moves(rises=[_move("A", 120.0), _move("B", 60.0)])
 
@@ -366,7 +353,6 @@ def test_a_small_difference_keeps_its_cents():
 
 
 def test_the_caption_explains_only_marks_the_chart_shows():
-    # The approximate month is a leading empty one, so the chart drops it.
     series = [
         MonthPoint(month="2026-09", total=0.0, approximate=True),
         MonthPoint(month=OCT, total=400.0, approximate=False),
@@ -400,9 +386,6 @@ def test_a_list_with_history_but_no_complete_month_says_why():
     )
 
 
-# --- sections ----------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("months", "caption"),
     [
@@ -412,7 +395,6 @@ def test_a_list_with_history_but_no_complete_month_says_why():
             ["2025-11", "2025-12", "2026-01"],
             "Media de noviembre de 2025 a enero de 2026, los meses completos disponibles: 10,00 €.",
         ),
-        # A gap: a range would claim June.
         (["2026-05", "2026-07"], "Media de los 2 meses completos disponibles: 10,00 €."),
     ],
 )
@@ -430,7 +412,7 @@ def test_a_compared_month_shows_every_section():
     view = report_view(report, "Casa")
 
     assert [sp(v) for _, v in view["tiles"]] == ["681,95 €", "+58 %", "26"]
-    assert view["chart_title"] is None  # one point only: no trend to draw
+    assert view["chart_title"] is None
     assert view["explain"].title == "Qué explica la subida"
     assert view["stores"] and view["people"]
     assert sp(view["habit"]) == (
@@ -565,9 +547,6 @@ def test_a_unit_suggestion_names_its_unit():
     )
 
 
-# --- the email ---------------------------------------------------------------
-
-
 def test_the_email_carries_the_month_and_a_working_unsubscribe(session: Session, user: User):
     lst = _seed(session, user)
     report = compute_report(session, lst.id, "2026-10", MADRID)
@@ -577,7 +556,6 @@ def test_the_email_carries_the_month_and_a_working_unsubscribe(session: Session,
     assert email.to == user.email
     assert email.subject == "🏠 Casa & <cía>: tu gasto de octubre de 2026"
     assert "1.234,50 €" in sp(email.text) and "1.234,50 €" in sp(email.html)
-    # The list name is user input: escaped in HTML, left alone in text.
     assert "Casa &amp; &lt;cía&gt;" in email.html
     assert "Casa & <cía>" in email.text
     link = email.headers["List-Unsubscribe"].strip("<>")
@@ -644,15 +622,10 @@ def test_the_email_prints_the_coverage_footer(session: Session, user: User):
 
     email = build_report_email(report, lst, user)
 
-    # No confirmed total: the footer cannot say how much is unattributed,
-    # so it says nothing rather than "0,00 €".
     assert "1 de 1 producto con precio · 0 de 1 ticket con total confirmado." in email.html
     text = " ".join(email.text.split())
     assert "1 de 1 producto con precio. 0 de 1 ticket con total confirmado." in text
     assert "sin asignar" not in email.text and "sin asignar" not in email.html
-
-
-# --- coverage footer ---------------------------------------------------------
 
 
 def _clauses(cov: Coverage) -> list[str]:
@@ -703,7 +676,6 @@ def test_the_coverage_footer_names_the_tickets_that_run_over_in_the_plural():
 
 
 def test_the_coverage_footer_shows_both_gaps_when_tickets_differ():
-    # One ticket falls short, another runs over: a net figure would read 0 €.
     (*_, short, over) = _clauses(_coverage(unattributed=5.0, lines_over=5.0, trips_lines_over=1))
 
     assert short == "5,00 € del total sin asignar a un producto"
@@ -721,11 +693,7 @@ def test_the_coverage_footer_says_other_tickets_in_the_plural():
 
 def test_the_coverage_footer_skips_what_says_nothing():
     assert coverage_clauses(_coverage(trips=0, trips_confirmed=0, lines_total=0)) == []
-    # A ticket with a total and no lines: "0 de 0 productos" would say nothing.
     assert coverage_clauses(_coverage(lines_total=0, lines_priced=0))[0].startswith("26 de 26")
-
-
-# --- reduced prices ----------------------------------------------------------
 
 
 def _markdowns(lines: int, paid: float, before: float) -> Markdowns:
@@ -762,7 +730,6 @@ def test_the_email_puts_reduced_prices_between_the_habit_and_the_savings(
     trip = Purchase(list_id=lst.id, opened_at=day, tears_off_at=day + timedelta(days=1))
     session.add(trip)
     session.commit()
-    # A weighed line: €/kg in the price basis, 0,346 kg bought.
     session.add(
         ListItem(
             list_id=lst.id,

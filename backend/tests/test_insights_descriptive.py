@@ -30,8 +30,6 @@ def test_coverage_counts_priced_lines_confirmed_trips_and_unattributed_spend():
 
     assert (c.lines_priced, c.lines_total) == (2, 3)
     assert (c.trips_confirmed, c.trips) == (1, 2)
-    # Measured on the confirmed trip only: the open one has no total to
-    # measure its lines against.
     assert (c.unattributed, c.lines_over, c.trips_lines_over) == (10.0, 0.0, 0)
     assert c.tripless_lines == 2
 
@@ -55,8 +53,8 @@ def test_coverage_counts_lines_that_exceed_the_ticket_apart():
 
 
 def test_coverage_keeps_gaps_on_different_trips_from_cancelling():
-    short = trip("2026-10-05", total=20.0)  # 5 € of unpriced lines
-    over = trip("2026-10-12", total=10.0)  # 5 € of discounts the receipt hides
+    short = trip("2026-10-05", total=20.0)
+    over = trip("2026-10-12", total=10.0)
     w = window(
         [short, over],
         [line(short, amount=15.0), line(short, amount=None), line(over, amount=15.0)],
@@ -124,10 +122,8 @@ def test_the_baseline_reaches_back_twelve_months_and_no_further():
 def test_the_baseline_skips_empty_months_and_months_with_an_unconfirmed_trip():
     trips = [
         trip("2026-05-10", total=100.0),
-        # June has one trip with no confirmed total: its line sum would read low.
         trip("2026-06-03", total=80.0),
         trip("2026-06-20"),
-        # July and August are empty: a summer away is not a normal month.
         trip("2026-09-10", total=50.0),
         trip("2026-10-10", total=150.0),
     ]
@@ -203,14 +199,11 @@ def test_top_products_flag_new_ones_and_compare_with_their_baseline():
     assert products["Solomillo"].new is True
     assert products["Solomillo"].brand == "Hacendado"
     assert products["Leche"].new is False
-    # Leche averaged (0 + 6) / 2 over Aug–Sep; 9 is +200 %.
     assert products["Leche"].vs_average == pytest.approx(2.0)
     assert [p.name for p in top_products(w, "2026-10").products] == ["Solomillo", "Leche"]
 
 
 def test_a_product_uses_the_same_baseline_months_as_the_total():
-    # September has an unconfirmed trip, so it is not in the baseline: the
-    # Leche bought there neither counts in its average nor makes it new.
     aug, sep, oct_ = trip("2026-08-10", total=4.0), trip("2026-09-10"), trip("2026-10-10")
     w = window(
         [aug, sep, oct_],
@@ -246,7 +239,6 @@ def test_by_requester_sums_line_money_and_reports_coverage():
     r = by_requester(w, "2026-10")
 
     assert [(x.name, x.amount) for x in r.requesters] == [("Bob", 6.0), ("Alice", 3.0)]
-    # Lines count priced or not: the unpriced Fruta is still Alice's.
     assert [x.lines for x in r.requesters] == [2, 2]
     assert (r.lines_priced, r.lines_total) == (3, 4)
 
@@ -292,7 +284,6 @@ def test_top_products_add_up_what_was_bought_and_in_how_many_trips():
     assert products["Salmón"].trips == 2
     assert products["Plátano"].quantity == pytest.approx(1.4)
     assert products["Plátano"].measure == "kg"
-    # A weighed line with no weight cannot say how much was bought.
     assert products["Queso"].quantity is None
 
 
@@ -326,7 +317,6 @@ def test_the_most_frequent_product_counts_trips_priced_or_not():
 
     assert top.most_frequent is not None
     assert (top.most_frequent.name, top.most_frequent.trips) == ("Pan", 3)
-    # A product with no price stays out of the ranking by money.
     assert "Pan" not in {p.name for p in top.products}
 
 
@@ -379,11 +369,8 @@ def test_product_moves_rank_rises_and_falls_against_the_baseline_mean():
             line(aug, "Vino", 20.0),
             line(sep, "Vino", 20.0),
             line(oct_, "Vino", 5.0),
-            # Bought only before: falls by its whole mean.
             line(aug, "Turrón", 4.0),
-            # New this month: rises by all of it.
             line(oct_, "Cordero", 12.0),
-            # Unchanged: not a move.
             line(sep, "Pan", 2.0),
             line(aug, "Pan", 2.0),
             line(oct_, "Pan", 2.0),

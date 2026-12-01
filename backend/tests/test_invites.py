@@ -14,7 +14,6 @@ def test_invite_flow_accept(
     client: TestClient, other_client: TestClient, other_user, session: Session
 ):
     lst = _create_list(client)
-    # Seed a pending invite for other_user
     invite = ListInvite(
         list_id=lst["id"], invited_email=other_user.email, invited_by=lst["owner_id"]
     )
@@ -22,12 +21,10 @@ def test_invite_flow_accept(
     session.commit()
     session.refresh(invite)
 
-    # other_user sees their pending invites
     response = other_client.get("/invites")
     assert response.status_code == 200
     assert any(i["id"] == invite.id for i in response.json())
 
-    # other_user accepts
     response = other_client.post(f"/invites/{invite.id}/accept")
     assert response.status_code == 200
     member = session.exec(
@@ -40,8 +37,6 @@ def test_invite_flow_accept(
 
 
 def test_public_invite_preview_no_auth(session: Session, user):
-    """GET /invites/{id} is public — no auth required."""
-    # Create a list via session directly so we have an ID
     from app.db.models import List
 
     lst = List(name="Preview List", owner_id=user.id)
@@ -53,7 +48,6 @@ def test_public_invite_preview_no_auth(session: Session, user):
     session.commit()
     session.refresh(invite)
 
-    # Build a bare app (no lifespan/Firebase) that only mounts the invites router
     from fastapi import FastAPI
     from fastapi.testclient import TestClient as RawClient
 
@@ -75,7 +69,6 @@ def test_wrong_email_cannot_accept(
     client: TestClient, other_client: TestClient, session: Session, user
 ):
     lst = _create_list(client)
-    # Invite is locked to a different email
     invite = ListInvite(
         list_id=lst["id"], invited_email="someone_else@example.com", invited_by=user.id
     )
@@ -83,14 +76,12 @@ def test_wrong_email_cannot_accept(
     session.commit()
     session.refresh(invite)
 
-    # other_user (bob@example.com) tries to accept — should be 403
     response = other_client.post(f"/invites/{invite.id}/accept")
     assert response.status_code == 403
 
 
 def test_accept_already_member_is_idempotent(client: TestClient, session: Session, user):
     lst = _create_list(client)
-    # user is already a member (owner). Create an invite for them.
     invite = ListInvite(list_id=lst["id"], invited_email=user.email, invited_by=user.id)
     session.add(invite)
     session.commit()
@@ -114,17 +105,15 @@ def test_decline_invite(client: TestClient, session: Session, user):
 
 
 def test_link_invite_accepted_by_any_user(other_client: TestClient, session: Session, user):
-    """A link invite (no email) can be accepted by any authenticated user."""
     from app.db.models import List
 
     lst = List(name="Open List", owner_id=user.id)
     session.add(lst)
     session.commit()
     session.refresh(lst)
-    # Seed owner as member (mirrors what POST /lists does via the API)
     owner_member = ListMember(list_id=lst.id, user_id=user.id)
     session.add(owner_member)
-    invite = ListInvite(list_id=lst.id, invited_by=user.id)  # no invited_email
+    invite = ListInvite(list_id=lst.id, invited_by=user.id)
     session.add(invite)
     session.commit()
     session.refresh(invite)
@@ -132,24 +121,21 @@ def test_link_invite_accepted_by_any_user(other_client: TestClient, session: Ses
     response = other_client.post(f"/invites/{invite.id}/accept")
     assert response.status_code == 200
     members = session.exec(select(ListMember).where(ListMember.list_id == lst.id)).all()
-    # owner + other_user = 2 members
     assert len(members) == 2
 
 
 def test_unrelated_user_cannot_delete_link_invite(other_client: TestClient, session: Session, user):
-    """An unrelated user cannot delete a link invite — only the list owner can."""
     from app.db.models import List
 
     lst = List(name="Locked List", owner_id=user.id)
     session.add(lst)
     session.commit()
     session.refresh(lst)
-    invite = ListInvite(list_id=lst.id, invited_by=user.id)  # no invited_email
+    invite = ListInvite(list_id=lst.id, invited_by=user.id)
     session.add(invite)
     session.commit()
     session.refresh(invite)
 
-    # other_user is NOT the owner
     response = other_client.delete(f"/invites/{invite.id}")
     assert response.status_code == 403
 
@@ -184,7 +170,6 @@ def test_list_full_blocks_invite_creation(client, session, user):
     session.add(lst)
     session.commit()
     session.refresh(lst)
-    # Add owner + 4 more = 5 members total
     session.add(ListMember(list_id=lst.id, user_id=user.id))
     for i in range(4):
         extra = DBUser(
@@ -359,8 +344,6 @@ def test_invite_preview_list_emoji_null_when_not_set(client: TestClient, session
     assert response.json()["list_emoji"] is None
 
 
-# --- Gaps found by mutation testing ---
-
 NOW = datetime(2026, 11, 18, 12, tzinfo=UTC)
 
 
@@ -392,7 +375,6 @@ def test_an_invite_exactly_24_hours_old_is_still_valid(
 
     assert client.get(f"/invites/{invite.id}").status_code == 200
     client.post(f"/lists/{lst['id']}/invites")
-    # The cleanup uses the same cutoff, so it keeps the invite too.
     assert session.get(ListInvite, invite.id) is not None
 
 
@@ -444,7 +426,6 @@ def test_accepting_joins_even_when_others_are_members_here_or_i_am_elsewhere(
     client: TestClient, other_client: TestClient, session: Session, user, other_user
 ):
     lst = _create_list(client)
-    # other_user is a member of another list, and the list has another member.
     other_client.post("/lists", json={"name": "Suya"})
     invite = _invite(session, lst["id"], user.id)
     before = client.get(f"/lists/{lst['id']}/updated-at").json()["updated_at"]
