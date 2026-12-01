@@ -1,10 +1,3 @@
-"""Opting out of the monthly report, by a link that needs no login.
-
-The link carries a signed token naming the user and the list. The token
-never expires: an unsubscribe link must keep working in an old email.
-It can only stop a report, so a leaked link can do no worse than that.
-"""
-
 import base64
 import hashlib
 import hmac
@@ -15,7 +8,6 @@ from sqlmodel import Session, select
 from app.core.config import get_settings
 from app.db.models import ReportOptOut
 
-# Keeps this signature from ever being valid for another kind of token.
 _PURPOSE = b"report-opt-out:v1:"
 
 
@@ -40,10 +32,8 @@ def make_token(user_id: str, list_id: str) -> str:
 
 
 def read_token(token: str) -> tuple[str, str] | None:
-    """(user_id, list_id), or None for a token this deployment did not sign."""
     if not get_settings().email_token_secret:
         return None
-    # A malformed token, bad base64 and bad UTF-8 are all ValueErrors.
     try:
         payload_part, mac_part = token.split(".")
         payload = _unb64(payload_part)
@@ -59,7 +49,6 @@ def read_token(token: str) -> tuple[str, str] | None:
 
 
 def opt_out_url(user_id: str, list_id: str) -> str:
-    # A trailing slash would make the link "//u/…", which fails without an error.
     base = get_settings().frontend_url.rstrip("/")
     return f"{base}/u/{make_token(user_id, list_id)}"
 
@@ -72,8 +61,6 @@ def is_opted_out(session: Session, user_id: str, list_id: str) -> bool:
 
 
 def opt_out(session: Session, user_id: str, list_id: str) -> None:
-    """Idempotent: a second click, or a mail client's own one-click POST
-    after the person's, finds the row and changes nothing."""
     if is_opted_out(session, user_id, list_id):
         return
     try:
@@ -81,13 +68,11 @@ def opt_out(session: Session, user_id: str, list_id: str) -> None:
             session.add(ReportOptOut(user_id=user_id, list_id=list_id))
             session.flush()
     except IntegrityError:
-        # A concurrent click inserted it first.
         pass
     session.commit()
 
 
 def opt_in(session: Session, user_id: str, list_id: str) -> None:
-    """Undo an opt-out. Idempotent: with no row there is nothing to undo."""
     row = session.exec(
         select(ReportOptOut).where(ReportOptOut.user_id == user_id, ReportOptOut.list_id == list_id)
     ).first()

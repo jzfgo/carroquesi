@@ -30,3 +30,9 @@ lazily on the first single-list read, walking the palette before repeating.
 
 - A new personal preference goes into this table, not onto the membership.
 - The database accepts any board string; only the API keeps the palette.
+- Once every board in the palette is in use, the next one wraps by the
+  member's number of prefs. Assignment stays deterministic with nothing to
+  track.
+- Only the single-list read assigns a board. Other reads that carry a pref
+  through (a rename response, say) use the read-only lookup, so they never
+  create one as a side effect.

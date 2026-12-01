@@ -65,3 +65,19 @@ which format.
   takes the same stance for stores (deterministic keys, no fuzzy merges),
   for the same reason: a wrong merge silently fuses price histories.
 - An EAN shared by two names no longer joins their histories.
+- A format read from a name counts only when it is plain
+  (`services/pack_from_name.py`). A name with two sizes, a figure grouped in
+  thousands («1.000»), a size glued to a letter («B12»), or nothing left once
+  the format is out is left alone. A wrong format skews every €/L the
+  product shows; a missing one costs nothing. «x 18» after a figure is a size
+  («18 x 18 cm»), not a count. Names longer than 200 characters are not
+  parsed at all, which bounds the cost of the patterns on free text.
+- A receipt's abbreviated text is the weakest read, so it never replaces a
+  format the line already has. Open Food Facts' «℮» only says the size is an
+  average and is dropped before the size is read.
+- A receipt name mapping learned before formats left names may still say
+  «Agua 6x1,5L» for an item now called «Agua». The matcher compares both
+  without their format.
+- A weighed line whose quantity is a volume counts its litres as kilos when
+  its amount is computed (`quantity.parse_quantity_factor`), as it did before
+  formats.

@@ -132,3 +132,30 @@ shows it is needed; it composes on top of this design without rework.
   Polling remains the mechanism for an open app; push reaches a closed one. If push
   were ever treated as a sync mechanism, users on iOS Safari without an installed PWA
   would silently receive nothing.
+- **Details of the count:** the watermark falls back to the join time, so a
+  member who never opened the list is not told about items older than them.
+  Only the two notified events count, so a receipt scan that stamps many
+  `updated_at` values does not inflate it. The purchase side compares
+  `purchased_by` with `IS DISTINCT FROM`, because rows from before the column
+  hold NULL and `NULL != x` is NULL in SQL.
+- **The actor is excluded by user, not by token,** so their other devices stay
+  quiet about a change they just made.
+- **Messages are data-only.** FCM shows a `notification` block by itself,
+  which skips the service worker and its composed copy. The worker always
+  calls `showNotification`, which also meets Safari's ban on silent push.
+- **The send budget is 2.5 s for all recipients together.** The write has
+  already committed and each send ends on its own thread, so the budget only
+  limits how long the request holds its Cloud Run slot. A batch that misses
+  it skips dead-token pruning; its dead tokens are pruned on a later send. FCM
+  takes at most 500 tokens per multicast, so a user's tokens go in batches.
+- **Threads do network only.** All database work stays on the request thread,
+  because a SQLModel `Session` is not thread-safe. The pool is not a `with`
+  block: its exit waits for every future, which would make the budget
+  meaningless. The pool is per call today, so hung sends are not capped across
+  the process (JAV-277).
+- **A push failure never fails the write.** The send catches everything, logs
+  it, and rolls the session back, so the handler never gets a session left
+  mid-transaction.
+- **An ownership transfer reads as a change, not a departure.** The new owner
+  gets `ownership_transferred`, the others `owner_changed`, so the copy stays
+  true whether or not the old owner then leaves.

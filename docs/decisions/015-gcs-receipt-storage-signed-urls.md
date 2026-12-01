@@ -130,6 +130,18 @@ knob with no behavior attached.
 - **Watch:** URL expiry vs. slow uploads. The PUT expiry must comfortably
   cover a multi-megabyte photo on a bad mobile connection; if uploads start
   failing at the margin, widen the expiry rather than retrying blind.
+- **Thumbnail details.** The miniature is keyed by scan, not by the
+  original's extension, so a re-upload in another format still finds it. The
+  original is downloaded pinned to the generation just read, so bytes
+  replaced in between are never stored under the old generation. Phone
+  photos are turned upright from their EXIF rotation first. Any Pillow error
+  (a PDF, a corrupt file, broken EXIF) means no miniature; it is logged, so a
+  bug that breaks every render still shows. The box is 160 px wide, enough
+  for the trip header's small portrait box on a 3x screen, and up to 640 px
+  tall so a long receipt is not squeezed to a sliver.
+- **The GCS client is built from the key file,** not from application-default
+  credentials, because only the key file carries the private key that V4
+  signing needs.
 
 ## Cost
 

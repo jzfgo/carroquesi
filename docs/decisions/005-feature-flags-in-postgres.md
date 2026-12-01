@@ -38,3 +38,6 @@ Store per-user feature flag overrides in a `user_features` table in PostgreSQL. 
 - **Gained:** Zero new dependencies; works entirely within the existing Postgres + FastAPI stack.
 - **Gained:** Flags are testable in the standard test suite (SQLite in-memory).
 - **Watch:** If gradual percentage rollouts or a non-technical admin UI become a requirement, migrating to a managed service (or adding a simple admin API endpoint) is the natural next step.
+- **Accepted:** A flag that defaults to on is a kill switch, not a rollout
+  gate (`push_notifications`). Overrides are per user, so turning it off for
+  everyone needs a deploy. That is fine while the flag only gates UI.

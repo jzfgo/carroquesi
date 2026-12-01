@@ -25,7 +25,6 @@ def _lookup_mapping(
 ) -> ReceiptNameMapping | None:
     if not store:
         return None
-    # Rows are stored key-normalised; the scan's store arrives as free text.
     stmt = select(ReceiptNameMapping).where(
         ReceiptNameMapping.store == store_key(store),
         ReceiptNameMapping.receipt_name == norm_name,
@@ -42,23 +41,12 @@ def match_lines(
     matched: list[MatchedLine] = []
     unmatched: list[UnmatchedLine] = []
 
-    # purchased_items is ordered by relevance, so the first free candidate is
-    # the likeliest one. Each item takes at most one line: a product sold by
-    # the piece prints one line per package, and letting every copy claim the
-    # same row would keep only the last price and drop the rest of the spend.
-    # With N rows of that name the lines pair up with them in order; lines
-    # beyond that come back unmatched for the review to name.
     assigned: set[str] = set()
 
     def free(item: ListItem) -> bool:
         return item.id not in assigned
 
     for line in lines:
-        # A negative amount is not a product — it is a discount the parse
-        # failed to fold into its product's line. It must never claim an item
-        # (a match would write the discount into that product's price
-        # history), so it skips matching entirely and surfaces unmatched for
-        # the review sheet to lock.
         if line.line_total < 0 or line.unit_price < 0:
             unmatched.append(
                 UnmatchedLine(
@@ -77,8 +65,6 @@ def match_lines(
 
         mapping = _lookup_mapping(store, norm, session)
         if mapping:
-            # A mapping learned before formats left names still names «Agua
-            # 6x1,5L»; the item is «Agua» now. Compare without the format.
             mapped_name = normalise(name_without_format(mapping.item_name))
             item = next(
                 (
