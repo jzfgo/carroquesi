@@ -62,7 +62,6 @@
   flex-direction: column;
 }
 
-/* 38a eyebrow: label row over the flat list group, mono count right. */
 .dashboard-screen__eyebrow {
   display: flex;
   align-items: baseline;
@@ -89,7 +88,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 16c first-run empty: centred on the flat surface below the notices. */
 .dashboard-screen__empty {
   display: flex;
   flex-direction: column;

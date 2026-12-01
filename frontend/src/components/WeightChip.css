@@ -1,5 +1,3 @@
-/* The dashed accent is the app's "you can add this" voice: an optional
-   action, never a state. */
 .weight-chip,
 .scan-label-button {
   display: inline-flex;

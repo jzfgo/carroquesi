@@ -2,8 +2,6 @@
   flex-shrink: 0;
 }
 
-/* The return from search: the chips ease back instead of snapping. Entry
-   only, and only on that mount — a plain screen load stays still. */
 .filter-bar--enter {
   animation: filter-bar-in var(--dur-base) var(--ease-out);
 }
@@ -28,9 +26,6 @@
   display: none;
 }
 
-/* Paper base; the list screen prints these on the board instead — see the
-   .list-screen .filter-bar__chip override in ListScreen.css (the chosen 21b
-   finish). */
 .filter-bar__chip {
   flex-shrink: 0;
   padding: 4px 12px;

@@ -76,8 +76,6 @@
   color: var(--ink-2);
 }
 
-/* The crown is an insignia, not decoration: the amber goes on the icon
-   only — --miel-0 is never a text colour — and the word stays in ink. */
 .list-members-sheet__owner-badge svg {
   color: var(--miel-0);
 }
