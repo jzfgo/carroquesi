@@ -154,6 +154,15 @@ shows it is needed; it composes on top of this design without rework.
 - **Messages are data-only.** FCM shows a `notification` block by itself,
   which skips the service worker and its composed copy. The worker always
   calls `showNotification`, which also meets Safari's ban on silent push.
+- **A malformed push shows nothing.** The worker returns without a
+  notification when the message has no data, its data is not JSON, or it
+  has no `list_id`, which every message we send carries: it is not ours, and there is nothing true to show. The
+  risk is that Safari may drop a subscription that keeps receiving pushes it
+  does not display. **Watch:** if device testing ever shows that, show a
+  generic notification there; do not remove the guards.
+- **Signing out turns push off first.** A shared or handed-down phone must
+  not keep receiving the previous user's lists. It is best-effort: a failure
+  never blocks the sign-out.
 - **The send budget is 2.5 s for all recipients together.** The write has
   already committed and each send ends on its own thread, so the budget only
   limits how long the request holds its Cloud Run slot. A batch that misses

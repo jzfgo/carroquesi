@@ -14,7 +14,6 @@ import { FeatureFlagsProvider } from './contexts/FeatureFlagsContext'
 import { usePushNavigation } from './hooks/usePushNavigation'
 import { IS_WAITLIST_ENABLED } from './lib/environment'
 
-/** Listens for notification taps app-wide; renders nothing. */
 function PushNavigation() {
   usePushNavigation()
   return null

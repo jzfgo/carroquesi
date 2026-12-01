@@ -31,10 +31,8 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
     getTokenRef.current = getToken
   }, [getToken])
 
-  // polledFlags: null = not yet polled for the current user session
   const [polledFlags, setPolledFlags] = useState<string[] | null>(null)
 
-  // Reset polledFlags when user identity changes (render-phase update, not inside useEffect)
   const [trackedUserId, setTrackedUserId] = useState<string | undefined>(
     user?.id,
   )
@@ -46,16 +44,12 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return
 
-    const poll = async () => {
-      try {
-        const data = (await getMe(getTokenRef.current)) as {
-          features?: string[]
-        }
-        setPolledFlags(data.features ?? [])
-      } catch {
-        // keep last known state on error
-      }
-    }
+    const poll = () =>
+      getMe(getTokenRef.current).then(
+        (data) =>
+          setPolledFlags((data as { features?: string[] }).features ?? []),
+        () => undefined,
+      )
 
     const id = setInterval(poll, 60_000)
     return () => clearInterval(id)

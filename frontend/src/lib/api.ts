@@ -32,10 +32,6 @@ import { BACKEND_URL, DEV_USER_ID } from './environment'
 import type { PackFormat } from './itemCost'
 import { isNetworkError } from './networkError'
 
-// Date-based guards on the server judge "today" in the viewer's calendar,
-// so every request declares which calendar that is. Resolved once: a page
-// cannot change timezone without reloading. Absent (old clients, exotic
-// engines), the server falls back to UTC days.
 const CLIENT_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export class ApiError extends Error {
@@ -69,29 +65,16 @@ async function apiFetch(
     if (isNetworkError(err)) reportRequestOutcome(false)
     throw err
   }
-  // Any response proves the server is reachable, error statuses included.
   reportRequestOutcome(true)
   if (!res.ok) throw new ApiError(res.status, await res.text())
   if (res.status === 204) return null
   return res.json()
 }
 
-/** URL the hosted, pre-signed shortcut is served from. */
 export function shortcutFileUrl(): string {
   return `${BACKEND_URL}/shortcuts/cqs.shortcut`
 }
 
-/**
- * Trigger a Shortcuts import by navigating straight to the hosted .shortcut file:
- * the browser downloads it and the OS opens it in Shortcuts (the same path as
- * double-clicking a .shortcut, which imports cleanly).
- *
- * Two approaches were ruled out empirically:
- *  - fetch → blob → <a download>: iOS Safari ignores it, never hands the file to Shortcuts.
- *  - shortcuts://import-shortcut?url=…: rejected with "The shortcut URL provided was
- *    invalid" for any http/self-hosted URL (localhost and LAN alike). That scheme
- *    wants an https, Apple-reachable (iCloud-style) URL, so it can't target our backend.
- */
 export function openShortcutImport(): void {
   window.location.href = shortcutFileUrl()
 }
@@ -138,11 +121,6 @@ export function getList(getToken: () => Promise<string>, listId: string) {
   return apiFetch(getToken, `/lists/${listId}`)
 }
 
-/**
- * `createKey` names one attempt to create one list. Sending the same key
- * again returns the list the first request made, so a retry after a lost
- * response cannot make a duplicate.
- */
 export function createList(
   getToken: () => Promise<string>,
   payload: { name: string; emoji: string },
@@ -170,7 +148,6 @@ export function deleteList(getToken: () => Promise<string>, listId: string) {
   return apiFetch(getToken, `/lists/${listId}`, { method: 'DELETE' })
 }
 
-/** Mark a list as the caller's default (Siri target), clearing any prior one. */
 export function setDefaultList(
   getToken: () => Promise<string>,
   listId: string,
@@ -178,7 +155,6 @@ export function setDefaultList(
   return apiFetch(getToken, `/lists/${listId}/default`, { method: 'PUT' })
 }
 
-/** Set the caller's board for this list — per-user, never shared (JAV-135). */
 export function setBoardPref(
   getToken: () => Promise<string>,
   listId: string,
@@ -190,7 +166,6 @@ export function setBoardPref(
   })
 }
 
-/** Whether the owner gets this list's monthly report. Owner only. */
 export function getReportPref(
   getToken: () => Promise<string>,
   listId: string,
@@ -201,7 +176,6 @@ export function getReportPref(
   ) as Promise<ReportPref>
 }
 
-/** Turn the monthly report on or off; undoes the email's unsubscribe too. */
 export function setReportPref(
   getToken: () => Promise<string>,
   listId: string,
@@ -244,8 +218,6 @@ export function renameStore(
   storeKey: string,
   displayName: string,
 ) {
-  // A punctuation-only store name falls back to a raw-punctuation key, so
-  // the key is not guaranteed URL-safe.
   return apiFetch(
     getToken,
     `/lists/${listId}/stores/${encodeURIComponent(storeKey)}`,
@@ -256,11 +228,6 @@ export function renameStore(
   )
 }
 
-/**
- * Reset the caller's unseen watermark for this list, which is what the push
- * notification change count is derived from. Explicit rather than a side effect
- * of fetching items — see ADR-010.
- */
 export function markListSeen(getToken: () => Promise<string>, listId: string) {
   return apiFetch(getToken, `/lists/${listId}/seen`, { method: 'POST' })
 }
@@ -350,8 +317,6 @@ export function getChains(
   return apiFetch(getToken, '/chains') as Promise<ChainRead[]>
 }
 
-/** Decode an in-store label. Null when the backend refuses it: every refusal
- * is the same answer, so the caller has one failure state. */
 export async function getLabel(
   getToken: () => Promise<string>,
   code: string,
@@ -380,7 +345,6 @@ export function removeMember(
   })
 }
 
-/** Hand the list to another current member (owner only); answers 204. */
 export function transferOwnership(
   getToken: () => Promise<string>,
   listId: string,
@@ -436,12 +400,6 @@ export function getPriceHistory(
   ) as Promise<PriceHistoryResponse>
 }
 
-// --- Purchases (the stack, 18a) ---
-
-// One page of the list's trips, newest shop first (18a). `total` is the whole
-// count so the caller knows whether to ask for another page. `includeItems`
-// carries each trip's lines in the same answer — the stack's first page
-// renders expanded, and one batched read beats one request per card.
 export function getPurchases(
   getToken: () => Promise<string>,
   listId: string,
@@ -459,10 +417,6 @@ export function getPurchases(
   ) as Promise<PurchasePage>
 }
 
-// Search the whole purchase history (21b). Returns every settled trip with a
-// line matching `q` — its summary and only the matching lines — newest first.
-// The query speaks the input-bar sigils, parsed server-side like the pending
-// search. The open cart is left out, matching the stack.
 export function searchPurchases(
   getToken: () => Promise<string>,
   listId: string,
@@ -474,7 +428,6 @@ export function searchPurchases(
   ) as Promise<PurchaseSearchResults>
 }
 
-// The lines of one ticket, cart order (18a → the ticket's expanded view).
 export function getPurchaseItems(
   getToken: () => Promise<string>,
   listId: string,
@@ -486,9 +439,6 @@ export function getPurchaseItems(
   ) as Promise<ListItem[]>
 }
 
-// Declare what a shop was (10b): claim cart lines onto a ticket. Body.store is
-// required; an absent purchase_id closes the open cart, a present one names a
-// torn-off trip.
 export function closePurchase(
   getToken: () => Promise<string>,
   listId: string,
@@ -500,9 +450,6 @@ export function closePurchase(
   }) as Promise<PurchaseRead>
 }
 
-// Write a shop down by hand (26a): a trip born closed, no lines. `date` is
-// required and back-dates the trip; the X-Client-Timezone header apiFetch
-// already sends is what files it under the right calendar day.
 export function manualPurchase(
   getToken: () => Promise<string>,
   listId: string,
@@ -514,8 +461,6 @@ export function manualPurchase(
   }) as Promise<PurchaseRead>
 }
 
-// Re-buy a settled line (18a/22a): re-add the product to the pending list with
-// its last quantity and store. Refused for an open-cart line (that is undo).
 export function rebuyPurchaseItem(
   getToken: () => Promise<string>,
   listId: string,
@@ -529,9 +474,6 @@ export function rebuyPurchaseItem(
   ) as Promise<ListItem>
 }
 
-// Looks the name up across the user's OTHER lists (JAV-138). Feeds the
-// no-results search state (16c): the one line that turns a dead end into
-// "you already have this in <list>". Resolves to null when nothing matches.
 export function getElsewhereMatch(
   getToken: () => Promise<string>,
   listId: string,
@@ -642,10 +584,6 @@ export function getReceiptScans(
   ) as Promise<ReceiptScanSummary[]>
 }
 
-/**
- * Register this device's FCM token. Idempotent: the backend upserts, so it is
- * safe to call on every app start, which is what keeps rotated tokens current.
- */
 export function registerPushToken(
   getToken: () => Promise<string>,
   token: string,
@@ -656,7 +594,6 @@ export function registerPushToken(
   })
 }
 
-/** Drop this device's token. Token presence is the on/off preference. */
 export function deletePushToken(
   getToken: () => Promise<string>,
   token: string,
