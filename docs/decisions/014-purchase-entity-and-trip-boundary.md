@@ -171,3 +171,21 @@ header.
   line's amount (`quantity.line_amount`, the figure the row draws), NULL
   when no line contributes. It is summed in Python, because the amount
   needs the quantity string parsed.
+- An open trip goes away with its last item (`trips.prune_if_empty`):
+  left alone it would take later taps, then tear off into a purchase with no
+  lines. A trip a receipt scan points at stays, like a closed one: that paper
+  is a record.
+- More than one open trip can exist for a list when a fast clock or a
+  timezone change between taps stamped a later boundary. `find_open_trip`
+  takes the one with the earliest `tears_off_at`, so the choice is stable and
+  a stale future boundary never hides the trip that tears off first.
+- A close may name its trip (`purchase_id`). That is how a trip that tore off
+  at midnight with nobody closing it gets written down the next morning. A
+  named trip that is already closed is refused (`NothingToClose`): it holds a
+  total someone confirmed for the lines it had then.
+- A close refuses an item that is not in the trip's cart (`NotInTheCart`)
+  instead of skipping it, so the ticket filed is the sheet the caller sent.
+- A ticket's `opened_at` is its earliest claimed tap. After a split, the trip
+  left open takes the earliest tap that stayed on it.
+- Races between members closing or opening trips are settled as
+  [ADR-022](022-concurrent-writes-meet-at-a-constraint.md) describes.

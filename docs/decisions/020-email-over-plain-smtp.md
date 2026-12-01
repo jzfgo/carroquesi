@@ -38,3 +38,13 @@ it is not rotated as routine.
 
 - `send()` never raises on a delivery failure; it logs and returns False.
 - A deployment without SMTP settings simply sends no email.
+- `send()` refuses to log in without TLS. Someone in the middle can strip the
+  STARTTLS offer, and the password would then go out in clear text. A server
+  that offers no TLS and needs no login (a local Mailpit) still works.
+- An error at QUIT, after the server accepted the message, is not a failed
+  send. Counting it would make the caller retry and send the email twice.
+- A header cannot hold a line break; `send()` reports such a message as not
+  sent instead of raising. A subject built from a list name joins its lines.
+- The unsubscribe token signs a purpose prefix with the payload, so its
+  signature can never pass as another kind of token. It can only stop a
+  report, so a leaked link can do no worse than that.

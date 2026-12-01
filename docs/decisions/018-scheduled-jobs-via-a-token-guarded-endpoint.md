@@ -79,3 +79,9 @@ owner, and a new owner after a transfer has not opted out of anything.
   live), just not the email already sent.
 - The next scheduled job can reuse the same router and the same ledger
   pattern.
+- "Can send email" also needs `FRONTEND_URL` on https. The opt-out link is
+  built on it, its default points at a dev server, and mail clients offer
+  one-click unsubscribe only over https.
+- A list created after the month ended is skipped: it has nothing to report.
+- One list that fails does not stop the others. Its row is set to `failed`
+  and the next trigger retries it.

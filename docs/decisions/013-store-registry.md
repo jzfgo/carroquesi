@@ -69,3 +69,8 @@ harmless; making the keys converge is aliasing, which is deferred.
 - A write registers a store only where it lands. The receipt apply
   registers its header store only when the close writes it onto a ticket;
   a string that lands nowhere would leave a phantom entry in the registry.
+- `store_key` keeps letters and digits by Unicode category (`L*`, `N*`),
+  not `str.isalnum()`, because the frontend uses `\p{L}\p{N}` and the two
+  sets must not drift apart at the edges. A name with only punctuation keeps
+  its folded text as its key; turning every such name into `""` would merge
+  them all into one store.
