@@ -70,6 +70,9 @@ which format.
   actually changes, so sending a typed format back labelled as a guess never
   lets a later rename replace it. The EAN is compared before the format
   clears it, so a request that sends the same code back has not changed it.
+  So a client sends `pack` only when the user changed the format (the close
+  sheet's `DraftLine.packEdited`): resending the format a sheet opened with
+  would undo a co-shopper's correction and clear the EAN.
 - A format read from a name counts only when it is plain
   (`services/pack_from_name.py`). A name with two sizes, a figure grouped in
   thousands («1.000»), a size glued to a letter («B12»), or nothing left once

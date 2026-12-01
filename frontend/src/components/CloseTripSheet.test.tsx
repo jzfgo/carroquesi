@@ -20,7 +20,6 @@ vi.mock('../lib/api', () => ({
   updateItem: vi.fn(),
 }))
 
-// The camera is LabelScanner's to test; here a read is a button.
 vi.mock('./LabelScanner', () => ({
   LabelScanner: ({
     onDetect,
@@ -38,7 +37,6 @@ vi.mock('./LabelScanner', () => ({
   ),
 }))
 
-// The frames' «Contramuslo deshuesado»: 346 g at 8,82 €/kg is 3,05.
 const LABEL: LabelRead = {
   format: 'mercadona-24',
   article: '01234',
@@ -132,7 +130,6 @@ test('renders each line and sums the confirmed total', () => {
   ])
   expect(screen.getByText('Leche')).toBeInTheDocument()
   expect(screen.getByText('Café')).toBeInTheDocument()
-  // 1,90 + 3,29 = 5,19
   expect(
     screen.getByRole('button', { name: /Guardar compra · 5,19\s€/ }),
   ).toBeInTheDocument()
@@ -165,10 +162,7 @@ test('a store-less cart still offers registry stores and «+ otra»', async () =
       showToast={showToast}
     />,
   )
-  // Registry stores are offered though the cart names none.
   expect(screen.getByRole('option', { name: 'Mercadona' })).toBeInTheDocument()
-  // «+ otra» opens the «Nueva tienda» step; the typed store is confirmed
-  // there, joins the offer, and is what saves.
   fireEvent.change(screen.getByLabelText('Tienda'), {
     target: { value: ADD_STORE },
   })
@@ -229,14 +223,11 @@ test('«Guardar compra» closes with the store, date and per-line fields', async
     name: 'Leche',
     brand: 'Hacendado',
   })
-  // A format nobody touched is not sent: resending it could undo a
-  // co-shopper's correction.
   expect(body.lines[0]).not.toHaveProperty('pack')
   await waitFor(() => expect(onDone).toHaveBeenCalled())
 })
 
 test('a proto close defaults its date to the day it covered, not today', async () => {
-  // A proto's lines are fetched; seed one so the save has something to claim.
   vi.mocked(getPurchaseItems).mockResolvedValue([
     item({ id: 'a', name: 'Leche', price: 1.9, stores: ['Lidl'] }),
   ])
@@ -279,16 +270,13 @@ test('«Confirmar los precios sugeridos» applies the inherited price', async ()
   })
   renderSheet([item({ id: 'a', name: 'Leche', price: null, quantity: '1' })])
 
-  // The suggestion arrives and the batch-confirm row appears.
   await waitFor(() =>
     expect(
       screen.getByText(/Confirmar el precio sugerido/),
     ).toBeInTheDocument(),
   )
-  // While suggested, the dashed badge also says its state for screen readers.
   expect(screen.getByText('(precio sugerido)')).toBeInTheDocument()
   fireEvent.click(screen.getByText(/Confirmar el precio sugerido/))
-  // Confirmed → it now counts toward the total and drops the suggested voice.
   await waitFor(() =>
     expect(
       screen.getByRole('button', { name: /Guardar compra · 2,50\s€/ }),
@@ -300,7 +288,6 @@ test('«Confirmar los precios sugeridos» applies the inherited price', async ()
 test('tapping a row opens the adjust-product editor (10d)', () => {
   renderSheet([item({ id: 'a', name: 'Leche' })])
   fireEvent.click(screen.getByRole('button', { name: /^Ajustar Leche\b/ }))
-  // 10d is a sub-sheet with a back-galón and the Producto field.
   expect(screen.getByText('Producto')).toBeInTheDocument()
 })
 
@@ -511,7 +498,6 @@ test('a blank «Añadir producto» that scans and goes back adds no line', async
   fireEvent.click(screen.getByText('Añadir producto'))
   fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
   await scanAndUse()
-  // Still a new line: it discards, it does not «quit the cart».
   expect(screen.getByRole('button', { name: 'Descartar' })).toBeInTheDocument()
   expect(screen.getByDisplayValue('0,346 kg')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Cerrar compra/ }))
@@ -532,7 +518,6 @@ test('a scan cancelled from 10d leaves the line as it was', async () => {
   })
   fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar escáner' }))
-  // Back in 10d with the typed (blank) name; going back drops the edit.
   expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue('')
   fireEvent.click(screen.getByRole('button', { name: /Cerrar compra/ }))
 

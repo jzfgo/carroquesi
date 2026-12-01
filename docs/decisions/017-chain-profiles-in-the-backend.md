@@ -128,6 +128,11 @@ Implementation is tracked in JAV-223; the first decoder user is JAV-222.
   `price_before` is the old price, in the basis of `price`, only when someone
   copied it from the old label. It is never inferred from an earlier
   purchase, because list prices move.
+- A label's code is not unique to one article: two articles that weigh and
+  cost the same print the same code. So a label that does not match its
+  line, or whose code is already on another line, warns once and the user
+  decides; it never blocks. `LabelScanFlow` records a weight, so a label
+  that gives none (a price-only label) fails like a refusal.
 - Mercadona's «Bajada de precio» sticker carries only a QR: a GS1 Digital
   Link on `qrtrack.mercadona.es`. Its GTIN (`01`) stands in for the article
   code. The query holds the weight in kg with 3 decimals (`3103`), the total

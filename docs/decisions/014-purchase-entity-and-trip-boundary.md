@@ -208,6 +208,9 @@ header.
   total someone confirmed for the lines it had then.
 - A close refuses an item that is not in the trip's cart (`NotInTheCart`)
   instead of skipping it, so the ticket filed is the sheet the caller sent.
+  A close settles cart items: lines added by hand ride along, but alone they
+  close nothing, and the close sheet does not save until it holds a cart
+  item.
 - A ticket's `opened_at` is its earliest claimed tap. After a split, the trip
   left open takes the earliest tap that stayed on it.
 - Races between members closing or opening trips are settled as

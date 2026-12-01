@@ -14,11 +14,6 @@
       "count": 3
     }
   },
-  "src/components/AdjustProductSheet.tsx": {
-    "local/no-comments": {
-      "count": 20
-    }
-  },
   "src/components/BarcodeScanner.test.tsx": {
     "local/no-comments": {
       "count": 3
@@ -32,16 +27,6 @@
   "src/components/CameraScanner.tsx": {
     "local/no-comments": {
       "count": 9
-    }
-  },
-  "src/components/CloseTripSheet.test.tsx": {
-    "local/no-comments": {
-      "count": 15
-    }
-  },
-  "src/components/CloseTripSheet.tsx": {
-    "local/no-comments": {
-      "count": 52
     }
   },
   "src/components/CreateListCard.test.tsx": {
@@ -114,11 +99,6 @@
       "count": 6
     }
   },
-  "src/components/LabelScanFlow.tsx": {
-    "local/no-comments": {
-      "count": 15
-    }
-  },
   "src/components/LabelScanner.test.tsx": {
     "local/no-comments": {
       "count": 2
@@ -179,11 +159,6 @@
       "count": 1
     }
   },
-  "src/components/LogPurchaseForm.tsx": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
   "src/components/NewStoreStep.tsx": {
     "local/no-comments": {
       "count": 2
@@ -204,11 +179,6 @@
       "count": 5
     }
   },
-  "src/components/PackFormatField.tsx": {
-    "local/no-comments": {
-      "count": 8
-    }
-  },
   "src/components/PriceHistoryBlock.test.tsx": {
     "local/no-comments": {
       "count": 6
@@ -217,16 +187,6 @@
   "src/components/PriceHistoryBlock.tsx": {
     "local/no-comments": {
       "count": 9
-    }
-  },
-  "src/components/PurchaseSheetParts.tsx": {
-    "local/no-comments": {
-      "count": 30
-    }
-  },
-  "src/components/QuantityPriceRow.tsx": {
-    "local/no-comments": {
-      "count": 7
     }
   },
   "src/components/ReceiptConsentBody.tsx": {
@@ -272,11 +232,6 @@
   "src/components/SaveTicketSheet.test.tsx": {
     "local/no-comments": {
       "count": 3
-    }
-  },
-  "src/components/SaveTicketSheet.tsx": {
-    "local/no-comments": {
-      "count": 15
     }
   },
   "src/components/SettingsSheet.test.tsx": {
@@ -332,11 +287,6 @@
   "src/components/StoreSelect.test.tsx": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/components/StoreSelect.tsx": {
-    "local/no-comments": {
-      "count": 10
     }
   },
   "src/components/SuggestionRow.test.tsx": {
