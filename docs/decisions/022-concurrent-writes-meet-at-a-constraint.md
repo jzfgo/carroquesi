@@ -40,8 +40,9 @@ No path takes a lock.
 - Four older inserts take the same rule without a savepoint: a list's
   `create_key` (`POST /lists`), a push token, a `barcode_cache` row and a
   waitlist signup. They commit (the list only flushes), roll back the whole
-  session on `IntegrityError`, read the winner and answer with it, as a
-  sequential repeat would. The rollback is safe because the insert is the
+  session on `IntegrityError`, read the winner and handle it as a sequential
+  repeat would: the push token claims it for the caller and commits again,
+  the others answer with it. The rollback is safe because the insert is the
   request's only write.
 
 For `open_trip_for`, the rule is the partial unique index
