@@ -17,8 +17,6 @@ def _now() -> datetime:
 
 
 def _claim(token_row: PushToken, user_id: str) -> None:
-    """Reassign rather than reject: a shared or handed-down device must not keep
-    delivering the previous user's lists."""
     token_row.user_id = user_id
     token_row.last_registered_at = _now()
 
@@ -34,10 +32,6 @@ def register_token(body: PushTokenBody, session: CurrentSession, current_user: C
     try:
         session.commit()
     except IntegrityError:
-        # A concurrent registration of the same token won the unique index.
-        # Registration must stay idempotent, so adopt the winner's row rather
-        # than 500. The same pattern handles this race for barcodes and the
-        # waitlist.
         session.rollback()
         winner = session.exec(select(PushToken).where(PushToken.token == body.token)).first()
         if winner is None:
@@ -64,19 +58,7 @@ router.delete("/tokens", status_code=status.HTTP_204_NO_CONTENT)(unregister_toke
 
 
 def mark_list_seen(list_and_user: MemberDep, session: CurrentSession):
-    """Reset the caller's unseen watermark for this list.
-
-    Deliberately an explicit endpoint rather than a side effect of GET
-    /lists/{id}/items: hanging it off the GET would make notification
-    correctness depend on the visibilityState guard in useListItems.ts, an
-    implicit cross-module invariant a refactor could remove silently. It also
-    keeps a write out of a GET, which must stay safe to retry. See ADR-010.
-    """
     lst, current_user = list_and_user
-    # .one(), not .first(): require_member has already 403'd in this same
-    # transaction if the membership is absent, so the row provably exists. A
-    # None-guard here could only convert a future dependency swap into a 204
-    # that silently failed to write the watermark.
     membership = session.exec(
         select(ListMember).where(
             ListMember.list_id == lst.id, ListMember.user_id == current_user.id

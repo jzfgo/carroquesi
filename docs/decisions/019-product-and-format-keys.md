@@ -65,6 +65,11 @@ which format.
   takes the same stance for stores (deterministic keys, no fuzzy merges),
   for the same reason: a wrong merge silently fuses price histories.
 - An EAN shared by two names no longer joins their histories.
+- A PATCH that sends `pack` replaces the whole format: a field left out is a
+  default, not "keep". Its `pack_source` applies only when the format
+  actually changes, so sending a typed format back labelled as a guess never
+  lets a later rename replace it. The EAN is compared before the format
+  clears it, so a request that sends the same code back has not changed it.
 - A format read from a name counts only when it is plain
   (`services/pack_from_name.py`). A name with two sizes, a figure grouped in
   thousands («1.000»), a size glued to a letter («B12»), or nothing left once

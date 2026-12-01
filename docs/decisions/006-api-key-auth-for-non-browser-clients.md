@@ -38,4 +38,5 @@ The key is stored as a single irreversible form:
 - **Accepted:** One key per user, not scoped per-integration — a Siri key and a future MCP key are the same credential. Fine at current scale; revisit if per-integration scoping (e.g. read-only keys) becomes a real requirement.
 - **Accepted:** API-key auth can never carry `is_admin=True`, even for admin users — a deliberate ceiling, not a gap to fix later.
 - **Gained:** JAV-8 (MCP server) needs no new auth design — it reuses `get_user_from_api_key` and the same `ApiKey` table as-is.
+- **Gained:** The shortcut takes its name, and so its Siri phrase, from the download filename. «Carro Que Sí» (spaced, accented) is far easier for Siri to recognise than «CarroQueSi». It goes in the RFC 6266 `filename*`, with an ASCII `filename` for clients that do not read the extended form.
 - **Watch:** If MCP client marketplaces become a priority (one-click connect without manual key copying), revisit OAuth 2.0 layering as originally scoped in JAV-8.

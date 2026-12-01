@@ -50,12 +50,6 @@ def _bump(lst: List, session: Session) -> None:
 def _read_with_default(
     lst: List, session: Session, user_id: str, board: str | None = None
 ) -> ListRead:
-    """Build a ListRead carrying this user's per-membership is_default flag.
-
-    (item_count/purchased_count/cart_count/members keep their ListRead defaults
-    — the single-list endpoints don't recompute the aggregates; only get_lists
-    does.)
-    """
     membership = session.exec(
         select(ListMember).where(ListMember.list_id == lst.id, ListMember.user_id == user_id)
     ).first()
@@ -80,18 +74,6 @@ def get_lists(current_user: CurrentUser, session: CurrentSession):
         select(List).where(col(List.id).in_(list_ids)).order_by(col(List.updated_at).desc())
     ).all()
 
-    # Single aggregation query — counts for all lists at once.
-    # Uses session.execute (SQLAlchemy) rather than session.exec (SQLModel)
-    # because it returns named-column Row objects from aggregation queries.
-    # Only count items that are in-scope for the current shopping session:
-    # unpurchased items, plus items whose trip is still open. Items from
-    # closed or torn-off trips are excluded from both the denominator and
-    # the numerator so the progress bar reflects only the current trip.
-    #
-    # `now` is a bound UTC instant, the same convention the trips
-    # service compares tears_off_at with. The LEFT JOIN keeps unpurchased
-    # items (purchase_id NULL) in item_count; a purchased item with no
-    # matching trip row joins NULL, compares as NULL, and counts as closed.
     now = datetime.now(UTC)
     in_cart = in_cart_predicate(now)
     in_scope = in_scope_predicate(now)
@@ -101,8 +83,6 @@ def get_lists(current_user: CurrentUser, session: CurrentSession):
             ListItem.list_id,
             func.count(ListItem.id).filter(in_scope).label("item_count"),
             func.count(ListItem.id).filter(in_cart).label("purchased_count"),
-            # purchased_count and cart_count are one rule on purpose: an item
-            # counts toward progress exactly while it sits in the open trip.
             func.count(ListItem.id).filter(in_cart).label("cart_count"),
         )
         .outerjoin(Purchase, col(ListItem.purchase_id) == Purchase.id)
@@ -115,8 +95,6 @@ def get_lists(current_user: CurrentUser, session: CurrentSession):
         for list_id, item_count, purchased_count, cart_count in count_rows
     }
 
-    # Member names for all lists in one query. Same display-name fallback as
-    # the members endpoint: the email's local part.
     member_rows = session.exec(
         select(ListMember.list_id, ListMember.user_id, User.display_name, User.email)
         .join(User, col(User.id) == ListMember.user_id)
@@ -154,12 +132,6 @@ def create_list(
     response: Response,
     idempotency_key: Annotated[str | None, Header(max_length=64)] = None,
 ):
-    """Create a list. A repeat of the same Idempotency-Key answers 200 with
-    the list the first request made.
-
-    The response can be lost after the commit. The client then sees a failure
-    for a list that exists, and a retry must not make a second one.
-    """
     if idempotency_key is not None:
         earlier = _list_by_create_key(session, current_user.id, idempotency_key)
         if earlier is not None:
@@ -176,9 +148,6 @@ def create_list(
     try:
         session.flush()
     except IntegrityError:
-        # A concurrent request with the same key won the unique index
-        # between the lookup above and this insert. Answer with its list,
-        # as a sequential repeat would.
         session.rollback()
         if idempotency_key is None:
             raise
@@ -189,7 +158,6 @@ def create_list(
         return _read_with_default(winner, session, current_user.id)
     member = ListMember(list_id=lst.id, user_id=current_user.id)
     session.add(member)
-    # First list a user ever creates or joins becomes their default (for Siri).
     ensure_default(session, member)
     session.commit()
     session.refresh(lst)
@@ -208,10 +176,6 @@ def _list_by_create_key(session: Session, owner_id: str, key: str) -> List | Non
 
 def get_list(list_and_user: MemberDep, session: CurrentSession):
     lst, current_user = list_and_user
-    # Lazy assignment happens here and only here: opening the list is the
-    # first moment the board is seen, so this response always carries one and
-    # the screen never flashes a default. The panel listing and create stay
-    # unassigned on purpose.
     board = ensure_board(session, current_user.id, lst.id)
     session.commit()
     return _read_with_default(lst, session, current_user.id, board=board)
@@ -233,9 +197,6 @@ def update_list(
     _bump(lst, session)
     session.commit()
     session.refresh(lst)
-    # is_default and board carried through so a rename can't misreport the
-    # caller's state. get_board, not ensure_board: an update is not an open,
-    # so it must not assign.
     return _read_with_default(
         lst, session, current_user.id, board=get_board(session, current_user.id, lst.id)
     )
@@ -248,11 +209,6 @@ def set_default_list(
     list_and_user: MemberDep,
     session: CurrentSession,
 ):
-    """Mark this list as the caller's default (for Siri), clearing any prior one.
-
-    Per-user membership state — deliberately does NOT bump lists.updated_at, since
-    the flag is invisible to co-members and shouldn't trigger their polls.
-    """
     lst, current_user = list_and_user
     set_default(session, current_user.id, lst.id)
     session.commit()
@@ -266,12 +222,6 @@ def set_board_pref(
     list_and_user: MemberDep,
     session: CurrentSession,
 ):
-    """Pick the board this list sits on, for the caller only.
-
-    Personal presentation state — deliberately does NOT bump lists.updated_at,
-    the same rule as set_default_list: the board is invisible to co-members
-    and must not trigger their polls.
-    """
     lst, current_user = list_and_user
     set_board(session, current_user.id, lst.id, body.board)
     session.commit()
@@ -281,8 +231,6 @@ router.put("/{list_id}/prefs/board", status_code=status.HTTP_204_NO_CONTENT)(set
 
 
 def get_report_pref(list_and_user: OwnerDep, session: CurrentSession):
-    """Whether the monthly report for this list is on. Owner only: the
-    report goes to the owner, so nobody else has a setting to see."""
     lst, current_user = list_and_user
     _require_report_flag(current_user.id, session)
     return ReportPref(enabled=not is_opted_out(session, current_user.id, lst.id))
@@ -292,8 +240,6 @@ router.get("/{list_id}/prefs/report", response_model=ReportPref)(get_report_pref
 
 
 def set_report_pref(body: ReportPref, list_and_user: OwnerDep, session: CurrentSession):
-    """Turn the monthly report on or off: the same opt-out row the email's
-    unsubscribe link writes. Personal, so it does not bump lists.updated_at."""
     lst, current_user = list_and_user
     _require_report_flag(current_user.id, session)
     if body.enabled:
@@ -306,7 +252,6 @@ router.put("/{list_id}/prefs/report", status_code=status.HTTP_204_NO_CONTENT)(se
 
 
 def _require_report_flag(user_id: str, session: Session) -> None:
-    """Without the flag no report is sent, so there is no setting to show."""
     if not feature_flags.is_enabled(user_id, "monthly_report", session):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -337,9 +282,6 @@ def delete_list(
     articles = select(ChainArticleMapping).where(ChainArticleMapping.list_id == lst.id)
     for row in session.exec(articles).all():
         session.delete(row)
-    # The models declare no relationships, so a flush does not order these
-    # deletes by foreign key. Each flush below forces one layer out first:
-    # items and scans point at trips, and everything points at the list.
     session.flush()
     for trip in session.exec(select(Purchase).where(Purchase.list_id == lst.id)).all():
         session.delete(trip)
@@ -348,8 +290,6 @@ def delete_list(
     session.flush()
     session.delete(lst)
     session.commit()
-    # After the commit and best effort: a storage hiccup must not block list
-    # deletion. A failure only leaves orphaned objects, which cost pennies.
     try:
         receipt_storage.delete_list_receipts(list_id)
     except Exception:

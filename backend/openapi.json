@@ -3131,7 +3131,7 @@
   "paths": {
     "/account/api-key": {
       "post": {
-        "description": "Issue an API key only if the user doesn't already have one — never rotates.\n\nFirst-time issuance and regeneration are deliberately separate: this endpoint is\nidempotent so the \"Añadir atajo a Siri\" flow can't silently invalidate a key the\nuser already pasted into their Shortcut (which would happen if the client's\nhas_api_key state were stale or its /users/me load had failed). Rotation is only\never triggered by the explicit /account/api-key/regenerate call. When a key\nalready exists we return key=None, since the stored hash can't be reversed to\nre-display the plaintext.\n\nGated on the user having a default list: the shortcut sends list_id=\"default\",\nwhich only resolves for a user with an explicit default. Setting Siri up without\none would just produce a shortcut that 404s, so we block the flow here (detail\n\"no_default_list\") and the client nudges the user to mark a list as default first.",
+        "description": "Issues a key only when the user has none, and never rotates one. When a key already exists it answers key=null, because the stored hash cannot be shown again. Rotation goes through /account/api-key/regenerate. Answers 409 no_default_list when the user has no default list.",
         "operationId": "issue_api_key_account_api_key_post",
         "parameters": [
           {
@@ -3413,7 +3413,6 @@
     },
     "/auth/sync": {
       "post": {
-        "description": "Called by the frontend immediately after Firebase login.",
         "operationId": "sync_user_auth_sync_post",
         "parameters": [
           {
@@ -3686,7 +3685,6 @@
     },
     "/chains/labels": {
       "get": {
-        "description": "Decode an in-store label's code, as the camera read it: a barcode's\ndigits or a QR's text. `store` is the one store the scan is tied to, if\nany; with it, only that chain's decoders run.",
         "operationId": "get_label_chains_labels_get",
         "parameters": [
           {
@@ -3804,7 +3802,6 @@
     },
     "/chains/labels/{digits}": {
       "get": {
-        "description": "The digits-only form, for clients from before QR labels.",
         "operationId": "get_label_by_digits_chains_labels__digits__get",
         "parameters": [
           {
@@ -4230,7 +4227,6 @@
         ]
       },
       "get": {
-        "description": "Public endpoint — no auth required. Used to show invite details before login.",
         "operationId": "get_invite_preview_invites__invite_id__get",
         "parameters": [
           {
@@ -4456,7 +4452,6 @@
         ]
       },
       "post": {
-        "description": "Create a list. A repeat of the same Idempotency-Key answers 200 with\nthe list the first request made.\n\nThe response can be lost after the commit. The client then sees a failure\nfor a list that exists, and a retry must not make a second one.",
         "operationId": "create_list_lists_post",
         "parameters": [
           {
@@ -4854,7 +4849,6 @@
     },
     "/lists/{list_id}/default": {
       "put": {
-        "description": "Mark this list as the caller's default (for Siri), clearing any prior one.\n\nPer-user membership state — deliberately does NOT bump lists.updated_at, since\nthe flag is invisible to co-members and shouldn't trigger their polls.",
         "operationId": "set_default_list_lists__list_id__default_put",
         "parameters": [
           {
@@ -5339,7 +5333,6 @@
     },
     "/lists/{list_id}/items/elsewhere": {
       "get": {
-        "description": "Find the searched name on another of the caller's lists.\n\nAnswers the empty-search line (\"you have this on <list>\") with the single\nmost relevant match, or null when the name appears nowhere else.",
         "operationId": "get_elsewhere_match_lists__list_id__items_elsewhere_get",
         "parameters": [
           {
@@ -6509,7 +6502,6 @@
     },
     "/lists/{list_id}/prefs/board": {
       "put": {
-        "description": "Pick the board this list sits on, for the caller only.\n\nPersonal presentation state — deliberately does NOT bump lists.updated_at,\nthe same rule as set_default_list: the board is invisible to co-members\nand must not trigger their polls.",
         "operationId": "set_board_pref_lists__list_id__prefs_board_put",
         "parameters": [
           {
@@ -6608,7 +6600,6 @@
     },
     "/lists/{list_id}/prefs/report": {
       "get": {
-        "description": "Whether the monthly report for this list is on. Owner only: the\nreport goes to the owner, so nobody else has a setting to see.",
         "operationId": "get_report_pref_lists__list_id__prefs_report_get",
         "parameters": [
           {
@@ -6702,7 +6693,6 @@
         ]
       },
       "put": {
-        "description": "Turn the monthly report on or off: the same opt-out row the email's\nunsubscribe link writes. Personal, so it does not bump lists.updated_at.",
         "operationId": "set_report_pref_lists__list_id__prefs_report_put",
         "parameters": [
           {
@@ -8137,7 +8127,6 @@
     },
     "/lists/{list_id}/seen": {
       "post": {
-        "description": "Reset the caller's unseen watermark for this list.\n\nDeliberately an explicit endpoint rather than a side effect of GET\n/lists/{id}/items: hanging it off the GET would make notification\ncorrectness depend on the visibilityState guard in useListItems.ts, an\nimplicit cross-module invariant a refactor could remove silently. It also\nkeeps a write out of a GET, which must stay safe to retry. See ADR-010.",
         "operationId": "mark_list_seen_lists__list_id__seen_post",
         "parameters": [
           {
@@ -8829,7 +8818,6 @@
     },
     "/users/me": {
       "get": {
-        "description": "Polled by the frontend every 60 s to pick up flag changes mid-session.",
         "operationId": "get_me_users_me_get",
         "parameters": [
           {
@@ -8916,7 +8904,7 @@
     },
     "/users/me/receipt-consent": {
       "put": {
-        "description": "Record the user's receipt-scanning consent decision.\n\nRe-sending the same decision is fine; the timestamp always reflects the\nmost recent time the user stated it.",
+        "description": "Records the user's receipt-scanning decision. Sending the same decision again is fine: the timestamp moves to the latest one.",
         "operationId": "set_receipt_consent_users_me_receipt_consent_put",
         "parameters": [
           {

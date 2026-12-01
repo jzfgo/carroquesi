@@ -36,3 +36,5 @@ lazily on the first single-list read, walking the palette before repeating.
 - Only the single-list read assigns a board. Other reads that carry a pref
   through (a rename response, say) use the read-only lookup, so they never
   create one as a side effect.
+- A pref belongs to a membership, so it leaves with it. A member who leaves
+  and joins again starts clean and gets a new board on the next open.

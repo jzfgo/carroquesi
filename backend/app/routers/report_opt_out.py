@@ -1,11 +1,3 @@
-"""The unsubscribe link in the monthly report.
-
-GET only shows a page with a button: link scanners and mail previews open
-links on their own, and must not unsubscribe anyone. POST does it, from
-that button or from a mail client's one-click unsubscribe (RFC 8058).
-Served on the frontend's domain through a Hosting rewrite of /u/**.
-"""
-
 from pathlib import Path
 from typing import Literal
 
@@ -58,7 +50,6 @@ def unsubscribe(token: str, session: CurrentSession) -> HTMLResponse:
         return _page("invalid", status_code=404)
     user_id, list_id = ids
     lst = session.get(List, list_id)
-    # A deleted list sends nothing more, so there is nothing to record.
     if lst is not None:
         opt_out(session, user_id, list_id)
     return _page("done", lst)

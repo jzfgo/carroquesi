@@ -37,6 +37,13 @@ No path takes a lock.
 - `opt_out` and `_claim` need no row back, so they do not read again: on any
   `IntegrityError` they stop. An unrelated failure, such as a foreign key on
   a list deleted mid-request, is swallowed there.
+- Four older inserts take the same rule without a savepoint: a list's
+  `create_key` (`POST /lists`), a push token, a `barcode_cache` row and a
+  waitlist signup. They commit (the list only flushes), roll back the whole
+  session on `IntegrityError`, read the winner and handle it as a sequential
+  repeat would: the push token claims it for the caller and commits again,
+  the others answer with it. The rollback is safe because the insert is the
+  request's only write.
 
 For `open_trip_for`, the rule is the partial unique index
 `uq_purchases_open_per_list`: at most one open trip per list and boundary.

@@ -78,7 +78,6 @@ router.get("", response_model=list[InviteRead])(get_my_invites)
 
 
 def get_invite_preview(invite_id: str, session: CurrentSession):
-    """Public endpoint — no auth required. Used to show invite details before login."""
     invite = session.get(ListInvite, invite_id)
     if invite is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found")
@@ -107,20 +106,17 @@ def accept_invite(
 
     _check_not_expired(invite)
 
-    # Email-locked invite: only the matching user can accept
     if invite.invited_email is not None and invite.invited_email != current_user.email:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="This invite is not for you"
         )
 
-    # Member cap guard (race condition protection)
     member_count = session.exec(
         select(func.count(ListMember.id)).where(ListMember.list_id == invite.list_id)
     ).one()
     if member_count >= MAX_MEMBERS:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="List is full")
 
-    # Idempotent: already a member — just delete the invite
     existing = session.exec(
         select(ListMember).where(
             ListMember.list_id == invite.list_id, ListMember.user_id == current_user.id
@@ -129,9 +125,7 @@ def accept_invite(
     if not existing:
         member = ListMember(list_id=invite.list_id, user_id=current_user.id)
         session.add(member)
-        # First list a user ever creates or joins becomes their default (for Siri).
         ensure_default(session, member)
-        # Bump lists.updated_at for polling
         lst = session.get(List, invite.list_id)
         if lst:
             lst.updated_at = datetime.now(UTC)

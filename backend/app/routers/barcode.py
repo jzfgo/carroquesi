@@ -16,7 +16,8 @@ router = APIRouter(tags=["barcode"])
 
 _EAN_PATTERN = r"^\d{8}$|^\d{13}$"
 
-# OFF sister sites tried in order; all share the same API contract.
+_FOUND_STATUSES = ("success", 1)
+
 _SISTER_SITES = [
     "https://es.openfoodfacts.org/api/v2/product/{ean}.json",
     "https://es.openbeautyfacts.org/api/v2/product/{ean}.json",
@@ -26,8 +27,6 @@ _SISTER_SITES = [
 
 
 def _parse_stores(raw: str | None) -> list[str]:
-    """Open Food Facts stores are crowd-typed free text; dedupe spelling
-    variants by key, keeping the first raw form for display."""
     if not raw:
         return []
     by_key: dict[str, str] = {}
@@ -48,18 +47,15 @@ def _to_read(entry: BarcodeCache) -> BarcodeRead:
 
 
 def _fetch_product(ean: str) -> tuple[str, str | None, str | None, str | None] | None:
-    """Try each sister site in order; return (name, brand, stores, quantity)
-    or None if not found anywhere."""
     for url_template in _SISTER_SITES:
         try:
             resp = httpx.get(url_template.format(ean=ean), headers=_OFF_HEADERS, timeout=5.0)
             data = resp.json()
         except Exception:
-            continue  # unreachable site — skip and try next
+            continue
 
-        # OFF v3 returns status="success"/"failure"; older endpoints used status=1/0
-        if data.get("status") not in (1, "success") or "product" not in data:
-            continue  # not found on this site — try next
+        if data.get("status") not in _FOUND_STATUSES or "product" not in data:
+            continue
 
         product = data["product"]
         name = (
@@ -70,7 +66,7 @@ def _fetch_product(ean: str) -> tuple[str, str | None, str | None, str | None] |
             or ""
         )
         if not name:
-            continue  # found but no usable name — try next
+            continue
 
         brands_raw = product.get("brands") or ""
         brand = brands_raw.split(",")[0].strip() or None
@@ -86,7 +82,6 @@ def get_barcode(
     current_user: CurrentUser,
     session: CurrentSession,
 ) -> BarcodeRead:
-    # Cache lookup
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
     if cached:
         return _to_read(cached)
@@ -101,7 +96,6 @@ def get_barcode(
     try:
         session.commit()
     except IntegrityError:
-        # Concurrent request already cached this EAN — use theirs
         session.rollback()
         cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
         if cached:

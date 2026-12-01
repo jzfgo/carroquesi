@@ -126,6 +126,10 @@ header.
   missing value as open, while the backend treats a purchased item with no
   live trip row as closed — the write-grace window still rescues fresh
   writes either way.
+- A repeat purchase (Siri, a retried request) of a purchased line never
+  stamps `updated_at`, or it would reopen the grace window on a closed trip.
+  The request stays a repeat when every other field it sends is a product
+  correction or equals the current value.
 - A scan spanning several trips reconciles none of them — ergonomics traded
   for truth. Closing that cart by hand is recoverable; a total attached to
   lines it does not describe is not.
