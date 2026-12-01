@@ -713,7 +713,9 @@ bottom edge stays undrawn, because the panel is anchored to the screen edge.
 The spring entrance overshoots by up to about 10% of the panel's height, so
 no fixed sink covers every sheet. Instead, the skirt paints solid copies of the
 panel, stepped down by 8vh, before the cast: the bounce shows more sheet,
-never the wall behind it, and the sheet never casts onto its own skirt. They
+never the wall behind it, and the sheet never casts onto its own skirt. The
+copies stay contiguous only while the panel is taller than the 8vh step, so a
+new sheet must not be shorter than that. They
 are offset copies, not one spread shadow, because a spread inflates the
 corner radius and paints into the notches beside the rounded top corners.
 The exit is a transition, not an animation, so a dismiss mid-entrance slides
