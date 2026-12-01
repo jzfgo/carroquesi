@@ -12,7 +12,6 @@ def _create_list(client):
 
 
 def _add_purchased(session: Session, list_id: str, user_id: str, name: str, purchased_at: datetime):
-    """Insert a ListItem directly with a specific purchased_at timestamp."""
     item = ListItem(
         list_id=list_id,
         name=name,
@@ -26,8 +25,6 @@ def _add_purchased(session: Session, list_id: str, user_id: str, name: str, purc
 def test_due_suggestions_returns_due_item(client: TestClient, session: Session, user):
     lst = _create_list(client)
     now = datetime.now(UTC)
-    # 3 purchases ~14 days apart; last was 14 days ago
-    # median=14, 0.9×14=12.6 <= 14 <= 1.5×14=21 ✓
     for i in range(3, 0, -1):
         _add_purchased(session, lst["id"], user.id, "Bananas", now - timedelta(days=14 * i))
 
@@ -54,7 +51,6 @@ def test_due_suggestions_excludes_unpurchased_items(client: TestClient, session:
     for i in range(3, 0, -1):
         _add_purchased(session, lst["id"], user.id, "Eggs", now - timedelta(days=14 * i))
 
-    # Add Eggs as currently unpurchased on this list
     client.post(f"/lists/{lst['id']}/items", json={"name": "Eggs"})
 
     response = client.get(f"/lists/{lst['id']}/due-suggestions")
@@ -67,7 +63,6 @@ def test_due_suggestions_excludes_items_outside_upper_bound(
 ):
     lst = _create_list(client)
     now = datetime.now(UTC)
-    # median=14, upper=21. Last purchase 30 days ago → outside window
     _add_purchased(session, lst["id"], user.id, "Cheese", now - timedelta(days=42))
     _add_purchased(session, lst["id"], user.id, "Cheese", now - timedelta(days=28))
     _add_purchased(session, lst["id"], user.id, "Cheese", now - timedelta(days=30))
@@ -82,7 +77,6 @@ def test_due_suggestions_excludes_items_below_lower_bound(
 ):
     lst = _create_list(client)
     now = datetime.now(UTC)
-    # median=14, lower=12.6. Last purchase 10 days ago → below lower bound
     _add_purchased(session, lst["id"], user.id, "Yogurt", now - timedelta(days=38))
     _add_purchased(session, lst["id"], user.id, "Yogurt", now - timedelta(days=24))
     _add_purchased(session, lst["id"], user.id, "Yogurt", now - timedelta(days=10))
@@ -95,11 +89,9 @@ def test_due_suggestions_excludes_items_below_lower_bound(
 def test_due_suggestions_sorted_most_overdue_first(client: TestClient, session: Session, user):
     lst = _create_list(client)
     now = datetime.now(UTC)
-    # Apples: median=14, last=18d → days_overdue=18-12.6=5.4
     _add_purchased(session, lst["id"], user.id, "Apples", now - timedelta(days=46))
     _add_purchased(session, lst["id"], user.id, "Apples", now - timedelta(days=32))
     _add_purchased(session, lst["id"], user.id, "Apples", now - timedelta(days=18))
-    # Bread: median=14, last=20d → days_overdue=20-12.6=7.4 (more overdue)
     _add_purchased(session, lst["id"], user.id, "Bread", now - timedelta(days=48))
     _add_purchased(session, lst["id"], user.id, "Bread", now - timedelta(days=34))
     _add_purchased(session, lst["id"], user.id, "Bread", now - timedelta(days=20))
@@ -118,7 +110,6 @@ def test_due_suggestions_non_member_forbidden(other_client: TestClient, client: 
 def test_due_suggestions_includes_median_interval_days(client: TestClient, session: Session, user):
     lst = _create_list(client)
     now = datetime.now(UTC)
-    # 3 purchases 14 days apart; median gap = 14
     for i in range(3, 0, -1):
         _add_purchased(session, lst["id"], user.id, "Butter", now - timedelta(days=14 * i))
 
@@ -132,7 +123,6 @@ def test_due_suggestions_includes_median_interval_days(client: TestClient, sessi
 def test_due_suggestions_includes_days_since_last(client: TestClient, session: Session, user):
     lst = _create_list(client)
     now = datetime.now(UTC)
-    # Last purchase exactly 14 days ago; median=14
     for i in range(3, 0, -1):
         _add_purchased(session, lst["id"], user.id, "Cream", now - timedelta(days=14 * i))
 
@@ -146,7 +136,6 @@ def test_due_suggestions_includes_days_since_last(client: TestClient, session: S
 def test_due_suggestions_unit_suffixed_quantities_excluded_from_avg(
     client: TestClient, session: Session, user
 ):
-    """Quantities like '500g' must not be parsed as raw numbers (e.g. 500)."""
     lst = _create_list(client)
     now = datetime.now(UTC)
 
@@ -170,12 +159,9 @@ def test_due_suggestions_unit_suffixed_quantities_excluded_from_avg(
     assert response.status_code == 200
     data = response.json()
     platano = next((s for s in data if s["name"] == "Plátano"), None)
-    # avg_quantity must be None — unit-suffixed quantities are not item counts
     assert platano is not None
     assert platano["avg_quantity"] is None
 
-
-# --- Gaps found by mutation testing ---
 
 NOW = datetime(2026, 11, 18, 12, tzinfo=UTC)
 
@@ -207,7 +193,6 @@ def _due(client: TestClient, list_id: str) -> dict:
 
 
 def test_due_suggestion_figures_are_exact(client: TestClient, session: Session, user, monkeypatch):
-    # Gaps of 6 and 8 days: the median is 7, so the window is 6.3 to 10.5 days.
     _freeze(monkeypatch)
     lst = _create_list(client)
     _buy(session, lst["id"], user.id, "Leche", 22, quantity="1,5", stores=["Lidl"])
@@ -219,7 +204,6 @@ def test_due_suggestion_figures_are_exact(client: TestClient, session: Session, 
     assert leche["days_since_last"] == 8.0
     assert leche["days_overdue"] == pytest.approx(8.0 - 6.3, rel=1e-9)
     assert leche["dismissal_ttl_days"] == pytest.approx(10.5 - 8.0, rel=1e-9)
-    # The newest purchase names the brand and stores; quantities are averaged.
     assert leche["brand"] == "Pascual"
     assert leche["stores"] == ["Dia"]
     assert leche["avg_quantity"] == 2
@@ -237,7 +221,6 @@ def test_due_suggestion_without_stores_has_an_empty_list(
 
 
 def test_both_ends_of_the_window_are_due(client: TestClient, session: Session, user, monkeypatch):
-    # A median of 10 days: the window is 9 to 15 days.
     _freeze(monkeypatch)
     lst = _create_list(client)
     for days in (29, 19, 9):
@@ -271,19 +254,17 @@ def test_items_bought_all_at_once_are_never_due(
 def test_a_skipped_item_does_not_stop_the_others(
     client: TestClient, session: Session, user, monkeypatch
 ):
-    # Each skipped group comes first by id, so a loop that stopped at the
-    # first skip would never reach the due item.
     _freeze(monkeypatch)
     lst = _create_list(client)
     rows = [
-        ("a1", "Pocas", 14),  # fewer than three purchases
-        ("b1", "Pendiente", 21),  # also pending on the list
+        ("a1", "Pocas", 14),
+        ("b1", "Pendiente", 21),
         ("b2", "Pendiente", 14),
         ("b3", "Pendiente", 7),
-        ("c1", "Juntas", 0),  # median of zero
+        ("c1", "Juntas", 0),
         ("c2", "Juntas", 0),
         ("c3", "Juntas", 0),
-        ("d1", "Pronto", 3),  # not due yet
+        ("d1", "Pronto", 3),
         ("d2", "Pronto", 2),
         ("d3", "Pronto", 1.5),
         ("e1", "Toca", 21),
@@ -304,8 +285,6 @@ def test_other_lists_do_not_count(client: TestClient, session: Session, user, mo
     other = _create_list(client)
     for days in (21, 14, 7):
         _buy(session, lst["id"], user.id, "Pan", days)
-    # Purchases elsewhere would make "Café" due here; a pending "Pan" elsewhere
-    # would hide "Pan".
     for days in (21, 14, 7):
         _buy(session, other["id"], user.id, "Café", days)
     session.add(ListItem(list_id=other["id"], name="Pan", added_by=user.id))

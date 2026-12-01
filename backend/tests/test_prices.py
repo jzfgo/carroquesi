@@ -25,9 +25,6 @@ def _set_price(client, list_id, item_id, amount, store=None, price_per=None):
     )
 
 
-# --- POST (create) ---
-
-
 def test_post_price_creates(client: TestClient):
     lst = _make_list(client)
     item = _make_item(client, lst["id"], ean="8410188082498")
@@ -68,9 +65,6 @@ def test_post_price_non_member_forbidden(client: TestClient, other_client: TestC
         json={"amount": 1.0},
     )
     assert resp.status_code == 403
-
-
-# --- PATCH (update) ---
 
 
 def test_patch_price_updates(client: TestClient):
@@ -126,12 +120,7 @@ def test_patch_price_non_member_forbidden(client: TestClient, other_client: Test
     assert resp.status_code == 403
 
 
-# --- GET (price history by scope) ---
-
-
 def test_price_history_spans_formats_of_one_product(client: TestClient):
-    """Each format has its own EAN; the history is the product's, so a scanned
-    6-pack sees the single bottle and the line typed by hand (ADR-019)."""
     lst = _make_list(client)
     single = _make_item(client, lst["id"], name="Agua", brand="Bezoya", ean="8410188011111")
     client.patch(f"/lists/{lst['id']}/items/{single['id']}", json={"purchased": True})
@@ -150,7 +139,6 @@ def test_price_history_spans_formats_of_one_product(client: TestClient):
 
 
 def test_price_history_does_not_group_by_ean(client: TestClient):
-    """An EAN shared by two names does not merge their histories."""
     ean = "8410188011135"
     lst = _make_list(client)
     item1 = _make_item(client, lst["id"], name="Aceite", ean=ean)
@@ -194,7 +182,7 @@ def test_get_price_history_excludes_items_without_price(client: TestClient):
     ean = "8410188099999"
     lst = _make_list(client)
     item1 = _make_item(client, lst["id"], name="Leche", ean=ean)
-    _make_item(client, lst["id"], name="Leche entera", ean=ean)  # no price logged
+    _make_item(client, lst["id"], name="Leche entera", ean=ean)
 
     _set_price(client, lst["id"], item1["id"], 0.89)
 
@@ -268,13 +256,9 @@ def test_get_price_history_invalid_scope(client: TestClient):
     assert resp.status_code == 422
 
 
-# --- purchased_at in PriceEntry ---
-
-
 def test_price_history_entry_includes_purchased_at_for_purchased_item(client: TestClient):
     lst = _make_list(client)
     item = _make_item(client, lst["id"])
-    # Mark as purchased so purchased_at is set
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": True})
     _set_price(client, lst["id"], item["id"], 1.99, store="Mercadona")
 
@@ -283,17 +267,15 @@ def test_price_history_entry_includes_purchased_at_for_purchased_item(client: Te
     entries = resp.json()["entries"]
     assert len(entries) == 1
     assert entries[0]["purchased_at"] is not None
-    # Should be a valid ISO datetime string
     from datetime import datetime
 
-    datetime.fromisoformat(entries[0]["purchased_at"])  # raises if malformed
-    assert entries[0]["purchased_at"].endswith("Z")  # same shape as every other instant
+    datetime.fromisoformat(entries[0]["purchased_at"])
+    assert entries[0]["purchased_at"].endswith("Z")
 
 
 def test_price_history_entry_purchased_at_is_null_for_unpurchased_item(client: TestClient):
     lst = _make_list(client)
     item = _make_item(client, lst["id"])
-    # Item is not purchased — purchased_at should be None
     _set_price(client, lst["id"], item["id"], 2.50, store="Lidl")
 
     resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices?scope=this_list")
@@ -301,9 +283,6 @@ def test_price_history_entry_purchased_at_is_null_for_unpurchased_item(client: T
     entries = resp.json()["entries"]
     assert len(entries) == 1
     assert entries[0]["purchased_at"] is None
-
-
-# --- DELETE ---
 
 
 def test_delete_price_clears_fields(client: TestClient):
@@ -339,7 +318,6 @@ def test_delete_price_404_if_no_price(client: TestClient):
 
 
 def _tear_off_trip(session, item_id, *, tear_off=None, closed_at=None):
-    """Reshape the boundary of the trip the item was purchased on."""
     from app.db.models import Purchase
 
     db_item = session.get_one(DBListItem, item_id)
@@ -369,8 +347,6 @@ def test_delete_price_422_after_the_trip_tore_off(client: TestClient, session):
 def test_delete_price_422_when_the_trip_closed_before_a_future_tear_off(
     client: TestClient, session
 ):
-    """Closing early wins over the tear-off: settled spend stops taking edits
-    even while the trip's midnight boundary is still ahead."""
     lst = _make_list(client)
     item = _make_item(client, lst["id"])
     _set_price(client, lst["id"], item["id"], 1.99)
@@ -384,8 +360,6 @@ def test_delete_price_422_when_the_trip_closed_before_a_future_tear_off(
 
 
 def test_delete_price_422_when_the_purchased_items_trip_is_missing(client: TestClient, session):
-    """A purchased item that cannot prove its trip is open is refused —
-    refusing is recoverable, erasing settled spend is not."""
     lst = _make_list(client)
     item = _make_item(client, lst["id"])
     _set_price(client, lst["id"], item["id"], 1.99)
@@ -412,7 +386,6 @@ def test_delete_price_204_while_the_trip_is_open(client: TestClient):
 
 
 def _set_trip_store(session, item_id, store):
-    """Set the store on the trip the item was purchased on."""
     from app.db.models import Purchase
 
     db_item = session.get_one(DBListItem, item_id)
@@ -425,8 +398,6 @@ def _set_trip_store(session, item_id, store):
 
 
 def _insert_row(session, list_id, added_by, **fields):
-    """Insert a ListItem directly, bypassing the create-endpoint dedup that
-    refuses a second unpurchased row sharing a name or EAN."""
     row = DBListItem(list_id=list_id, added_by=added_by, **fields)
     session.add(row)
     session.commit()
@@ -449,8 +420,6 @@ def _insert_trip(session, list_id, store):
 
 
 def test_sin_precio_purchase_line_appears_in_history(client: TestClient, session):
-    """A closed-trip line with no price (bought, price unconfirmed) surfaces as
-    a gap: is_sin_precio=True, amount None, store taken from its trip."""
     lst = _make_list(client)
     item = _make_item(client, lst["id"], name="Leche", ean="8410188100001")
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": True})
@@ -466,13 +435,9 @@ def test_sin_precio_purchase_line_appears_in_history(client: TestClient, session
 
 
 def test_pending_never_bought_row_is_excluded(client: TestClient, session, user):
-    """A row with neither a price nor a purchase (pending, never bought) stays
-    out of history."""
     ean = "8410188100002"
     lst = _make_list(client)
     item1 = _make_item(client, lst["id"], name="Leche", ean=ean)
-    # A pending sibling: same EAN, no price, no trip. Inserted directly because
-    # the create endpoint would reject a second unpurchased same-EAN row.
     _insert_row(session, lst["id"], user.id, name="Leche entera", ean=ean)
     _set_price(client, lst["id"], item1["id"], 0.89)
 
@@ -484,8 +449,6 @@ def test_pending_never_bought_row_is_excluded(client: TestClient, session, user)
 
 
 def test_manually_logged_price_is_not_sin_precio(client: TestClient):
-    """A price logged by hand (no trip) keeps appearing, flagged is_sin_precio
-    False."""
     lst = _make_list(client)
     item = _make_item(client, lst["id"])
     _set_price(client, lst["id"], item["id"], 2.50, store="Lidl")
@@ -500,15 +463,10 @@ def test_manually_logged_price_is_not_sin_precio(client: TestClient):
 
 
 def test_sin_precio_store_comes_from_the_trip(client: TestClient, session, user):
-    """Per-store attribution: a sin-precio line has no price_store of its own,
-    so its store is read off the trip it was bought on."""
     ean = "8410188100003"
     lst = _make_list(client)
     priced = _make_item(client, lst["id"], name="Aceite", ean=ean)
     _set_price(client, lst["id"], priced["id"], 4.20, store="Carrefour")
-    # A sin-precio sibling bought on an Alcampo trip: no price, no price_store,
-    # only a purchase_id. Inserted directly to sidestep the create-endpoint
-    # dedup on the shared EAN.
     trip = _insert_trip(session, lst["id"], "Alcampo")
     _insert_row(
         session,
@@ -532,8 +490,6 @@ def test_sin_precio_store_comes_from_the_trip(client: TestClient, session, user)
 def test_sin_precio_row_excluded_from_other_users_lists_by_scope(
     client: TestClient, other_client: TestClient, session
 ):
-    """Scope still isolates: a sin-precio line on Bob's list is invisible under
-    my_lists but visible under all."""
     ean = "8410188100004"
     lst_alice = _make_list(client)
     item_alice = _make_item(client, lst_alice["id"], name="Leche", ean=ean)
@@ -558,7 +514,6 @@ def test_sin_precio_row_excluded_from_other_users_lists_by_scope(
 
 
 def test_price_history_orders_dated_rows_before_dateless(client: TestClient):
-    """Dated purchase rows sort oldest-first; dateless manual logs trail."""
     ean = "8410188100005"
     lst = _make_list(client)
     dated = _make_item(client, lst["id"], name="Pan", ean=ean)
@@ -587,9 +542,6 @@ def test_price_history_entry_includes_quantity(client: TestClient):
     entries = resp.json()["entries"]
     assert len(entries) == 1
     assert entries[0]["quantity"] == "500g"
-
-
-# --- Gaps found by mutation testing ---
 
 
 def test_price_endpoints_404_for_an_item_of_another_list(client: TestClient):
@@ -678,8 +630,6 @@ def test_my_lists_scope_keeps_only_the_same_product(client: TestClient):
 
 
 def test_price_history_orders_dated_rows_oldest_first(client: TestClient, session, user):
-    # Insertion order and id order both differ from date order, so only the
-    # sort can produce the expected one.
     lst = _make_list(client)
     base = datetime(2026, 3, 10, 12, tzinfo=UTC)
     for suffix, days, amount in (("a", 0, 1.20), ("b", 5, 1.30), ("c", -5, 1.10)):

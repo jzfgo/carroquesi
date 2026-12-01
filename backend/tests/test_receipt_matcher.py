@@ -88,7 +88,6 @@ def test_unmatched_when_score_too_low(session):
 
 
 def test_mapping_lookup_takes_priority(session):
-    # Mapping rows are stored key-normalised (see the receipt-prices upsert).
     mapping = ReceiptNameMapping(
         id="map-1",
         store="mercadona",
@@ -106,8 +105,6 @@ def test_mapping_lookup_takes_priority(session):
 
 
 def test_mapping_lookup_folds_store_spelling_variants(session):
-    # The row was learned when someone typed "Ahorra Más"; today's scan reads
-    # the header as "AHORRAMAS". Both must derive the same key.
     mapping = ReceiptNameMapping(
         id="map-1",
         store="ahorramas",
@@ -125,11 +122,6 @@ def test_mapping_lookup_folds_store_spelling_variants(session):
 
 
 def test_mapping_resolves_item_across_casing_where_fuzzy_cannot(session):
-    # The receipt line shares no words with the item name, so fuzzy scores
-    # far below the threshold; only the mapping can make this match. The
-    # mapping's item_name casing differs from the stored item's — the lookup
-    # must fold both, or the mapping silently falls through to fuzzy and the
-    # line lands unmatched.
     mapping = ReceiptNameMapping(
         id="map-1",
         store="mercadona",
@@ -166,9 +158,6 @@ def test_kilogram_line_carries_quantity(session):
 
 
 def test_fuzzy_match_prefers_most_recent_duplicate(session):
-    # purchased_items is expected to arrive ordered most-recently-purchased
-    # first (see receipt.py's order_by); a re-bought item can produce two
-    # rows with the same name, and the fuzzy match must pick the recent one.
     items = [_item("item-recent", "Leche"), _item("item-old", "Leche")]
     matched, unmatched = match_lines([_unit("LECHE", 1.10)], "Mercadona", items, session)
     assert len(matched) == 1
@@ -194,11 +183,6 @@ def test_mapping_lookup_prefers_most_recent_duplicate(session):
 
 
 def test_mapping_lookup_dedupes_case_and_accent_duplicates(session):
-    # Re-adding an already-purchased item doesn't reuse the exact stored
-    # casing (see items.py's case-insensitive-but-purchased-excluding dup
-    # check), so two purchased rows can differ only in case/accents. A
-    # mapping learned against the stale casing ("leche") resolves by
-    # normalised name to the first-seen (most relevant) row.
     mapping = ReceiptNameMapping(
         id="map-1",
         store="mercadona",
@@ -233,9 +217,6 @@ def test_multi_line_carries_quantity(session):
 
 
 def test_negative_line_never_matches(session):
-    # A discount the parse failed to fold. Even with an item it would match by
-    # name, it must not claim one — a match would write the discount into that
-    # product's price history.
     items = [_item("item-1", "Promocion")]
     matched, unmatched = match_lines([_unit("PROMOCION", -1.20)], "Mercadona", items, session)
     assert len(matched) == 0
@@ -244,7 +225,6 @@ def test_negative_line_never_matches(session):
 
 
 def test_negative_line_skips_mappings_too(session):
-    # Not even a learned name mapping may attach a negative line to an item.
     mapping = ReceiptNameMapping(
         id="map-1",
         store="mercadona",
@@ -262,8 +242,6 @@ def test_negative_line_skips_mappings_too(session):
 
 
 def test_repeated_lines_claim_one_item_each(session):
-    # A product sold by the piece prints one line per package. One list row
-    # takes the first line; the rest come back unmatched so no price is lost.
     items = [_item("item-1", "Filete pechuga certificada")]
     lines = [
         _unit("FILETE PECHUGA CERTIFICADA", 6.26),

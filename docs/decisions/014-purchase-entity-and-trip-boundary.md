@@ -77,6 +77,13 @@ into synthetic trips, because those rows predate any client declaration and
 every existing user is in Spain. Backfilled trips keep `closed_at = NULL`
 (nobody wrote those shops down) and `total = NULL` (a confirmed total that
 was never confirmed is exactly what the column exists not to be).
+The backfill groups by the Madrid local day, not the UTC day: two purchases
+an hour apart around midnight are two trips, and a wrong merge could never
+be undone, since the backfill runs once. A trip whose lines name two
+different stores gets `store = NULL` rather than a guess. The migration
+keeps its own copy of the tear-off arithmetic instead of importing
+`app.services.trips`, so it keeps meaning what it meant the day it ran;
+`tests/test_migrations.py` pins the copy to `tears_off_at_for`.
 
 **Supporting choices:** `list_items.purchase_id` stays nullable permanently,
 with *purchased ⇒ `purchase_id` set* enforced in-app the way

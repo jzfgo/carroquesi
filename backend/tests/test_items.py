@@ -140,7 +140,6 @@ def test_repurchase_does_not_overwrite_purchased_at(client: TestClient, session:
     session.refresh(db_item)
     original_purchased_at = db_item.purchased_at
 
-    # Patch purchased=True again — should NOT update purchased_at
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": True})
     session.refresh(db_item)
     assert db_item.purchased_at == original_purchased_at
@@ -149,11 +148,6 @@ def test_repurchase_does_not_overwrite_purchased_at(client: TestClient, session:
 def _purchase_and_age(
     client, session, lst, item, *, tear_off=None, closed_at=None, updated_ago=None
 ):
-    """Purchase the item, then age its record and reshape its trip's boundary.
-
-    Returns the trip so a test can assert against it. `updated_ago` pushes the
-    item's last write into the past so the grace window stays out of the way.
-    """
     from app.db.models import ListItem, Purchase
 
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": True})
@@ -205,8 +199,6 @@ def test_cannot_unpurchase_after_the_trip_tore_off(client: TestClient, session: 
 def test_unpurchase_blocked_when_the_trip_closed_before_a_future_tear_off(
     client: TestClient, session: Session
 ):
-    """Closing early wins over the tear-off: a reconciled trip stops taking
-    corrections even while its midnight boundary is still ahead."""
     from app.routers.items import UNPURCHASE_GRACE
 
     lst = _create_list(client)
@@ -244,10 +236,6 @@ def test_unpurchase_blocked_when_the_trip_closed_before_a_future_tear_off(
 def test_repeat_purchase_does_not_reopen_the_write_grace(
     client: TestClient, session: Session, bought_quantity: str | None, extra: dict
 ):
-    """A retried or Siri-sent purchase on a bought item is no change: it must
-    not stamp updated_at, or it would reopen the un-purchase grace window.
-    A product correction sent along never stamps a bought line, and a bought
-    quantity resent with its current value changes nothing either."""
     from app.db.models import ListItem
     from app.routers.items import UNPURCHASE_GRACE
 
@@ -282,8 +270,6 @@ def test_repeat_purchase_does_not_reopen_the_write_grace(
 
 
 def test_repeat_purchase_with_a_real_change_still_stamps(client: TestClient, session: Session):
-    """A repeat purchase that also changes the bought quantity is a real edit:
-    it stamps updated_at, which opens the grace window again."""
     from app.db.models import ListItem
     from app.routers.items import UNPURCHASE_GRACE
 
@@ -316,9 +302,6 @@ def test_repeat_purchase_with_a_real_change_still_stamps(client: TestClient, ses
 
 
 def test_unpurchase_backdated_item_within_write_grace(client: TestClient, session: Session):
-    """A receipt scanned days after shopping backdates purchased_at onto a trip
-    that has already torn off, but the record itself was just written — undoing
-    a wrong link must still work."""
     from app.db.models import ListItem
 
     lst = _create_list(client)
@@ -361,8 +344,6 @@ def test_cannot_unpurchase_when_write_grace_expired(client: TestClient, session:
 def test_unpurchase_treats_a_dangling_trip_as_closed_but_grace_rescues(
     client: TestClient, session: Session
 ):
-    """A purchased item whose trip row is gone cannot prove its trip is open,
-    so it is refused — unless the record was written moments ago."""
     from app.db.models import ListItem
     from app.routers.items import UNPURCHASE_GRACE
 
@@ -381,8 +362,6 @@ def test_unpurchase_treats_a_dangling_trip_as_closed_but_grace_rescues(
     response = client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": False})
     assert response.status_code == 409
 
-    # The same dangling reference written moments ago is a fresh mistake,
-    # and fresh mistakes stay reversible.
     db_item.updated_at = now
     session.add(db_item)
     session.commit()
@@ -439,8 +418,6 @@ def test_two_purchases_share_one_trip(client: TestClient, session: Session):
 def test_purchase_without_timezone_header_stamps_a_utc_boundary(
     client: TestClient, session: Session
 ):
-    """A client that declares no zone (Siri, API-key callers) is judged in UTC
-    days, so its trip must tear off at the next UTC midnight."""
     from app.db.models import ListItem, Purchase
     from app.services.trips import tears_off_at_for
 
@@ -515,8 +492,6 @@ def test_unpurchase_keeps_an_open_trip_that_still_has_items(client: TestClient, 
 
 
 def test_unpurchase_never_deletes_a_closed_trip(client: TestClient, session: Session):
-    """A closed trip is a historical record: someone wrote the shop down.
-    Emptying it must not erase it."""
     from app.db.models import ListItem, Purchase
 
     lst = _create_list(client)
@@ -672,7 +647,6 @@ def test_item_read_carries_the_trips_end_instant(client: TestClient, session: Se
     listed = client.get(f"/lists/{lst['id']}/items").json()
     assert datetime.fromisoformat(listed[0]["purchase_ends_at"]) == trip.tears_off_at
 
-    # Closing early moves the end instant: closed_at wins over the tear-off.
     closed = datetime.now(UTC) - timedelta(minutes=5)
     trip.closed_at = closed
     session.add(trip)
@@ -725,7 +699,6 @@ def test_item_read_carries_the_trip_it_was_bought_on(client: TestClient, session
 
 
 def test_item_read_carries_its_trip_store(client: TestClient, session: Session):
-    """The price form defaults to the trip's store, so a bought line must say it."""
     from app.db.models import ListItem, Purchase
 
     lst = _create_list(client)
@@ -747,8 +720,6 @@ def test_item_read_carries_its_trip_store(client: TestClient, session: Session):
 def test_deleting_the_last_item_in_the_cart_deletes_the_open_trip(
     client: TestClient, session: Session
 ):
-    """Left behind, the empty trip would tear off into a history purchase
-    with no lines."""
     from app.db.models import ListItem, Purchase
 
     lst = _create_list(client)
@@ -802,7 +773,6 @@ def test_deleting_the_last_item_never_deletes_a_closed_trip(client: TestClient, 
 def test_deleting_the_last_item_keeps_a_trip_a_receipt_scan_points_at(
     client: TestClient, session: Session, user
 ):
-    """The scan is a record too, and deleting its trip would break the link."""
     from app.db.models import ListItem, Purchase, ReceiptScan
 
     lst = _create_list(client)
@@ -819,7 +789,6 @@ def test_deleting_the_last_item_keeps_a_trip_a_receipt_scan_points_at(
 
 
 def _bought(client, list_id, name, *, price_per=None, brand=None, ean=None):
-    """Add an item with a price and mark it purchased, so a twin can be added."""
     body = {"name": name, "price": 4.5, "price_per": price_per, "brand": brand, "ean": ean}
     item = client.post(f"/lists/{list_id}/items", json=body).json()
     client.patch(f"/lists/{list_id}/items/{item['id']}", json={"purchased": True})
@@ -872,9 +841,6 @@ def test_bought_by_weight_stays_in_its_list(client: TestClient, second_list):
 def test_get_items_puts_pending_first_then_the_latest_purchase(
     client: TestClient, session: Session
 ):
-    """Pending lines come first, oldest first. Bought lines follow, newest
-    purchase first. Each pair is stored against its own order, so the query
-    must sort them."""
     from app.db.models import ListItem
 
     lst = _create_list(client)
@@ -901,8 +867,6 @@ def test_get_items_puts_pending_first_then_the_latest_purchase(
 
 
 def test_a_scanned_code_copies_a_bare_count_format(client: TestClient):
-    """A pack of 2 with no content is still a format, so a new line with the
-    same code takes it."""
     lst = _create_list(client)
     first = client.post(
         f"/lists/{lst['id']}/items",
@@ -959,7 +923,6 @@ def _updated_at(session: Session, item_id: str):
 
 
 def test_purchasing_stamps_the_write(client: TestClient, session: Session):
-    """The un-purchase grace window starts at this stamp."""
     lst = _create_list(client)
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "Pan"}).json()
     aged = _aged(session, item["id"], timedelta(days=1))
@@ -980,8 +943,6 @@ def test_renaming_stamps_the_write(client: TestClient, session: Session):
 def test_a_format_and_code_correction_does_not_stamp_the_write(
     client: TestClient, session: Session
 ):
-    """A format with the code scanned for it is still only a format
-    correction, so it must not reopen the un-purchase grace window."""
     lst = _create_list(client)
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "Agua"}).json()
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": True})
@@ -997,8 +958,6 @@ def test_a_format_and_code_correction_does_not_stamp_the_write(
 
 
 def test_a_cleared_format_is_not_read_back_from_the_name(client: TestClient):
-    """Someone who renames to «Agua 6x1,5L» and clears the format in the same
-    save wants that name. A later edit of another field leaves it alone too."""
     lst = _create_list(client)
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "Agua"}).json()
     url = f"/lists/{lst['id']}/items/{item['id']}"
@@ -1011,8 +970,6 @@ def test_a_cleared_format_is_not_read_back_from_the_name(client: TestClient):
 
 
 def test_unpurchase_allowed_on_an_open_trip_after_the_grace(client: TestClient, session: Session):
-    """The grace window only rescues a closed trip. An open one takes the
-    undo whenever it was written."""
     from app.routers.items import UNPURCHASE_GRACE
 
     lst = _create_list(client)
@@ -1054,9 +1011,6 @@ def test_unpurchase_grace_includes_its_last_instant(
 def test_a_correction_to_a_purchased_line_does_not_stamp_the_write(
     client: TestClient, session: Session
 ):
-    """Fixing the name, brand, quantity or stores of a bought line describes
-    the product, not the purchase, so it must not reopen the un-purchase grace
-    window."""
     lst = _create_list(client)
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "Leche"}).json()
     url = f"/lists/{lst['id']}/items/{item['id']}"
@@ -1086,8 +1040,6 @@ def test_a_correction_to_a_purchased_line_does_not_stamp_the_write(
 
 
 def test_a_purchase_with_a_correction_still_stamps_the_write(client: TestClient, session: Session):
-    """Marking a line bought is a write to the purchase, even when the same
-    request fixes its name."""
     lst = _create_list(client)
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "Leche"}).json()
     aged = _aged(session, item["id"], timedelta(days=1))
@@ -1100,7 +1052,6 @@ def test_a_purchase_with_a_correction_still_stamps_the_write(client: TestClient,
 
 
 def test_renaming_a_purchased_line_keeps_a_typed_format(client: TestClient):
-    """A name carrying a format never replaces the one typed by hand."""
     lst = _create_list(client)
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "Agua"}).json()
     url = f"/lists/{lst['id']}/items/{item['id']}"
