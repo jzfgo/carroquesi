@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -19,7 +20,6 @@ from app.routers import lists as lists_router
 
 
 def _reshape_trip(session: Session, item_id: str, *, tear_off=None, closed_at=None) -> Purchase:
-    """Move the boundary of the trip an item was purchased on."""
     db_item = session.get_one(ListItem, item_id)
     session.refresh(db_item)
     trip = session.get_one(Purchase, db_item.purchase_id)
@@ -37,7 +37,6 @@ def test_create_list(client: TestClient, session: Session):
     assert response.status_code == 201
     data = response.json()
     assert data["name"] == "Mercadona"
-    # Owner is automatically a member
     members = session.exec(select(ListMember).where(ListMember.list_id == data["id"])).all()
     assert len(members) == 1
 
@@ -57,8 +56,6 @@ def test_create_list_repeat_key_returns_the_first_list(client: TestClient, sessi
 def test_create_list_race_on_the_key_returns_the_winner(
     client: TestClient, session: Session, monkeypatch
 ):
-    """Two requests with one key both miss the lookup; the second insert hits
-    the unique index and must answer with the first list, not a 500."""
     headers = {"Idempotency-Key": "k-race"}
     first = client.post("/lists", json={"name": "Costco"}, headers=headers)
 
@@ -177,10 +174,8 @@ def test_delete_list_with_receipt_scans(client: TestClient, session: Session, us
     assert session.get(List, created["id"]) is None
 
 
-def test_delete_list_with_trips_and_stores(client: TestClient, session: Session, engine, user):
-    # SQLite skips foreign key checks unless asked. Postgres always runs them.
-    with engine.connect() as conn:
-        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+@pytest.mark.usefixtures("foreign_keys_enforced")
+def test_delete_list_with_trips_and_stores(client: TestClient, session: Session, user):
     created = client.post("/lists", json={"name": "Con Viajes"}).json()
     list_id = created["id"]
     item = client.post(f"/lists/{list_id}/items", json={"name": "Leche", "stores": ["Mercadona"]})
@@ -199,11 +194,10 @@ def test_delete_list_with_trips_and_stores(client: TestClient, session: Session,
     assert session.exec(select(ListStore).where(ListStore.list_id == list_id)).all() == []
 
 
+@pytest.mark.usefixtures("foreign_keys_enforced")
 def test_delete_list_removes_its_report_runs_and_opt_outs(
-    client: TestClient, session: Session, engine, user: User
+    client: TestClient, session: Session, user: User
 ):
-    with engine.connect() as conn:
-        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
     created = client.post("/lists", json={"name": "Con Informe"}).json()
     run = ReportRun(list_id=created["id"], period="2026-10", timezone="UTC", status="sent")
     opt_out = ReportOptOut(user_id=user.id, list_id=created["id"])
@@ -232,7 +226,6 @@ def test_get_lists_returns_correct_counts(client: TestClient):
     list_resp = client.post("/lists", json={"name": "Mi Lista"})
     list_id = list_resp.json()["id"]
 
-    # Add 3 items; mark 1 as purchased
     item1 = client.post(f"/lists/{list_id}/items", json={"name": "Leche"}).json()
     client.post(f"/lists/{list_id}/items", json={"name": "Pan"})
     client.post(f"/lists/{list_id}/items", json={"name": "Huevos"})
@@ -247,7 +240,6 @@ def test_get_lists_returns_correct_counts(client: TestClient):
 
 
 def test_get_lists_counts_are_isolated_per_list(client: TestClient):
-    # List 1: 3 items, 2 purchased
     list1_resp = client.post("/lists", json={"name": "Lista 1"})
     list1_id = list1_resp.json()["id"]
     item1a = client.post(f"/lists/{list1_id}/items", json={"name": "Leche"}).json()
@@ -256,7 +248,6 @@ def test_get_lists_counts_are_isolated_per_list(client: TestClient):
     client.patch(f"/lists/{list1_id}/items/{item1a['id']}", json={"purchased": True})
     client.patch(f"/lists/{list1_id}/items/{item1b['id']}", json={"purchased": True})
 
-    # List 2: 1 item, 0 purchased
     list2_resp = client.post("/lists", json={"name": "Lista 2"})
     list2_id = list2_resp.json()["id"]
     client.post(f"/lists/{list2_id}/items", json={"name": "Detergente"})
@@ -316,7 +307,6 @@ def test_purchased_count_reflects_purchased_at(client: TestClient):
 
 
 def test_items_on_torn_off_trips_excluded_from_counts(client: TestClient, session: Session):
-    """Items whose trip tore off must not appear in item_count or purchased_count."""
     lst = client.post("/lists", json={"name": "Trip"}).json()
     list_id = lst["id"]
 
@@ -324,8 +314,6 @@ def test_items_on_torn_off_trips_excluded_from_counts(client: TestClient, sessio
     item_today = client.post(f"/lists/{list_id}/items", json={"name": "Today item"}).json()
     client.post(f"/lists/{list_id}/items", json={"name": "Not yet"})
 
-    # Purchase the first item and tear its trip off before purchasing the
-    # second, so the second purchase opens a fresh trip of its own.
     client.patch(f"/lists/{list_id}/items/{item_old['id']}", json={"purchased": True})
     now = datetime.now(UTC)
     _reshape_trip(session, item_old["id"], tear_off=now - timedelta(hours=1))
@@ -334,8 +322,6 @@ def test_items_on_torn_off_trips_excluded_from_counts(client: TestClient, sessio
     lists = client.get("/lists").json()
     target = next(row for row in lists if row["id"] == list_id)
 
-    # item_old (torn-off trip) is excluded; item_today + the unpurchased
-    # item remain in scope — the LEFT JOIN keeps items without a trip.
     assert target["item_count"] == 2
     assert target["purchased_count"] == 1
 
@@ -389,8 +375,6 @@ def test_cart_count_counts_open_trip_purchases_and_excludes_torn_off_trips(
     item_old = client.post(f"/lists/{list_id}/items", json={"name": "Ayer"}).json()
     client.post(f"/lists/{list_id}/items", json={"name": "Pendiente"})
 
-    # Same trick as the counts test above: tear off the first purchase's
-    # trip so the second purchase lands on a fresh open trip.
     client.patch(f"/lists/{list_id}/items/{item_old['id']}", json={"purchased": True})
     now = datetime.now(UTC)
     _reshape_trip(session, item_old["id"], tear_off=now - timedelta(hours=1))
@@ -402,8 +386,6 @@ def test_cart_count_counts_open_trip_purchases_and_excludes_torn_off_trips(
 
 
 def test_counts_exclude_a_trip_closed_before_its_tear_off(client: TestClient, session: Session):
-    """Closing early wins over the tear-off: a reconciled trip leaves the cart
-    even while its midnight boundary is still ahead."""
     lst = client.post("/lists", json={"name": "Carro"}).json()
     list_id = lst["id"]
 
@@ -418,7 +400,6 @@ def test_counts_exclude_a_trip_closed_before_its_tear_off(client: TestClient, se
     target = next(row for row in data if row["id"] == list_id)
     assert target["cart_count"] == 0
     assert target["purchased_count"] == 0
-    # The unpurchased item still counts: the join must not drop it.
     assert target["item_count"] == 1
 
 
@@ -435,8 +416,6 @@ def test_single_list_endpoints_keep_member_and_cart_defaults(client: TestClient)
 def test_get_lists_puts_the_last_updated_list_first(
     client: TestClient, session: Session, user: User
 ):
-    # The expected order differs from insertion, id and ascending order, so
-    # only a newest-first sort can produce it.
     base = datetime(2026, 1, 1, tzinfo=UTC)
     for list_id, age_days in (("a", 1), ("b", 0), ("c", 2)):
         session.add(
@@ -470,8 +449,6 @@ def test_another_members_default_is_not_the_callers(
 ):
     client.post("/lists", json={"name": "Casa"})
     shared = client.post("/lists", json={"name": "Compartida"}).json()
-    # The other member joins first, so a lookup that ignores the user finds
-    # their row before the caller's.
     caller_row = session.exec(select(ListMember).where(ListMember.list_id == shared["id"])).one()
     session.delete(caller_row)
     session.add(ListMember(list_id=shared["id"], user_id=other_user.id, is_default=True))

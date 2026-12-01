@@ -21,7 +21,6 @@ def list_fixture(session: Session, user: User) -> List:
 
 
 def test_tear_off_is_the_next_local_midnight_in_utc():
-    # Summer: Madrid is UTC+2, so local midnight on the 29th is 22:00Z on the 28th.
     assert trips.tears_off_at_for(datetime(2026, 7, 28, 16, 0, tzinfo=UTC), MADRID) == datetime(
         2026, 7, 28, 22, 0, tzinfo=UTC
     )
@@ -36,7 +35,6 @@ def test_tear_off_follows_the_callers_zone():
 
 
 def test_closed_trip_is_not_open_even_with_a_future_tear_off():
-    # Closing by hand must win over the tear-off, not the other way round.
     now = datetime(2026, 7, 28, 18, 0, tzinfo=UTC)
     trip = Purchase(
         list_id="list-1",
@@ -72,7 +70,6 @@ def test_two_taps_find_one_trip(session: Session, lst: List):
     first = trips.open_trip_for(session, lst.id, datetime(2026, 7, 28, 16, 0, tzinfo=UTC), MADRID)
     second = trips.open_trip_for(session, lst.id, datetime(2026, 7, 28, 18, 0, tzinfo=UTC), MADRID)
     assert first.id == second.id
-    # The later tap must not move opened_at: the trip started when it started.
     assert second.opened_at == datetime(2026, 7, 28, 16, 0, tzinfo=UTC)
     assert len(session.exec(select(Purchase)).all()) == 1
 
@@ -114,12 +111,6 @@ def test_different_lists_never_share_a_trip(session: Session, user: User):
 
 
 def test_the_earliest_open_boundary_wins(session: Session, lst: List):
-    """A stale future boundary must not shadow the trip that tears off first.
-
-    Two open trips can coexist when a fast clock or a timezone change stamped
-    one with a boundary further out. The selection must be deterministic and
-    must pick the earlier boundary, whatever order the rows were written in.
-    """
     now = datetime(2026, 7, 28, 16, 0, tzinfo=UTC)
     stale = Purchase(
         list_id=lst.id,
@@ -141,7 +132,6 @@ def test_the_earliest_open_boundary_wins(session: Session, lst: List):
 
 
 def _missing_once(session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make the session's first exec() come up empty, like a lost race's lookup."""
     real_exec = session.exec
     calls = {"n": 0}
 
@@ -161,14 +151,6 @@ def _missing_once(session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_race_loser_receives_the_winners_row(
     session: Session, lst: List, monkeypatch: pytest.MonkeyPatch
 ):
-    """Two members tapping at once can both miss the SELECT and both INSERT.
-
-    uq_purchases_open_per_list fails the loser's INSERT; open_trip_for must
-    catch it and hand back the winner's row rather than fail the tap. Two real
-    interleaved transactions can't be staged in one synchronous test, so this
-    simulates the effect: the winner's row is committed, and the loser's own
-    lookup is forced to miss it exactly once.
-    """
     now = datetime(2026, 7, 28, 16, 0, tzinfo=UTC)
     winner = trips.open_trip_for(session, lst.id, now, MADRID)
     session.commit()
@@ -181,10 +163,6 @@ def test_the_race_loser_receives_the_winners_row(
 
 
 def test_an_unrelated_integrity_error_surfaces_as_itself(session: Session):
-    """The except IntegrityError exists for one race only. Any other constraint
-    failure inside the savepoint — here a NOT NULL violation on list_id — must
-    re-raise as itself when the re-select finds nothing, not vanish into a
-    confusing empty result."""
     with pytest.raises(IntegrityError):
         trips.open_trip_for(
             session,
@@ -197,14 +175,6 @@ def test_an_unrelated_integrity_error_surfaces_as_itself(session: Session):
 def test_losing_the_race_does_not_revert_the_callers_pending_item(
     session: Session, lst: List, user: User, monkeypatch: pytest.MonkeyPatch
 ):
-    """The savepoint must not roll back work the caller did before calling in.
-
-    open_trip_for's lookup SELECT autoflushes the caller's pending UPDATE into
-    the outer transaction before begin_nested() opens, so the savepoint's
-    rollback has nothing of the caller's to discard. That ordering is
-    load-bearing and easy to break by moving the SELECT or turning autoflush
-    off.
-    """
     item = ListItem(list_id=lst.id, name="Leche", added_by=user.id)
     session.add(item)
     session.commit()
@@ -216,7 +186,6 @@ def test_losing_the_race_does_not_revert_the_callers_pending_item(
     session.add(winner)
     session.commit()
 
-    # Mimic update_item: mutate the item first, then resolve the trip.
     item.purchased_at = now
     item.purchased_by = user.id
     session.add(item)
@@ -228,7 +197,6 @@ def test_losing_the_race_does_not_revert_the_callers_pending_item(
     session.add(item)
     session.commit()
 
-    # The race actually fired: the loser ended up on the winner's row.
     assert item.purchase_id == winner.id
     assert len(session.exec(select(Purchase)).all()) == 1
     session.refresh(item)
@@ -236,7 +204,6 @@ def test_losing_the_race_does_not_revert_the_callers_pending_item(
 
 
 def _purchased_item(session: Session, lst: List, user: User, name: str, when: datetime) -> ListItem:
-    """An item tapped at `when`, in whatever trip that instant resolves to."""
     trip = trips.open_trip_for(session, lst.id, when, MADRID)
     item = ListItem(
         list_id=lst.id,
@@ -266,7 +233,6 @@ def test_close_claiming_every_item_closes_the_trip_in_place(
     assert closed.closed_at == now
     assert closed.store == "Lidl"
     assert closed.total == 14.60
-    # opened_at is the earliest claimed tap, not whenever the row was made.
     assert closed.opened_at == datetime(2026, 7, 28, 16, 0, tzinfo=UTC)
     assert len(session.exec(select(Purchase)).all()) == 1
 
@@ -291,13 +257,10 @@ def test_close_claiming_a_subset_splits_off_a_new_closed_trip(
     assert closed.opened_at == datetime(2026, 7, 28, 17, 0, tzinfo=UTC)
     remainder = session.get_one(Purchase, source_id)
     assert remainder.closed_at is None
-    # The split inherits the source's boundary: same day, same tear-off.
     assert closed.tears_off_at == remainder.tears_off_at
 
 
 def test_a_split_recomputes_the_remainders_opened_at(session: Session, lst: List, user: User):
-    """The earliest tap leaves for the new ticket; the remainder must not
-    keep claiming a start time that now belongs to it."""
     milk = _purchased_item(session, lst, user, "Leche", datetime(2026, 7, 28, 16, 0, tzinfo=UTC))
     bread = _purchased_item(session, lst, user, "Pan", datetime(2026, 7, 28, 17, 0, tzinfo=UTC))
     now = datetime(2026, 7, 28, 18, 0, tzinfo=UTC)
@@ -339,8 +302,6 @@ def test_close_with_no_open_trip_raises(session: Session, lst: List):
 
 
 def test_close_by_name_reaches_a_torn_off_trip(session: Session, lst: List, user: User):
-    """A trip that tore off with nobody saying what it was, written down
-    later. Invisible to the open-cart lookup; naming it is the only way in."""
     tapped = datetime(2026, 7, 25, 19, 0, tzinfo=UTC)
     milk = _purchased_item(session, lst, user, "Leche", tapped)
     now = datetime(2026, 7, 28, 9, 0, tzinfo=UTC)
@@ -402,16 +363,6 @@ def test_close_by_name_refuses_an_already_closed_trip(session: Session, lst: Lis
 def test_a_close_that_lost_the_race_hits_the_conditional_update(
     session: Session, lst: List, user: User, monkeypatch: pytest.MonkeyPatch
 ):
-    """Two members close the same cart; the loser's SELECT ran before the
-    winner's commit landed. Under READ COMMITTED the resolve can then hand
-    back a trip that is already closed, and only the conditional UPDATE
-    notices — by matching zero rows.
-
-    Two interleaved transactions cannot be staged in one synchronous test,
-    so the stale read is simulated: the winner's close is committed for
-    real, and the loser's resolving SELECT is forced to return the trip as
-    if it were still open.
-    """
     milk = _purchased_item(session, lst, user, "Leche", datetime(2026, 7, 28, 16, 0, tzinfo=UTC))
     now = datetime(2026, 7, 28, 18, 0, tzinfo=UTC)
     trip = session.get_one(Purchase, milk.purchase_id)
@@ -437,6 +388,5 @@ def test_a_close_that_lost_the_race_hits_the_conditional_update(
 
     session.rollback()
     session.refresh(trip)
-    # The winner's confirmed figures survived.
     assert trip.store == "Lidl"
     assert trip.total == 14.60

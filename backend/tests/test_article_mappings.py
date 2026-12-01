@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -94,10 +95,8 @@ def test_each_list_keeps_its_own_name(client, session: Session, user: User):
     assert names == {first: "Sandía", second: "Melón de agua"}
 
 
-def test_deleting_a_list_deletes_its_article_mappings(client, session: Session, engine, user: User):
-    # SQLite skips foreign key checks unless asked. Postgres always runs them.
-    with engine.connect() as conn:
-        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+@pytest.mark.usefixtures("foreign_keys_enforced")
+def test_deleting_a_list_deletes_its_article_mappings(client, session: Session, user: User):
     list_id = _list_id(client)
     _remember(session, user, list_id)
     session.commit()
