@@ -156,9 +156,10 @@ shows it is needed; it composes on top of this design without rework.
   calls `showNotification`, which also meets Safari's ban on silent push.
 - **A malformed push shows nothing.** The worker returns without a
   notification when the message has no data, its data is not JSON, or it
-  has no `list_id`, which every message we send carries: it is not ours, and there is nothing true to show. The
-  risk is that Safari may drop a subscription that keeps receiving pushes it
-  does not display. **Watch:** if device testing ever shows that, show a
+  has no `list_id`. Every message we send has a `list_id`. A message
+  without one is not ours, and there is nothing true to show. The risk is
+  that Safari may drop a subscription that keeps receiving pushes it does
+  not display. **Watch:** if device testing ever shows that, show a
   generic notification there; do not remove the guards.
 - **Signing out turns push off first.** A shared or handed-down phone must
   not keep receiving the previous user's lists. It is best-effort: a failure

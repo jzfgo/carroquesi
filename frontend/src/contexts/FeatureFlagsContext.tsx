@@ -45,11 +45,11 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
     if (!user) return
 
     const poll = () =>
-      getMe(getTokenRef.current).then(
-        (data) =>
+      getMe(getTokenRef.current)
+        .then((data) =>
           setPolledFlags((data as { features?: string[] }).features ?? []),
-        () => undefined,
-      )
+        )
+        .catch(() => undefined)
 
     const id = setInterval(poll, 60_000)
     return () => clearInterval(id)
