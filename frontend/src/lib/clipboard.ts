@@ -4,13 +4,13 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text)
       return true
     } catch {
-      return copyOnInsecureOrigin(text)
+      return copyWithExecCommand(text)
     }
   }
-  return copyOnInsecureOrigin(text)
+  return copyWithExecCommand(text)
 }
 
-function copyOnInsecureOrigin(text: string): boolean {
+function copyWithExecCommand(text: string): boolean {
   try {
     const textarea = document.createElement('textarea')
     textarea.value = text

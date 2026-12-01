@@ -15,11 +15,10 @@ server clock.
 The app's date semantics everywhere else are the viewer's calendar:
 receipt dates are built from local components and rendered back into the
 viewer's calendar (see the receipt dates consequence below), and the E2E
-suite pins a timezone because
-rendered days are viewer-relative. A Madrid user who bought something at
-00:30 could not delete its price at 10:00 the same morning — in UTC the
-purchase happened "yesterday". The frontend mirrors had meanwhile
-drifted three ways: the un-purchase mirror compared local days, the
+suite pins a timezone because rendered days are viewer-relative. A Madrid
+user who bought something at 00:30 could not delete its price at 10:00
+the same morning — in UTC the purchase happened "yesterday". The frontend
+mirrors had meanwhile drifted three ways: the un-purchase mirror compared local days, the
 price-delete mirror compared UTC days, and the backend compared UTC days
 (JAV-63).
 
