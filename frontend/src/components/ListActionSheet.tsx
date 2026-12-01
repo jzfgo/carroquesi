@@ -18,41 +18,27 @@ const LABELS: Record<Exclude<SubState, 'members'>, string> = {
   'confirm-delete': 'Confirmar eliminación',
 }
 
-// The invite cap; the members row prints "N de 5" like 21a.
 const MEMBER_CAP = 5
 
 interface Props {
   listId: string
   listName: string
-  /** The list's emoji (shared identity); null shows the ∅ tile. */
   listEmoji: string | null
   currentUserId: string
-  /** The list's owner (lists.owner_id); gates owner-only actions. */
   ownerId: string
-  /** Whether this list is the current user's default (Siri target). */
   isDefault: boolean
-  /** Member count for the "N de 5" meta; omitted hides the count. */
   memberCount?: number
-  /** The caller's board for this list (per-user). Omitted hides the picker
-      (e.g. the dashboard, where the board is not orientation-in-context). */
   board?: BoardName
   onBoardChange?: (board: BoardName) => void
-  /** Save the name (called on blur/Enter of the top field). */
   onRename: (newName: string) => void
-  /** Save the emoji (grid pick; null clears it). */
   onEmojiChange: (emoji: string | null) => void
   onDelete: () => void
   onSetDefault: () => void
-  /** Tapping the switch while it is on: the default cannot be unset, so the
-      host answers with a toast pointing at the way out (mark another list). */
   onDefaultLocked: () => void
   onReceiptScan?: () => void
   onClose: () => void
-  /** The member sheet reported a successful self-removal. */
   onLeftList?: () => void
-  /** The member sheet got an answer that suggests the list is gone. */
   onListSuspect?: () => void
-  /** The list's store registry; absent or empty hides the stores row. */
   storeEntries?: ListStoreEntry[]
   onRenameStore?: (storeKey: string, displayName: string) => void
 }
@@ -80,7 +66,6 @@ export function ListActionSheet({
   onRenameStore,
 }: Props) {
   const [subState, setSubState] = useState<SubState>('actions')
-  // Seeded once; the sheet is transient, so external name changes needn't sync.
   const [nameValue, setNameValue] = useState(listName)
   const [editingStoreKey, setEditingStoreKey] = useState<string | null>(null)
   const [storeNameValue, setStoreNameValue] = useState('')
@@ -101,7 +86,6 @@ export function ListActionSheet({
     )
   }
 
-  // Save the name on the way out of the field: no "Guardar", per 21a.
   const commitName = () => {
     const trimmed = nameValue.trim()
     if (trimmed && trimmed !== listName) onRename(trimmed)
@@ -114,15 +98,12 @@ export function ListActionSheet({
       className="list-action-sheet"
       label={LABELS[subState]}
       onClose={onClose}
-      // A sub-state is a step inside the sheet: dismissing it goes back to
-      // the actions menu, and only the menu itself closes the sheet.
       onDismiss={
         subState === 'actions' ? undefined : () => setSubState('actions')
       }
     >
       {subState === 'actions' && (
         <div className="list-options">
-          {/* Name and emoji — the two data of a list, edited in place (21a). */}
           <div className="list-options__identity">
             <span className="list-options__emoji-tile" aria-hidden>
               {listEmoji ?? ''}
@@ -166,9 +147,6 @@ export function ListActionSheet({
             ))}
           </div>
 
-          {/* Board picker (37a). Per-user orientation, not shared identity:
-              six board-hue swatches. In-list only (needs the live board +
-              writer). */}
           {board && onBoardChange && (
             <div className="list-options__board">
               <p className="list-options__board-label">Tablero</p>
@@ -196,10 +174,6 @@ export function ListActionSheet({
             </div>
           )}
 
-          {/* Default is a state, not an action: a switch. Set-only — tapping
-              when off makes this the Siri default; there is no unset, so on it
-              renders dimmed (aria-disabled, not disabled: the tap must still
-              land so it can be answered with the toast). */}
           <div className="list-options__row">
             <Star size={18} className="list-options__row-icon" aria-hidden />
             <span className="list-options__row-label">
@@ -218,7 +192,6 @@ export function ListActionSheet({
             </button>
           </div>
 
-          {/* The report goes to the owner, so only the owner has a switch. */}
           {isOwner && isEnabled(FLAGS.MONTHLY_REPORT) && (
             <ReportSwitchRow listId={listId} onListSuspect={onListSuspect} />
           )}

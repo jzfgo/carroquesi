@@ -3,16 +3,12 @@ import { labelCode } from '../lib/weighedLabel'
 import { CameraScanner } from './CameraScanner'
 
 interface Props {
-  /** The line the label is for: the user tapped it, so there is no picker. */
   lineName: string
-  /** The line's amount, when a receipt already gives one. */
   lineTotal: number | null
-  /** The code to decode, or null when the read cannot be a label. */
   onDetect: (code: string | null) => void
   onClose: () => void
 }
 
-/** The camera aimed at one weighed label, for one line. */
 export function LabelScanner({
   lineName,
   lineTotal,

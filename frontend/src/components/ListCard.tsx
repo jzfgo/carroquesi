@@ -32,8 +32,6 @@ export function ListCard({
   const subtitle = listSubtitle(list, currentUserId)
   const pending = Math.max(item_count - purchased_count, 0)
 
-  // The emoji column is always rendered, even empty: it is a 36px grid
-  // column and the name must stay aligned across rows either way.
   const emojiSlot = isOwner ? (
     <button
       className={`list-card__emoji${!emoji ? ' list-card__emoji--placeholder' : ''}`}

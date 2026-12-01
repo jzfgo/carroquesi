@@ -71,7 +71,7 @@ function saveDashboardCache(userId: string, lists: ApiList[]) {
   try {
     localStorage.setItem(`cqs_dashboard_cache_${userId}`, JSON.stringify(lists))
   } catch {
-    /* storage unavailable */
+    return
   }
 }
 
@@ -179,9 +179,6 @@ export function DashboardScreen() {
       try {
         await createList(getToken, { name, emoji }, createKey)
       } catch {
-        // «confirmar», not «crear»: a failure can also be a response lost
-        // after the list was saved. The create key makes a retry safe
-        // either way, so the copy must not claim the list is missing.
         setToast('No se pudo confirmar si se creó la lista')
         return false
       }
@@ -247,7 +244,6 @@ export function DashboardScreen() {
       let snapshot: ApiList[] | null = null
       setLists((prev) => {
         snapshot = prev
-        // Per-user, single default: flag the target, clear every other list.
         return prev
           ? prev.map((l) => ({ ...l, is_default: l.id === list.id }))
           : prev
@@ -374,23 +370,20 @@ export function DashboardScreen() {
       </main>
       {activeList &&
         (() => {
-          // The sheet stays open across emoji/default edits, which land in
-          // `lists`, not the one-time `activeList` snapshot — so read the live
-          // list from `lists` or the emoji tile and switch would show stale.
-          const active =
+          const liveList =
             lists?.find((l) => l.id === activeList.id) ?? activeList
           return (
             <ListActionSheet
-              listId={active.id}
-              listName={active.name}
-              listEmoji={active.emoji}
+              listId={liveList.id}
+              listName={liveList.name}
+              listEmoji={liveList.emoji}
               currentUserId={user?.id ?? ''}
-              ownerId={active.owner_id}
-              isDefault={active.is_default}
-              onRename={(newName) => void handleRename(active, newName)}
-              onEmojiChange={(emoji) => void handleEmojiChange(active, emoji)}
-              onDelete={() => void handleDelete(active)}
-              onSetDefault={() => void handleSetDefault(active)}
+              ownerId={liveList.owner_id}
+              isDefault={liveList.is_default}
+              onRename={(newName) => void handleRename(liveList, newName)}
+              onEmojiChange={(emoji) => void handleEmojiChange(liveList, emoji)}
+              onDelete={() => void handleDelete(liveList)}
+              onSetDefault={() => void handleSetDefault(liveList)}
               onDefaultLocked={() =>
                 setToast('Para cambiarla, marca otra lista como predeterminada')
               }
@@ -417,7 +410,6 @@ export function DashboardScreen() {
         <SettingsSheet
           defaultListName={defaultList?.name ?? null}
           onFeedback={() => {
-            // One sheet at a time: settings hands over to the feedback sheet.
             setSettingsOpen(false)
             setFeedbackOpen(true)
           }}

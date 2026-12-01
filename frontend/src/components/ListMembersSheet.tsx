@@ -16,12 +16,9 @@ import { Toast } from './Toast'
 interface Props {
   listId: string
   currentUserId: string
-  /** The list's owner (lists.owner_id); the crown marks this member's row. */
   ownerId: string
   onClose: () => void
-  /** The current user's own removal succeeded — they are no longer a member. */
   onLeft?: () => void
-  /** An answer arrived that suggests the list itself is gone or forbidden. */
   onListSuspect?: () => void
 }
 
@@ -40,14 +37,12 @@ const LABELS: Record<SubState['kind'], string> = {
   transfer: 'Salir de esta lista',
 }
 
-/** The cap, said before the invite instead of after: how many still fit. */
 function capacityNote(remaining: number): string {
   if (remaining <= 0) return 'La lista está completa.'
   const room = remaining === 1 ? 'Cabe 1 más' : `Caben ${remaining} más`
   return `Quien abra el enlace entra en esta lista. ${room}.`
 }
 
-/** Decorative: the member's name always sits next to it as text. */
 function Avatar({ member }: { member: BackendMember }) {
   return (
     <span className="list-members-sheet__avatar" aria-hidden="true">
@@ -72,8 +67,6 @@ export function ListMembersSheet({
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [members, setMembers] = useState<BackendMember[]>([])
   const [subState, setSubState] = useState<SubState>({ kind: 'members' })
-  // Ownership can move while the sheet is open: after a transfer whose
-  // follow-up leave fails, the crown must sit on the new owner.
   const [ownerId, setOwnerId] = useState(initialOwnerId)
   const [leaving, setLeaving] = useState(false)
   const [inviteLimitReached, setInviteLimitReached] = useState(false)
@@ -103,8 +96,6 @@ export function ListMembersSheet({
     setMembers((prev) => prev.filter((m) => m.user_id !== userId))
     try {
       await removeMember(getToken, listId, userId)
-      // Leaving is the person's own act — staying on a list they just left
-      // would strand them on a screen that no longer answers to them.
       if (userId === currentUserId) onLeft?.()
     } catch (err) {
       setMembers(snapshot)
@@ -113,8 +104,6 @@ export function ListMembersSheet({
         err.status === 409 &&
         userId === currentUserId
       ) {
-        // The server refused an owner self-leave. The UI routes owners
-        // through the transfer step, so this only fires on a stale view.
         setToast('Transfiere la propiedad antes de salir de la lista.')
         return
       }
@@ -156,8 +145,6 @@ export function ListMembersSheet({
       setSubState({ kind: 'members' })
       onLeft?.()
     } catch (err) {
-      // The list changed hands but the caller stayed: say so, and re-read
-      // so the crown lands on the new owner.
       setLeaving(false)
       setSubState({ kind: 'members' })
       setToast(
@@ -178,8 +165,6 @@ export function ListMembersSheet({
     setFallbackUrl(null)
     try {
       const data = (await createOpenInvite(getToken, listId)) as { id: string }
-      // Creating an invite is the demonstrated sharing intent that makes the
-      // notification priming card eligible, even while the list is still solo.
       localStorage.setItem('push-sharing-intent', '1')
       const url = `${window.location.origin}/i/${data.id}`
       try {
@@ -206,7 +191,6 @@ export function ListMembersSheet({
   const others = members.filter((m) => m.user_id !== currentUserId)
   const remaining = MAX_MEMBERS - members.length
   const listFull = remaining <= 0
-  // A sole owner has nobody to hand the list to, so leaving is not offered.
   const showLeave = !isOwner || others.length > 0
 
   return (
@@ -214,8 +198,6 @@ export function ListMembersSheet({
       className="list-members-sheet"
       label={LABELS[subState.kind]}
       onClose={onClose}
-      // A sub-state is a step inside the sheet: dismissing it goes back to
-      // the member list, and only the list itself closes the sheet.
       onDismiss={
         subState.kind === 'members'
           ? undefined

@@ -11,10 +11,6 @@ const SIGIL_FIELDS: Record<string, 'brand' | 'stores'> = {
   '@': 'stores',
 }
 
-// The sigil token the caret is still inside: from the last sigil to the end
-// of the input, unless a closed quote has already finished it. Positions are
-// kept by masking complete quoted values, so a sigil character inside one
-// never counts.
 function getActiveSigil(
   raw: string,
 ): { sigil: string; partial: string; start: number } | null {
@@ -30,7 +26,6 @@ function getActiveSigil(
   }
 }
 
-// A value with spaces only survives the parser when quoted.
 function sigilValue(label: string): string {
   if (!/\s/.test(label)) return label
   const quote = label.includes('"') ? "'" : '"'
@@ -46,8 +41,6 @@ function hasSigil(parsed: ParsedInput): boolean {
   )
 }
 
-// «pack de 6 × 1,5 L», so `+2 *6x1,5L` reads «2 × pack de 6 × 1,5 L» and a
-// count of packs never reads as the count inside one.
 function packLabel(pack: NonNullable<ParsedInput['pack']>): string {
   const text = formatPack(pack)
   return pack.count > 1 && pack.content != null ? `pack de ${text}` : text
@@ -87,11 +80,6 @@ export function SmartInputBar({
   onDismissInferredStore,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
-  // The input's focus proxies "keyboard open": on a touch device the soft
-  // keyboard is up exactly while the field is focused. The pill shows only the
-  // action you can't take another way right now, so this decides which trailing
-  // control appears (5d) — while focused, Enter submits and the send button and
-  // scanner both retire.
   const [focused, setFocused] = useState(false)
   const activeSigil = getActiveSigil(value)
   const fieldSigil =
@@ -99,8 +87,6 @@ export function SmartInputBar({
       ? (activeSigil.sigil as '#' | '@')
       : null
 
-  // What the input already carries, without the token being typed. The parser
-  // keeps only the first brand, so once one is set a second offers nothing.
   const committed = fieldSigil
     ? parseInput(value.slice(0, activeSigil!.start))
     : null
@@ -112,9 +98,6 @@ export function SmartInputBar({
           items,
           SIGIL_FIELDS[fieldSigil],
           activeSigil!.partial,
-          // A store followed by a space is finished too. The store key ignores
-          // spaces, so without this it would still offer itself. Brands skip
-          // this: a store's own label (Dia) shares its name.
           fieldSigil === '#'
             ? []
             : /\s$/.test(activeSigil!.partial)
@@ -127,7 +110,6 @@ export function SmartInputBar({
   const showPreview = !inEanMode && hasSigil(parsed)
   const hasName = parsed.name.trim().length > 0
   const nameError = showPreview && !hasName
-  // A `*` that names no format is refused, not sent as part of the name.
   const canSubmit = hasName && parsed.pack !== null
 
   function suggestionLabel(suggestion: string | Suggestion): string {
@@ -259,12 +241,7 @@ export function SmartInputBar({
           placeholder="Añadir producto…"
           aria-label="Añadir producto"
         />
-        {/* One trailing control, chosen by what you can't do another way right
-            now. mousedown is swallowed so tapping never blurs the field first
-            (which would swap the button out from under the tap). */}
         {value === '' ? (
-          // Empty: the scanner is the alternate way in — and only while the
-          // keyboard is down, because once it's up, typing is the mode.
           !focused && (
             <button
               className="smart-input__scan"
@@ -277,8 +254,6 @@ export function SmartInputBar({
             </button>
           )
         ) : focused ? (
-          // Text, keyboard up: Enter sends, so the one thing you can't do
-          // another way is wipe the field.
           <button
             className="smart-input__clear"
             onClick={() => {
@@ -292,9 +267,6 @@ export function SmartInputBar({
             <span className="smart-input__clear-icon" aria-hidden="true" />
           </button>
         ) : (
-          // Text, keyboard down: Enter is out of reach, so a single accent
-          // send button — an up-arrow, not a "+". A named EAN saves too: the
-          // code rides along and gets associated on create.
           <button
             className="smart-input__add"
             onClick={onSubmit}

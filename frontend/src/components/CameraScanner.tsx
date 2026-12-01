@@ -12,24 +12,14 @@ import './BarcodeScanner.css'
 type DetectorConstructor = typeof BarcodeDetectorPolyfill
 
 interface Props {
-  /** Barcode formats, as the BarcodeDetector API names them. */
   formats: string[]
   hint: string
-  /** What sits at the top of the view, above the camera. */
   caption?: ReactNode
-  /** The frame's shape: a wide one fits a label's long barcode. */
   wide?: boolean
-  /** The first read. The camera has already stopped. */
   onDetect: (rawValue: string) => void
   onClose: () => void
 }
 
-/**
- * The full-screen camera: it reads one barcode and stops. It renders where
- * it is mounted, so a sheet's dialog and focus trap hold it. A resting panel
- * has no transform, so the fixed view still covers the screen; its touches
- * stop here, so a drag on the camera never swipes the sheet behind it.
- */
 export function CameraScanner({
   formats,
   hint,
@@ -49,8 +39,7 @@ export function CameraScanner({
   }
 
   useEffect(() => {
-    scanningRef.current = true // reset in case Strict Mode ran cleanup before remounting
-    // Resolve at runtime so test stubs applied in beforeEach take effect
+    scanningRef.current = true
     const g = globalThis as unknown as {
       BarcodeDetector?: DetectorConstructor
     }
@@ -62,16 +51,12 @@ export function CameraScanner({
 
     async function scan() {
       if (!scanningRef.current || !videoRef.current) return
-      try {
-        const barcodes = await detector.detect(videoRef.current)
-        if (barcodes.length > 0) {
-          scanningRef.current = false
-          stopStream()
-          onDetect(barcodes[0].rawValue)
-          return
-        }
-      } catch {
-        // Detection failed this frame — continue
+      const barcodes = await detector.detect(videoRef.current).catch(() => [])
+      if (barcodes.length > 0) {
+        scanningRef.current = false
+        stopStream()
+        onDetect(barcodes[0].rawValue)
+        return
       }
       if (scanningRef.current) requestAnimationFrame(scan)
     }
@@ -82,12 +67,12 @@ export function CameraScanner({
         streamRef.current = stream
         if (videoRef.current) {
           videoRef.current.srcObject = stream
+          requestAnimationFrame(scan)
           try {
             videoRef.current.play()?.catch(() => {})
           } catch {
-            /* not supported */
+            return
           }
-          requestAnimationFrame(scan)
         }
       })
       .catch(() => setCameraError(true))

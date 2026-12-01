@@ -52,7 +52,9 @@ list X and want different defaults. So the flag lives on `list_members`, not
   the caller's membership and clears their others in one transaction. It does
   **not** bump `lists.updated_at` — the flag is per-user membership state,
   invisible to co-members, and must not trigger their polls. Surfaced in the list
-  action sheet (both the dashboard dot-menu and the in-list menu).
+  action sheet (both the dashboard dot-menu and the in-list menu). There it is a
+  set-only switch: once on, it is `aria-disabled`, not `disabled`, so the tap
+  still lands and a toast says how to move the default (mark another list).
 - **Migration backfill:** the migration introducing `is_default` pins each
   existing user's default to their most-recently-updated list — a one-time
   snapshot of exactly where the old resolver would have sent "default" the day

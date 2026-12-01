@@ -11,13 +11,10 @@ interface Props {
   onSave: (stores: string[]) => void
 }
 
-/** Edits a line's stores: a sub-state of the item sheet. */
 export function StoreEditor({ item, items, onSave }: Props) {
   const [input, setInput] = useState('')
   const currentStores = item.stores
 
-  // Compare by key so a spelling variant of a store already on the item
-  // is neither suggested nor added next to it.
   const currentKeys = new Set(currentStores.map(storeKey))
   const suggestions = clientSideSuggestions(items, 'stores', input).filter(
     (s) => !currentKeys.has(storeKey(s)),
