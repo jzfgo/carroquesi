@@ -8,7 +8,6 @@ QR_HOST = "qrtrack.mercadona.es"
 
 
 def _adds_up(weight_g: int, price_per_kg_cents: int, total_cents: int) -> bool:
-    """The label's total is its weight times its €/kg, rounded half up."""
     expected = (Decimal(weight_g * price_per_kg_cents) / 1000).quantize(
         Decimal(1), rounding=ROUND_HALF_UP
     )
@@ -16,17 +15,6 @@ def _adds_up(weight_g: int, price_per_kg_cents: int, total_cents: int) -> bool:
 
 
 def decode_weighed_qr(code: str) -> DecodedLabel | None:
-    """The QR on a weighed label, a GS1 Digital Link on Mercadona's host.
-    The "Bajada de precio" sticker carries only this QR; its 24 digits are
-    printed text, with no barcode.
-
-    `01` is the product's GTIN, which stands in for the article code. The
-    query holds the weight in kg with 3 decimals (`3103`), the total in cents
-    (`3922`), and the €/kg in cents (`8005`). `99=1` marks the price as
-    reduced: every reduced sticker seen carries it.
-
-    Validated like the 24 digits: the GTIN's check digit and the arithmetic.
-    """
     link = digital_link(code)
     if link is None or link[0] != QR_HOST:
         return None
@@ -50,14 +38,6 @@ def decode_weighed_qr(code: str) -> DecodedLabel | None:
 
 
 def decode_weighed_24(digits: str) -> DecodedLabel | None:
-    """The 24-digit weighed-goods label (cut fruit, "Bajada de precio"):
-
-    23 | reduced (0/1) | article (5) | grams (5) | €/kg cents (5) | total cents (5) | check
-
-    A private format that can change without notice, so a label must pass
-    both the check digit and the arithmetic. A wrong decode records a wrong
-    price; a refusal costs only a manual entry.
-    """
     if len(digits) != 24 or not is_digits(digits) or digits[:2] != "23" or digits[2] not in "01":
         return None
     if not check_digit_ok(digits):

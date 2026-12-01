@@ -1,11 +1,3 @@
-"""Cheaper at another chain: products this month bought where this list has
-recently paid less for the same product elsewhere.
-
-Only this list's own prices count. When in doubt, say nothing: a wrong
-suggestion costs more trust than a missing one. A reduced price never
-counts, on either side: a one-off markdown is not a store being cheaper.
-"""
-
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -27,8 +19,6 @@ _DAYS_PER_MONTH = 30
 
 @dataclass(frozen=True)
 class _Seen:
-    """A priced line at a known store: the only kind a comparison can use."""
-
     line: Line
     price: float
     basis: Basis
@@ -36,7 +26,6 @@ class _Seen:
 
     @property
     def quantity(self) -> float:
-        # In the basis unit: kilos, litres, pack units or units bought.
         return (self.line.amount or 0.0) / self.price
 
 
@@ -44,10 +33,6 @@ def cheaper_elsewhere(
     w: Window, month: str, month_end: datetime, th: SavingsThresholds = DEFAULT_THRESHOLDS
 ) -> CheaperElsewhere:
     start = month_end - timedelta(days=th.window_days)
-    # Prices are compared only on the same scale: €/kg with €/kg, €/L with
-    # €/L. A line with no format meets a pack only when its quantity names a
-    # size on the same basis («1,5 L» against 6 × 1,5 L); otherwise it is per
-    # unit bought and stays apart.
     by_product: dict[tuple, list[_Seen]] = defaultdict(list)
     for line in w.lines:
         if line.reduced:
@@ -78,9 +63,6 @@ def cheaper_elsewhere(
 
 
 def _spreads(seen: list[_Seen], th: SavingsThresholds) -> bool:
-    """A per-unit price that moves a lot at one store may be a different
-    size (a tray, a pack), not a different price. Weighed prices already
-    account for size, so they may move freely."""
     if seen[0].basis != "unit":
         return False
     prices = [o.price for o in seen]
@@ -99,8 +81,6 @@ def _best_elsewhere(
     by_store: dict[str, list[_Seen]] = defaultdict(list)
     for o in observations:
         by_store[o.store_key].append(o)
-    # Checked at the paid store too: the other store often has a single
-    # price, which cannot spread, while the usual store has several.
     if _spreads(by_store.pop(here), th):
         return None
 
