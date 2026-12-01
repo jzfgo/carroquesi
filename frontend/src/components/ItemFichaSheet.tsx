@@ -50,10 +50,6 @@ type SubState =
   | 'price'
   | 'confirm-delete'
 
-/**
- * What the ficha changed and not yet saved. Every edit lands here first;
- * «Guardar» sends it in one request, and closing the sheet drops it.
- */
 export interface ItemDraft {
   name?: string
   brand?: string | null
@@ -75,17 +71,11 @@ interface Props {
   displayStore: (raw: string) => string
   getToken: () => Promise<string>
   listId: string
-  /** Every line of the list: the editors suggest from them. */
   listItems: ListItem[]
   purchased?: boolean
-  /** Saves the draft; answers the line as saved, or null. */
   onSave: (patch: ItemDraft) => Promise<ListItem | null>
   onDelete: () => void
   onClone: () => void
-  /**
-   * Saves a price; present only for a closed-trip record. Answers whether it
-   * was saved.
-   */
   onSavePrice?: (
     amount: number,
     pricePer: 'KILOGRAM' | null,
@@ -105,13 +95,11 @@ const FIELD_LABEL: Record<CatalogueField, string> = {
   pack: 'Formato',
 }
 
-/** What a field held before a catalogue value replaced it. */
 interface Undo {
   before: string | PackFormat
   source: PackSource | null
 }
 
-/** «Mercadona, Alcampo» → «Mercadona y Alcampo»; three or more use a comma. */
 function joinStores(names: string[]): string {
   if (names.length <= 1) return names.join('')
   if (names.length === 2) return `${names[0]} y ${names[1]}`
@@ -124,7 +112,6 @@ interface LatestPrice {
   store: string | null
   purchasedAt: string | null
   quantity: string | null
-  /** From a reduced label: what it cost before, in the same basis. */
   before: number | null
   pack: PackFormat | null
 }
@@ -181,10 +168,6 @@ function LastPriceBlock({
   const latest = latestPrice(entries, item)
   if (!latest) return null
 
-  // The headline is the unit price the household pays — per kilo for weighed
-  // goods, per unit otherwise — not the line total of the last trip. With a
-  // format it is the shelf-label price, and the price per unit bought and
-  // the format move beneath it.
   const unitSuffix = latest.pricePer === 'KILOGRAM' ? '/kg' : '/ud'
   const pack = latest.pricePer === 'KILOGRAM' ? null : latest.pack
   const shelf = pack ? unitPrice(latest.amount, null, null, pack) : null
@@ -199,8 +182,6 @@ function LastPriceBlock({
     .filter(Boolean)
     .join(' · ')
 
-  // The glance is an average line with a min–max band across stores — never one
-  // line threaded through several shops, whose slope would mean nothing.
   const curve = normalizeEntries(entries).entries
 
   return (
@@ -212,8 +193,6 @@ function LastPriceBlock({
           <span className="ficha__last-unit">{headlineSuffix}</span>
         </span>
         {sub && <span className="ficha__last-sub">{sub}</span>}
-        {/* Only a known old price shows: a reduced price without one reads
-            like any other. */}
         {latest.before != null && latest.before > latest.amount && (
           <span className="ficha__before">
             <Tag size={13} strokeWidth={2.2} aria-hidden />
@@ -240,11 +219,6 @@ function LastPriceBlock({
   )
 }
 
-/**
- * One row of «Producto». An empty value reads «Sin …» in the quiet voice. A
- * row with an action (the scanner, a catalogue bulb) keeps the action just
- * before its chevron, over the row, and its tooltip beneath.
- */
 function ProductField({
   label,
   value,
@@ -306,11 +280,6 @@ interface Product {
 const productKey = (p: Product) =>
   `${foldText(p.name.trim())}\u0000${foldText((p.brand ?? '').trim())}`
 
-/**
- * The products the list already names whose name holds the typed text, one
- * per name + brand, never the line's own. A rename that lands on one of them
- * joins its price history instead of starting a third spelling.
- */
 function renameSuggestions(
   lines: ListItem[],
   self: ListItem,
@@ -344,7 +313,6 @@ function showValue(value: string | PackFormat): string {
 const sameStores = (a: string[], b: string[]) =>
   a.length === b.length && a.every((s, i) => s === b[i])
 
-/** The draft's fields that differ from the line: what «Guardar» sends. */
 function changes(item: ListItem, draft: ItemDraft): ItemDraft {
   const patch: ItemDraft = {}
   if (draft.name !== undefined && draft.name !== item.name) {
@@ -369,7 +337,6 @@ function changes(item: ListItem, draft: ItemDraft): ItemDraft {
   return patch
 }
 
-/** Where the format a saved code filled came from, if it filled one. */
 type FilledPack = 'off' | 'copied' | null
 
 function filledPack(before: ListItem, saved: ListItem): FilledPack {
@@ -380,7 +347,6 @@ function filledPack(before: ListItem, saved: ListItem): FilledPack {
   return source
 }
 
-/** The toast a saved code earns: what it filled, and from where. */
 function codeToast(
   known: boolean | null,
   brand: boolean,
@@ -411,13 +377,6 @@ function codeToast(
   return { lead, message: '' }
 }
 
-/**
- * The product ficha: one sheet, four blocks — what it costs, where and at what
- * price, what it is, and where it came from — plus a footer to buy it again or
- * remove it. Every editor is a sub-state inside the one sheet: a dismiss steps
- * back to the main view rather than closing, and each change of sub-state
- * slides.
- */
 export function ItemFichaSheet({
   item,
   members,
@@ -436,33 +395,24 @@ export function ItemFichaSheet({
   const sheetRef = useRef<SheetHandle>(null)
   const [subState, setSubState] = useState<SubState>('main')
   const [draft, setDraft] = useState<ItemDraft>({})
-  // The line as the ficha shows it: the saved one under the unsaved edits.
   const shown: ListItem = useMemo(() => {
     const line = { ...item, ...draft }
-    // The save adds a new own brand's store; the ficha shows it already.
     if (!draft.brand || draft.brand === item.brand) return line
     return { ...line, stores: withOwnBrandStore(draft.brand, line.stores) }
   }, [item, draft])
-  // What a lookup reads once it answers: edits may land while it waits.
   const shownRef = useRef(shown)
   useEffect(() => {
     shownRef.current = shown
   }, [shown])
   const patch = changes(item, draft)
   const dirty = Object.keys(patch).length > 0
-  // Stays on once a save lands, so a second tap while the sheet slides away
-  // sends nothing.
   const [saving, setSaving] = useState(false)
-  // While a read code is looked up, the save waits: it would miss what the
-  // catalogue fills.
   const [looking, setLooking] = useState(false)
-  // What the last scan said, for the toast once the code is saved.
   const [scan, setScan] = useState<{
     ean: string
     known: boolean | null
     brand: string | null
   } | null>(null)
-  // Whether the last change went back to the main view: the slide's direction.
   const [back, setBack] = useState(false)
   const [renameValue, setRenameValue] = useState(item.name)
   const [entries, setEntries] = useState<PriceEntry[]>([])
@@ -474,7 +424,6 @@ export function ItemFichaSheet({
         : [],
     [subState, listItems, shown, renameValue],
   )
-  // undefined while a field of the format block cannot be read.
   const [draftPack, setDraftPack] = useState<PackFormat | null | undefined>(
     item.pack ?? null,
   )
@@ -484,15 +433,11 @@ export function ItemFichaSheet({
     ean: string
     scanned: boolean
   } | null>(null)
-  // What the catalogue said on the last scan. Suggestions live only while
-  // the sheet is open: nothing about them is stored.
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
   const [ignored, setIgnored] = useState<Set<CatalogueField>>(new Set())
   const [undo, setUndo] = useState<Partial<Record<CatalogueField, Undo>>>({})
   const [openTip, setOpenTip] = useState<CatalogueField | null>(null)
-  // Bulbs that just appeared: they ripple once, then rest.
   const [fresh, setFresh] = useState<Set<CatalogueField>>(new Set())
-  // A weighed line is priced per kg whatever its package: no «Formato».
   const hasFormat = item.price_per !== 'KILOGRAM'
   const boughtQty =
     item.purchased && item.purchased_quantity != null
@@ -511,10 +456,6 @@ export function ItemFichaSheet({
     }
   }, [getToken, listId, item.id])
 
-  // A tap outside an open tip only folds it: the click stops here, so the
-  // row beneath never opens its editor. A drag fires no click, so the sheet
-  // still scrolls. A layer over the sheet would catch the drag too. Keyboard
-  // clicks (detail 0) pass, so focus can still reach every control.
   useEffect(() => {
     if (!openTip) return
     function onClick(e: MouseEvent) {
@@ -551,8 +492,6 @@ export function ItemFichaSheet({
       return
     }
     if (scan && patch.ean === scan.ean) {
-      // The server decides the format: the list's own line first, then Open
-      // Food Facts, and none on a line sold by weight.
       const brand = !!scan.brand && patch.brand === scan.brand
       onToast(codeToast(scan.known, brand, filledPack(item, saved)))
     }
@@ -563,7 +502,6 @@ export function ItemFichaSheet({
     go('main')
     edit({ ean })
     let product: Awaited<ReturnType<typeof getBarcode>> | null = null
-    // null: the lookup failed, so nobody knows whether the code is known.
     let known: boolean | null = true
     setLooking(true)
     try {
@@ -573,8 +511,6 @@ export function ItemFichaSheet({
     } finally {
       setLooking(false)
     }
-    // An empty brand is filled, as the save would; a typed one stays, even
-    // one typed while the lookup ran.
     const now = shownRef.current
     const brand = product?.brand && !now.brand ? product.brand : null
     if (brand) edit({ brand })
@@ -586,7 +522,6 @@ export function ItemFichaSheet({
       brand: product.brand,
       pack: product.pack,
     }
-    // What was filled is no suggestion.
     const fields = differingFields({ ...now, brand: brand ?? now.brand }, found)
     setCatalogue(found)
     setIgnored(new Set())
@@ -618,7 +553,6 @@ export function ItemFichaSheet({
     if (field === 'name') edit({ name: value as string })
     else if (field === 'brand') edit({ brand: value as string })
     else if (catalogue) {
-      // The code stays: it is the one that names this format.
       edit({
         pack: value as PackFormat,
         pack_source: source,
@@ -636,8 +570,6 @@ export function ItemFichaSheet({
       [field]: { before, source: shown.pack_source ?? null },
     }))
     write(field, value, 'off')
-    // Left open, the tip would turn into the undo under the same finger, and
-    // a second tap on ✓ would put the old value back.
     setOpenTip(null)
   }
 
@@ -659,7 +591,6 @@ export function ItemFichaSheet({
     setOpenTip(null)
   }
 
-  /** The bulb or the undo a field carries, with its tooltip. */
   function catalogueAction(field: CatalogueField) {
     const label = FIELD_LABEL[field]
     const was = undo[field]
@@ -815,8 +746,6 @@ export function ItemFichaSheet({
               displayStore={displayStore}
             />
 
-            {/* The entry row lives in the history block, so a record with no
-                price yet still gets the block, holding only that row. */}
             {(entries.length > 0 || onSavePrice) && (
               <PriceHistoryBlock
                 entries={entries}
@@ -908,10 +837,6 @@ export function ItemFichaSheet({
             )}
 
             <div className="ficha__footer">
-              {/* Unsaved edits take the main button: «Guardar» sends them and
-                  closes. Without any, «Volver a comprar» clones the line onto
-                  the pending list — only meaningful for something already
-                  bought, so a pending line has no main button at all. */}
               {dirty ? (
                 <button
                   className="ficha__rebuy"
@@ -966,8 +891,6 @@ export function ItemFichaSheet({
                 Hecho
               </button>
             </div>
-            {/* Name + brand is the product key: a bought line takes its
-                prices along to whatever product it is renamed to. */}
             {purchased && (
               <p className="ficha__rename-note">
                 Sus precios pasan al historial de precios del nuevo nombre.
@@ -1048,8 +971,6 @@ export function ItemFichaSheet({
                   draft.pack !== undefined &&
                   samePack(draftPack, item.pack ?? null)
                 ) {
-                  // Put back as it was: the line's own format returns, and its
-                  // code too if a typed format cleared it. A scanned one stays.
                   setDraft((d) => {
                     const next = { ...d }
                     delete next.pack
@@ -1058,8 +979,6 @@ export function ItemFichaSheet({
                     return next
                   })
                 } else if (!samePack(draftPack, shown.pack ?? null)) {
-                  // A format typed by hand clears the code: that code named
-                  // the old format. The server does the same.
                   edit({ pack: draftPack, pack_source: 'manual', ean: null })
                 }
                 go('main')

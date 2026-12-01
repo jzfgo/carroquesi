@@ -99,29 +99,14 @@
       "count": 32
     }
   },
-  "src/components/ItemCard.tsx": {
-    "local/no-comments": {
-      "count": 19
-    }
-  },
   "src/components/ItemFichaSheet.test.tsx": {
     "local/no-comments": {
       "count": 20
     }
   },
-  "src/components/ItemFichaSheet.tsx": {
-    "local/no-comments": {
-      "count": 55
-    }
-  },
   "src/components/ItemList.test.tsx": {
     "local/no-comments": {
       "count": 47
-    }
-  },
-  "src/components/ItemList.tsx": {
-    "local/no-comments": {
-      "count": 62
     }
   },
   "src/components/LabelScanFlow.test.tsx": {
@@ -339,11 +324,6 @@
       "count": 23
     }
   },
-  "src/components/Stack.tsx": {
-    "local/no-comments": {
-      "count": 37
-    }
-  },
   "src/components/StoreEditor.tsx": {
     "local/no-comments": {
       "count": 3
@@ -397,16 +377,6 @@
   "src/components/TripCard.test.tsx": {
     "local/no-comments": {
       "count": 16
-    }
-  },
-  "src/components/TripCard.tsx": {
-    "local/no-comments": {
-      "count": 42
-    }
-  },
-  "src/components/TripReceiptThumb.tsx": {
-    "local/no-comments": {
-      "count": 7
     }
   },
   "src/components/WaitlistScreen.test.tsx": {
