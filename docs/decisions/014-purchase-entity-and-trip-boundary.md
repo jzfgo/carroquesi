@@ -162,9 +162,8 @@ header.
   days later may not recall where, and a bare date is still a record. A
   close may name a `purchase_id`: a trip that tore off with nobody closing
   it, written down later. Without one it closes the open cart.
-- `PurchaseSummary.has_receipt` derives from `receipt_scans.purchase_id`,
-  which only an applied scan sets. Scans from before that link have none,
-  so their trips read False.
+- `PurchaseSummary.has_receipt` derives from `receipt_scans.purchase_id`.
+  Scans made before that link existed have none, so their trips read False.
 - The stack's first page asks for its trips' lines in the same read
   (`include_items`), because it shows them expanded: one batched read, not
   one request per card. `items` is null when not asked for, and an empty
