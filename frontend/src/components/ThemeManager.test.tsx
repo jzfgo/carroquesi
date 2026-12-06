@@ -5,8 +5,6 @@ import { ThemeManager } from './ThemeManager'
 
 type MediaListener = (e: { matches: boolean }) => void
 
-// A controllable matchMedia: tests flip `matches` and fire the captured
-// listeners to simulate the OS changing scheme while the app is open.
 function stubMatchMedia(initialDark: boolean) {
   const listeners = new Set<MediaListener>()
   const mq = {

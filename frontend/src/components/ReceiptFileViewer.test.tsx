@@ -50,8 +50,6 @@ test('Escape, the scrim and the close button all dismiss', () => {
 })
 
 test('Escape stops before a sheet listening under the viewer', () => {
-  // The review sheet dismisses on a document-level Escape; one press over
-  // the lightbox must close only the lightbox.
   const sheetEscape = vi.fn()
   const underneath = (e: KeyboardEvent) => {
     if (e.key === 'Escape') sheetEscape()
@@ -113,7 +111,6 @@ test('a PDF lays its pages on the snap track with the counter', async () => {
       onClose={() => {}}
     />,
   )
-  // Until the document resolves, the overlay says it is working.
   expect(screen.getByText('Cargando…')).toBeInTheDocument()
   await waitFor(() =>
     expect(container.querySelectorAll('.rfv__page')).toHaveLength(3),

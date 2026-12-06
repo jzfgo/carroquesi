@@ -12,9 +12,6 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('../contexts/FeatureFlagsContext', () => ({
   useFeatureFlags: vi.fn(),
 }))
-// Stubbed so no transitive import builds the real Firebase app, which needs
-// credentials the test runner does not have. Null messaging short-circuits
-// the push lifecycle.
 vi.mock('../lib/firebase', () => ({
   getFirebaseAuth: vi.fn(() => ({ currentUser: null })),
   getFirebaseAi: vi.fn(() => ({})),
@@ -60,8 +57,6 @@ beforeEach(() => {
   })
   vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(false)
   vi.mocked(api.openShortcutImport).mockImplementation(() => {})
-  // Steady state: the user already has a key, so issuance is a no-op that
-  // returns no plaintext. First-issuance tests override this per-case.
   vi.mocked(api.issueApiKey).mockResolvedValue({
     key: null,
     created: false,
@@ -118,8 +113,6 @@ describe('SettingsSheet — identity and footer', () => {
 })
 
 describe('SettingsSheet — Aspecto', () => {
-  // Class application lives in ThemeManager (subscribed to lib/theme), so the
-  // tests that assert the html class mount the sheet inside it, as App does.
   function renderWithThemeManager() {
     render(
       <ThemeManager>
@@ -210,7 +203,6 @@ describe('SettingsSheet — Aspecto', () => {
   it('arrow keys move selection and focus, wrapping at the ends', () => {
     renderSheet()
     const sistema = screen.getByRole('radio', { name: 'Sistema' })
-    // Roving tabindex: only the checked radio is in the tab order.
     expect(sistema).toHaveAttribute('tabindex', '0')
     expect(screen.getByRole('radio', { name: 'Claro' })).toHaveAttribute(
       'tabindex',
@@ -303,11 +295,7 @@ describe('SettingsSheet — Avisos', () => {
     expect(localStorage.getItem('push-device-subscribed')).toBeNull()
   })
 
-  it('switches to the blocked message when the user denies the prompt', async () => {
-    // The regression this guards: denying does not change isPushEnabled() --
-    // false before, false after -- so setPushOn is a same-value update and
-    // React may skip the re-render. Reading permission live in JSX would then
-    // leave the stale switch on screen.
+  it('switches to the blocked message on a denial, though isPushEnabled() stays false', async () => {
     enablePushFlag()
     let permission = 'default'
     vi.stubGlobal('Notification', {
@@ -371,8 +359,6 @@ describe('SettingsSheet — Avisos', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('switch')).toBeNull()
-    // The invariant the chevron relies on: not installed means the install
-    // row is on this same sheet, so there is always somewhere to scroll to.
     expect(
       screen.getByText('Instalar en la pantalla de inicio'),
     ).toBeInTheDocument()
@@ -385,7 +371,6 @@ describe('SettingsSheet — Avisos', () => {
       behavior: 'smooth',
       block: 'center',
     })
-    // and it scrolled the install row, not something else
     expect(
       (scrollIntoView.mock.contexts[0] as HTMLElement).textContent,
     ).toContain('Instalar en la pantalla de inicio')
@@ -509,7 +494,6 @@ describe('SettingsSheet — regenerate confirm flow', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Ajustes' }),
     ).toBeInTheDocument()
-    // the fresh plaintext is now copyable
     expect(screen.getByRole('button', { name: 'Copiar' })).toBeInTheDocument()
   })
 
@@ -703,11 +687,9 @@ describe('SettingsSheet — Escaneo de tickets', () => {
     fireEvent.click(
       screen.getByRole('switch', { name: /leer tickets con ia/i }),
     )
-    // The switch is swapped out for the disclosure — nothing is recorded yet.
     expect(record).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Activar escaneo' }))
     expect(record).toHaveBeenCalledWith('granted')
-    // Back to the settings view.
     expect(
       screen.queryByRole('button', { name: 'Activar escaneo' }),
     ).not.toBeInTheDocument()

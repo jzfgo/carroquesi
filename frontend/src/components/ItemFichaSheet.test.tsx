@@ -13,7 +13,6 @@ vi.mock('../lib/api', async (importOriginal) => {
   }
 })
 
-// The camera reads whatever code the test hands it.
 vi.mock('./CameraScanner', () => ({
   CameraScanner: ({ onDetect }: { onDetect: (raw: string) => void }) => (
     <button onClick={() => onDetect('8480000118325')}>Leer (mock)</button>
@@ -73,7 +72,6 @@ const members = new Map<string, Member>([
 function renderSheet(
   over: Partial<ListItem> = {},
   props: Record<string, unknown> = {},
-  /** What the server fills beyond the patch, such as a format. */
   filled: Partial<ListItem> = {},
 ) {
   const handlers = {
@@ -103,13 +101,11 @@ function renderSheet(
     />
   )
   const { rerender } = render(sheet(over))
-  // What the parent does once a write lands: the sheet gets the new line.
   const update = (next: Partial<ListItem>) =>
     rerender(sheet({ ...over, ...next }))
   return { ...handlers, update }
 }
 
-/** Sends the draft with the footer's «Guardar», once it can be sent. */
 async function saveDraft() {
   const button = await screen.findByRole('button', { name: 'Guardar' })
   await waitFor(() => expect(button).toBeEnabled())
@@ -125,24 +121,19 @@ test('renders the four blocks: último precio, price history, producto fields, a
   vi.mocked(getPriceHistory).mockResolvedValueOnce(history)
   renderSheet()
 
-  // Block 1 + the header (the dialog is named for the product).
   expect(screen.getByText('Último precio')).toBeInTheDocument()
   expect(
     screen.getByRole('dialog', { name: 'Leche entera' }),
   ).toBeInTheDocument()
 
-  // Block 2 arrives after the history fetch resolves.
   await waitFor(() => expect(screen.getByText(/1 precio/)).toBeInTheDocument())
 
-  // Block 3 — every product field label.
   expect(screen.getByText('Producto')).toBeInTheDocument()
   for (const label of ['Nombre', 'Marca', 'Cantidad', 'Tiendas', 'Código']) {
     expect(screen.getByText(label)).toBeInTheDocument()
   }
   expect(screen.getByText('8410188012374')).toBeInTheDocument()
 
-  // Block 4. The adder's name comes back emphasised, so it sits in its own
-  // node — assert the surrounding text and the bold name separately.
   expect(screen.getByText('Rastro')).toBeInTheDocument()
   expect(screen.getByText(/Lo añadió/)).toBeInTheDocument()
   expect(screen.getByText('Marta').tagName).toBe('B')
@@ -238,7 +229,6 @@ test('Marca and Cantidad edit inside the sheet, and «Guardar» sends both at on
     target: { value: '2' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
-  // Back on the sheet, showing what is not saved yet.
   expect(onSave).not.toHaveBeenCalled()
   expect(onClose).not.toHaveBeenCalled()
   expect(screen.getAllByText(/Pascual/).length).toBeGreaterThan(0)
@@ -369,7 +359,6 @@ test('renaming suggests the products the list already has', async () => {
     { target: { value: 'léche' } },
   )
 
-  // One row per name + brand, never the line's own product.
   const suggestions = screen.getAllByRole('button', { name: /pascual/i })
   expect(suggestions).toHaveLength(1)
   expect(screen.queryByRole('button', { name: /puleva/i })).toBeNull()
@@ -529,7 +518,6 @@ test('a record with no price yet still offers «Registrar un precio»', async ()
   const onSavePrice = vi.fn(async () => true)
   renderSheet({ purchased: true }, { onSavePrice })
 
-  // The history fetch resolves empty; the entry row must not wait on it.
   fireEvent.click(
     await screen.findByRole('button', { name: /registrar un precio/i }),
   )
@@ -548,8 +536,6 @@ test('without a price entry and no history, the ficha shows no entry row', async
     screen.queryByRole('button', { name: /registrar un precio/i }),
   ).not.toBeInTheDocument()
 })
-
-// ── Código (JAV-257) ─────────────────────────────────────
 
 const leche = {
   ean: '8480000118325',
@@ -576,7 +562,6 @@ test('the Código row types a code by hand and fills only empty fields', async (
   fireEvent.change(input, { target: { value: '8480000118325' } })
   fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
 
-  // The code and the brand it fills wait for «Guardar».
   await waitFor(() => expect(getBarcode).toHaveBeenCalled())
   expect(onSave).not.toHaveBeenCalled()
   expect(onToast).not.toHaveBeenCalled()
@@ -838,7 +823,6 @@ test('a taken suggestion can be undone while the sheet is open', async () => {
   ).toHaveTextContent('Antes')
   fireEvent.click(screen.getByRole('button', { name: 'Restaurar' }))
   await saveDraft()
-  // Only the code is left to save: the name is back as it was.
   expect(onSave).toHaveBeenCalledWith({
     ean: '8480000118325',
     brand: 'Hacendado',
@@ -868,7 +852,6 @@ test('a taken suggestion folds its tip, leaving only the undo', async () => {
   await scanLeche({ name: 'Leche' })
   await screen.findByRole('group', { name: 'Nombre en Open Food Facts' })
   fireEvent.click(screen.getByRole('button', { name: 'Usar' }))
-  // The undo waits, closed, so a second tap restores nothing.
   expect(
     screen.queryByRole('group', { name: 'Nombre en Open Food Facts' }),
   ).toBeNull()
@@ -881,16 +864,13 @@ test('a taken suggestion folds its tip, leaving only the undo', async () => {
 test('a tap outside an open tip folds it and opens nothing beneath', async () => {
   await scanLeche({ name: 'Leche' })
   await screen.findByRole('group', { name: 'Nombre en Open Food Facts' })
-  // A pointer click carries a click count; a keyboard one carries 0.
   fireEvent.click(screen.getByRole('button', { name: /cantidad/i }), {
     detail: 1,
   })
   expect(
     screen.queryByRole('group', { name: 'Nombre en Open Food Facts' }),
   ).toBeNull()
-  // Still the main view: no editor slid in.
   expect(screen.queryByRole('textbox')).toBeNull()
-  // Folded, the tip no longer holds the next tap back.
   fireEvent.click(screen.getByRole('button', { name: /cantidad/i }), {
     detail: 1,
   })
@@ -915,7 +895,6 @@ test('an ignored suggestion leaves the sheet', async () => {
 
 test('a filled brand is no suggestion, a different one is', async () => {
   await scanLeche({ brand: 'Pascual' })
-  // Name agrees, so the brand is the first that differs.
   expect(
     await screen.findByRole('group', { name: 'Marca en Open Food Facts' }),
   ).toBeInTheDocument()

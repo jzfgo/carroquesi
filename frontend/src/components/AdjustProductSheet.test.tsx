@@ -48,7 +48,6 @@ test('the line total is quantity × price', () => {
   fireEvent.change(screen.getByPlaceholderText('0,00'), {
     target: { value: '1,15' },
   })
-  // 6 × 1,15 = 6,90
   expect(screen.getByText(/6,90/)).toBeInTheDocument()
 })
 
@@ -69,7 +68,6 @@ test('confirming the suggested price sets it; Hecho then saves that price', () =
     quantity: '1 kg',
     suggested: { price: 2.49, price_per: 'KILOGRAM' },
   })
-  // The opt-in question is shown while the price is untouched.
   expect(
     screen.getByText('¿Usar el último precio registrado en esta tienda?'),
   ).toBeInTheDocument()
@@ -128,7 +126,6 @@ test('Hecho saves the typed format on the line', () => {
   expect(onDone).toHaveBeenCalledWith(
     expect.objectContaining({
       pack: { count: 12, content: null, unit: null },
-      // Without the flag the close would not send the format.
       packEdited: true,
     }),
   )

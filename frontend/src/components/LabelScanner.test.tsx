@@ -120,8 +120,6 @@ describe('LabelScanner', () => {
     await waitFor(() => expect(onDetect).toHaveBeenCalledWith(null))
   })
 
-  // Inside the sheet's dialog, screen readers and the focus trap reach the
-  // camera's close button; a resting panel has no transform to break it.
   it('renders inside the sheet that holds it', () => {
     render(
       <div data-testid="panel">

@@ -95,7 +95,6 @@ describe('ListCard', () => {
 
   it('does not crash on cached payloads that predate members and cart_count', () => {
     const stale = makeList()
-    // The localStorage dashboard cache can hold pre-JAV-136 list shapes.
     delete (stale as Partial<ApiList>).members
     delete (stale as Partial<ApiList>).cart_count
     const { container } = renderCard(stale)
@@ -152,7 +151,6 @@ describe('ListCard — emoji', () => {
   })
 
   it('keeps an empty emoji column when emoji is null (non-owner)', () => {
-    // The 36px column always renders so names align across rows.
     const { container } = renderCard(makeList({ emoji: null }))
     const slot = container.querySelector('.list-card__emoji')
     expect(slot).toBeInTheDocument()

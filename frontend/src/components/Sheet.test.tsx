@@ -2,9 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Sheet, type SheetHandle } from './Sheet'
 
-// jsdom applies no stylesheet, so the exit transition measures 0ms and the
-// close resolves synchronously — the same path a reduced-motion user takes.
-// Animated-path tests stub getComputedStyle to report a real duration.
 function stubExitDuration(duration: string) {
   vi.stubGlobal(
     'getComputedStyle',
@@ -253,7 +250,6 @@ describe('focus management', () => {
         <button>dos</button>
       </Sheet>,
     )
-    // A content swap unmounts the focused element; focus falls to <body>.
     ;(document.activeElement as HTMLElement).blur()
     expect(document.activeElement).toBe(document.body)
     fireEvent.keyDown(document, { key: 'Tab' })
@@ -297,8 +293,6 @@ describe('body scroll lock', () => {
   })
 
   it('keeps the lock while sheets overlap and releases it after the last one', () => {
-    // A second sheet mounts while the first is still playing its exit — the
-    // handoff that happens on every sheet→sheet transition.
     const first = render(
       <Sheet label="a" onClose={vi.fn()}>
         <p>una</p>

@@ -34,17 +34,14 @@ describe('OfflineBand', () => {
     act(() => reportRequestOutcome(false))
     act(() => reportRequestOutcome(true))
 
-    // Green confirmation phase
     expect(screen.getByRole('status')).toHaveTextContent('De nuevo en línea')
     expect(screen.getByRole('status')).toHaveClass(
       'offline-banner--back-online',
     )
 
-    // Still present during the exit animation window
     act(() => vi.advanceTimersByTime(2000))
     expect(screen.getByRole('status')).toBeInTheDocument()
 
-    // Gone after the exit completes
     act(() => vi.advanceTimersByTime(300))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
@@ -53,7 +50,7 @@ describe('OfflineBand', () => {
     render(<OfflineBand />)
     act(() => reportRequestOutcome(false))
     act(() => reportRequestOutcome(true))
-    act(() => reportRequestOutcome(false)) // flap before the goodbye ends
+    act(() => reportRequestOutcome(false))
     act(() => vi.advanceTimersByTime(5000))
     expect(screen.getByRole('status')).toHaveTextContent(
       'Sin conexión — solo lectura',

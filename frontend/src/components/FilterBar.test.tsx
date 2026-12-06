@@ -19,7 +19,6 @@ describe('FilterBar', () => {
       screen.getByRole('button', { name: 'Mercadona' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lidl' })).toBeInTheDocument()
-    // Search moved to the header (21b); the chips row carries no magnifier.
     expect(
       screen.queryByRole('button', { name: /buscar/i }),
     ).not.toBeInTheDocument()
@@ -61,7 +60,6 @@ describe('FilterBar', () => {
   })
 
   test('store chip is active for a spelling variant of its name', () => {
-    // The query may carry another member's typing of the same shop.
     render(
       <FilterBar
         stores={['Ahorramás', 'Lidl']}
