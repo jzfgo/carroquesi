@@ -34,19 +34,9 @@
       "count": 4
     }
   },
-  "src/components/ItemCard.test.tsx": {
-    "local/no-comments": {
-      "count": 32
-    }
-  },
   "src/components/ItemFichaSheet.test.tsx": {
     "local/no-comments": {
       "count": 20
-    }
-  },
-  "src/components/ItemList.test.tsx": {
-    "local/no-comments": {
-      "count": 47
     }
   },
   "src/components/LabelScanFlow.test.tsx": {
@@ -72,11 +62,6 @@
   "src/components/ListRoute.test.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/components/ListScreen.test.tsx": {
-    "local/no-comments": {
-      "count": 98
     }
   },
   "src/components/LogPurchaseForm.test.tsx": {
@@ -132,11 +117,6 @@
   "src/components/SmartInputBar.test.tsx": {
     "local/no-comments": {
       "count": 10
-    }
-  },
-  "src/components/Stack.test.tsx": {
-    "local/no-comments": {
-      "count": 23
     }
   },
   "src/components/StoreSelect.test.tsx": {
