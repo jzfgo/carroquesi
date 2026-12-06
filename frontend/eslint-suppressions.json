@@ -284,31 +284,6 @@
       "count": 6
     }
   },
-  "tests/fixtures.ts": {
-    "local/no-comments": {
-      "count": 109
-    }
-  },
-  "tests/purchase-lifecycle.spec.ts": {
-    "local/no-comments": {
-      "count": 33
-    }
-  },
-  "tests/receipt-scanning.spec.ts": {
-    "local/no-comments": {
-      "count": 69
-    }
-  },
-  "tests/receipt-thumbnails.spec.ts": {
-    "local/no-comments": {
-      "count": 16
-    }
-  },
-  "tests/smoke.spec.ts": {
-    "local/no-comments": {
-      "count": 28
-    }
-  },
   "vite.config.ts": {
     "local/no-comments": {
       "count": 10
