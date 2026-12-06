@@ -1,5 +1,3 @@
-"""The X-Client-Timezone resolver."""
-
 from datetime import UTC
 from zoneinfo import ZoneInfo
 

@@ -1,6 +1,3 @@
-"""A price read from a reduced label, and the old price copied next to it
-(JAV-221): stored beside the price paid, never in its place."""
-
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -30,7 +27,6 @@ def _row(session: Session, item_id: str) -> ListItem:
 
 
 def _weighed(item: dict, **fields) -> dict:
-    # Contramuslo from the approved frames: 0,346 kg at 8,82 €/kg, 12,60 €/kg before.
     return {
         "item_id": item["id"],
         "price": 8.82,
@@ -53,7 +49,6 @@ def test_a_close_keeps_the_price_paid_and_stores_the_old_one_beside_it(
     assert (row.price, row.price_reduced, row.price_before) == (8.82, True, 12.60)
     [read] = [i for i in client.get(f"/lists/{list_id}/items").json() if i["id"] == item["id"]]
     assert read["price"] == 8.82 and read["price_before"] == 12.60
-    # Whether a price was reduced stays off the item: only a known old price shows.
     assert "price_reduced" not in read and "reduced" not in read
 
 
@@ -106,7 +101,6 @@ def test_an_old_price_no_higher_than_the_price_paid_is_refused(
 
     assert response.status_code == 422
     assert response.json()["detail"] == "lines[0].price_before must be higher than lines[0].price"
-    # Checked before anything is written.
     assert _row(session, item["id"]).price is None
 
 

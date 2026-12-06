@@ -17,12 +17,10 @@ VECTORS = json.loads(VECTORS_PATH.read_text())
 
 @pytest.mark.parametrize("vector", VECTORS, ids=[v["input"] or "<empty>" for v in VECTORS])
 def test_store_key_matches_shared_vectors(vector):
-    """The frontend asserts the same file; either side drifting fails its suite."""
     assert store_key(vector["input"]) == vector["key"]
 
 
 def test_punctuation_only_names_keep_distinct_keys():
-    """The fallback exists so '***' and '??' don't both collapse into ''."""
     assert store_key("***") != store_key("??")
 
 
@@ -73,7 +71,7 @@ def test_merge_collapses_variant_rows(session: Session):
     assert rows[0].store == "ahorramas"
     assert rows[0].receipt_name == "mani dulce"
     assert rows[0].use_count == 4
-    assert rows[0].item_name == "Maní"  # survivor had the higher use_count
+    assert rows[0].item_name == "Maní"
 
 
 def test_merge_tie_breaks_on_most_recent_update(session: Session):
@@ -94,8 +92,6 @@ def test_merge_tie_breaks_on_most_recent_update(session: Session):
 
 
 def test_merge_survives_loser_holding_the_target_key(session: Session):
-    """A loser can already sit on the exact key pair; the delete must be
-    flushed before the survivor is rewritten onto it."""
     session.add(_mapping("mercadona", "pan", item_name="Loser", use_count=1))
     session.add(_mapping("Mercadona", "PAN", item_name="Survivor", use_count=5))
     session.commit()
@@ -134,8 +130,6 @@ def test_merge_is_idempotent(session: Session):
 
 
 def test_merge_normalises_receipt_name_with_matcher_rule(session: Session):
-    """receipt_name uses normalise() (keeps punctuation, strips leading qty),
-    not store_key() — receipt lines like 'LECHE 1,5%' must stay distinct."""
     session.add(_mapping("Dia", "2 LECHE  1,5%"))
     session.commit()
 

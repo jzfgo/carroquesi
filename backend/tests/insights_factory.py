@@ -1,5 +1,3 @@
-"""Build in-memory insight windows for tests, without a database."""
-
 from datetime import UTC, datetime
 from itertools import count
 from typing import Literal
@@ -14,7 +12,6 @@ _ids = count()
 
 
 def at(day: str, hour: int = 10) -> datetime:
-    """A UTC instant at `hour` local time on a "YYYY-MM-DD" day."""
     local = datetime.fromisoformat(day).replace(hour=hour, tzinfo=MADRID)
     return local.astimezone(UTC)
 

@@ -47,7 +47,6 @@ def _line(session: Session, lst: List, trip: Purchase | None, by: User, **fields
 
 
 def test_month_bounds_are_local_midnights_in_utc():
-    # October 2026 starts in summer time (UTC+2) and ends in winter time (UTC+1).
     assert month_bounds("2026-10", MADRID) == (
         datetime(2026, 9, 30, 22, tzinfo=UTC),
         datetime(2026, 10, 31, 23, tzinfo=UTC),
@@ -66,7 +65,6 @@ def test_shift_month_crosses_years():
 
 
 def test_local_month_reads_an_aware_instant_in_the_given_zone():
-    # 23:30Z on 31 July is already 1 August in Madrid.
     instant = datetime(2026, 7, 31, 23, 30, tzinfo=UTC)
     assert local_month(instant, ZoneInfo("Europe/Madrid")) == "2026-08"
     assert local_month(instant, UTC) == "2026-07"
@@ -79,7 +77,6 @@ def test_local_month_refuses_a_naive_instant():
 
 def test_a_late_night_trip_belongs_to_its_local_month(session: Session, user: User):
     lst = _list(session, user)
-    # 22:30 UTC on Oct 31 is 23:30 in Madrid: still October.
     _trip(session, lst, datetime(2026, 10, 31, 22, 30, tzinfo=UTC))
     start, end = month_bounds("2026-10", MADRID)
 
@@ -140,8 +137,6 @@ def test_line_money_and_unit_price(session: Session, user: User):
 
 
 def test_a_pack_line_is_priced_on_its_format(session: Session, user: User):
-    """Two 6 × 1,5 L packs at 3,48: the money is the packs, the comparable
-    price is per litre, and a line without a format stays on its own basis."""
     lst = _list(session, user)
     trip = _trip(session, lst, datetime(2026, 10, 10, 10, tzinfo=UTC))
     _line(
@@ -185,7 +180,6 @@ def test_trips_outside_the_window_are_not_loaded(session: Session, user: User):
 def test_names_cover_a_requester_who_left_and_the_store_registry(
     session: Session, user: User, other_user: User
 ):
-    # other_user was never added as a member: they stand for someone who left.
     lst = _list(session, user)
     session.add(
         ListStore(list_id=lst.id, store_key=store_key("Mercadona"), display_name="Mercadona")
@@ -244,17 +238,13 @@ def test_a_line_carries_what_was_bought(session: Session, user: User):
 
     lines = {line.name: line for line in load_window(session, lst.id, start, end, MADRID).lines}
 
-    # What was bought wins over what was asked for, as it does for money.
     assert (lines["Huevos"].quantity, lines["Huevos"].measure) == (6, "ud")
-    # A pack size is one unit, not 500 of them.
     assert (lines["Arroz"].quantity, lines["Arroz"].measure) == (1, "ud")
     assert lines["Plátano"].quantity == pytest.approx(0.8)
     assert lines["Plátano"].measure == "kg"
 
 
 def test_a_line_takes_its_trips_day_not_its_tap(session: Session, user: User):
-    # A back-dated close moves the trip's day and leaves the tap time alone.
-    # The trip's day is the real one, so every insight must file the line there.
     lst = _list(session, user)
     trip = _trip(session, lst, datetime(2026, 10, 30, 10, tzinfo=UTC))
     item = _line(session, lst, trip, user, price=1.0)

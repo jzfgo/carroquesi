@@ -15,7 +15,6 @@ VECTORS = json.loads(VECTORS_PATH.read_text())
     "vector", VECTORS["factor"], ids=lambda v: f"{v['quantity']}-{v['price_per']}"
 )
 def test_parse_quantity_factor_matches_shared_vectors(vector):
-    """The frontend asserts the same file; either side drifting fails its suite."""
     result = parse_quantity_factor(vector["quantity"], vector["price_per"])
     if vector["expected"] is None:
         assert result is None
@@ -45,11 +44,8 @@ def test_unit_price_matches_shared_vectors(vector):
 @pytest.mark.parametrize(
     ("price", "quantity", "purchased_quantity", "price_per", "expected"),
     [
-        # The bought weight wins over the asked one.
         (12.50, "1 kg", "0.636 kg", "KILOGRAM", 7.95),
-        # No purchased quantity: the asked one stands.
         (1.90, "12 ud", None, None, 22.80),
-        # Unpriced, or a per-kg price with no weight to apply it to.
         (None, "2", None, None, None),
         (3.00, "1 ud", None, "KILOGRAM", None),
     ],

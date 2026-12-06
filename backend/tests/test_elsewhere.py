@@ -18,7 +18,6 @@ def _add_item(
     purchased_at: datetime | None = None,
     updated_at: datetime | None = None,
 ) -> ListItem:
-    """Insert a ListItem directly, with control over its timestamps."""
     item = ListItem(list_id=list_id, name=name, added_by=user_id, purchased_at=purchased_at)
     if updated_at is not None:
         item.updated_at = updated_at
@@ -191,7 +190,6 @@ def test_with_no_purchase_the_line_touched_last_wins_not_the_list(
 ):
     current = client.post("/lists", json={"name": "Current"}).json()
     fresh = client.post("/lists", json={"name": "Fresh"}).json()
-    # Created last, so this list's own updated_at is the newest.
     stale = client.post("/lists", json={"name": "Stale"}).json()
     _add_item(session, fresh["id"], user.id, "Bread", updated_at=_now())
     _add_item(session, stale["id"], user.id, "Bread", updated_at=_now() - timedelta(days=5))

@@ -9,8 +9,6 @@ from app.services.mailer import Email
 
 
 class FakeSMTP:
-    """Stands in for smtplib.SMTP and SMTP_SSL, recording what it is asked."""
-
     instances: list[FakeSMTP] = []
     offers_starttls = True
     fail_with: Exception | None = None

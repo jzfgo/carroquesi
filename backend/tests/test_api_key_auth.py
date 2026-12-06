@@ -1,10 +1,3 @@
-"""
-Tests for the X-Api-Key fallback in get_current_user.
-
-Like test_dev_bypass.py, these build a minimal app that does NOT mock
-get_current_user, so the real dependency chain runs end to end.
-"""
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -121,9 +114,6 @@ def test_firebase_bearer_takes_precedence_over_api_key(auth_session, keyed_user)
     _, plaintext = keyed_user
     app = _make_app(auth_session)
     with TestClient(app, raise_server_exceptions=False) as client:
-        # A garbage bearer token is present, so the Firebase path is taken
-        # and fails — the valid X-Api-Key header must NOT be used as a
-        # fallback when an Authorization header was supplied at all.
         resp = client.get(
             "/whoami",
             headers={"Authorization": "Bearer not-a-real-firebase-token", "X-Api-Key": plaintext},
