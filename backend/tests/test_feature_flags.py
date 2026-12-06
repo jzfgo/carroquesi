@@ -60,8 +60,6 @@ def test_is_enabled_unknown_flag_returns_false(session, user):
 
 
 def test_get_enabled_flags_no_rows_returns_registry_defaults(session, user):
-    # push_notifications defaults on, so it appears with no override row;
-    # ai_receipt_scanning defaults off and does not.
     assert get_enabled_flags(user.id, session) == ["push_notifications"]
 
 
@@ -83,7 +81,6 @@ def test_get_enabled_flags_excludes_disabled_rows(session, user):
     )
     session.add(row)
     session.commit()
-    # The explicitly-disabled flag is excluded; the default-on flag remains.
     assert get_enabled_flags(user.id, session) == ["push_notifications"]
 
 

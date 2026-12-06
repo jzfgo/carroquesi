@@ -1,11 +1,3 @@
-"""Per-user per-list board: lazy assignment, isolation, the race, cleanup.
-
-The board is personal presentation state (redesign rule 20): every member of
-a shared list gets their own rotation, nobody's write reaches anybody else,
-and a board write must never bump lists.updated_at — a personal pref must
-not trigger co-members' polls.
-"""
-
 from typing import get_args
 
 import pytest
@@ -31,10 +23,6 @@ def _join(session: Session, list_id: str, user: User) -> None:
 
 
 def test_palette_matches_the_request_schema():
-    """BOARDS (assignment order) and Board (API validation) encode one palette.
-
-    Two encodings of one rule drift apart silently; this pins them together.
-    """
     assert get_args(Board) == BOARDS
 
 
@@ -61,8 +49,6 @@ def test_assignment_is_stable_across_reads(client: TestClient, session: Session,
 
 
 def test_rotation_walks_the_palette_then_wraps(client: TestClient):
-    """Seven lists: the first six each get a distinct board in palette order,
-    the seventh wraps back to the start."""
     boards = []
     for i in range(7):
         lst = _make_list(client, name=f"Lista {i}")
@@ -72,8 +58,6 @@ def test_rotation_walks_the_palette_then_wraps(client: TestClient):
 
 
 def test_a_freed_board_is_reused_first(client: TestClient):
-    """Deleting a list frees its board; the next assignment takes the first
-    unused board in palette order, not the next in sequence."""
     lists = [_make_list(client, name=f"Lista {i}") for i in range(4)]
     for lst in lists:
         client.get(f"/lists/{lst['id']}")
@@ -118,8 +102,6 @@ def test_rename_carries_the_pref_through_without_assigning(
 def test_members_rotate_independently(
     client: TestClient, other_client: TestClient, session: Session, other_user: User
 ):
-    """Each member walks their own rotation: the shared list is Alice's second
-    open but Bob's first, so they see different boards on the same list."""
     solo = _make_list(client, name="Solo Alice")
     shared = _make_list(client, name="Compartida")
     assert client.get(f"/lists/{solo['id']}").json()["board"] == BOARDS[0]
@@ -176,8 +158,6 @@ def test_put_board_guards_membership(client: TestClient, other_client: TestClien
 
 
 def test_board_write_does_not_bump_updated_at(client: TestClient):
-    """A personal pref must not trigger co-members' polls — neither the lazy
-    assignment on open nor an explicit board write may move updated_at."""
     lst = _make_list(client)
     before = client.get(f"/lists/{lst['id']}/updated-at").json()["updated_at"]
 
@@ -230,9 +210,6 @@ def test_delete_list_deletes_every_members_pref(
     assert session.exec(select(UserListPref)).all() == []
 
 
-# --- service-level: the concurrent-first-open race ---
-
-
 @pytest.fixture(name="lst")
 def lst_fixture(session: Session, user: User) -> List:
     lst = List(name="Casa", owner_id=user.id)
@@ -245,7 +222,6 @@ def lst_fixture(session: Session, user: User) -> List:
 
 
 def _missing_once(session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make the session's first exec() come up empty, like a lost race's lookup."""
     real_exec = session.exec
 
     calls = {"n": 0}
@@ -266,9 +242,6 @@ def _missing_once(session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_race_loser_receives_the_winners_board(
     session: Session, user: User, lst: List, monkeypatch: pytest.MonkeyPatch
 ):
-    """Two devices opening the list at once can both miss the SELECT and both
-    INSERT. The unique constraint fails the loser; ensure_board must hand back
-    the winner's board rather than fail the open."""
     winner = ensure_board(session, user.id, lst.id)
     session.commit()
 
@@ -279,9 +252,6 @@ def test_the_race_loser_receives_the_winners_board(
 
 
 def test_an_unrelated_integrity_error_surfaces_as_itself(session: Session, lst: List):
-    """The except IntegrityError exists for one race only. Any other constraint
-    failure — here a NOT NULL violation on user_id — must re-raise as itself
-    when the re-select finds nothing."""
     from sqlalchemy.exc import IntegrityError
 
     with pytest.raises(IntegrityError):

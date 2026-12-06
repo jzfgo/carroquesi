@@ -27,7 +27,6 @@ def test_suggestions_ignore_accents_both_ways(client: TestClient):
 
 
 def test_suggestions_of_only_accent_marks_or_spaces_answer_empty(client: TestClient):
-    """A query that folds to nothing names nothing, so it must not list every name."""
     lst = client.post("/lists", json={"name": "List"}).json()
     client.post(f"/lists/{lst['id']}/items", json={"name": "Pimentón"})
 
@@ -38,7 +37,6 @@ def test_suggestions_of_only_accent_marks_or_spaces_answer_empty(client: TestCli
 
 
 def test_suggestions_merge_accent_variants_newest_wins(client: TestClient):
-    # Two lists: on one list the second spelling would be refused as a duplicate.
     home = client.post("/lists", json={"name": "Home"}).json()
     away = client.post("/lists", json={"name": "Away"}).json()
     client.post(f"/lists/{home['id']}/items", json={"name": "pimenton"})

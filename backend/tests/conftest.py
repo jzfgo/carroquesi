@@ -1,7 +1,5 @@
 import os
 
-# Set env vars before any app modules are imported so pydantic-settings picks
-# them up and the cached engine in app.db.session uses SQLite.
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("FIREBASE_CREDENTIALS_PATH", "firebase-credentials.json")
 
@@ -59,10 +57,7 @@ def other_user_fixture(session: Session) -> User:
 
 
 def _make_client(session: Session, user: User) -> TestClient:
-    """Return a TestClient wired to a fresh app copy with the given user/session."""
 
-    # Build a thin wrapper: new app that mounts the same router but has its own
-    # dependency_overrides dict, so two clients in the same test don't conflict.
     from fastapi.middleware.cors import CORSMiddleware
 
     from app.core.config import get_settings
@@ -149,13 +144,6 @@ def second_list_fixture(client):
 
 @pytest.fixture(name="lose_commit_race")
 def lose_commit_race_fixture(session: Session, monkeypatch):
-    """Make the next commit lose a unique-index race, as on Postgres.
-
-    The SQLite harness serialises on StaticPool, so a real race never
-    happens. The fake drops the pending write, commits the rows another
-    request wrote in the meantime (none, if not given), and raises the
-    IntegrityError the losing request would see. Later commits are real.
-    """
     from sqlalchemy.exc import IntegrityError
 
     real_commit = session.commit

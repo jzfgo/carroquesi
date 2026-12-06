@@ -33,6 +33,10 @@ lazily on the first single-list read, walking the palette before repeating.
 - Once every board in the palette is in use, the next one wraps by the
   member's number of prefs. Assignment stays deterministic with nothing to
   track.
+- Two devices can open a list at once. Both miss the lookup and both insert.
+  The unique pair `(user_id, list_id)` fails the second insert, and
+  `ensure_board` returns the first one's board instead of failing the open.
+  Any other integrity error is raised as itself.
 - Only the single-list read assigns a board. Other reads that carry a pref
   through (a rename response, say) use the read-only lookup, so they never
   create one as a side effect.

@@ -15,7 +15,7 @@ Siri Shortcuts (JAV-7) and, later, an MCP server (JAV-8) need to call the CarroQ
 
 ## Decision
 
-Add an `ApiKey` table (one static key per user) and extend `get_current_user` (`backend/app/dependencies.py`) to accept `X-Api-Key` as a fallback authentication path, tried after the existing dev-bypass and Firebase-bearer checks. Requests authenticated this way always resolve `is_admin=False`, regardless of the underlying user's Firebase custom claims.
+Add an `ApiKey` table (one static key per user) and extend `get_current_user` (`backend/app/dependencies.py`) to accept `X-Api-Key` as a fallback authentication path, tried after the existing dev-bypass and Firebase-bearer checks. Requests authenticated this way always resolve `is_admin=False`, regardless of the underlying user's Firebase custom claims. A request that sends a bearer token never falls back to the key: if the token fails, the request fails, even with a valid `X-Api-Key`.
 
 The key is stored as a single irreversible form:
 - **`key_hash`** (SHA-256, indexed, unique) — used to look up the owning user from an incoming header value in O(1)

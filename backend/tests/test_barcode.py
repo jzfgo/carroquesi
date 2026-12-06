@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 from app.db.models import BarcodeCache
 
 OFF_MAHOU = {
-    "status": "success",  # OFF v2/v3 API returns string status
+    "status": "success",
     "product": {
         "product_name_es": "Cerveza especial",
         "product_name": "Mahou 5 Estrellas",
@@ -25,7 +25,7 @@ OFF_NO_ES_NAME = {
     },
 }
 
-OFF_NOT_FOUND = {"status": "failure"}  # OFF not-found response
+OFF_NOT_FOUND = {"status": "failure"}
 
 _EAN13 = "8411327122016"
 _EAN8 = "12345678"
@@ -102,11 +102,9 @@ def test_returns_404_when_all_sites_unreachable(client: TestClient, httpx_mock: 
 
 
 def test_cache_hit_skips_off_call(client: TestClient, httpx_mock: HTTPXMock):
-    # First request populates the barcode cache
     httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_MAHOU)
     client.get(f"/barcode/{_EAN13}")
 
-    # Second request: the barcode cache is hit — no external calls
     data = client.get(f"/barcode/{_EAN13}").json()
     assert data["name"] == "Cerveza especial"
 
@@ -143,9 +141,6 @@ def test_a_size_that_is_not_plain_sends_no_format(client: TestClient, session: S
     session.add(BarcodeCache(ean=_EAN13, name="Agua", quantity="500 g (2 x 250 g)"))
     session.commit()
     assert client.get(f"/barcode/{_EAN13}").json()["pack"] is None
-
-
-# --- Gaps found by mutation testing ---
 
 
 def _product(**fields) -> dict:

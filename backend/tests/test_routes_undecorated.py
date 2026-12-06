@@ -1,12 +1,3 @@
-"""Routes are registered with `router.get(path)(endpoint)`, never as a decorator.
-
-mutmut skips every decorated function, so a decorated endpoint gets no
-mutants and mutation testing reports coverage that does not exist.
-
-Only route decorators are flagged: mutmut adds decorators of its own to
-the copy of the code it tests, and this test runs there too.
-"""
-
 import ast
 from pathlib import Path
 

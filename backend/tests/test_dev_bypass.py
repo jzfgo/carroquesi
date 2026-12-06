@@ -1,13 +1,3 @@
-"""
-Tests for the dev auth bypass in get_current_user, and the timezone it records.
-
-These tests build a minimal app that does NOT mock get_current_user so the
-real dependency runs, letting us exercise all three bypass branches:
-  - bypass on + known uid → resolves user
-  - bypass on + unknown uid → 401
-  - bypass off + header present → header is ignored, normal auth required
-"""
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -19,8 +9,6 @@ from app.db.models import User
 from app.db.session import get_session
 
 
-# A minimal endpoint that returns the resolved user's email, used to confirm
-# which user get_current_user returned.
 def _make_bypass_app(session: Session) -> FastAPI:
     from app.dependencies import AdminUser, CurrentUser
 
@@ -90,17 +78,11 @@ def test_dev_bypass_disabled_header_is_ignored(bypass_session, seed_user, monkey
     monkeypatch.setattr(get_settings(), "dev_auth_bypass", False)
     app = _make_bypass_app(bypass_session)
     with TestClient(app, raise_server_exceptions=False) as client:
-        # Header present but bypass is off — should fall through to normal Firebase
-        # auth, which fails because "dev-bypass" is not a real token.
         resp = client.get(
             "/whoami",
             headers={"Authorization": "Bearer dev-bypass", "X-Dev-User-Id": "seed-alice"},
         )
     assert resp.status_code == 401
-
-
-# get_current_user also keeps the zone the browser declares. The bypass is
-# the cheapest way to run the real dependency, so the tests live here.
 
 
 def _whoami(session: Session, monkeypatch, tz: str | None) -> None:
@@ -119,7 +101,6 @@ def test_auth_records_the_declared_timezone(bypass_session, seed_user, monkeypat
 
 
 def test_admin_flag_survives_the_timezone_write(bypass_session, seed_user, monkeypatch):
-    # is_admin is not a column, so the commit that stores the zone must not drop it.
     monkeypatch.setattr(get_settings(), "dev_auth_bypass", True)
     headers = {
         "X-Dev-User-Id": "seed-alice",

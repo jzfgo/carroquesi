@@ -176,7 +176,7 @@ def test_backfill_picks_most_frequent_variant(session: Session, user):
 
     rows = session.exec(select(ListStore).order_by(ListStore.store_key)).all()
     assert [(r.store_key, r.display_name) for r in rows] == [
-        ("ahorramas", "Ahorramas"),  # 3 occurrences vs 1
+        ("ahorramas", "Ahorramas"),
         ("lidl", "Lidl"),
     ]
 
@@ -251,7 +251,6 @@ def _store(session: Session, list_id: str, id_: str, key: str, name: str) -> Non
 
 
 def test_get_stores_sorts_by_display_name(client: TestClient, session: Session):
-    # Insertion order, id order and key order all differ from name order.
     lst = _create_list(client)
     _store(session, lst["id"], "id-1", "aaa", "Zeta")
     _store(session, lst["id"], "id-3", "mmm", "Alfa")
@@ -266,7 +265,6 @@ def test_rename_store_touches_only_that_lists_row_for_that_key(
 ):
     lst = _create_list(client)
     other = _create_list(client)
-    # Rows that a looser lookup would find first.
     _store(session, other["id"], "id-1", "lidl", "Lidl")
     _store(session, lst["id"], "id-2", "dia", "Día")
     _store(session, lst["id"], "id-3", "lidl", "Lidl")

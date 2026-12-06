@@ -49,9 +49,6 @@ def client_fixture(session: Session):
         yield client
 
 
-# --- the token ------------------------------------------------------------
-
-
 def test_a_token_names_the_user_and_the_list():
     assert read_token(make_token("user-1", "list-1")) == ("user-1", "list-1")
 
@@ -93,15 +90,11 @@ def test_without_a_secret_no_token_is_made_or_accepted(monkeypatch):
         make_token("user-1", "list-1")
 
 
-# --- the page -------------------------------------------------------------
-
-
 def test_opening_the_link_only_asks(client, session, user, lst):
     resp = client.get(f"/u/{make_token(user.id, lst.id)}")
 
     assert resp.status_code == 200
     assert '<form method="post">' in resp.text
-    # The list name is user input, shown on a page.
     assert "Casa &lt;b&gt;" in resp.text
     assert not is_opted_out(session, user.id, lst.id)
 
@@ -114,7 +107,6 @@ def test_posting_opts_out_and_a_second_post_changes_nothing(client, session, use
 
     assert first.status_code == second.status_code == 200
     assert "Ya no recibirás el informe mensual de Casa &lt;b&gt;" in first.text
-    # The done page leads back into the app, with no form left to post.
     assert 'href="https://app.example.com/"' in first.text
     assert "<form" not in first.text
     rows = session.exec(select(ReportOptOut)).all()
@@ -134,9 +126,6 @@ def test_a_link_for_a_deleted_list_records_nothing(client, session, user):
 
     assert resp.status_code == 200
     assert session.exec(select(ReportOptOut)).all() == []
-
-
-# --- the trigger ----------------------------------------------------------
 
 
 @pytest.fixture(name="sent")

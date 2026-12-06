@@ -1,11 +1,3 @@
-"""Unit tests for app.services.default_list, especially backfill_all_defaults.
-
-The migration that adds is_default calls this helper. The test suite builds its
-schema with create_all and never runs Alembic, so without these tests the
-backfill — the piece the JAV-43 caveat calls out ("correctly sets the default
-for all current users") — would ship uncovered.
-"""
-
 from datetime import UTC, datetime
 
 from sqlmodel import Session, col, select
@@ -59,8 +51,6 @@ def test_backfill_pins_most_recently_updated_list(session: Session):
 
 
 def test_backfill_tiebreaker_is_deterministic(session: Session):
-    """Two lists sharing an updated_at must not both be flagged; id DESC breaks
-    the tie so exactly one default results."""
     user = _user(session, "u1")
     same = datetime(2026, 3, 1, tzinfo=UTC)
     a = _list(session, user.id, "A", same)
@@ -89,7 +79,7 @@ def test_backfill_skips_users_already_flagged(session: Session):
 
     assigned = backfill_all_defaults(session)
 
-    assert assigned == 0  # already had a default; must not be moved to MRU
+    assert assigned == 0
     defaults = session.exec(
         select(ListMember).where(
             ListMember.user_id == user.id, col(ListMember.is_default).is_(True)
@@ -108,7 +98,6 @@ def test_backfill_is_idempotent(session: Session):
 
 
 def test_backfill_covers_join_only_users(session: Session):
-    """A user who never owns a list but is a member of one still gets a default."""
     owner = _user(session, "owner")
     joiner = _user(session, "joiner")
     shared = _list(session, owner.id, "Shared", datetime(2026, 1, 1, tzinfo=UTC))
