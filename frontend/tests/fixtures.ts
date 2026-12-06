@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Page, type Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import chains from '../src/lib/chains.generated.json' with { type: 'json' }
@@ -27,12 +27,7 @@ const BACKEND = 'http://localhost:8000'
 export const GEMINI_ENDPOINT_PATTERN =
   'https://firebasevertexai.googleapis.com/**'
 
-// The payloads live in fixtures.json so a backend test can validate them
-// against the Pydantic response models. Annotating them here keeps the other
-// half of the contract: a change to src/types has to break this file too.
-// The JSON import widens "granted" to string, so the union field needs a
-// narrowing cast, like price_type below.
-export const ALICE: UserMe = {
+const ALICE: UserMe = {
   ...data.ALICE,
   receipt_consent: data.ALICE.receipt_consent as UserMe['receipt_consent'],
 }
@@ -44,9 +39,6 @@ const SEED_MEMBERS: Record<string, BackendMember[]> = data.SEED_MEMBERS
 
 const SEED_STORES: Record<string, ListStoreEntry[]> = data.SEED_STORES
 
-// Write-path templates. A write mock answers by spreading the echoed request
-// fields over one of these, so the key set — and every value the echo leaves
-// alone — is pinned by the same backend test that validates the read fixtures.
 const SEED_CREATED_LIST: ApiList = data.SEED_CREATED_LIST
 const SEED_CREATED_ITEM: ListItem = data.SEED_CREATED_ITEM
 const SEED_IMPULSE_ITEM: ListItem = data.SEED_IMPULSE_ITEM
@@ -56,30 +48,16 @@ const SEED_RECEIPT_APPLY_RESULT: ReceiptPriceApplyResult =
   data.SEED_RECEIPT_APPLY_RESULT
 const SEED_UPDATED_AT: ListUpdatedAt = data.SEED_UPDATED_AT
 
-// Receipt files (25b). The stack page stays empty in the shared mock — a spec
-// that wants trips on screen serves SEED_TRIPS itself, so a populated stack
-// never drifts the other specs' screenshots. The scan/file handlers ARE
-// shared: every scan now mints an upload URL, so every receipt spec hits them.
 export const SEED_TRIPS: PurchasePage = data.SEED_TRIPS
 const SEED_RECEIPT_SCANS: ReceiptScanSummary[] = data.SEED_RECEIPT_SCANS
 const SEED_FILE_URL_RESULT: ReceiptFileUrlResult = data.SEED_FILE_URL_RESULT
 const SEED_UPLOAD_URL_RESULT: ReceiptUploadUrlResult =
   data.SEED_UPLOAD_URL_RESULT
 
-// What the pretend bucket serves back: a committed 240x300 PNG drawn as a
-// ticket (header band, lined paper), so the miniature and the viewer both
-// visibly show a picture.
 const RECEIPT_FILE_BYTES = readFileSync(
   path.join(import.meta.dirname, 'receipt-file.png'),
 )
 
-// A ReceiptScanSheet review, matching item-leche (existing price, gets updated)
-// and item-cafe (no price yet), plus one unmatched line — mirrors the shape
-// used in ReceiptScanSheet.test.tsx.
-//
-// price_type is narrowed one field at a time rather than casting the whole
-// object: a JSON import widens "UNIT" to string, and a cast over the top would
-// stop checking every other field along with it.
 const narrowPriceType = <T extends { price_type: string }>(line: T) => ({
   ...line,
   price_type: line.price_type as PriceType,
@@ -91,13 +69,7 @@ export const SEED_RECEIPT_RESULT: ReceiptScanResult = {
   unmatched: data.SEED_RECEIPT_RESULT.unmatched.map(narrowPriceType),
 }
 
-// ── Route installer ───────────────────────────────────────────────────────────
-
 async function installApiMocks(page: Page): Promise<void> {
-  // Impulse buys created mid-test, keyed by list. The rest of this mock is
-  // deliberately stateless — echo a response, persist nothing — but a created
-  // item is the one thing that has to outlive its request: the client refetches
-  // straight after applying prices, and would otherwise never see it at all.
   const createdItems: Record<string, ListItem[]> = {}
 
   await page.route(`${BACKEND}/**`, async (route) => {
@@ -113,9 +85,6 @@ async function installApiMocks(page: Page): Promise<void> {
         body: JSON.stringify(body),
       })
 
-    // The pretend bucket. The signed URLs in the fixtures point under the
-    // mocked backend origin, so both halves of the storage flow — the upload
-    // PUT and the miniature/viewer GET — resolve without a real GCS.
     if (path.startsWith('/__gcs__/')) {
       if (method === 'PUT') return route.fulfill({ status: 200, body: '' })
       if (method === 'GET')
@@ -126,27 +95,19 @@ async function installApiMocks(page: Page): Promise<void> {
         })
     }
 
-    // Auth
     if (method === 'POST' && path === '/auth/sync') return json(ALICE)
     if (method === 'GET' && path === '/users/me') return json(ALICE)
 
-    // Chain profiles. The app falls back to this same snapshot until the
-    // read answers, so serving it changes nothing a test can see.
     if (method === 'GET' && path === '/chains') return json(SEED_CHAINS)
 
-    // Receipt-scanning consent decision. Echoes the decision over the
-    // validated ALICE payload, like the other write templates.
     if (method === 'PUT' && path === '/users/me/receipt-consent') {
       const body = (req.postDataJSON() ?? {}) as { consent?: string }
       return json({ ...ALICE, receipt_consent: body.consent ?? null })
     }
 
-    // Settings sheet key issuance — fired on open under Apple UAs (the two
-    // iPhone projects). Steady state: the key exists, no plaintext returned.
     if (method === 'POST' && path === '/account/api-key')
       return json({ key: null, created: false })
 
-    // Lists collection
     if (path === '/lists') {
       if (method === 'GET') return json(SEED_LISTS)
       if (method === 'POST') {
@@ -162,17 +123,14 @@ async function installApiMocks(page: Page): Promise<void> {
       }
     }
 
-    // Suggestions
     if (method === 'GET' && path === '/suggestions') return json([])
 
-    // /lists/:id and sub-resources
     const listMatch = path.match(/^\/lists\/([^/]+)(\/.*)?$/)
     if (listMatch) {
       const listId = listMatch[1]
       const sub = listMatch[2] ?? ''
       const list = SEED_LISTS.find((l) => l.id === listId)
 
-      // /lists/:id
       if (sub === '') {
         if (method === 'GET')
           return list ? json(list) : json({ detail: 'Not found' }, 404)
@@ -189,7 +147,6 @@ async function installApiMocks(page: Page): Promise<void> {
         if (method === 'DELETE') return route.fulfill({ status: 204 })
       }
 
-      // /lists/:id/updated-at (polled every 5s)
       if (sub === '/updated-at' && method === 'GET') {
         return json({
           ...SEED_UPDATED_AT,
@@ -197,7 +154,6 @@ async function installApiMocks(page: Page): Promise<void> {
         })
       }
 
-      // /lists/:id/items
       if (sub === '/items') {
         if (method === 'GET')
           return json([
@@ -219,21 +175,14 @@ async function installApiMocks(page: Page): Promise<void> {
         }
       }
 
-      // /lists/:id/members
       if (sub === '/members') {
         if (method === 'GET') return json(SEED_MEMBERS[listId] ?? [])
       }
 
-      // /lists/:id/purchases — the trip stack fetches page 0 on every list
-      // open. No seed trips, so an empty page; the mock only spares the app the
-      // 404 fallback it otherwise swallows on mount.
       if (sub === '/purchases' && method === 'GET') {
         return json({ purchases: [], total: 0 })
       }
 
-      // /lists/:id/purchases/manual — the 18c partial save. Echoes the
-      // submitted figures back as the born-closed record the backend writes;
-      // the sheet only awaits success, so the boundary instants can be flat.
       if (sub === '/purchases/manual' && method === 'POST') {
         const body = (req.postDataJSON() ?? {}) as {
           date?: string
@@ -251,80 +200,52 @@ async function installApiMocks(page: Page): Promise<void> {
         })
       }
 
-      // /lists/:id/purchases/:pid/receipt-scans — the 25b thumbnail lookup.
-      // Only the seeded con-ticket trip has a stored file.
       const scansMatch = sub.match(/^\/purchases\/([^/]+)\/receipt-scans$/)
       if (scansMatch && method === 'GET')
         return json(
           scansMatch[1] === 'trip-con-ticket' ? SEED_RECEIPT_SCANS : [],
         )
 
-      // /lists/:id/receipts/:scanId/upload-url — minted after every scan
-      // submit; the PUT then lands on the /__gcs__/ echo above.
       if (/^\/receipts\/[^/]+\/upload-url$/.test(sub) && method === 'POST')
         return json(SEED_UPLOAD_URL_RESULT)
 
-      // /lists/:id/receipts/:scanId/file-url — the viewer's fresh mint.
       if (/^\/receipts\/[^/]+\/file-url$/.test(sub) && method === 'GET')
         return json(SEED_FILE_URL_RESULT)
 
-      // /lists/:id/receipts/:scanId/thumb-url — the 25b miniature. The
-      // backend renders a small JPEG; the seed serves the same image.
       if (/^\/receipts\/[^/]+\/thumb-url$/.test(sub) && method === 'GET')
         return json({ url: SEED_FILE_URL_RESULT.url })
 
-      // /lists/:id/stores — the store registry; fetched with every list read.
       if (sub === '/stores') {
         if (method === 'GET') return json(SEED_STORES[listId] ?? [])
       }
 
-      // /lists/:id/due-suggestions
       if (sub === '/due-suggestions') return json([])
 
-      // /lists/:id/seen — the push unseen-count watermark reset. Fired by
-      // useListSeen on every list view, so without this the mock logs an
-      // unhandled request on each one.
       if (sub === '/seen' && method === 'POST')
         return route.fulfill({ status: 204, body: '' })
 
-      // /lists/:id/receipt (backend fuzzy-match step)
       if (sub === '/receipt' && method === 'POST') {
         const body = (req.postDataJSON() ?? {}) as {
           receipt_date?: string | null
         }
-        // The router echoes the submitted date back verbatim
-        // (`receipt_date=body.receipt_date`) rather than restating its own
-        // fixture. Mirroring that matters: the sheet re-reads this field to
-        // decide whether to keep asking about the date, so a mock that
-        // ignored the correction would re-flag a date the user just fixed.
         return json({
           ...SEED_RECEIPT_RESULT,
           receipt_date: body.receipt_date ?? SEED_RECEIPT_RESULT.receipt_date,
         })
       }
 
-      // /lists/:id/receipt-prices (apply reviewed prices)
       if (sub === '/receipt-prices' && method === 'POST') {
         const body = (req.postDataJSON() ?? {}) as {
           patches?: unknown[]
           new_items?: NewPurchasedItem[]
         }
         const now = new Date().toISOString()
-        // An impulse buy is a purchase that already happened — you scan the
-        // receipt after the fact — so it lands as a settled record on a
-        // *closed* trip, not an in-cart line. Its purchase instant and trip
-        // boundary come from the SEED_IMPULSE_ITEM template (a prior day,
-        // torn off): on the real backend those are parsed from the submitted
-        // receipt date, and a mock re-deriving that rule would drift on its
-        // own. The template's closed trip is what makes the created card
-        // render as a bought record (price + re-buy), which the impulse test
-        // asserts.
         const created = (body.new_items ?? []).map((n, idx) => ({
           ...SEED_IMPULSE_ITEM,
           id: `created-item-${idx}-${now}`,
           list_id: listId,
           name: n.name,
-          quantity: null, // never planned — that is what makes it an impulse buy
+          quantity: null,
           purchased_quantity: n.quantity ?? null,
           brand: n.brand ?? null,
           stores: n.store ? [n.store] : [],
@@ -343,7 +264,6 @@ async function installApiMocks(page: Page): Promise<void> {
         })
       }
 
-      // /lists/:id/items/:itemId
       const itemMatch = sub.match(/^\/items\/([^/]+)$/)
       if (itemMatch) {
         const itemId = itemMatch[1]
@@ -362,7 +282,6 @@ async function installApiMocks(page: Page): Promise<void> {
         if (method === 'DELETE') return route.fulfill({ status: 204 })
       }
 
-      // /lists/:id/items/:itemId/prices
       const priceMatch = sub.match(/^\/items\/([^/]+)\/prices$/)
       if (priceMatch) {
         const itemId = priceMatch[1]
@@ -392,9 +311,6 @@ async function installApiMocks(page: Page): Promise<void> {
           price_per: string | null
           store: string | null
         }
-        // A price write answers with the entry as written, and the writer does
-        // not fill purchased_at or quantity — the template's nulls are the
-        // backend's actual response, not a gap in the mock.
         if (method === 'POST') {
           if (item.price != null)
             return json(
@@ -419,7 +335,6 @@ async function installApiMocks(page: Page): Promise<void> {
       }
     }
 
-    // Unhandled: surface loudly so missing mocks are easy to spot
     console.warn(`[mock] Unhandled ${method} ${url.pathname}${url.search}`)
     return route.fulfill({
       status: 404,
@@ -429,37 +344,20 @@ async function installApiMocks(page: Page): Promise<void> {
   })
 }
 
-// ── Extended test fixture (auto-installs mocks before every test) ─────────────
-
 export { expect }
+
+const UNDENY_HEADLESS_NOTIFICATIONS =
+  "Object.defineProperty(Notification, 'permission', " +
+  "{ get: () => 'default', configurable: true })"
 
 export const test = base.extend<object>({
   page: async ({ page }, provide) => {
-    // Headless Chromium hard-codes Notification.permission to 'denied', so
-    // without this every screenshot would show the dashboard's "you have
-    // blocked notifications" notice instead of the ordinary control.
-    // context.grantPermissions() does NOT fix it — verified: the value stays
-    // 'denied' whether granted for all origins or scoped to this one. Override
-    // the getter instead, which is consistent with a suite that already mocks
-    // the whole backend. The denied branch has unit coverage.
-    // Passed as source text, not a closure: this runs in the browser, but the
-    // test project is typechecked with lib ES2023 only, where `Notification`
-    // does not exist.
-    await page.addInitScript({
-      content:
-        "Object.defineProperty(Notification, 'permission', " +
-        "{ get: () => 'default', configurable: true })",
-    })
+    await page.addInitScript({ content: UNDENY_HEADLESS_NOTIFICATIONS })
     await installApiMocks(page)
     await provide(page)
   },
 })
 
-// ── Visual regression helper ─────────────────────────────────────────────────
-// Only these two projects carry visual baselines — one desktop, one mobile,
-// both Chromium-based so a single rendering engine keeps diffs meaningful.
-// The other three projects still run full functional assertions, they just
-// don't own screenshot baselines.
 const VISUAL_PROJECTS = new Set(['chromium', 'Mobile Chrome'])
 
 export async function expectScreenshot(
@@ -471,38 +369,32 @@ export async function expectScreenshot(
   await expect(page).toHaveScreenshot(name, { fullPage: true })
 }
 
-/**
- * Wait for the notification priming card, which every list-screen baseline
- * shows.
- *
- * It renders only after the member list arrives, and it pushes the whole screen
- * down when it does. Without this wait a capture can land on either side of
- * that, and the mismatch is invisible: toHaveScreenshot stops at the first frame
- * matching its baseline, so a baseline of the pre-card screen goes on passing
- * while the card is what the user actually ends up with. Call this before
- * screenshotting any screen whose baseline includes the card.
- *
- * Gated on the same projects as the screenshot, because the card is what those
- * baselines happen to contain rather than something every browser must show —
- * it does not render at all under the iOS projects, where push is unavailable
- * without a home-screen install.
- */
 export async function awaitPrimingCard(page: Page): Promise<void> {
   if (!VISUAL_PROJECTS.has(test.info().project.name)) return
   await expect(page.locator('.push-priming')).toBeVisible()
 }
 
-/** True on the projects that carry baselines — the ones the card shows on. */
 export function isVisualProject(): boolean {
   return VISUAL_PROJECTS.has(test.info().project.name)
 }
 
-// ── Gemini network-boundary mock ─────────────────────────────────────────────
-// receiptAi.ts calls the Firebase AI SDK, which — regardless of GoogleAIBackend
-// vs VertexAIBackend — issues a real fetch to this proxy domain. Intercepting
-// it here (rather than mocking receiptAi.ts itself) keeps the test exercising
-// the actual client parse -> backend match -> review -> apply pipeline; only
-// the non-deterministic Gemini call is stubbed.
+export async function hidePrimingCard(page: Page): Promise<void> {
+  await page.addInitScript(() =>
+    localStorage.setItem('push-priming-dismissed', '1'),
+  )
+}
+
+export async function serveReceiptConsent(
+  page: Page,
+  consent: UserMe['receipt_consent'],
+): Promise<void> {
+  const user = JSON.stringify({ ...ALICE, receipt_consent: consent })
+  const fulfillUser = (route: Route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: user })
+  await page.route('**/auth/sync', fulfillUser)
+  await page.route('**/users/me', fulfillUser)
+}
+
 export interface GeminiParsedLine {
   name: string
   price_type: 'UNIT' | 'KILOGRAM' | 'MULTI'
