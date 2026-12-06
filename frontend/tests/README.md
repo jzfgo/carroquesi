@@ -69,7 +69,7 @@ One thing to know before you pin a spec that also adds items: `useListItems` bui
 
 An optimistic write can put a second state on the screen, and it needs the same treatment as a date. The app draws an added item before the server answers. If that draft looks different from the item the server returns, both pictures are real, and `toHaveScreenshot` takes whichever it finds first. The baseline then records one of them, and the other one fails on a slow run. Waiting for the name is not enough, because the draft is what makes the name appear. Wait for something only the server's answer can produce. Today the draft and the returned item render the same, because an item row shows no author, so `smoke.spec.ts` needs no such wait.
 
-Pin the clock at midday UTC, as the specs do (`10:00Z`). The rendered day is then far from both day boundaries, so the fixture survives a change of pinned zone.
+Pin the clock at midday in the pinned zone, as the specs do: `10:00Z` is 12:00 in Madrid in July. The rendered day is then far from both day boundaries, so the fixture survives a change of pinned zone.
 
 The settings sheet prints the app version, which every release changes. `smoke.spec.ts` sets its text to `v0.0.0` before the screenshot; a unit test checks the real value.
 
