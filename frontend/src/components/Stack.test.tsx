@@ -17,7 +17,6 @@ vi.mock('../lib/api', () => ({
 
 const getToken = () => Promise.resolve('t')
 
-// A capturable IntersectionObserver so the test can fire the scroll sentinel.
 let ioCallback: IntersectionObserverCallback | null = null
 class MockIO {
   constructor(cb: IntersectionObserverCallback) {
@@ -114,12 +113,8 @@ test('renders the fetched trips expanded and the archive door with the remaining
   )
   renderStack()
   await waitFor(() => expect(screen.getByText(/Store a/)).toBeInTheDocument())
-  // 5 total − 3 shown = 2 behind the door.
   expect(screen.getByText('Compras anteriores')).toBeInTheDocument()
   expect(screen.getByText('2')).toBeInTheDocument()
-  // Every visible card is expanded (JAV-187) — each fetched its lines, since
-  // this page carried none. The fetch starts in an effect after the card
-  // paints, so seeing the card does not mean its fetch has begun yet.
   await waitFor(() => {
     for (const id of ['a', 'b', 'c']) {
       expect(getPurchaseItems).toHaveBeenCalledWith(getToken, 'l1', id)
@@ -136,7 +131,6 @@ test('only the first ten stand in the open; the eleventh waits behind the door',
   await waitFor(() => expect(screen.getByText(/Store t00/)).toBeInTheDocument())
   expect(screen.getByText(/Store t09/)).toBeInTheDocument()
   expect(screen.queryByText(/Store t10/)).not.toBeInTheDocument()
-  // All pages are in (12 of 12), so the count is exactly the unshown trips.
   expect(screen.getByText('Compras anteriores')).toBeInTheDocument()
   expect(screen.getByText('2')).toBeInTheDocument()
 })
@@ -154,8 +148,6 @@ test('the first page arrives with lines, so expanded cards skip the per-card fet
     limit: 12,
     includeItems: true,
   })
-  // Let the cards' effects run first, or a wrong fetch could start after
-  // this check and the test would still pass.
   await act(async () => {})
   expect(getPurchaseItems).not.toHaveBeenCalled()
 })
@@ -178,10 +170,6 @@ test('the still-open cart is excluded from the stack', async () => {
 })
 
 test('a manual purchase dated today (future closed_at) still shows', async () => {
-  // create_manual_purchase sets closed_at = tears_off_at, which for a purchase
-  // dated today is tonight — future, but closed. The open cart is marked by
-  // closed_at === null, so this closed record must not be mistaken for it and
-  // dropped (the bug behind 18c's "saved but nowhere to be seen").
   vi.mocked(getPurchases).mockResolvedValue(
     page(
       [
@@ -201,9 +189,6 @@ test('a manual purchase dated today (future closed_at) still shows', async () =>
 })
 
 test('no phantom archive door when an open cart pads the count', async () => {
-  // total counts the open cart the view filters out. With 3 real trips —
-  // latest + the two-trip preview — nothing is left behind, so the door must
-  // not appear even though total (4) − shown (3) would read «1».
   vi.mocked(getPurchases).mockResolvedValue(
     page(
       [
@@ -233,12 +218,10 @@ test('the archive door unfolds the rest in place and the sentinel pages more in'
   renderStack()
   await waitFor(() => expect(screen.getByText(/Store a/)).toBeInTheDocument())
 
-  // Open the archive: the door's remaining trips unfold in place.
   act(() => {
     screen.getByText('Compras anteriores').click()
   })
 
-  // The sentinel comes into view → the next page loads and appends.
   await waitFor(() => expect(ioCallback).toBeTruthy())
   await act(async () => {
     ioCallback?.(
@@ -270,10 +253,8 @@ test('search mode renders all matching trips and hides both doors', async () => 
     expect(screen.getByText('Leche entera')).toBeInTheDocument(),
   )
   expect(screen.getByText('Leche sin lactosa')).toBeInTheDocument()
-  // Both are force-expanded with their «N de M» counts.
   expect(screen.getByText('1 de 9')).toBeInTheDocument()
   expect(screen.getByText('1 de 3')).toBeInTheDocument()
-  // No doors in search mode.
   expect(screen.queryByText('Guardar un ticket')).not.toBeInTheDocument()
   expect(screen.queryByText('Compras anteriores')).not.toBeInTheDocument()
   expect(searchPurchases).toHaveBeenCalledWith(getToken, 'l1', 'leche')
@@ -283,8 +264,6 @@ test('the non-search stack is unaffected by an inactive search prop', async () =
   vi.mocked(getPurchases).mockResolvedValue(page([trip('a')], 1))
   render(<Stack listId="l1" getToken={getToken} searching query="   " />)
   await waitFor(() => expect(screen.getByText(/Store a/)).toBeInTheDocument())
-  // A whitespace-only query is not an active search: the save door still shows
-  // and the search endpoint is never called.
   expect(screen.getByText('Guardar un ticket')).toBeInTheDocument()
   expect(searchPurchases).not.toHaveBeenCalled()
 })
@@ -304,11 +283,9 @@ test('reports the search read to the caller: open while in flight, then the coun
       onSearchResults={onSearchResults}
     />,
   )
-  // A fresh query reads as in-flight before anything answers.
   expect(onSearchResults).toHaveBeenCalledWith(null)
   await waitFor(() => expect(onSearchResults).toHaveBeenCalledWith(1))
 
-  // Leaving search clears the report back to null.
   onSearchResults.mockClear()
   rerender(
     <Stack

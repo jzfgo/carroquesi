@@ -39,9 +39,6 @@ vi.mock('@undecaf/barcode-detector-polyfill', () => ({
   },
 }))
 
-// Shared fixtures referenced from vi.mock factories below — vi.mock calls are
-// hoisted above regular top-level const declarations, so anything a factory
-// closes over must come from vi.hoisted() to avoid a TDZ error at import time.
 const { mockNewItem, mockScannedProduct } = vi.hoisted(() => ({
   mockNewItem: {
     name: 'Cacahuetes dulces',
@@ -67,16 +64,11 @@ vi.mock('../contexts/FeatureFlagsContext', () => ({
   useFeatureFlags: vi.fn(),
 }))
 vi.mock('../hooks/useListItems')
-// Stubbed so no transitive import builds the real Firebase app, which needs
-// credentials the test runner does not have. Null messaging short-circuits
-// the push lifecycle.
 vi.mock('../lib/firebase', () => ({
   getFirebaseAuth: vi.fn(() => ({ currentUser: null })),
   getFirebaseAi: vi.fn(() => ({})),
   getMessagingIfSupported: vi.fn(() => Promise.resolve(null)),
 }))
-// Partial mock so the priming-card tests can script the permission and the
-// enablePush outcome; importOriginal keeps the exports they don't touch.
 vi.mock('../lib/push', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/push')>()),
   canReceivePush: vi.fn(),
@@ -88,8 +80,6 @@ vi.mock('../lib/receiptAi', () => ({ parseReceiptWithAi: vi.fn() }))
 vi.mock('../lib/receiptUpload', () => ({
   uploadReceiptFile: vi.fn(async () => undefined),
 }))
-// Exposes the two report callbacks as buttons so tests can prove they arrive
-// through the real ListActionSheet, not just that ListScreen defines them.
 vi.mock('./ListMembersSheet', () => ({
   ListMembersSheet: ({
     onLeft,
@@ -106,10 +96,7 @@ vi.mock('./ListMembersSheet', () => ({
     </div>
   ),
 }))
-// The report switch reads the API on mount; its own suite covers that.
 vi.mock('./ReportSwitchRow', () => ({ ReportSwitchRow: () => null }))
-// Simulates the real scanner resolving a single fixed product, so tests can
-// drive the receipt-line-scan flow without a camera or barcode API.
 vi.mock('./BarcodeScanner', () => ({
   BarcodeScanner: ({
     onResult,
@@ -151,13 +138,9 @@ vi.mock('./ReceiptScanSheet', () => ({
     onRequestScan?: (index: number) => void
     pendingScan?: { index: number; product: BarcodeRead } | null
   }) => {
-    // The sheet now owns the editable date/store and hands them back as meta;
-    // the real one seeds them from result/store, so the mock mirrors that.
     const meta = { receiptDate: result.receipt_date ?? null, store }
     return (
       <div>
-        {/* Surfaces the pendingScan this instance was mounted with, so tests
-            can prove a stale scan from a prior session doesn't leak in. */}
         <div data-testid="mock-pending-scan">
           {pendingScan ? pendingScan.product.ean : 'null'}
         </div>
@@ -198,10 +181,7 @@ const emptyHookResult = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // useListSeen fires on mount and chains .catch on the result; the api
-  // automock would otherwise return undefined.
   vi.mocked(api.markListSeen).mockResolvedValue(null)
-  // Own-brand tests below read this table once it lands.
   vi.mocked(api.getChains).mockResolvedValue(chainsSnapshot)
   vi.mocked(AuthContext.useAuth).mockReturnValue({
     user: {
@@ -225,10 +205,8 @@ beforeEach(() => {
   vi.mocked(useListItemsModule.useListItems).mockReturnValue(emptyHookResult)
   vi.mocked(api.getSuggestions).mockResolvedValue([])
   vi.mocked(api.getDueSuggestions).mockResolvedValue([])
-  // The list now mounts the stack (18a), which fetches purchases on render.
   vi.mocked(api.getPurchases).mockResolvedValue({ purchases: [], total: 0 })
   vi.mocked(api.getPurchaseItems).mockResolvedValue([])
-  // The product ficha fetches its price history on open.
   vi.mocked(api.getPriceHistory).mockResolvedValue({ entries: [] })
 })
 
@@ -263,7 +241,6 @@ function makeItem(overrides: Partial<ListItem>): ListItem {
   }
 }
 
-// A closed trip holding one bought line, as the stack reads it.
 function boughtInStack(): ListItem {
   const bought = makeItem({
     id: 'b1',
@@ -353,7 +330,6 @@ describe('ListScreen', () => {
 
     await renameInFicha('Pan', 'Pan integral')
     expect(correctItem).toHaveBeenCalledWith('i1', { name: 'Pan integral' })
-    // Let the write settle, so a re-read it set off would have started.
     await act(async () => {})
     expect(api.getPurchases).toHaveBeenCalledTimes(1)
   })
@@ -565,8 +541,6 @@ describe('ListScreen', () => {
     expect(
       filterBar.getByRole('button', { name: 'Ahorramas' }),
     ).toBeInTheDocument()
-    // The store group header resolves through the same function. A pending
-    // row's own meta names no shop — the header already does.
     expect(document.querySelector('.item-list__store-label')).toHaveTextContent(
       'Ahorramas',
     )
@@ -585,10 +559,8 @@ describe('ListScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /manzanas/i }))
 
-    // The ficha's dialog is named for the product itself.
     expect(screen.getByRole('dialog', { name: 'Manzanas' })).toBeInTheDocument()
 
-    // The Nombre field opens the rename editor in place.
     fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
     const input = screen.getByRole('textbox', { name: 'Nombre del producto' })
     fireEvent.change(input, { target: { value: 'Manzanas Rojas' } })
@@ -657,7 +629,6 @@ describe('ListScreen', () => {
       })
     })
     expect(input).toHaveValue('')
-    // The toast names what landed and offers the one CTA.
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Añadido Tomates',
     )
@@ -794,13 +765,11 @@ describe('ListScreen', () => {
       expect(addItemMock).toHaveBeenCalledWith({
         name: 'Cacahuetes dulces',
         brand: 'Hacendado',
-        // An own brand is only sold at its chain.
         stores: ['Mercadona'],
         quantity: null,
         ean: '8412345678901',
       })
     })
-    // The camera is gone — no confirmation sheet follows the read.
     expect(
       screen.queryByText('Escanear producto (mock)'),
     ).not.toBeInTheDocument()
@@ -812,12 +781,10 @@ describe('ListScreen', () => {
     expect(
       screen.getByRole('dialog', { name: 'Cacahuetes dulces' }),
     ).toBeInTheDocument()
-    // The CTA consumed the toast.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('a duplicate camera read shows no «Añadido» toast', async () => {
-    // addItem answers null when it refused (duplicate, offline, error).
     const addItemMock = vi.fn(async () => null)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
@@ -845,7 +812,6 @@ describe('ListScreen', () => {
     )
     fireEvent.click(screen.getByText('Escanear desconocido (mock)'))
 
-    // Scanner closed, bar holds the code as its sigil, ready for a name.
     expect(
       screen.queryByText('Escanear desconocido (mock)'),
     ).not.toBeInTheDocument()
@@ -856,8 +822,6 @@ describe('ListScreen', () => {
 
   it('accepts an inline suggestion, adding it with its average quantity', async () => {
     const addItemMock = vi.fn()
-    // Suggestions render only at the tail of a populated list (20b, Q2), so the
-    // hook needs a real pending item for the "Sueles comprar" block to appear.
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [makeItem({ id: 'i1', name: 'Pan' })],
@@ -879,7 +843,6 @@ describe('ListScreen', () => {
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
 
-    // No sheet, no ✨ button: the row is written straight onto the paper.
     const acceptBtn = await screen.findByRole('button', {
       name: /añadir Yogur/i,
     })
@@ -923,7 +886,6 @@ describe('ListScreen', () => {
       screen.getByRole('button', { name: /descartar sugerencia/i }),
     )
 
-    // The row is gone and a dismissal TTL was written — «no este mes».
     expect(
       screen.queryByRole('button', { name: /añadir Yogur/i }),
     ).not.toBeInTheDocument()
@@ -961,8 +923,6 @@ describe('ListScreen', () => {
   })
 
   it('offers no price entry for pending or in-cart items', () => {
-    // Prices exist only on closed-trip records: an in-cart item (open trip)
-    // and a pending item both open the sheet without a price action.
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [
@@ -1032,11 +992,10 @@ describe('ProgressBar scoping', () => {
 
   it('excludes items purchased on a prior day from both numerator and denominator', () => {
     renderWithItems([
-      makeItem({ id: '1' }), // unpurchased → in scope
-      makeItem({ id: '2', purchased: true, purchased_at: TODAY }), // purchased today → in scope
-      makeItem({ id: '3', purchased: true, purchased_at: YESTERDAY }), // old → excluded
+      makeItem({ id: '1' }),
+      makeItem({ id: '2', purchased: true, purchased_at: TODAY }),
+      makeItem({ id: '3', purchased: true, purchased_at: YESTERDAY }),
     ])
-    // total = 2 (items 1 + 2), purchased = 1 (item 2) → 50%
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
       '50',
@@ -1080,7 +1039,6 @@ describe('cost totals', () => {
 
   it('applies plain quantity multiplier', () => {
     renderWithItems([makeItem({ id: '1', price: 2.0, quantity: '3' })])
-    // 2 × 3 = 6
     expect(screen.getByText(/6[,.]00/)).toBeInTheDocument()
   })
 
@@ -1088,13 +1046,11 @@ describe('cost totals', () => {
     renderWithItems([
       makeItem({ id: '1', price: 10, price_per: 'KILOGRAM', quantity: '500g' }),
     ])
-    // 10 × 0.5 = 5
     expect(screen.getByText(/5[,.]00/)).toBeInTheDocument()
   })
 
   it('treats SI quantity as pack descriptor for unit-priced item', () => {
     renderWithItems([makeItem({ id: '1', price: 1.5, quantity: '500g' })])
-    // 1.5 × 1 = 1.5 — badge present, no ≥
     expect(
       document.querySelector('.item-list__label-cost')?.textContent,
     ).toMatch(/1[,.]50/)
@@ -1107,15 +1063,10 @@ describe('cost totals', () => {
     renderWithItems([
       makeItem({ id: '1', price: 10, price_per: 'KILOGRAM', quantity: '2' }),
     ])
-    // total = 0 → null summary → no badge
     expect(
       document.querySelector('.item-list__label-cost'),
     ).not.toBeInTheDocument()
   })
-
-  // The per-date settled cost badge moved out with the «Comprados» block: the
-  // stack (18a) shows each trip's own confirmed total now, so there is no
-  // item-derived date subtotal in the list to assert.
 
   it('renders no cost badge when no items have prices', () => {
     renderWithItems([makeItem({ id: '1' }), makeItem({ id: '2' })])
@@ -1142,8 +1093,6 @@ describe('receipt price confirmation toast', () => {
       receipt_date: '2026-07-20',
       receipt_total: 10,
       inference_source: 'in_cloud',
-      // A read line routes to the review sheet; a zero-line parse would divert
-      // to the illegible (18c) sheet, which these review-flow tests don't drive.
       lines: [
         {
           name: 'LECHE ENTERA',
@@ -1215,8 +1164,6 @@ describe('receipt price confirmation toast', () => {
       receipt_date: '2026-07-20',
       receipt_total: 10,
       inference_source: 'in_cloud',
-      // A read line routes to the review sheet; a zero-line parse would divert
-      // to the illegible (18c) sheet, which these review-flow tests don't drive.
       lines: [
         {
           name: 'LECHE ENTERA',
@@ -1273,7 +1220,6 @@ describe('receipt price confirmation toast', () => {
     const file = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })
     fireEvent.change(fileInput, { target: { files: [file] } })
 
-    // The review sheet still opens; the upload failure surfaces nowhere.
     await screen.findByText('Confirmar (mock)')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -1332,21 +1278,17 @@ describe('receipt price confirmation toast', () => {
     await waitFor(() =>
       expect(api.submitReceiptPrices).toHaveBeenCalledTimes(1),
     )
-    // scan_id and receipt_date are asserted as distinct values on purpose —
-    // this is what would catch one being sent in the other's place.
     expect(api.submitReceiptPrices).toHaveBeenCalledWith(
       mockGetToken,
       'list1',
       {
         scan_id: 'scan-1',
         receipt_date: '2026-07-20',
-        // Store and paper total ride along to close the trip these lines settle.
         store: 'Mercadona',
         receipt_total: 10,
         patches: [],
         new_items: [mockNewItem],
         mappings: [],
-        // A generic scan aims at no purchase.
         purchase_id: null,
       },
     )
@@ -1369,7 +1311,6 @@ describe('targeted receipt attach (25b)', () => {
   }
 
   beforeEach(() => {
-    // The dashed thumb renders only under flag + granted consent.
     vi.mocked(AuthContext.useAuth).mockReturnValue({
       user: {
         id: 'u1',
@@ -1506,7 +1447,6 @@ describe('targeted receipt attach (25b)', () => {
     )
     await tapDashedThumb()
     fireEvent.keyDown(document, { key: 'Escape' })
-    // A scan driven straight from the file input — the generic funnel.
     pickFile(container)
     await waitFor(() =>
       expect(api.submitParsedReceipt).toHaveBeenCalledTimes(1),
@@ -1555,13 +1495,9 @@ describe('targeted receipt attach (25b)', () => {
     expect(alert).toHaveTextContent(
       'No se pudo leer el ticket, pero la foto queda guardada en la compra',
     )
-    // The 18c sheet would write a duplicate manual purchase — never for a
-    // targeted scan, whose purchase already exists.
     expect(
       screen.queryByRole('dialog', { name: 'No se lee el ticket' }),
     ).not.toBeInTheDocument()
-    // The lineless scan reached the server aimed at the purchase, and the
-    // capture followed it into the bucket.
     expect(api.submitParsedReceipt).toHaveBeenCalledWith(
       mockGetToken,
       'list1',
@@ -1584,7 +1520,6 @@ describe('targeted receipt attach (25b)', () => {
     await tapDashedThumb()
     pickFile(container)
     const alert = await screen.findByRole('alert')
-    // The photo was NOT kept — the toast must not claim it was.
     expect(alert).toHaveTextContent(/No se pudo leer el ticket$/)
     expect(uploadReceiptFile).not.toHaveBeenCalled()
   })
@@ -1596,7 +1531,6 @@ describe('targeted receipt attach (25b)', () => {
     )
     pickFile(container)
     await screen.findByRole('dialog', { name: 'No se lee el ticket' })
-    // The sheet promises the photo because the scan write landed.
     expect(
       screen.getByText(
         'Se distinguen la tienda y el total; la foto se guarda con la compra',
@@ -1616,7 +1550,6 @@ describe('targeted receipt attach (25b)', () => {
   })
 
   it('the rescue offers the date the server checked, not the raw read', async () => {
-    // The label prints no year, so a misread «2020» would pass unseen.
     vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue({
       ...illegibleParse,
       receipt_date: '2020-07-20',
@@ -1650,7 +1583,6 @@ describe('targeted receipt attach (25b)', () => {
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
     )
     pickFile(container)
-    // Storing the paper is a bonus — its failure must never cost the rescue.
     await screen.findByRole('dialog', { name: 'No se lee el ticket' })
     expect(
       screen.getByText('Se distinguen la tienda y el total, nada más'),
@@ -1676,8 +1608,6 @@ describe('pendingScan session isolation', () => {
       receipt_date: '2026-07-20',
       receipt_total: 10,
       inference_source: 'in_cloud',
-      // A read line routes to the review sheet; a zero-line parse would divert
-      // to the illegible (18c) sheet, which these review-flow tests don't drive.
       lines: [
         {
           name: 'LECHE ENTERA',
@@ -1704,8 +1634,6 @@ describe('pendingScan session isolation', () => {
       'input[type="file"]',
     ) as HTMLInputElement
 
-    // Session 1: open the sheet, request a scan for a row, and let the
-    // (mocked) scanner resolve a product into it.
     fireEvent.change(fileInput, {
       target: { files: [new File(['x'], 'r1.jpg', { type: 'image/jpeg' })] },
     })
@@ -1715,13 +1643,11 @@ describe('pendingScan session isolation', () => {
       mockScannedProduct.ean,
     )
 
-    // Confirm session 1 — the sheet unmounts.
     fireEvent.click(screen.getByText('Confirmar (mock)'))
     await waitFor(() =>
       expect(api.submitReceiptPrices).toHaveBeenCalledTimes(1),
     )
 
-    // Session 2: a fresh scan session must start with no pendingScan.
     fireEvent.change(fileInput, {
       target: { files: [new File(['x'], 'r2.jpg', { type: 'image/jpeg' })] },
     })
@@ -1737,8 +1663,6 @@ describe('ListScreen — offline refusal keeps user input', () => {
   })
 
   afterEach(() => {
-    // The connectivity store is module-level state; leave it online so later
-    // suites don't inherit an offline world.
     reportRequestOutcome(true)
   })
 
@@ -1763,15 +1687,9 @@ describe('price logging from the ficha', () => {
   })
 
   afterEach(() => {
-    // The connectivity store is module-level state; leave it online so later
-    // suites don't inherit an offline world.
     reportRequestOutcome(true)
   })
 
-  // A closed-trip record, with no price history yet (the suite's default):
-  // the ficha offers a price entry only on a record, history or not. Its
-  // trip's store differs from its store tag, so a save of the untouched form
-  // shows which one the sheet started on.
   const record = makeItem({
     id: 'i1',
     name: 'Manzanas',
@@ -1783,7 +1701,6 @@ describe('price logging from the ficha', () => {
     price: 3.15,
   })
 
-  // Its trip, closed, carrying the line so the card needs no fetch.
   const trip = {
     id: 'p1',
     list_id: 'l1',
@@ -1798,9 +1715,6 @@ describe('price logging from the ficha', () => {
     items: [record],
   }
 
-  // Opens the LogPurchaseSheet the way a user does: tap the line on its
-  // trip in the stack (the newest trip comes unfolded) → ficha → «Registrar
-  // un precio».
   async function openLogPurchaseSheet(
     savePriceMock: ReturnType<
       typeof useListItemsModule.useListItems
@@ -1877,8 +1791,6 @@ describe('price logging from the ficha', () => {
 })
 
 describe('the list stops being the reader’s after mount', () => {
-  // The automocked ApiError constructor sets nothing, so give the instance
-  // the status the real one would carry.
   function apiError(status: number) {
     const err = new api.ApiError(status, 'answer')
     err.status = status
@@ -1886,8 +1798,6 @@ describe('the list stops being the reader’s after mount', () => {
   }
 
   function suspectFromHook() {
-    // The hook is fully mocked, so drive the callback ListScreen handed it —
-    // the same one a write answering 403/404 would fire.
     const suspect = vi.mocked(useListItemsModule.useListItems).mock.calls[0][3]
     expect(suspect).toBeDefined()
     return suspect!
@@ -2050,9 +1960,6 @@ describe('the list stops being the reader’s after mount', () => {
 })
 
 describe('notification priming card', () => {
-  // The card's gate reads the OS permission, which the enablePush mocks move
-  // the way the browser would: the click's outcome changes what the next
-  // permissionState() call answers.
   let permission: push.PermissionState
 
   beforeEach(() => {
@@ -2101,7 +2008,6 @@ describe('notification priming card', () => {
 
   it('a rejected enable shows a notice instead of failing silently', async () => {
     vi.mocked(push.enablePush).mockImplementation(async () => {
-      // The OS grant took; minting or registering the token failed after.
       permission = 'granted'
       throw new Error('network')
     })
@@ -2217,9 +2123,6 @@ describe('receipt-scanning consent gate', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Activar escaneo' }),
     )
-    // The write drives the scan, not the exit animation: a failed PUT surfaces
-    // the toast, keeps the disclosure open to retry, and never opens the picker
-    // (which would fire the Gemini parse with consent unsaved).
     expect(
       await screen.findByText(
         'No se pudo guardar tu preferencia. Inténtalo de nuevo.',

@@ -26,19 +26,14 @@ const makeItem = (id: string, purchased = false): ListItem => ({
   updated_at: '',
 })
 
-// A closed trip in the past: the three states split on the trip, so a settled
-// record is a purchased item whose trip has ended.
 const CLOSED = '2020-01-01T00:00:00'
 
-// A settled record — purchased, trip closed. Lands in the "Comprados" sheet.
 const makeBought = (id: string, purchasedAt = CLOSED): ListItem => ({
   ...makeItem(id, true),
   purchased_at: purchasedAt,
   purchase_ends_at: CLOSED,
 })
 
-// In the cart — purchased, trip still open (null reads open). Lands on the
-// talón below the die-cut.
 const makeCart = (id: string, purchasedAt: string | null = null): ListItem => ({
   ...makeItem(id, true),
   purchased_at: purchasedAt,
@@ -82,7 +77,6 @@ test('shows error state with retry button inside the pending sheet', () => {
 
 test('blank list keeps its paper, drops the mascot, titled at zero (16c)', () => {
   const { container } = renderList()
-  // Rule 9: no mascot inside the list — the board is behind it.
   expect(
     screen.queryByRole('img', { name: /mascota/i }),
   ).not.toBeInTheDocument()
@@ -125,10 +119,6 @@ test('pending items render inside the pending sheet, records do not', () => {
   ).not.toBeInTheDocument()
 })
 
-// Settled records render in the injected `stack` (18a), not in ItemList, so a
-// record simply never appears in the pending sheet. That negative — a bought
-// item is not queued as pending or on the talón — is what the tests below still
-// assert; the stack's own rendering lives in Stack.test.tsx / TripCard.test.tsx.
 test('a bought record does not appear in the pending sheet', () => {
   const { container } = renderList({
     items: [makeItem('a', false), makeBought('b')],
@@ -137,10 +127,6 @@ test('a bought record does not appear in the pending sheet', () => {
   expect(within(sheet).getByText('Item a')).toBeVisible()
   expect(within(sheet).queryByText('Item b')).not.toBeInTheDocument()
 })
-
-// ---------------------------------------------------------------------------
-// The cart, the die-cut and the seal — the talón (JAV-152)
-// ---------------------------------------------------------------------------
 
 function cartGroup(container: HTMLElement): HTMLElement {
   return within(container.querySelector('.paper--pending') as HTMLElement)
@@ -154,8 +140,6 @@ test('in-cart items land on the talón; a record neither queues nor settles here
   })
   const talon = cartGroup(container)
   expect(within(talon).getByText('Item b')).toBeVisible()
-  // The record is the other purchased state — it belongs to the stack, so it
-  // is neither on the talón nor anywhere in the item list.
   expect(within(talon).queryByText('Item c')).not.toBeInTheDocument()
   expect(screen.queryByText('Item c')).not.toBeInTheDocument()
 })
@@ -209,10 +193,6 @@ test('the seal never throws without a handler', () => {
   ).not.toThrow()
 })
 
-// ---------------------------------------------------------------------------
-// Store group headers — pending sheet only
-// ---------------------------------------------------------------------------
-
 test('pending items group under a hand-written store header', () => {
   const items = [
     { ...makeItem('a'), stores: ['Mercadona'], created_at: '1' },
@@ -224,7 +204,6 @@ test('pending items group under a hand-written store header', () => {
   expect(labels).toHaveLength(2)
   expect(labels[0]).toHaveTextContent('Mercadona')
   expect(labels[1]).toHaveTextContent('Sin tienda')
-  // Both Mercadona items live in the group under the header.
   const group = labels[0].parentElement as HTMLElement
   expect(within(group).getByText('Item a')).toBeInTheDocument()
   expect(within(group).getByText('Item c')).toBeInTheDocument()
@@ -263,17 +242,12 @@ test('spelling variants group by storeKey and label with the registry name', () 
   expect(labels[0]).toHaveTextContent('Ahorramas')
 })
 
-// ---------------------------------------------------------------------------
-// Cost badge — pending section
-// ---------------------------------------------------------------------------
-
 function renderWithCost(pendingCost?: CostSummary | null) {
   renderList({ items: [makeItem('a')], pendingCost })
 }
 
 test('shows formatted total in pending label when cost is exact', () => {
   renderWithCost({ total: 3.5, partial: false })
-  // match "3.50" or "3,50" depending on locale
   expect(screen.getByText(/3[,.]50/)).toBeInTheDocument()
 })
 
@@ -297,14 +271,6 @@ test('no cost badge when pendingCost is omitted', () => {
   ).not.toBeInTheDocument()
 })
 
-// Settled records no longer live in ItemList — the injected `stack` (18a) owns
-// them now, so the old per-date «Comprados» cost-badge tests moved out with the
-// block. The stack's own rendering is covered by Stack.test.tsx / TripCard.test.tsx.
-
-// ---------------------------------------------------------------------------
-// totalItems prop — filtered count label
-// ---------------------------------------------------------------------------
-
 test('shows "X de Y" count when totalItems differs from filtered count', () => {
   const { container } = renderList({ items: [makeItem('a')], totalItems: 3 })
   expect(container.querySelector('.paper__title-count')?.textContent).toBe(
@@ -324,11 +290,6 @@ test('shows plain count when totalItems is omitted', () => {
   const { container } = renderList({ items: [makeItem('a')] })
   expect(container.querySelector('.paper__title-count')?.textContent).toBe('1')
 })
-
-// ---------------------------------------------------------------------------
-// No-results search (16c) — a flat surface that covers the sheet, only once
-// the stack's own read has settled empty too (stackHits === 0)
-// ---------------------------------------------------------------------------
 
 test('no-results search covers the sheet with a flat surface, not paper', () => {
   const { container } = renderList({
@@ -367,7 +328,6 @@ test('with history hits below, no card claims «no results»', () => {
   expect(
     container.querySelector('.item-list__search-empty'),
   ).not.toBeInTheDocument()
-  // The results stand alone: nothing above them but the stack itself.
   expect(screen.getByTestId('stack')).toBeInTheDocument()
 })
 
@@ -425,12 +385,6 @@ test('the cross-list line omits the date when the match was never bought', () =>
   expect(line?.textContent).not.toMatch(/comprado/)
 })
 
-// ---------------------------------------------------------------------------
-// All bought — the sheet never leaves: it stays at zero (16c blank sheet when
-// the cart is empty too, a zero head over the talón when it is not). Maintainer
-// override of the handoff's fourth-state prose: no ¡listo! line, no day total.
-// ---------------------------------------------------------------------------
-
 test('all bought and settled: the blank sheet returns over the stack', () => {
   const { container } = renderList({
     items: [makeBought('a')],
@@ -447,7 +401,6 @@ test('all bought with an open cart: the head stays at zero over one folded cut',
   const { container } = renderList({ items: [makeCart('a')] })
   expect(screen.getByText('Por comprar')).toBeInTheDocument()
   expect(container.querySelector('.paper__title-count')?.textContent).toBe('0')
-  // The title's dashed rule folds into the die-cut right below it — one cut.
   expect(container.querySelector('.paper__title')).toHaveClass(
     'paper__title--cut',
   )
@@ -469,15 +422,11 @@ test('mid-search a cart-only match keeps the zero sheet, not the no-results card
     query: 'leche',
     items: [makeCart('a')],
   })
-  // The matched cart item still shows as a filtered result on the sheet...
   expect(container.querySelector('.talon')).toBeInTheDocument()
-  // ...and no dead-end card: the sheet itself is the result.
   expect(
     container.querySelector('.item-list__search-empty'),
   ).not.toBeInTheDocument()
 })
-
-// ── Inline "Sueles comprar" suggestions (20b) ─────────────────────────────────
 
 const makeSuggestion = (name: string): DueSuggestion => ({
   name,
@@ -523,8 +472,6 @@ test('excludes a suggestion already on the pending list (case/space-folded)', ()
 })
 
 test('still suggests something that is only in the settled records', () => {
-  // A due-suggestion is derived from purchase history, so it will always be in
-  // the "Comprados" section — that must NOT suppress it.
   renderList({
     items: [makeItem('a'), makeBought('b')],
     suggestions: [{ ...makeSuggestion('Aceite'), name: 'Item b' }],
@@ -539,7 +486,6 @@ test('renders no suggestions when the pending list is empty (all-bought)', () =>
     items: [makeBought('a')],
     suggestions: [makeSuggestion('Leche entera')],
   })
-  // active.length === 0 → the tail stays off, no dangling "Sueles comprar".
   expect(screen.queryByText('Sueles comprar')).not.toBeInTheDocument()
 })
 
@@ -553,6 +499,5 @@ test('the header count excludes suggestions', () => {
     items: [makeItem('a'), makeItem('b')],
     suggestions: [makeSuggestion('Leche'), makeSuggestion('Pan')],
   })
-  // Two pending items, two suggestions → the count is 2, not 4.
   expect(container.querySelector('.paper__title-count')?.textContent).toBe('2')
 })
