@@ -1,0 +1,51 @@
+from collections.abc import Sequence
+
+from sqlmodel import Session, col, select
+
+from app.db.models import ListItem, Purchase, ReceiptScan
+from app.schemas.items import ItemRead
+from app.services import trips
+
+
+def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
+    if not items:
+        return []
+    trip_ids = {item.purchase_id for item in items if item.purchase_id is not None}
+    trips_by_id = {
+        trip.id: trip
+        for trip in session.exec(select(Purchase).where(col(Purchase.id).in_(trip_ids))).all()
+    }
+    scanned = set(
+        session.exec(
+            select(ReceiptScan.purchase_id)
+            .where(col(ReceiptScan.purchase_id).in_(trip_ids))
+            .distinct()
+        ).all()
+    )
+    weighed = session.exec(
+        select(ListItem.list_id, ListItem.name, ListItem.brand, ListItem.ean).where(
+            col(ListItem.list_id).in_({item.list_id for item in items}),
+            col(ListItem.price_per) == "KILOGRAM",
+        )
+    ).all()
+    weighed_eans = {(list_id, ean) for list_id, _, _, ean in weighed if ean}
+    weighed_names = {(list_id, name, brand) for list_id, name, brand, _ in weighed}
+
+    reads = []
+    for item in items:
+        facts: dict[str, object] = {
+            "bought_by_weight": (item.list_id, item.ean) in weighed_eans
+            if item.ean
+            else (item.list_id, item.name, item.brand) in weighed_names
+        }
+        trip = trips_by_id.get(item.purchase_id) if item.purchase_id else None
+        if trip is not None:
+            facts["purchase_ends_at"] = trips.ends_at(trip)
+            facts["purchase_has_receipt"] = trip.id in scanned
+            facts["purchase_store"] = trip.store
+        reads.append(ItemRead.model_validate(item, from_attributes=True).model_copy(update=facts))
+    return reads
+
+
+def read_item(session: Session, item: ListItem) -> ItemRead:
+    return read_items(session, [item])[0]

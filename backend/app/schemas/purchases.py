@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.chains import ArticleCode
-from app.schemas.items import ItemRead, PackFormat
+from app.schemas.items import ITEM_NAME_MAX_LENGTH, ItemRead, PackFormat
 
 
 class PurchaseLine(BaseModel):
@@ -13,7 +13,7 @@ class PurchaseLine(BaseModel):
     price: float | None = None
     price_per: Literal["KILOGRAM"] | None = None
     quantity: str | None = None
-    name: str | None = Field(default=None, min_length=1, max_length=200)
+    name: str | None = Field(default=None, min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     brand: str | None = None
     article: ArticleCode | None = None
     reduced: bool = False
@@ -22,7 +22,7 @@ class PurchaseLine(BaseModel):
 
 
 class PurchaseNewItem(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     brand: str | None = None
     ean: str | None = None
     price: float | None = None

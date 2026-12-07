@@ -6,7 +6,6 @@ import {
   getReceiptScans,
   getReceiptThumbUrl,
 } from '../lib/api'
-import { isTripOpen } from '../lib/isTripOpen'
 import type {
   ListItem,
   PurchaseSummary,
@@ -17,10 +16,6 @@ import type {
 
 const PAGE = 20
 const FIRST_PAGE = 12
-
-function notOpenCart(trip: PurchaseSummary): boolean {
-  return trip.closed_at != null || !isTripOpen(trip.tears_off_at)
-}
 
 interface UseStack {
   trips: PurchaseSummary[]
@@ -61,7 +56,7 @@ export function useStack(
 
   const applyFirstPage = useCallback(
     (page: { purchases: PurchaseSummary[]; total: number }) => {
-      setTrips(page.purchases.filter(notOpenCart))
+      setTrips(page.purchases)
       setTotal(page.total)
       setServerOffset(page.purchases.length)
     },
@@ -101,7 +96,7 @@ export function useStack(
     setLoadingMore(true)
     fetchPage(serverOffset)
       .then((page) => {
-        setTrips((prev) => [...prev, ...page.purchases.filter(notOpenCart)])
+        setTrips((prev) => [...prev, ...page.purchases])
         setTotal(page.total)
         setServerOffset((prev) => prev + page.purchases.length)
       })

@@ -23,6 +23,7 @@ from app.services import trips
 from app.services.article_mappings import remember_article
 from app.services.client_day import ClientTimezone
 from app.services.fold import fold_name
+from app.services.item_read import read_item, read_items
 from app.services.money import reject_bad_amount, reject_bad_price, reject_bad_reduction
 from app.services.pack_from_name import drop_format_when_weighed, fill_from_name
 from app.services.pending_duplicate import find_pending_duplicate
@@ -113,18 +114,20 @@ def list_purchases(
 ):
     lst, _ = list_and_user
     stopped_at = func.coalesce(Purchase.closed_at, Purchase.tears_off_at)
+    settled = (
+        Purchase.list_id == lst.id,
+        col(Purchase.closed_at).is_not(None) | (Purchase.tears_off_at <= datetime.now(UTC)),
+    )
     page = list(
         session.exec(
             select(Purchase)
-            .where(Purchase.list_id == lst.id)
+            .where(*settled)
             .order_by(stopped_at.desc(), col(Purchase.id).desc())
             .offset(offset)
             .limit(limit)
         ).all()
     )
-    total = session.exec(
-        select(func.count()).select_from(Purchase).where(Purchase.list_id == lst.id)
-    ).one()
+    total = session.exec(select(func.count()).select_from(Purchase).where(*settled)).one()
 
     line_counts: dict[str, int] = {}
     scanned: set[str] = set()
@@ -166,16 +169,9 @@ def list_purchases(
             .where(col(ListItem.purchase_id).in_([trip.id for trip in page]))
             .order_by(col(ListItem.purchased_at).asc(), col(ListItem.created_at).asc())
         ).all()
-        ends = {trip.id: trips.ends_at(trip) for trip in page}
-        stores = {trip.id: trip.store for trip in page}
-        for item in rows:
-            assert item.purchase_id is not None
-            object.__setattr__(item, "purchase_ends_at", ends[item.purchase_id])
-            object.__setattr__(item, "purchase_has_receipt", item.purchase_id in scanned)
-            object.__setattr__(item, "purchase_store", stores[item.purchase_id])
-            lines_by_trip.setdefault(item.purchase_id, []).append(
-                ItemRead.model_validate(item, from_attributes=True)
-            )
+        for line in read_items(session, rows):
+            assert line.purchase_id is not None
+            lines_by_trip.setdefault(line.purchase_id, []).append(line)
 
     return PurchasePage(
         purchases=[
@@ -248,12 +244,7 @@ def search_purchases(
         lines = matched.get(trip.id)
         if not lines:
             continue
-        ends = trips.ends_at(trip)
-        read_lines = []
-        for item in lines:
-            object.__setattr__(item, "purchase_ends_at", ends)
-            object.__setattr__(item, "purchase_store", trip.store)
-            read_lines.append(ItemRead.model_validate(item, from_attributes=True))
+        read_lines = read_items(session, lines)
         summary = PurchaseSummary(
             **trip.model_dump(),
             line_count=line_counts.get(trip.id, 0),
@@ -281,16 +272,7 @@ def get_purchase_items(
         .where(ListItem.purchase_id == trip.id)
         .order_by(col(ListItem.purchased_at).asc(), col(ListItem.created_at).asc())
     ).all()
-    ends_at = trips.ends_at(trip)
-    has_receipt = (
-        session.exec(select(ReceiptScan.id).where(ReceiptScan.purchase_id == trip.id)).first()
-        is not None
-    )
-    for item in items:
-        object.__setattr__(item, "purchase_ends_at", ends_at)
-        object.__setattr__(item, "purchase_has_receipt", has_receipt)
-        object.__setattr__(item, "purchase_store", trip.store)
-    return items
+    return read_items(session, items)
 
 
 router.get("/{purchase_id}/items", response_model=list[ItemRead])(get_purchase_items)
@@ -327,7 +309,7 @@ def rebuy_item(
     existing = find_pending_duplicate(session, lst.id, line.name, line.ean)
     if existing is not None:
         response.status_code = status.HTTP_200_OK
-        return existing
+        return read_item(session, existing)
 
     pending = ListItem(
         list_id=lst.id,
@@ -351,7 +333,7 @@ def rebuy_item(
     session.refresh(pending)
     _notify_safely(session, lst, current_user, "added", pending.name)
     response.status_code = status.HTTP_201_CREATED
-    return pending
+    return read_item(session, pending)
 
 
 router.post("/{purchase_id}/items/{item_id}/rebuy", response_model=ItemRead)(rebuy_item)

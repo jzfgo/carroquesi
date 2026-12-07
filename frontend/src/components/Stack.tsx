@@ -157,10 +157,8 @@ export function Stack({
 
   const visible = trips.slice(0, VISIBLE)
   const rest = trips.slice(VISIBLE)
-  const showArchiveDoor = !unfolded && (rest.length > 0 || hasMore)
-  const behind = hasMore
-    ? Math.max(rest.length, total - visible.length)
-    : rest.length
+  const behind = total - visible.length
+  const showArchiveDoor = !unfolded && behind > 0
 
   return (
     <section className="stack" aria-label="Compras">

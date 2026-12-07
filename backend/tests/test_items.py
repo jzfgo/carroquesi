@@ -822,6 +822,13 @@ def test_bought_by_weight_matches_brand_too(client: TestClient):
     assert _feed_by_id(client, lst["id"])[new.json()["id"]]["bought_by_weight"] is False
 
 
+def test_bought_by_weight_marks_the_same_brand(client: TestClient):
+    lst = _create_list(client)
+    _bought(client, lst["id"], "Pollo", price_per="KILOGRAM", brand="Marca A")
+    new = client.post(f"/lists/{lst['id']}/items", json={"name": "Pollo", "brand": "Marca A"})
+    assert new.json()["bought_by_weight"] is True
+
+
 def test_bought_by_weight_follows_the_ean(client: TestClient):
     lst = _create_list(client)
     _bought(client, lst["id"], "Queso tierno", price_per="KILOGRAM", ean="8410000000017")
@@ -1061,3 +1068,15 @@ def test_renaming_a_purchased_line_keeps_a_typed_format(client: TestClient):
     renamed = client.patch(url, json={"name": "Agua 8x1L"}).json()
     assert renamed["name"] == "Agua 8x1L"
     assert renamed["pack"]["count"] == 6
+
+
+def test_a_name_over_the_limit_is_refused_on_create_and_on_rename(client: TestClient):
+    lst = _create_list(client)
+    item = client.post(f"/lists/{lst['id']}/items", json={"name": "a" * 200})
+    assert item.status_code == 201
+
+    too_long = "b" * 201
+    created = client.post(f"/lists/{lst['id']}/items", json={"name": too_long})
+    renamed = client.patch(f"/lists/{lst['id']}/items/{item.json()['id']}", json={"name": too_long})
+
+    assert (created.status_code, renamed.status_code) == (422, 422)

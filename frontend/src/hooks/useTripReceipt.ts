@@ -32,7 +32,7 @@ export function useTripReceipt(
           setFetched(EMPTY)
           return
         }
-        if (scan.file_pages != null) {
+        if (scan.file_content_type === 'application/pdf') {
           setFetched({
             status: 'pdf',
             scanId: scan.id,

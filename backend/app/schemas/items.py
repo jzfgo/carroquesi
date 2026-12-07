@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field, computed_field, model_validator
 
 ContentUnit = Literal["g", "kg", "ml", "cl", "dl", "l"]
 
+ITEM_NAME_MAX_LENGTH = 200
+
 PackSource = Literal["manual", "name", "receipt", "off", "copied"]
 
 
@@ -23,7 +25,7 @@ class PackFormat(BaseModel):
 
 
 class ItemCreate(BaseModel):
-    name: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     quantity: str | None = None
     brand: str | None = None
     stores: list[str] = Field(default_factory=list)
@@ -41,7 +43,7 @@ class ItemCreate(BaseModel):
 
 
 class ItemUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1)
+    name: str | None = Field(default=None, min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     quantity: str | None = None
     brand: str | None = None
     stores: list[str] | None = None

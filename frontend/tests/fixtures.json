@@ -398,6 +398,7 @@
       "receipt_at": "2026-07-10T00:00:00Z",
       "receipt_total": 8.13,
       "has_file": true,
+      "file_content_type": "image/jpeg",
       "file_pages": null,
       "created_at": "2026-07-10T20:15:00Z"
     }

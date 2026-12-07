@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
 import pytest
+from pydantic import ValidationError
 from sqlmodel import select
 
 from app.db.models import (
@@ -668,6 +669,13 @@ def test_receipt_price_batch_parses_new_items_and_receipt_date():
     assert batch.new_items[0].store == "Mercadona"
     assert batch.new_items[0].quantity == "1"
     assert batch.new_items[0].ean is None
+
+
+def test_a_new_item_name_over_the_limit_is_refused():
+    item = {"name": "a" * 201, "price": 1.0, "store": "Mercadona"}
+
+    with pytest.raises(ValidationError):
+        ReceiptPriceBatch.model_validate({"patches": [], "new_items": [item], "mappings": []})
 
 
 def test_receipt_price_batch_defaults_new_fields():

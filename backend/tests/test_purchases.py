@@ -564,7 +564,9 @@ def _backdate_close(session: Session, trip_id: str, days_ago: int) -> None:
     session.commit()
 
 
-def test_the_page_puts_the_open_cart_first_then_newest_shop(client: TestClient, session: Session):
+def test_the_page_lists_settled_trips_newest_first_and_leaves_the_open_cart_out(
+    client: TestClient, session: Session
+):
     lst = _create_list(client)
     forgotten = _tap(client, lst["id"], "Aceitunas")
     torn_id = _tear_off(session, forgotten, days_ago=5)
@@ -574,16 +576,15 @@ def test_the_page_puts_the_open_cart_first_then_newest_shop(client: TestClient, 
     bread = _tap(client, lst["id"], "Pan")
     newer = _close(client, lst["id"], store="Mercadona", lines=_lines(bread)).json()
     _backdate_close(session, newer["id"], days_ago=1)
-    oil = _tap(client, lst["id"], "Aceite")
-    cart_id = _pid(session, oil)
+    _tap(client, lst["id"], "Aceite")
 
     response = _page(client, lst["id"])
 
     assert response.status_code == 200
     body = response.json()
-    assert body["total"] == 4
-    assert [p["id"] for p in body["purchases"]] == [cart_id, newer["id"], older["id"], torn_id]
-    proto = body["purchases"][3]
+    assert body["total"] == 3
+    assert [p["id"] for p in body["purchases"]] == [newer["id"], older["id"], torn_id]
+    proto = body["purchases"][2]
     assert proto["closed_at"] is None
     assert proto["store"] is None
     assert proto["total"] is None
