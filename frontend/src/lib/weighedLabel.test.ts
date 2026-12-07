@@ -12,7 +12,6 @@ import {
   showsWeightChip,
 } from './weighedLabel'
 
-// A real label: backend/app/chains/mercadona/vectors.json, first entry.
 const SANDIA: LabelRead = {
   format: 'mercadona-24',
   article: '03505',
@@ -116,7 +115,6 @@ describe('labelCode', () => {
   })
 
   test('keeps a QR label: a GS1 Digital Link with a GTIN', () => {
-    // A «Bajada de precio» sticker: backend/app/chains/mercadona/vectors.json.
     const qr =
       'https://qrtrack.mercadona.es/01/08436574550801/10/E1016B?17=261023&16=261021&3103=000356&3922=00881&8005=002475&99=1'
     expect(labelCode(` ${qr} `)).toBe(qr)
@@ -134,7 +132,6 @@ describe('labelCode', () => {
 })
 
 describe('readPriceBefore', () => {
-  // The frames' «Contramuslo»: 346 g at 8,82 €/kg is 3,05.
   const read = (text: string) => readPriceBefore(text, 3.05, 0.346, 8.82)
 
   test('a blank field is no old price', () => {
@@ -156,9 +153,6 @@ describe('readPriceBefore', () => {
   })
 
   test('a cent above the total is refused when it is not above the €/kg saved', () => {
-    // A label whose total and €/kg disagree by more than rounding: 500 g at
-    // 20,02 €/kg, printed 10,00. 10,01 is a cent more, but only 20,02 €/kg,
-    // which the save would drop.
     expect(readPriceBefore('10,01', 10, 0.5, 20.02)?.valid).toBe(false)
     expect(readPriceBefore('10,02', 10, 0.5, 20.02)?.valid).toBe(true)
   })

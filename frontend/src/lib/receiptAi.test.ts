@@ -58,8 +58,6 @@ describe('toReceiptInstant', () => {
   })
 
   it('passes a future date through for the server to judge', () => {
-    // A misread year like 2062 is repaired server-side; dropping it here
-    // would throw away the day and month the repair keeps.
     expect(toReceiptInstant('2062-10-30', null)).not.toBeNull()
   })
 

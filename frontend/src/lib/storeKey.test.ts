@@ -3,7 +3,6 @@ import { storeKey } from './storeKey'
 import vectors from './storeKeyVectors.json'
 
 describe('storeKey', () => {
-  // The backend asserts the same file; either side drifting fails its suite.
   it.each(vectors)(
     'matches shared vector: "$input" → "$key"',
     ({ input, key }) => {

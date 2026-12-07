@@ -156,8 +156,6 @@ test('a price-less purchase counts toward the span but not the price range', () 
 })
 
 test('the date is read off the ISO string, not the runner timezone', () => {
-  // A late-evening UTC instant lands on a different calendar day east or west
-  // of UTC; the label must stay «22 jul» regardless.
   const result = buildRastro(
     item({ created_at: '2026-07-22T23:30:00Z' }),
     members,

@@ -10,7 +10,6 @@ function setClipboard(value: unknown) {
   Object.defineProperty(navigator, 'clipboard', { value, configurable: true })
 }
 
-// jsdom doesn't implement document.execCommand, so we assign a mock directly.
 function setExecCommand(result: boolean) {
   const fn = vi.fn(() => result)
   ;(document as unknown as { execCommand: unknown }).execCommand = fn
@@ -40,7 +39,6 @@ describe('copyToClipboard', () => {
 
     expect(await copyToClipboard('cqs_key')).toBe(true)
     expect(execCommand).toHaveBeenCalledWith('copy')
-    // the temporary textarea must be cleaned up
     expect(document.querySelector('textarea')).toBeNull()
   })
 

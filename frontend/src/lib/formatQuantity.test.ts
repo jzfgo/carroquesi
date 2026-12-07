@@ -29,7 +29,6 @@ test('an unparseable string passes through untouched', () => {
   expect(formatQuantity('media docena')).toBe('media docena')
 })
 
-// The unpurchased qty column — bare digits per 21b.
 test('the column drops UD from a plain count', () => {
   expect(formatQuantityColumn('8')).toBe('8')
   expect(formatQuantityColumn('2 unidades')).toBe('2')

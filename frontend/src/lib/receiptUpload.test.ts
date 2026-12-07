@@ -47,8 +47,6 @@ describe('uploadReceiptFile', () => {
       'scan-1',
       { content_type: 'image/jpeg', pages: undefined },
     )
-    // The signature binds content type and length range; the PUT must
-    // repeat both or GCS refuses it.
     expect(mockFetch).toHaveBeenCalledWith(
       'https://storage.example/signed-put',
       {

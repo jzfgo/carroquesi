@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isTripOpen } from './isTripOpen'
 
-// The instant under the clock is arbitrary but pinned, so the comparisons
-// against the trip boundary are deterministic in every zone the suite runs
-// in: both sides of the comparison are UTC instants, never calendar days.
 const NOW = Date.UTC(2026, 6, 25, 10, 30, 0)
 
-// The API serializes UTC instants with a Z suffix.
 function utc(ms: number): string {
   return new Date(ms).toISOString()
 }
@@ -33,8 +29,6 @@ describe('isTripOpen', () => {
   })
 
   it('an item without a trip is never blocked', () => {
-    // An optimistic write has no trip yet; the server enforces the real
-    // rule, so the mirror stays permissive.
     expect(isTripOpen(null)).toBe(true)
     expect(isTripOpen(undefined)).toBe(true)
   })
