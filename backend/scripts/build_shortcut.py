@@ -1,48 +1,16 @@
-"""Build the CarroQueSí Siri Shortcut served by GET /shortcuts/cqs.shortcut.
-
-The shortcut is a single "add item by voice" flow:
-
-    1. Text        — empty; the user pastes their API key here after importing.
-    2. Ask          — Siri prompts "¿Qué quieres añadir a la lista?".
-    3. Get contents — POST {"name": <ask output>} to /lists/default/items,
-                      authenticated with the pasted key via the X-Api-Key header.
-    4. Notification — "Añadido a CarroQueSí ✅".
-
-The "default" list id is resolved server-side to the caller's most-recently-updated
-list (see require_member_or_default in app/dependencies.py), so this one static,
-pre-signed binary works for every user without knowing a real list id ahead of time.
-
-Both magic-variable bindings (the JSON body's `name` and the `X-Api-Key` header) use
-the object-replacement char (\\uFFFC) plus an ActionOutput back-reference — the same
-mechanism whether the value lands in a header or a JSON body.
-
-Usage
------
-    # 1. Generate the unsigned plist (override the URL for a non-prod backend):
-    python backend/scripts/build_shortcut.py [--base-url URL] [--out PATH]
-
-    # 2. Sign it on macOS (iCloud-notarised so it imports without a warning):
-    shortcuts sign --mode anyone --input cqs_unsigned.shortcut \\
-        --output backend/app/static/cqs.shortcut
-
-Signing requires macOS and a signed-in iCloud account; it cannot run in CI. Commit
-the signed backend/app/static/cqs.shortcut so the Cloud Run image can serve it.
-"""
-
 import argparse
 import plistlib
 import uuid
 from pathlib import Path
 
 PROD_BASE_URL = "https://carroquesi-backend-382391287685.europe-west1.run.app"
-OBJ = "￼"  # object-replacement char a magic-variable attachment binds to
+OBJECT_REPLACEMENT_CHAR = "￼"
 
 
-def _magic(output_uuid: str, output_name: str) -> dict:
-    """A text token whose value is another action's output (a "magic variable")."""
+def _magic_variable(output_uuid: str, output_name: str) -> dict:
     return {
         "Value": {
-            "string": OBJ,
+            "string": OBJECT_REPLACEMENT_CHAR,
             "attachmentsByRange": {
                 "{0, 1}": {
                     "Type": "ActionOutput",
@@ -90,7 +58,7 @@ def build_workflow(base_url: str) -> dict:
                         {
                             "WFItemType": 0,
                             "WFKey": _plain("name"),
-                            "WFValue": _magic(ask_uuid, "Provided Input"),
+                            "WFValue": _magic_variable(ask_uuid, "Provided Input"),
                         }
                     ]
                 },
@@ -102,7 +70,7 @@ def build_workflow(base_url: str) -> dict:
                         {
                             "WFItemType": 0,
                             "WFKey": _plain("X-Api-Key"),
-                            "WFValue": _magic(key_uuid, "Text"),
+                            "WFValue": _magic_variable(key_uuid, "Text"),
                         }
                     ]
                 },
@@ -133,7 +101,9 @@ def build_workflow(base_url: str) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Build the unsigned Siri Shortcut served by GET /shortcuts/cqs.shortcut."
+    )
     parser.add_argument("--base-url", default=PROD_BASE_URL, help="backend base URL")
     parser.add_argument(
         "--out",

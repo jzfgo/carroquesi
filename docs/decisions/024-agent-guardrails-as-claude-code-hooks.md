@@ -1,0 +1,106 @@
+# ADR-024: Agent guardrails are Claude Code hooks
+
+**Status:** Accepted
+**Date:** 2026-12-07
+
+## Context
+
+AGENTS.md has a few rules that must hold every time: work in a worktree,
+never edit `main` or `develop`, never skip the git hooks, create worktrees
+with `wt`. As markdown, an agent can skim them or talk itself out of them.
+A rule that needs full compliance has to be enforced, not read.
+
+## Decision
+
+Each such rule is a Python script in `.claude/hooks/`, wired in
+`.claude/settings.json`. The scripts use only the standard library, so they
+run before `uv sync` and need no Node on PATH. A denial names its reason and
+its remedy.
+
+**`block_main_edits.py` (PreToolUse, Edit|Write).** It denies a write whose
+target is on `main` or `develop`. `develop` is long-lived and takes only
+squash-merged PRs, so a direct edit there is the same mistake.
+
+- The branch comes from the **target path**, not from the hook's cwd. A
+  session can write into another checkout by absolute path. Keyed on cwd,
+  the hook let a worktree session write straight into the main checkout,
+  which is the one thing it exists to stop. That failure was silent; only
+  the harmless one (a wrong block) ever got reported.
+- The file and its parents may not exist yet, so the hook runs git in the
+  nearest directory that does.
+- A parsed payload with no usable `file_path` falls back to cwd, so a
+  missing path is not an escape hatch. A payload that does not parse as a
+  JSON object is allowed, like in every other hook.
+- When git fails (not a repo, no git), it allows. A tooling problem is not
+  this check's business.
+
+**`block_no_verify.py` (PreToolUse, Bash).** It denies `--no-verify`,
+`git commit -n`, `LEFTHOOK=0` and `LEFTHOOK_EXCLUDE=`. Heredoc bodies and
+`-m` messages are removed first, so a commit message that mentions the flag
+passes. Each heredoc block is removed on its own; cutting at the first `<<`
+would also hide commands chained after it.
+
+**`enforce_worktrunk.py` (PreToolUse, EnterWorktree|ExitWorktree|Bash).**
+Worktree *lifecycle* goes through `wt`; *navigation* is free.
+`wt switch --create` runs the project's hooks (direnv, deps, migrate, seed).
+A worktree made any other way looks fine and fails on the first command.
+
+| Denied | Allowed |
+|---|---|
+| `EnterWorktree(name=…)`, `EnterWorktree()` | `EnterWorktree(path=…)` |
+| `ExitWorktree(action="remove")` | `ExitWorktree(action="keep")` |
+| `git worktree add\|remove\|prune\|move` | `git worktree list` |
+
+The missing `path` is what marks a create. Global flags are matched too, so
+`git -C /r worktree add` is caught.
+
+Text that only mentions a command is not running it, so heredoc bodies and
+`--body`, `--title` and `-m` arguments are blanked before matching. This was
+found when `gh pr create` with a body that described the guard tripped the
+guard. Blanking may only ever justify *allowing*; it must never hide a call
+the shell will run. Bash runs `$(…)` and backticks before the outer command,
+so `--body "$(git worktree add x)"` really creates a worktree. A span is
+blanked only when it is inert: single quotes, or a quoted heredoc delimiter
+(`<<'EOF'`). A double-quoted span or an unquoted heredoc that contains a
+substitution stays visible. `cat << EOF`, with a space, counts as a heredoc.
+
+**`stop_checks.py` (Stop).** Before the turn ends, it lints what changed.
+
+- "Changed" is the working tree against `HEAD` plus untracked files. Lefthook
+  sees only staged files, so the Stop hook does not go through it.
+- A side runs only when it changed. Lint gets the changed files. The
+  typecheck covers the whole side, because a type error often shows in a
+  file that did not change. Formatting is left to lefthook at commit time.
+- The frontend typecheck runs through `npm run`, not pnpm: a machine may
+  have no pnpm on PATH.
+- A missing tool is skipped, not reported. A machine that never installed a
+  side must not be blocked by it.
+- On failure it exits 2, which makes Claude Code continue the turn with the
+  output as context. When `stop_hook_active` is set, it has already forced
+  one continuation, so it lets the turn end. Lefthook is the backstop.
+
+**`test_hooks.py`** tests all four with no pytest, so it runs in a bare
+checkout. Each case is a bug that shipped, or the fix that caught it. The
+guarded strings are built at run time (`"git wor" + "ktree "`), so reading
+the file in a shell does not trip the guard. A case whose answer depends on
+cwd passes `cwd` explicitly: left implicit, the `block_main_edits` fallback
+cases passed in a worktree and failed on `main`.
+
+## Alternatives considered
+
+- **Rules in AGENTS.md only.** Skimmed and reinterpreted; this is what the
+  hooks replace.
+- **`permissions.deny` on EnterWorktree.** It blocked harmless navigation and
+  left `git worktree add` open through Bash. The guard was inverted.
+- **Run the Stop check through lefthook.** Lefthook's pre-commit is keyed to
+  staged files, and a turn's edits are mostly unstaged.
+- **Hooks in Node.** The pattern they came from is Node; Python avoids
+  needing Node on PATH when a hook fires.
+
+## Consequences
+
+- The hooks are Claude-only. Other agents still meet lefthook at commit time.
+- A hook that cannot parse its payload allows the call, except where that
+  would let a parsed call slip past the guard (a missing write path).
+- Prose stripping has to track bash quoting. A new prose-carrying flag goes
+  into `INLINE_MESSAGE` with a test for both an inert and a live span.
