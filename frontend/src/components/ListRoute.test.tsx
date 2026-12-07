@@ -120,7 +120,6 @@ describe('ListRoute', () => {
   })
 
   it('blames the connection, not the load, when fetch never reached the server', async () => {
-    // apiFetch does not wrap fetch, so no coverage surfaces as a raw TypeError.
     vi.mocked(api.getList).mockRejectedValue(new TypeError('Failed to fetch'))
     render(<ListRoute />)
     await waitFor(() =>

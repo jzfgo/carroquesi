@@ -27,7 +27,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // The connectivity store is module-level state; leave it online.
   act(() => reportRequestOutcome(true))
 })
 
@@ -85,7 +84,6 @@ test('a failed write puts the switch back and says so', async () => {
     await screen.findByText('No se pudo guardar el informe mensual'),
   ).toBeInTheDocument()
   expect(theSwitch()).toHaveAttribute('aria-checked', 'true')
-  // A server error is not a sign the list is gone.
   expect(onListSuspect).not.toHaveBeenCalled()
 })
 

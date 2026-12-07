@@ -5,8 +5,6 @@ import * as AuthContext from '../contexts/AuthContext'
 import * as api from '../lib/api'
 import { InviteScreen } from './InviteScreen'
 
-// The waitlisted branch renders WaitlistScreen, which reads currentUser
-// during render; the stub keeps that read from building the real Firebase app.
 vi.mock('../lib/firebase', () => ({
   getFirebaseAuth: vi.fn(() => ({ currentUser: null })),
 }))
@@ -217,7 +215,6 @@ test('"Cambiar de cuenta" signs out and returns to the invite preview', async ()
   vi.mocked(api.acceptInvite).mockRejectedValue(
     new api.ApiError(403, 'Forbidden'),
   )
-  // Signing out flips the auth mock, as the real sign-out flips the context.
   mockSignOut.mockImplementationOnce(async () => {
     mockAuth(null)
   })
@@ -285,7 +282,6 @@ test('renders WaitlistScreen with invite context when isWaitlisted is true', asy
   vi.mocked(api.getInvitePreview).mockResolvedValue(previewData)
   render(<InviteScreen />)
   expect(screen.getByText(/acceso anticipado/i)).toBeInTheDocument()
-  // After preview loads, invite context (inviterName + listName) should reach WaitlistScreen
   await waitFor(() => {
     expect(screen.getByText('Ana')).toBeInTheDocument()
     expect(screen.getByText('Compras')).toBeInTheDocument()

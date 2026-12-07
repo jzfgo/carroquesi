@@ -19,7 +19,6 @@ test('renders the name and the fused frequency · recency meta line', () => {
     <SuggestionRow suggestion={base} onAdd={vi.fn()} onDismiss={vi.fn()} />,
   )
   getByText('Leche entera')
-  // Fused from formatFrequency(7) + formatLastPurchase(9); CSS uppercases it.
   getByText('cada semana · la última hace 9 días')
 })
 

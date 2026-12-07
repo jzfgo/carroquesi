@@ -27,7 +27,6 @@ beforeEach(() => {
 
   vi.spyOn(HTMLVideoElement.prototype, 'play').mockResolvedValue(undefined)
 
-  // Mock camera stream
   const mockTrack = { stop: vi.fn() }
   const mockStream = { getTracks: () => [mockTrack] }
   Object.defineProperty(navigator, 'mediaDevices', {
@@ -35,7 +34,6 @@ beforeEach(() => {
     configurable: true,
   })
 
-  // Default: detector finds nothing (will be overridden per-test)
   vi.stubGlobal(
     'BarcodeDetector',
     class {
@@ -43,7 +41,6 @@ beforeEach(() => {
     },
   )
 
-  // Run requestAnimationFrame synchronously (single frame, then stop)
   let rafCalled = false
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     if (!rafCalled) {

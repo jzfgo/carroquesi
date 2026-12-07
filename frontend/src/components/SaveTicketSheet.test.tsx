@@ -58,7 +58,6 @@ test('the date defaults to today and blocks the future', () => {
   const today = new Date()
   const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
   expect(input.value).toBe(iso)
-  // The control cannot be pushed past today.
   expect(input.max).toBe(iso)
 })
 
@@ -76,10 +75,8 @@ test('«+ otra» swaps content in place — not a second sheet', () => {
   fireEvent.change(screen.getByLabelText('Tienda'), {
     target: { value: ADD_STORE },
   })
-  // The «Nueva tienda» step replaces the form content; there is still one dialog.
   expect(screen.getByPlaceholderText('Nombre de la tienda')).toBeInTheDocument()
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
-  // Confirming the typed store returns to the form and selects it.
   fireEvent.change(screen.getByPlaceholderText('Nombre de la tienda'), {
     target: { value: 'Ahorramás' },
   })

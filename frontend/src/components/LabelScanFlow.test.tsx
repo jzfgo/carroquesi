@@ -11,7 +11,6 @@ vi.mock('../lib/api', async (importOriginal) => ({
   getLabel: vi.fn(),
 }))
 
-// The camera itself is LabelScanner's to test. Here a read is a button.
 vi.mock('./LabelScanner', () => ({
   LabelScanner: ({
     onDetect,
@@ -32,7 +31,6 @@ vi.mock('./LabelScanner', () => ({
 
 const CODE = '230000000000000000000000'
 
-// The frames' «Pechuga de pollo»: 636 g at 9,00 €/kg is 5,72.
 const POLLO: LabelRead = {
   format: 'mercadona-24',
   article: '01234',
@@ -120,7 +118,6 @@ describe('LabelScanFlow', () => {
   })
 
   describe('a reduced label', () => {
-    // The frames' «Contramuslo deshuesado»: 346 g at 8,82 €/kg is 3,05.
     const CONTRAMUSLO: LabelRead = {
       ...POLLO,
       reduced: true,
@@ -160,7 +157,6 @@ describe('LabelScanFlow', () => {
         await screen.findByLabelText('Precio anterior'),
         '4,36',
       )
-      // The matchers fold the figures' no-break space, so they match on \s.
       expect(screen.getByText(/^12,60\s€$/)).toBeInTheDocument()
       expect(screen.getByText(/^1,31\s€$/)).toBeInTheDocument()
       expect(screen.getByText(/^un 30\s%$/)).toBeInTheDocument()
@@ -186,11 +182,9 @@ describe('LabelScanFlow', () => {
       )
       const use = screen.getByRole('button', { name: 'Usar en esta línea' })
       expect(use).toBeDisabled()
-      // The same figure as paid is no reduction either.
       await userEvent.clear(field)
       await userEvent.type(field, '3,05')
       expect(use).toBeDisabled()
-      // Clearing the field frees the save.
       await userEvent.clear(field)
       expect(use).toBeEnabled()
       await userEvent.click(use)

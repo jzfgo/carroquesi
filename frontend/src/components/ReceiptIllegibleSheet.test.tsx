@@ -43,10 +43,8 @@ function renderSheet(
 
 test('seeds the rescued store, date and total, all editable', () => {
   renderSheet()
-  // Store and total ride in from the parse; the total is shown comma-decimal.
   expect(screen.getByRole('button', { name: /Carrefour/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /41,60/ })).toBeInTheDocument()
-  // The date reduces to a calendar-day label (built from parts, so no shift).
   expect(screen.getByRole('button', { name: /jul/ })).toBeInTheDocument()
 })
 
@@ -72,13 +70,11 @@ test('offers the three actions and the three failure-time tips', () => {
 test('«Guardar solo la tienda y el total» posts {date, store, total} with edits', async () => {
   const { onDone } = renderSheet()
 
-  // Edit the total: tap the pill, change the revealed input.
   fireEvent.click(screen.getByRole('button', { name: /41,60/ }))
   fireEvent.change(screen.getByPlaceholderText('0,00'), {
     target: { value: '9,99' },
   })
 
-  // Edit the store: tap the pill, retype.
   fireEvent.click(screen.getByRole('button', { name: /Carrefour/ }))
   fireEvent.change(screen.getByPlaceholderText('Nombre de la tienda'), {
     target: { value: 'Lidl' },

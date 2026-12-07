@@ -57,7 +57,6 @@ describe('CreateListCard', () => {
     render(<CreateListCard onCreate={vi.fn()} />)
     fireEvent.click(screen.getByRole('button'))
     const dialog = screen.getByRole('dialog', { name: 'Nueva lista' })
-    // The tile is aria-hidden; read its text and confirm it's a curated pick.
     const tile = dialog.querySelector('.create-list-sheet__emoji-tile')
     expect(tile).not.toBeNull()
     expect(CURATED_EMOJIS).toContain(tile?.textContent)
@@ -104,7 +103,6 @@ describe('CreateListCard', () => {
     expect(
       screen.queryByRole('dialog', { name: 'Nueva lista' }),
     ).not.toBeInTheDocument()
-    // Re-opening mounts a fresh sheet, so the field is empty again.
     fireEvent.click(screen.getByRole('button'))
     expect(screen.getByPlaceholderText(/nombre/i)).toHaveValue('')
   })

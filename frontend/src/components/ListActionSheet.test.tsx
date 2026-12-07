@@ -7,7 +7,6 @@ import { ListActionSheet } from './ListActionSheet'
 vi.mock('../contexts/FeatureFlagsContext', () => ({
   useFeatureFlags: vi.fn(),
 }))
-// The row reads and writes the API itself; here only its presence matters.
 vi.mock('./ReportSwitchRow', () => ({
   ReportSwitchRow: () => <div>Informe mensual</div>,
 }))
@@ -74,7 +73,6 @@ test('editing the name and blurring saves the trimmed value (no Guardar)', () =>
   fireEvent.change(nameField(), { target: { value: '  Nuevo nombre  ' } })
   fireEvent.blur(nameField())
   expect(baseProps.onRename).toHaveBeenCalledWith('Nuevo nombre')
-  // No save button in the redesign.
   expect(
     screen.queryByRole('button', { name: /guardar/i }),
   ).not.toBeInTheDocument()

@@ -13,9 +13,6 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('../contexts/FeatureFlagsContext', () => ({
   useFeatureFlags: vi.fn(),
 }))
-// Stubbed so no transitive import builds the real Firebase app, which needs
-// credentials the test runner does not have. Null messaging short-circuits
-// the push lifecycle.
 vi.mock('../lib/firebase', () => ({
   getFirebaseAuth: vi.fn(() => ({ currentUser: null })),
   getFirebaseAi: vi.fn(() => ({})),
@@ -87,8 +84,6 @@ beforeEach(() => {
   })
   vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(false)
   vi.mocked(api.openShortcutImport).mockImplementation(() => {})
-  // Steady state: the user already has a key, so issuance is a no-op that returns
-  // no plaintext. Tests exercising first-time issuance override this per-case.
   vi.mocked(api.issueApiKey).mockResolvedValue({
     key: null,
     created: false,
@@ -160,7 +155,6 @@ describe('DashboardScreen', () => {
     const { container } = render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Mercado'))
     const counts = container.querySelectorAll('.list-card__pending')
-    // Mercado: 8 items, 3 purchased -> 5 pending. Costco: 2 - 0 -> 2.
     expect(Array.from(counts).map((c) => c.textContent)).toEqual(['5', '2'])
   })
 
@@ -254,7 +248,6 @@ describe('DashboardScreen — list management', () => {
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Costco'))
-    // Second list (Costco) is not the default → its sheet offers the action.
     fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[1])
     fireEvent.click(
       screen.getByRole('switch', { name: 'Lista predeterminada' }),
@@ -268,8 +261,6 @@ describe('DashboardScreen — list management', () => {
   })
 
   it('reflects an optimistic default change in the still-open sheet', async () => {
-    // The sheet stays open on save, so it must read live list state, not the
-    // frozen open-time snapshot.
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Costco'))
@@ -288,7 +279,6 @@ describe('DashboardScreen — list management', () => {
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Mercado'))
-    // First list (Mercado) is the default.
     fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[0])
     expect(screen.getByText('Lista predeterminada')).toBeInTheDocument()
     expect(
@@ -352,7 +342,6 @@ describe('DashboardScreen — list management', () => {
 
 describe('DashboardScreen — settings sheet wiring', () => {
   it('renders neither the install banner nor the inline notifications toggle', async () => {
-    // Both moved into the settings sheet; the dashboard keeps only the panel.
     vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
       isEnabled: (flag: string) => flag === 'push_notifications',
     })
@@ -379,7 +368,6 @@ describe('DashboardScreen — settings sheet wiring', () => {
     render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Mercado'))
     fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }))
-    // "Mercado" is the flagged default in twoLists.
     expect(screen.getByText('Añade a «Mercado»')).toBeInTheDocument()
     await waitFor(() => expect(api.issueApiKey).toHaveBeenCalledOnce())
   })
@@ -394,7 +382,6 @@ describe('DashboardScreen — settings sheet wiring', () => {
       screen.getByRole('button', { name: /contar algo al equipo/i }),
     )
 
-    // One sheet at a time: settings is gone, feedback is up.
     expect(screen.queryByRole('dialog', { name: 'Ajustes' })).toBeNull()
     expect(
       screen.getByRole('dialog', { name: /enviar feedback/i }),
@@ -535,21 +522,17 @@ describe('DashboardScreen — emoji', () => {
     render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Mercado'))
 
-    // Open the emoji picker for the first list (currently emoji '🛒')
     fireEvent.click(
       screen.getAllByRole('button', { name: /cambiar emoji/i })[0],
     )
-    // Select a new emoji
     fireEvent.click(screen.getByRole('button', { name: '🍎' }))
 
-    // Optimistic update: the new emoji should appear immediately before API resolves
     await waitFor(() =>
       expect(
         screen.getAllByRole('button', { name: /cambiar emoji/i })[0],
       ).toHaveTextContent('🍎'),
     )
 
-    // Resolve the API call
     resolve()
   })
 })
@@ -597,8 +580,6 @@ describe('DashboardScreen — offline', () => {
     ).toBeInTheDocument()
     expect(vi.mocked(api.updateList)).not.toHaveBeenCalled()
 
-    // The connectivity store is module-level state; leave it online so later
-    // tests in this file start from the default.
     act(() => reportRequestOutcome(true))
   })
   it('an offline create keeps the sheet open with the typed name', async () => {
@@ -655,8 +636,6 @@ describe('DashboardScreen — create list', () => {
     openCreateSheetWith('Costco')
     fireEvent.click(screen.getByRole('button', { name: 'Crear lista' }))
 
-    // The list may exist: the response can be lost after the save. The
-    // copy must not say the create failed.
     expect(
       await screen.findByText('No se pudo confirmar si se creó la lista'),
     ).toBeInTheDocument()
