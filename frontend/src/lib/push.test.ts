@@ -1,10 +1,6 @@
 import type { Mock } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// A truthy messaging stub so the lifecycle functions run past their
-// `if (!messaging) return` guard — the earlier null mock short-circuited every
-// one of them, leaving enablePush/disablePush/syncPushToken untested.
-// vi.hoisted because vi.mock factories are hoisted above top-level consts.
 const { fakeMessaging } = vi.hoisted(() => ({
   fakeMessaging: { __brand: 'messaging' as const },
 }))
@@ -96,8 +92,6 @@ describe('token lifecycle', () => {
     const token = await enablePush(getAuthToken)
 
     expect(token).toBe('fcm-tok')
-    // The gesture-critical ordering: on iOS an await before the prompt can drop
-    // transient activation, and a denial is permanent.
     expect(requestPermission.mock.invocationCallOrder[0]).toBeLessThan(
       (getToken as Mock).mock.invocationCallOrder[0],
     )
@@ -153,10 +147,7 @@ describe('token lifecycle', () => {
   })
 
   it('syncPushToken does NOT resurrect a token the user turned off', async () => {
-    // The resurrection bug: an in-app disable leaves OS permission 'granted', so
-    // without the opt-in guard this would re-register the just-deleted token.
     vi.stubGlobal('Notification', { permission: 'granted', requestPermission })
-    // No SUBSCRIBED_KEY set.
 
     await syncPushToken(getAuthToken)
 

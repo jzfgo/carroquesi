@@ -78,7 +78,6 @@ test('is case-insensitive', () => {
 })
 
 test('deduplicates values', () => {
-  // Hacendado appears twice (Leche Entera and Queso)
   expect(clientSideSuggestions(items, 'brand', '')).toEqual([
     'Hacendado',
     'Danone',
@@ -99,7 +98,6 @@ test('limits results to 5', () => {
 })
 
 test('skips null values', () => {
-  // store is null for Queso
   const result = clientSideSuggestions(items, 'stores', '')
   expect(result).not.toContain(null)
 })
@@ -108,7 +106,6 @@ test('stores: matches across spacing and accents by key', () => {
   const variants: ListItem[] = [
     { ...items[0], id: 'v1', stores: ['Ahorra Más'] },
   ]
-  // The space in the stored value breaks a plain startsWith.
   expect(clientSideSuggestions(variants, 'stores', 'ahorram')).toEqual([
     'Ahorra Más',
   ])
@@ -170,9 +167,6 @@ describe('formatRecency', () => {
     expect(formatRecency(60)).toBe('hace 2 meses'))
 })
 
-// The suggestion meta line's recency phrase (20b) — singular words for the
-// day/month buckets, plural numerals in between, matching the frame verbatim
-// («LA ÚLTIMA HACE 9 DÍAS» / «LA ÚLTIMA HACE UN MES»).
 describe('formatLastPurchase', () => {
   test('1 day → la última hace un día', () =>
     expect(formatLastPurchase(1)).toBe('la última hace un día'))

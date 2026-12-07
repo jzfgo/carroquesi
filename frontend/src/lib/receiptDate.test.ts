@@ -1,6 +1,5 @@
 import { toDateInputValue, todayInputValue, withDatePart } from './receiptDate'
 
-/** The instant `receiptAi.toReceiptInstant` would produce for a local moment. */
 function instantAt(
   y: number,
   m: number,
@@ -21,14 +20,10 @@ describe('toDateInputValue', () => {
   })
 
   test('pre-fills the day the sheet displays, for a small-hours receipt', () => {
-    // The regression: `receipt_date` is a UTC instant, so slicing it gave the
-    // previous day for anything bought just after local midnight -- the button
-    // read "25 abr" while the editor offered the 24th.
     expect(toDateInputValue(instantAt(2026, 4, 25, 0, 30))).toBe('2026-04-25')
   })
 
   test('pre-fills the displayed day for a late-evening receipt too', () => {
-    // The mirror case, for viewers west of Greenwich.
     expect(toDateInputValue(instantAt(2026, 4, 25, 23, 30))).toBe('2026-04-25')
   })
 
@@ -53,8 +48,6 @@ describe('withDatePart', () => {
   })
 
   test('lands on the day the user picked, not a day later', () => {
-    // The regression: splicing the *UTC* time onto the chosen day pushed a
-    // 00:30 receipt (stored as the previous day at 22:30Z) forward by one.
     const corrected = withDatePart(instantAt(2026, 7, 14, 0, 30), '2026-07-25')
     expect(toDateInputValue(corrected)).toBe('2026-07-25')
   })

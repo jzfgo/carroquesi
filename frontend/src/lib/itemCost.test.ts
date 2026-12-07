@@ -44,13 +44,12 @@ describe('computeCostSummary — purchased_quantity', () => {
     const item = makeItem({
       price: 1.79,
       price_per: 'KILOGRAM',
-      quantity: '2', // planned: 2 units (ignored for purchased)
-      purchased_quantity: '487g', // actual: 487g
+      quantity: '2',
+      purchased_quantity: '487g',
       purchased: true,
       purchased_at: '2026-05-31T10:00:00',
     })
     const result = computeCostSummary([item])
-    // 1.79 €/kg × 0.487 kg = 0.87173 ≈ 0.87
     expect(result?.total).toBeCloseTo(0.872, 2)
   })
 
@@ -71,20 +70,18 @@ describe('computeCostSummary — purchased_quantity', () => {
       price: 1.79,
       price_per: 'KILOGRAM',
       quantity: '2',
-      purchased_quantity: 'unknown', // not parseable as SI unit
+      purchased_quantity: 'unknown',
       purchased: true,
       purchased_at: '2026-05-31T10:00:00',
     })
     const result = computeCostSummary([item])
-    expect(result).toBeNull() // total is 0 → null
+    expect(result).toBeNull()
   })
 })
 
 describe('tripDateLabel', () => {
   afterEach(() => vi.useRealTimers())
 
-  // Pin "now" to 15 Aug 2026 so the month boundary is deterministic. Dates are
-  // UTC instants; run at UTC to keep the local-day mapping stable.
   function pinNow() {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-08-15T12:00:00Z'))
@@ -119,7 +116,6 @@ describe('tripDateLabel', () => {
 })
 
 describe('shared quantity vectors', () => {
-  // The backend asserts the same file; either side drifting fails its suite.
   it.each(vectors.factor)(
     'parseQuantityFactor($quantity, $price_per) → $expected',
     ({ quantity, price_per, expected }) => {

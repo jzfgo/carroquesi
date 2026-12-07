@@ -3,7 +3,6 @@ import { readPackText } from './packText'
 import vectors from './packTextVectors.json'
 
 describe('readPackText', () => {
-  // The backend asserts the same file, so the two grammars cannot drift.
   it.each(vectors)('reads «$text» as the backend does', ({ text, pack }) => {
     expect(readPackText(text)).toEqual(pack)
   })

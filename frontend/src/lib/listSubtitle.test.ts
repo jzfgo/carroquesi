@@ -46,8 +46,6 @@ describe('listSubtitle', () => {
   })
 
   it('does not name the viewer twice when the members list omits them', () => {
-    // A payload can arrive without the viewer (e.g. freshly accepted invite
-    // raced with the read); the co-members still read naturally.
     expect(listSubtitle({ members: [marta], cart_count: 0 }, 'u-me')).toBe(
       'Marta y tú',
     )
