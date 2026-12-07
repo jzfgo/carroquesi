@@ -63,6 +63,8 @@ A spec can be clock-pinned and still lose a race to a timer. `setFixedTime` pins
 
 The clock is not the only fixture of this kind. `playwright.config.ts` also pins `timezoneId` to `Europe/Madrid` for the whole suite, so every committed baseline is rendered at that offset and a spec does not have to pin the zone itself. Dates in this app are local calendar days throughout — receipt dates are built from local components and reduced back to the viewer's calendar — so an unpinned zone would make the machine's offset an input to what renders.
 
+The zone is Madrid, not UTC, on purpose. Almost every user is on +1 or +2; the Canaries are on +0 in winter. UTC is ruled out because it is the one offset where local midnight and UTC midnight are the same instant, so an offset bug cannot show there. Any nonzero offset exposes the bug class, and Madrid is the one most users are on.
+
 One consequence is easy to get wrong. `timezoneId` pins the **browser**, and Playwright does not touch the Node process the test file runs in. So an expectation about an instant leaving the browser has to be written as a literal: computing it in the spec builds it at the runner's zone, which is not the one under test. `receipt-scanning.spec.ts` checks the submitted receipt date against the literal `'2026-07-10'`. The same asymmetry means the vitest suite is still on the machine's zone, so a unit test touching dates has to be made zone-less on its own.
 
 One thing to know before you pin a spec that also adds items: `useListItems` builds the optimistic temporary id from the clock, so under a frozen one two adds in the same test produce the same id. No spec hits this today — the one that adds items is not pinned — but the combination is easy to reach from here.

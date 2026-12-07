@@ -462,6 +462,9 @@ each mode switches off what it doesn't use through the tokens.
   sheet against the live one, header included: 4% in light, 20% in dark.
 - The **die-cut hole** shows `--void`: `transparent` in light (the board shows
   through), `#0a0a0d` in dark — deeper than any board.
+- The **scrim** (`--scrim`) behind a modal sheet is black-based in both
+  themes: it must always darken, so it never rides a token that inverts with
+  the theme. Like the veil, it deepens in dark: 10% in light, 45% in dark.
 
 **The Ruled-Not-Raised Rule.** Separation inside a screen is a hairline
 (`--rule`, `--rule-dashed`) or a tone change, never a shadow. Shadows are

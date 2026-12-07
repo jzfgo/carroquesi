@@ -13,7 +13,6 @@ vi.mock('firebase/auth', () => ({
   GoogleAuthProvider: vi.fn(),
 }))
 
-// A local .env may turn on the dev auth bypass, which skips Firebase.
 vi.mock('../lib/environment', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   DEV_USER_ID: undefined,
@@ -74,7 +73,6 @@ beforeEach(() => {
   vi.mocked(FirebaseAuth.getIdToken).mockResolvedValue('token')
 })
 
-// A failed assertion must not leave fake timers on for the next test.
 afterEach(() => {
   vi.useRealTimers()
 })
