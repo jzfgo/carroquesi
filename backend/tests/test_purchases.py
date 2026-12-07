@@ -1090,6 +1090,25 @@ def test_a_manual_save_with_an_unknown_scan_id_is_404(client: TestClient, sessio
     assert session.exec(select(Purchase).where(Purchase.list_id == lst["id"])).all() == []
 
 
+def test_a_manual_save_cannot_move_a_scan_off_its_purchase(
+    client: TestClient, session: Session, user
+):
+    from app.db.models import ReceiptScan
+
+    lst = _create_list(client)
+    scan = ReceiptScan(list_id=lst["id"], scanned_by=user.id, parsed_lines=[])
+    session.add(scan)
+    session.commit()
+    first = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0, scan_id=scan.id).json()
+
+    response = _manual(client, lst["id"], date=_today_in_madrid(), total=20.0, scan_id=scan.id)
+
+    assert response.status_code == 409
+    session.expire_all()
+    assert session.get_one(ReceiptScan, scan.id).purchase_id == first["id"]
+    assert len(session.exec(select(Purchase).where(Purchase.list_id == lst["id"])).all()) == 1
+
+
 def test_a_manual_save_cannot_link_another_lists_scan(client: TestClient, session: Session, user):
     from app.db.models import ReceiptScan
 

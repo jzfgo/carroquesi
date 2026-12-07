@@ -5,6 +5,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, select
 
@@ -165,7 +166,13 @@ def test_losing_the_insert_race_claims_nothing(session, user, sent, monkeypatch)
     user.timezone = "Europe/Madrid"
     lst = _list(session, user)
 
+    real_find = monthly_report._find
+    lost = []
+
     def find_then_lose_the_race(session, list_id, period):
+        if lost:
+            return real_find(session, list_id, period)
+        lost.append(True)
         session.add(ReportRun(list_id=list_id, period=period, timezone="UTC", status="running"))
         session.commit()
         return None
@@ -248,3 +255,9 @@ def test_endpoint_runs_with_the_right_token(trigger, session, user, sent, monkey
 
     assert resp.status_code == 200
     assert resp.json() == {"sent": [lst.id], "failed": [], "already_done": [], "stuck": []}
+
+
+@pytest.mark.usefixtures("foreign_keys_enforced")
+def test_a_claim_on_a_missing_list_raises_instead_of_claiming_nothing(session):
+    with pytest.raises(IntegrityError):
+        monthly_report._claim(session, "no-such-list", "2026-10", MADRID, NOV_1_MADRID)

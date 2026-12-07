@@ -8,6 +8,7 @@ from sqlmodel import Session, select
 
 from app.db.models import List, ListItem, ListMember, PushToken, User
 from app.services.push import (
+    MAX_CONCURRENT_SENDS,
     notify_list_change,
     notify_ownership_change,
     recipients_for,
@@ -299,6 +300,31 @@ def test_send_returns_within_budget_when_fcm_hangs(session, user, other_user):
         release.set()
 
     assert elapsed < 5
+
+
+def test_hung_sends_never_grow_past_one_shared_pool(session, user, other_user):
+    lst = _make_shared_list(session, user, other_user)
+    session.add(PushToken(user_id=other_user.id, token="tok"))
+    session.commit()
+
+    release = threading.Event()
+
+    def _hang(message):
+        release.wait(30)
+        return _batch_for(message)
+
+    try:
+        with (
+            patch("app.services.push.messaging.send_each_for_multicast") as send,
+            patch("app.services.push.SEND_TIMEOUT_SECONDS", 0.05),
+        ):
+            send.side_effect = _hang
+            before = threading.active_count()
+            for _ in range(MAX_CONCURRENT_SENDS * 3):
+                notify_list_change(session, lst, user, "added", "leche")
+            assert threading.active_count() - before <= MAX_CONCURRENT_SENDS
+    finally:
+        release.set()
 
 
 def test_ownership_change_targets_each_audience(session, user, other_user):

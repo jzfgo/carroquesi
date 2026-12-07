@@ -114,6 +114,8 @@ def _claim(
                 session.add(run)
                 session.flush()
         except IntegrityError:
+            if _find(session, list_id, period) is None:
+                raise
             return None
         session.commit()
         return run
