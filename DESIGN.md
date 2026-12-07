@@ -206,6 +206,8 @@ Each hue pairs with its own `--board-ink-*`; the pair is computed per hue, not
 chosen, and every pair holds 4.5:1 in both lights (measured: min 7.19:1 in
 light, 11.81:1 in dark). In light all six inks resolve to `#15161b`; in dark
 they flip to light ink — `#e4ded3` on warm boards, `#d9dbe1` on cool ones.
+Each dark ink leans toward its own board's hue: one shared cool ink read blue
+on the warm boards.
 
 **Identity is shared; orientation is personal** (_la identidad es compartida;
 la orientación es de cada uno_, rule 20). A list's emoji and name are seen by
@@ -461,8 +463,8 @@ each mode switches off what it doesn't use through the tokens.
 - The **veil** (`--veil`) is a multiply layer that dims a settled receipt
   sheet against the live one, header included: 4% in light, 20% in dark.
 - The **die-cut hole** shows `--void`: `transparent` in light (the board shows
-  through), `#0a0a0d` in dark — deeper than any board.
-- The **scrim** (`--scrim`) behind a modal sheet is black-based in both
+  through), `#08080b` in dark — deeper than any board.
+- The **scrim** (`--scrim`) behind a modal sheet is near-black in both
   themes: it must always darken, so it never rides a token that inverts with
   the theme. Like the veil, it deepens in dark: 10% in light, 45% in dark.
 
