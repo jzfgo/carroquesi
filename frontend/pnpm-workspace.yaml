@@ -6,8 +6,8 @@ allowBuilds:
   sharp: true
 minimumReleaseAge: 10080
 
-# Security overrides: these are transitively pinned by dev tooling
-# (firebase-tools, @vite-pwa/assets-generator) below the patched versions.
+# Security overrides: transitive dependencies, mostly of dev tooling,
+# pinned below the patched versions by their parents.
 overrides:
   sharp: ^0.35.0
   '@hono/node-server': ^2.1.6
@@ -30,17 +30,19 @@ overrides:
   # crashes on some comma-format arrays). Drop once Stryker allows
   # typed-rest-client 3.1.3+.
   'qs@<6.16.1': ^6.16.2
-  # Dev tooling (eslint, firebase-tools, execa) resolves cross-spawn 7.0.6
-  # (command injection on Windows). Drop once every parent requires 7.1.1+.
-  'cross-spawn@<7.1.1': ^7.1.1
+  # Dev tooling (eslint, firebase-tools, execa and others) resolves
+  # cross-spawn 7.0.6 (command injection on Windows). Drop once no package
+  # in the lockfile allows a 7.x below 7.1.1.
+  'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1
   # eslint and typescript-estree resolve minimatch 11.0.8/11.0.9 (escape()
   # mismatch, proto-key cache bypass). Drop once they require 11.0.10+.
   'minimatch@>=11.0.6 <11.0.10': ^11.0.10
   # firebase-tools and node-gyp resolve tar 7.5.23 (non-finite PAX size).
   # The other node-tar advisories are fixed only in tar 8, which neither
   # parent allows yet. Drop once both require 7.5.24+.
-  'tar@<7.5.24': ^7.5.24
+  'tar@>=7.0.0 <7.5.24': ^7.5.24
   # @firebase/database pins faye-websocket 0.11.4, which resolves
-  # websocket-driver 0.8.0 (server-side memory exhaustion). Raise to ^0.8.3
+  # websocket-driver 0.8.0 (server-side memory exhaustion). Only Firebase's
+  # Node build loads faye-websocket, and the app uses Auth only. Raise to ^0.8.3
   # once it clears minimumReleaseAge, then drop when faye-websocket requires it.
   'websocket-driver@<0.8.2': ^0.8.2
