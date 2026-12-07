@@ -316,6 +316,25 @@ test('a stored image renders the server-made miniature, never the original', asy
   expect(loadFileUrl).not.toHaveBeenCalled()
 })
 
+test('a stored receipt that cannot open says so', async () => {
+  const onReceiptError = vi.fn()
+  render(
+    <TripCard
+      trip={makeTrip({ has_receipt: true })}
+      loadItems={noItems}
+      receiptScan
+      loadReceiptScans={vi.fn(async () => [scan()])}
+      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+      loadReceiptFileUrl={vi.fn(async () => {
+        throw new Error('offline')
+      })}
+      onReceiptError={onReceiptError}
+    />,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver el ticket' }))
+  await waitFor(() => expect(onReceiptError).toHaveBeenCalledOnce())
+})
+
 test('several scans with files: the latest wins', async () => {
   const loadScans = vi.fn(async () => [
     scan({ id: 'old' }),

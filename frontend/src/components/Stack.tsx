@@ -24,6 +24,7 @@ interface Props {
   onSearchResults?: (hits: number | null) => void
   receiptScan?: boolean
   onScanReceipt?: (target: ReceiptScanTarget) => void
+  onReceiptError?: () => void
 }
 
 const VISIBLE = 10
@@ -41,6 +42,7 @@ export function Stack({
   onSearchResults,
   receiptScan = false,
   onScanReceipt,
+  onReceiptError,
 }: Props) {
   const {
     trips,
@@ -126,6 +128,7 @@ export function Stack({
     onCloseTrip,
     receiptScan,
     onScanReceipt,
+    onReceiptError,
     loadReceiptScans,
     loadReceiptFileUrl,
     loadReceiptThumbUrl,

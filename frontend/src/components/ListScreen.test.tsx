@@ -20,6 +20,7 @@ import {
 import * as push from '../lib/push'
 import * as receiptAi from '../lib/receiptAi'
 import { uploadReceiptFile } from '../lib/receiptUpload'
+import { markSharingIntent } from '../lib/sharingIntent'
 import type {
   BarcodeRead,
   ListItem,
@@ -136,13 +137,19 @@ vi.mock('./ReceiptScanSheet', () => ({
     onClose: () => void
     onReReadReceipt: () => void
     onRequestScan?: (index: number) => void
-    pendingScan?: { index: number; product: BarcodeRead } | null
+    pendingScan?: {
+      scanId: string
+      index: number
+      product: BarcodeRead
+    } | null
   }) => {
     const meta = { receiptDate: result.receipt_date ?? null, store }
     return (
       <div>
         <div data-testid="mock-pending-scan">
-          {pendingScan ? pendingScan.product.ean : 'null'}
+          {pendingScan
+            ? `${pendingScan.scanId}:${pendingScan.product.ean}`
+            : 'null'}
         </div>
         <button onClick={() => void onConfirm([], [], [], meta)}>
           Confirmar (mock)
@@ -216,6 +223,7 @@ afterEach(() => {
 
 const TODAY = new Date().toISOString().slice(0, 19)
 const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString().slice(0, 19)
+const TOMORROW = new Date(Date.now() + 86_400_000).toISOString().slice(0, 19)
 
 function makeItem(overrides: Partial<ListItem>): ListItem {
   return {
@@ -979,10 +987,10 @@ describe('ProgressBar scoping', () => {
     )
   })
 
-  it('shows 100% when all items were purchased today', () => {
+  it('shows 100% when every bought item is on an open trip', () => {
     renderWithItems([
-      makeItem({ id: '1', purchased: true, purchased_at: TODAY }),
-      makeItem({ id: '2', purchased: true, purchased_at: TODAY }),
+      makeItem({ id: '1', purchased: true, purchase_ends_at: TOMORROW }),
+      makeItem({ id: '2', purchased: true, purchase_ends_at: TOMORROW }),
     ])
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
@@ -990,11 +998,11 @@ describe('ProgressBar scoping', () => {
     )
   })
 
-  it('excludes items purchased on a prior day from both numerator and denominator', () => {
+  it('excludes items on a closed trip from both numerator and denominator', () => {
     renderWithItems([
       makeItem({ id: '1' }),
-      makeItem({ id: '2', purchased: true, purchased_at: TODAY }),
-      makeItem({ id: '3', purchased: true, purchased_at: YESTERDAY }),
+      makeItem({ id: '2', purchased: true, purchase_ends_at: TOMORROW }),
+      makeItem({ id: '3', purchased: true, purchase_ends_at: YESTERDAY }),
     ])
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
@@ -1002,9 +1010,25 @@ describe('ProgressBar scoping', () => {
     )
   })
 
-  it('hides the bar when all purchased items are from prior days and none are unpurchased', () => {
+  it('counts a purchase made just after local midnight, a UTC day earlier', () => {
     renderWithItems([
-      makeItem({ id: '1', purchased: true, purchased_at: YESTERDAY }),
+      makeItem({ id: '1' }),
+      makeItem({
+        id: '2',
+        purchased: true,
+        purchased_at: YESTERDAY,
+        purchase_ends_at: TOMORROW,
+      }),
+    ])
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '50',
+    )
+  })
+
+  it('hides the bar when every bought item is on a closed trip and none are pending', () => {
+    renderWithItems([
+      makeItem({ id: '1', purchased: true, purchase_ends_at: YESTERDAY }),
     ])
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
@@ -1616,7 +1640,7 @@ describe('targeted receipt attach (25b)', () => {
   })
 })
 
-describe('pendingScan session isolation', () => {
+describe('pendingScan scan binding', () => {
   const mockScanResult: ReceiptScanResult = {
     scan_id: 'scan-1',
     store: 'Mercadona',
@@ -1651,7 +1675,7 @@ describe('pendingScan session isolation', () => {
     })
   })
 
-  it('does not leak a scanned product from one receipt session into the next', async () => {
+  it('a line scan carries the receipt scan it was made in', async () => {
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
     )
@@ -1665,19 +1689,7 @@ describe('pendingScan session isolation', () => {
     fireEvent.click(await screen.findByText('Escanear línea (mock)'))
     fireEvent.click(await screen.findByText('Escanear producto (mock)'))
     expect(await screen.findByTestId('mock-pending-scan')).toHaveTextContent(
-      mockScannedProduct.ean,
-    )
-
-    fireEvent.click(screen.getByText('Confirmar (mock)'))
-    await waitFor(() =>
-      expect(api.submitReceiptPrices).toHaveBeenCalledTimes(1),
-    )
-
-    fireEvent.change(fileInput, {
-      target: { files: [new File(['x'], 'r2.jpg', { type: 'image/jpeg' })] },
-    })
-    expect(await screen.findByTestId('mock-pending-scan')).toHaveTextContent(
-      'null',
+      `scan-1:${mockScannedProduct.ean}`,
     )
   })
 })
@@ -1989,7 +2001,7 @@ describe('notification priming card', () => {
 
   beforeEach(() => {
     localStorage.clear()
-    localStorage.setItem('push-sharing-intent', '1')
+    markSharingIntent('l1')
     permission = 'default'
     vi.mocked(push.permissionState).mockImplementation(() => permission)
     vi.mocked(push.canReceivePush).mockReturnValue(true)

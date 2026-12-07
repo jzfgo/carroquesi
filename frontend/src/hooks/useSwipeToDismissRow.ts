@@ -31,7 +31,7 @@ export function useSwipeToDismissRow(onDismiss: () => void) {
     startY.current = e.clientY
     axis.current = null
     moved.current = false
-    const w = e.currentTarget.getBoundingClientRect?.().width || 0
+    const w = e.currentTarget.getBoundingClientRect().width
     widthRef.current = w
     setWidth(w)
     setDeltaX(0)
@@ -48,7 +48,7 @@ export function useSwipeToDismissRow(onDismiss: () => void) {
       if (axis.current === 'horizontal') {
         moved.current = true
         setPhase('dragging')
-        e.currentTarget.setPointerCapture?.(e.pointerId)
+        e.currentTarget.setPointerCapture(e.pointerId)
       }
     }
 
@@ -61,8 +61,7 @@ export function useSwipeToDismissRow(onDismiss: () => void) {
       reset()
       return
     }
-    const threshold =
-      widthRef.current > 0 ? Math.min(widthRef.current * 0.4, 96) : 96
+    const threshold = Math.min(widthRef.current * 0.4, 96)
     if (Math.abs(deltaXRef.current) >= threshold) {
       activePointer.current = null
       setPhase('dismissing')

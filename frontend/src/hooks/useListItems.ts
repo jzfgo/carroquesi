@@ -131,7 +131,6 @@ export function useListItems(
     } else {
       setStatus('loading')
     }
-    const clockAtStart = writeClock.current
     const isLocallyNewer = beginRead()
     try {
       const [rawItems, rawMembers, rawStores, updatedAtData] =
@@ -141,13 +140,16 @@ export function useListItems(
           getListStores(getToken, listId) as Promise<ListStoreEntry[]>,
           getListUpdatedAt(getToken, listId),
         ])
-      setItems((prev) => reconcileItems(rawItems, prev, isLocallyNewer))
+      setItems((prev) => {
+        const merged = reconcileItems(rawItems, prev, isLocallyNewer)
+        if (merged.keptLocal) rereadOnNextPoll.current = true
+        return merged.items
+      })
       const map = new Map<string, Member>()
       rawMembers.forEach((m, i) => map.set(m.user_id, toMember(m, i)))
       setMembers(map)
       setStoreEntries(rawStores)
       lastUpdatedAt.current = updatedAtData.updated_at
-      if (writeClock.current !== clockAtStart) rereadOnNextPoll.current = true
       cachedMeta.current = { listId, members: rawMembers, stores: rawStores }
       setStatus('success')
     } catch {
@@ -175,7 +177,6 @@ export function useListItems(
   useEffect(() => {
     const poll = async () => {
       if (document.visibilityState === 'hidden') return
-      const clockAtStart = writeClock.current
       const isLocallyNewer = beginRead()
       try {
         const data = await getListUpdatedAt(getToken, listId)
@@ -187,12 +188,15 @@ export function useListItems(
             getListItems(getToken, listId) as Promise<ListItem[]>,
             getListStores(getToken, listId) as Promise<ListStoreEntry[]>,
           ])
-          setItems((prev) => reconcileItems(raw, prev, isLocallyNewer))
+          setItems((prev) => {
+            const merged = reconcileItems(raw, prev, isLocallyNewer)
+            rereadOnNextPoll.current = merged.keptLocal
+            return merged.items
+          })
           setStoreEntries(rawStores)
           if (cachedMeta.current?.listId === listId) {
             cachedMeta.current.stores = rawStores
           }
-          rereadOnNextPoll.current = writeClock.current !== clockAtStart
         }
         lastUpdatedAt.current = data.updated_at
       } catch (err) {

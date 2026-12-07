@@ -158,3 +158,59 @@ test('spelling variants of one store stay a single line, not two', () => {
   expect(g.dots).toHaveLength(0)
   expect(countMoves(g.avgPathD)).toBe(1)
 })
+
+test('the band pinches where two stores cross between their points', () => {
+  const g = bandGeometry(
+    [
+      point(1.0, 'Mercadona', '01'),
+      point(2.0, 'Mercadona', '11'),
+      point(2.0, 'Carrefour', '01'),
+      point(1.0, 'Carrefour', '11'),
+    ],
+    W,
+    H,
+    PAD,
+  )
+  const [band] = g.bandPaths
+  expect(band.match(/60\.0,21\.0/g)).toHaveLength(2)
+  expect(band.startsWith('M6.0,6.0 L60.0,21.0 L114.0,6.0')).toBe(true)
+})
+
+test('the crossing is found between the right points of a longer line', () => {
+  const g = bandGeometry(
+    [
+      point(1.0, 'Mercadona', '01'),
+      point(2.0, 'Mercadona', '11'),
+      point(2.0, 'Carrefour', '01'),
+      point(1.8, 'Carrefour', '06'),
+      point(1.0, 'Carrefour', '11'),
+    ],
+    W,
+    H,
+    PAD,
+  )
+  const [band] = g.bandPaths
+  expect(band.match(/72\.5,17\.5/g)).toHaveLength(2)
+  expect(band.split(' ')).toHaveLength(9)
+})
+
+test.each([
+  ['starts late', '06', '11', 2.0, 1.0],
+  ['ends early', '01', '06', 0.8, 2.0],
+])(
+  'a store that %s adds no crossing where it is absent',
+  (_, from, to, vFrom, vTo) => {
+    const g = bandGeometry(
+      [
+        point(1.0, 'Mercadona', '01'),
+        point(2.0, 'Mercadona', '11'),
+        point(vFrom, 'Carrefour', from),
+        point(vTo, 'Carrefour', to),
+      ],
+      W,
+      H,
+      PAD,
+    )
+    expect(g.avgPathD.split(' ')).toHaveLength(4)
+  },
+)

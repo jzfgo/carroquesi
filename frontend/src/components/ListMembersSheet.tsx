@@ -8,6 +8,7 @@ import {
   removeMember,
   transferOwnership,
 } from '../lib/api'
+import { markSharingIntent } from '../lib/sharingIntent'
 import type { BackendMember } from '../types'
 import './ListMembersSheet.css'
 import { Sheet } from './Sheet'
@@ -165,7 +166,7 @@ export function ListMembersSheet({
     setFallbackUrl(null)
     try {
       const data = (await createOpenInvite(getToken, listId)) as { id: string }
-      localStorage.setItem('push-sharing-intent', '1')
+      markSharingIntent(listId)
       const url = `${window.location.origin}/i/${data.id}`
       try {
         await navigator.clipboard.writeText(url)

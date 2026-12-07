@@ -34,6 +34,7 @@ import { parseInput } from '../lib/parseInput'
 import { canReceivePush, enablePush, permissionState } from '../lib/push'
 import { parseReceiptWithAi } from '../lib/receiptAi'
 import { countPdfPages, uploadReceiptFile } from '../lib/receiptUpload'
+import { hasSharingIntent } from '../lib/sharingIntent'
 import { storeKey } from '../lib/storeKey'
 import type {
   BarcodeRead,
@@ -171,6 +172,7 @@ export function ListScreen({
   type ScanTarget = { kind: 'add' } | { kind: 'receipt-line'; index: number }
   const [scanTarget, setScanTarget] = useState<ScanTarget | null>(null)
   const [pendingScan, setPendingScan] = useState<{
+    scanId: string
     index: number
     product: BarcodeRead
   } | null>(null)
@@ -502,7 +504,6 @@ export function ListScreen({
               setToast('No se pudo leer el ticket')
             }
             setReceiptImage(null, isPdf)
-            setPendingScan(null)
             setReceiptScanTarget(null)
             return
           }
@@ -513,7 +514,6 @@ export function ListScreen({
             scanId,
           })
           setReceiptImage(null, isPdf)
-          setPendingScan(null)
           return
         }
 
@@ -541,7 +541,6 @@ export function ListScreen({
         }
         setReceiptScanResult(result)
         setReceiptImage(URL.createObjectURL(file), isPdf, pdfPages)
-        setPendingScan(null)
       } catch (e) {
         console.error('Receipt scan submit failed:', e)
         setToast('No se pudo procesar el ticket')
@@ -742,7 +741,13 @@ export function ListScreen({
       const target = scanTarget
       setScanTarget(null)
       if (target?.kind === 'receipt-line') {
-        setPendingScan({ index: target.index, product })
+        if (receiptScanResult) {
+          setPendingScan({
+            scanId: receiptScanResult.scan_id,
+            index: target.index,
+            product,
+          })
+        }
         return
       }
       void addScanned({
@@ -753,7 +758,7 @@ export function ListScreen({
         ean: product.ean,
       })
     },
-    [scanTarget, addScanned],
+    [scanTarget, addScanned, receiptScanResult],
   )
 
   const handleScanNotFound = useCallback(
@@ -785,7 +790,6 @@ export function ListScreen({
     setReceiptScanResult(null)
     setReceiptScanTarget(null)
     setReceiptImage(null, false)
-    setPendingScan(null)
   }, [setReceiptImage])
 
   const handleReReadReceipt = useCallback(() => {
@@ -894,15 +898,12 @@ export function ListScreen({
   const handleSaveTicket = useCallback(() => setSaveTicketOpen(true), [])
 
   const { purchasedCount, totalCount } = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10)
-    const isPurchasedToday = (i: (typeof items)[number]) =>
-      !!i.purchased_at && i.purchased_at.slice(0, 10) === today
     let purchased = 0
     let total = 0
     for (const i of items) {
       if (!i.purchased) {
         total++
-      } else if (isPurchasedToday(i)) {
+      } else if (isTripOpen(i.purchase_ends_at)) {
         purchased++
         total++
       }
@@ -1015,10 +1016,7 @@ export function ListScreen({
         <NotificationPrimingCard
           canReceive={canReceivePush({ isIOS, isInstalled })}
           permission={pushPermission}
-          hasSharingIntent={
-            members.size > 1 ||
-            Boolean(localStorage.getItem('push-sharing-intent'))
-          }
+          hasSharingIntent={members.size > 1 || hasSharingIntent(listId)}
           isIOS={isIOS}
           listName={localListName}
           onEnable={() =>
@@ -1069,6 +1067,7 @@ export function ListScreen({
               user?.receiptConsent === 'granted'
             }
             onScanReceipt={handleReceiptScan}
+            onReceiptError={() => setToast('No se pudo abrir el ticket')}
           />
         }
         displayStore={displayStore}

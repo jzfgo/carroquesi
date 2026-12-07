@@ -55,7 +55,11 @@ export type ReceiptScanTarget = {
   total: number | null
 }
 
-type PendingScan = { index: number; product: BarcodeRead } | null
+type PendingScan = {
+  scanId: string
+  index: number
+  product: BarcodeRead
+} | null
 
 interface Props {
   getToken: () => Promise<string>
@@ -202,7 +206,11 @@ export default function ReceiptScanSheet({
   } | null>(null)
 
   const [appliedScan, setAppliedScan] = useState<PendingScan>(null)
-  if (pendingScan && pendingScan !== appliedScan) {
+  if (
+    pendingScan &&
+    pendingScan.scanId === result.scan_id &&
+    pendingScan !== appliedScan
+  ) {
     setAppliedScan(pendingScan)
     const { index, product } = pendingScan
     setResolveRadioId(null)

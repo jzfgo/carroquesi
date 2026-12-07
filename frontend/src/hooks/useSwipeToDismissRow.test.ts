@@ -1,7 +1,21 @@
 import { act, fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { useSwipeToDismissRow } from './useSwipeToDismissRow'
+
+let rowWidth = 320
+
+beforeEach(() => {
+  rowWidth = 320
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    () => DOMRect.fromRect({ width: rowWidth, height: 56 }),
+  )
+  HTMLElement.prototype.setPointerCapture = vi.fn()
+  return () => {
+    vi.restoreAllMocks()
+    Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture')
+  }
+})
 
 function Row({ onDismiss }: { onDismiss: () => void }) {
   const { handlers, style, dismissing } = useSwipeToDismissRow(onDismiss)
@@ -38,6 +52,7 @@ test('a past-threshold horizontal swipe commits and calls onDismiss', () => {
 
   expect(row.dataset.dismissing).toBe('true')
   expect(row.style.transform).toBe('translateX(-100%)')
+  expect(row.setPointerCapture).toHaveBeenCalledWith(1)
   expect(onDismiss).not.toHaveBeenCalled()
 
   fireEvent.transitionEnd(row)
@@ -99,4 +114,49 @@ test('a completed swipe suppresses the trailing click (no accidental accept)', (
   fireEvent.click(row)
 
   expect(onClick).not.toHaveBeenCalled()
+})
+
+test('a narrow row dismisses at 40% of its width', () => {
+  rowWidth = 200
+  const onDismiss = vi.fn()
+  const { getByTestId } = render(createElement(Row, { onDismiss }))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 120, 100)
+    pointer(row, 'pointerup', 120, 100)
+  })
+
+  expect(row.dataset.dismissing).toBe('true')
+})
+
+test('a narrow row snaps back just short of 40% of its width', () => {
+  rowWidth = 200
+  const onDismiss = vi.fn()
+  const { getByTestId } = render(createElement(Row, { onDismiss }))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 121, 100)
+    pointer(row, 'pointerup', 121, 100)
+  })
+
+  expect(row.dataset.dismissing).toBe('false')
+})
+
+test('a wide row never needs more than 96px', () => {
+  rowWidth = 1000
+  const onDismiss = vi.fn()
+  const { getByTestId } = render(createElement(Row, { onDismiss }))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 104, 100)
+    pointer(row, 'pointerup', 104, 100)
+  })
+
+  expect(row.dataset.dismissing).toBe('true')
 })
