@@ -843,6 +843,18 @@ def test_rebuy_from_a_closed_trip_creates_a_fresh_pending_line(
     assert _pid(session, milk) == ticket["id"]
 
 
+def test_rebuy_of_a_weighed_line_says_it_was_bought_by_weight(client: TestClient):
+    lst = _create_list(client)
+    chicken = _tap(client, lst["id"], "Pollo")
+    line = {"item_id": chicken["id"], "price": 7.5, "price_per": "KILOGRAM"}
+    ticket = _close(client, lst["id"], store="Lidl", lines=[line]).json()
+
+    response = _rebuy(client, lst["id"], ticket["id"], chicken["id"])
+
+    assert response.status_code == 201
+    assert response.json()["bought_by_weight"] is True
+
+
 def test_rebuy_from_the_open_cart_is_refused(client: TestClient, session: Session):
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
@@ -1450,6 +1462,21 @@ def test_batched_and_per_trip_lines_say_whether_the_trip_has_paper(
     body = _page(client, lst["id"], include_items=True).json()
     batched = {p["id"]: [i["purchase_has_receipt"] for i in p["items"]] for p in body["purchases"]}
     assert batched == {scanned.id: [True], bare.id: [False]}
+
+
+def test_search_lines_say_whether_the_trip_has_paper(client: TestClient, session: Session, user):
+    from app.db.models import ReceiptScan
+
+    lst = _create_list(client)
+    closed = datetime.now(UTC) - timedelta(days=1)
+    scanned = _settled_trip(session, lst["id"], "trip-scanned", closed)
+    _filed_line(session, scanned, user, "Leche")
+    session.add(ReceiptScan(list_id=lst["id"], scanned_by=user.id, purchase_id=scanned.id))
+    session.commit()
+
+    [result] = _search(client, lst["id"], "leche").json()["results"]
+
+    assert [line["purchase_has_receipt"] for line in result["lines"]] == [True]
 
 
 def test_items_total_skips_a_line_whose_price_cannot_apply(

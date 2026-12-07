@@ -11,17 +11,20 @@ def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
     if not items:
         return []
     trip_ids = {item.purchase_id for item in items if item.purchase_id is not None}
-    trips_by_id = {
-        trip.id: trip
-        for trip in session.exec(select(Purchase).where(col(Purchase.id).in_(trip_ids))).all()
-    }
-    scanned = set(
-        session.exec(
-            select(ReceiptScan.purchase_id)
-            .where(col(ReceiptScan.purchase_id).in_(trip_ids))
-            .distinct()
-        ).all()
-    )
+    trips_by_id: dict[str, Purchase] = {}
+    scanned: set[str | None] = set()
+    if trip_ids:
+        trips_by_id = {
+            trip.id: trip
+            for trip in session.exec(select(Purchase).where(col(Purchase.id).in_(trip_ids))).all()
+        }
+        scanned = set(
+            session.exec(
+                select(ReceiptScan.purchase_id)
+                .where(col(ReceiptScan.purchase_id).in_(trip_ids))
+                .distinct()
+            ).all()
+        )
     weighed = session.exec(
         select(ListItem.list_id, ListItem.name, ListItem.brand, ListItem.ean).where(
             col(ListItem.list_id).in_({item.list_id for item in items}),
