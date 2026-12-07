@@ -295,7 +295,7 @@ describe('SettingsSheet — Avisos', () => {
     expect(localStorage.getItem('push-device-subscribed')).toBeNull()
   })
 
-  it('switches to the blocked message on a denial, though isPushEnabled() stays false', async () => {
+  it('switches to the blocked message on a denial even though pushOn does not change', async () => {
     enablePushFlag()
     let permission = 'default'
     vi.stubGlobal('Notification', {
