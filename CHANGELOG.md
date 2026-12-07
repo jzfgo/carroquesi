@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.30.0] — 2026-12-07
+
+### Added
+- **frontend:** The ficha saves its edits with «Guardar» (#557)
+
+
+### Fixed
+- **backend:** Bump grpcio to 1.85 ahead of Google Cloud's PQC minimum (#582)
+
+
+---
 ## [0.29.3] — 2026-11-25
 
 ### Fixed
