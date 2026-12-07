@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.core.config import get_settings
@@ -181,3 +182,30 @@ def test_the_page_links_the_app_with_one_trailing_slash(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "frontend_url", "https://app.example.com/")
     resp = client.get("/u/not-a-token")
     assert 'href="https://app.example.com/"' in resp.text
+
+
+@pytest.mark.usefixtures("foreign_keys_enforced")
+def test_an_opt_out_for_a_missing_list_raises_instead_of_passing_silently(session, user):
+    with pytest.raises(IntegrityError):
+        opt_out(session, user.id, "no-such-list")
+
+
+def test_losing_the_opt_out_race_keeps_the_winners_row(session, user, lst, monkeypatch):
+    from app.services import report_opt_out
+
+    real = report_opt_out.is_opted_out
+    lost = []
+
+    def lose_the_race_once(session, user_id, list_id):
+        if lost:
+            return real(session, user_id, list_id)
+        lost.append(True)
+        session.add(ReportOptOut(user_id=user_id, list_id=list_id))
+        session.commit()
+        return False
+
+    monkeypatch.setattr(report_opt_out, "is_opted_out", lose_the_race_once)
+    opt_out(session, user.id, lst.id)
+
+    rows = session.exec(select(ReportOptOut).where(ReportOptOut.list_id == lst.id)).all()
+    assert len(rows) == 1

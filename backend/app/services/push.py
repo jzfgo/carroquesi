@@ -19,6 +19,8 @@ MULTICAST_BATCH_SIZE = 500
 SEND_TIMEOUT_SECONDS = 2.5
 MAX_CONCURRENT_SENDS = 8
 
+_send_pool = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_SENDS, thread_name_prefix="push-send")
+
 
 @dataclass
 class Recipient:
@@ -107,27 +109,23 @@ def _send_and_prune(
     session: Session, lst: List, payloads: list[tuple[list[str], messaging.MulticastMessage]]
 ) -> None:
     dead: list[str] = []
-    pool = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_SENDS)
-    try:
-        futures = {
-            pool.submit(messaging.send_each_for_multicast, msg): batch for batch, msg in payloads
-        }
-        done, pending = wait(futures, timeout=SEND_TIMEOUT_SECONDS)
-        for future in pending:
-            future.cancel()
-            logger.warning("push send timed out for list %s", lst.id)
-        for future in done:
-            batch = futures[future]
-            try:
-                result = future.result()
-            except Exception:
-                logger.exception("push send failed for list %s", lst.id)
-                continue
-            for token, response in zip(batch, result.responses, strict=True):
-                if not response.success and _is_dead_token(response.exception):
-                    dead.append(token)
-    finally:
-        pool.shutdown(wait=False, cancel_futures=True)
+    futures = {
+        _send_pool.submit(messaging.send_each_for_multicast, msg): batch for batch, msg in payloads
+    }
+    done, pending = wait(futures, timeout=SEND_TIMEOUT_SECONDS)
+    for future in pending:
+        future.cancel()
+        logger.warning("push send timed out for list %s", lst.id)
+    for future in done:
+        batch = futures[future]
+        try:
+            result = future.result()
+        except Exception:
+            logger.exception("push send failed for list %s", lst.id)
+            continue
+        for token, response in zip(batch, result.responses, strict=True):
+            if not response.success and _is_dead_token(response.exception):
+                dead.append(token)
 
     if dead:
         for row in session.exec(select(PushToken).where(col(PushToken.token).in_(dead))).all():

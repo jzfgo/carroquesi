@@ -68,7 +68,8 @@ def opt_out(session: Session, user_id: str, list_id: str) -> None:
             session.add(ReportOptOut(user_id=user_id, list_id=list_id))
             session.flush()
     except IntegrityError:
-        pass
+        if not is_opted_out(session, user_id, list_id):
+            raise
     session.commit()
 
 
