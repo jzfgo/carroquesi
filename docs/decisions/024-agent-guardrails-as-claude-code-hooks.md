@@ -28,8 +28,9 @@ squash-merged PRs, so a direct edit there is the same mistake.
   the harmless one (a wrong block) ever got reported.
 - The file and its parents may not exist yet, so the hook runs git in the
   nearest directory that does.
-- With no usable `file_path` it falls back to cwd. It never allows outright,
-  so a malformed payload is not an escape hatch.
+- A parsed payload with no usable `file_path` falls back to cwd, so a
+  missing path is not an escape hatch. A payload that does not parse as a
+  JSON object is allowed, like in every other hook.
 - When git fails (not a repo, no git), it allows. A tooling problem is not
   this check's business.
 
@@ -100,6 +101,6 @@ cases passed in a worktree and failed on `main`.
 
 - The hooks are Claude-only. Other agents still meet lefthook at commit time.
 - A hook that cannot parse its payload allows the call, except where that
-  would let the call slip past the guard (a missing write path).
+  would let a parsed call slip past the guard (a missing write path).
 - Prose stripping has to track bash quoting. A new prose-carrying flag goes
   into `INLINE_MESSAGE` with a test for both an inert and a live span.

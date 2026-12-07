@@ -23,7 +23,6 @@ SUBSTITUTION = re.compile(r"\$\(|`")
 
 
 def _strip_prose(command: str) -> str:
-
     def drop_heredoc(match: re.Match[str]) -> str:
         inert = match.group("q") or not SUBSTITUTION.search(match.group(0))
         return "" if inert else match.group(0)
