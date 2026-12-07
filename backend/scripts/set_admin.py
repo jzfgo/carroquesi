@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""
-Grant admin status to a Firebase user via custom claims.
-
-Usage:
-    uv run python scripts/set_admin.py <firebase_uid>
-
-The user must refresh their Firebase ID token before the claim takes effect.
-Firebase caches tokens for up to 1 hour.
-"""
 
 import sys
 from pathlib import Path

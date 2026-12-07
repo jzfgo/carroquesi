@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""
-Export the chain table (what GET /chains serves) to the frontend.
-
-Usage:
-    uv run python scripts/export_chains.py
-
-The file is the frontend's cold-start fallback, used until the first
-GET /chains answers. Never edit it by hand. No check fails when it is stale:
-the fetch replaces it, so a stale copy only misses a recent own brand.
-Refresh it when convenient.
-"""
 
 import json
 import os

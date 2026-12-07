@@ -142,7 +142,7 @@ All known flags and defaults live in the registry in `backend/app/services/featu
 
 ### Agent Guardrails
 
-Hooks in `.claude/hooks/` and lefthook enforce these regardless of what a session is told. Every denial names its own reason and remedy, so what follows is only what you need _before_ the first attempt:
+Hooks in `.claude/hooks/` and lefthook enforce these regardless of what a session is told ([ADR-024](docs/decisions/024-agent-guardrails-as-claude-code-hooks.md)). Every denial names its own reason and remedy, so what follows is only what you need _before_ the first attempt:
 
 - **Create a worktree before touching any file** — `wt switch --create <branch> --no-cd --format=json`, then `EnterWorktree` with the path it reports. Edits are denied by _target path_, so this holds even when the session is rooted somewhere else, and worktree lifecycle goes through `wt` rather than raw `git worktree`.
 - **`--no-verify` and `LEFTHOOK=0` are denied** — fix the failing hook instead of skipping it.

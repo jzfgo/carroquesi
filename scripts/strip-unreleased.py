@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Remove any existing [Unreleased] section from CHANGELOG.md before cliff regenerates it."""
 import re
 import pathlib
 

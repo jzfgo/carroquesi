@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""
-Print one list's spend report for one month, straight from the database.
-
-Usage:
-    uv run python scripts/spend_report.py --list <list_id> --month YYYY-MM
-        [--tz Europe/Madrid] [--json]
-        [--min-saving-pct 0.10] [--min-monthly-eur 1.0] [--min-observations 1]
-        [--window-days 90] [--max-spread-pct 0.15]
-
-Reads DATABASE_URL like the app. The session is read-only at the database,
-so pointing it at production cannot change anything.
-"""
 
 import argparse
 import sys
@@ -126,7 +114,7 @@ def _read_only(session: Session) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description="Print one list's spend report for one month, straight from the database."
     )
     parser.add_argument("--list", required=True, dest="list_id")
     parser.add_argument("--month", required=True, help="YYYY-MM")
