@@ -141,7 +141,6 @@ describe('FeatureFlagsContext', () => {
       await Promise.resolve()
     })
 
-    // getMe should NOT have been called after sign-out
     expect(vi.mocked(api.getMe)).not.toHaveBeenCalled()
   })
 })

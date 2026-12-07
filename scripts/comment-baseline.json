@@ -10,8 +10,6 @@
   "backend/scripts/manage_feature.py": 1,
   "backend/scripts/set_admin.py": 1,
   "backend/scripts/spend_report.py": 1,
-  "frontend/src/colorsAndType.css": 61,
-  "frontend/src/index.css": 8,
   "scripts/dev/browser_session.py": 4,
   "scripts/dev/get_token.py": 1,
   "scripts/strip-unreleased.py": 1

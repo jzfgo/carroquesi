@@ -1,62 +1,30 @@
-/* ─────────────────────────────────────────────────────────────
-   CarroQueSí Design System — Tokens
-   Paper-and-ink palette inspired by a real hand-written grocery
-   list. Native light + dark. Mobile/touch first.
-
-   Fonts (self-hosted, imported in index.css):
-     Geist           — body & UI (clean neutral grotesque)
-     Bree Serif      — display, screen titles, pre-printed sheet titles
-     Caveat          — sparing hand-written accent (wordmark, annotations,
-                       encouraging asides). A brand voice, not body copy.
-     Patrick Hand SC — the household's handwriting: unpurchased list content.
-                       Distinct role from Caveat — this one has to stay legible
-                       at meta size, one-handed, in a supermarket aisle.
-     JetBrains Mono  — prices, totals, EAN codes, purchased (printed) content
-   ───────────────────────────────────────────────────────────── */
-
-/* ── 1. CORE PALETTE — light (default) ────────────────────── */
 :root {
-  /* Off-white school-paper greys. Cool blue-grey — like a Mead
-     composition notebook page, not a cream stationery card. */
-  --paper-0: #eef1f5; /* the sheet / page background */
-  --paper-1: #e3e7ed; /* recessed surface (input bg) */
-  --paper-2: #d5dae2; /* hover surface */
-  --paper-edge: #b4bac4; /* dividers / borders */
-
-  /* Ink — cool near-black. Reads like pencil/print on paper. */
-  --ink-0: #15161b; /* primary text, headings */
-  --ink-1: #353742; /* secondary text */
-  --ink-2: #6a6d7a; /* tertiary / muted */
-  --ink-3: #94969f; /* borders / inactive marks — never text */
-
-  /* Brand accents — pulled from the school desk:
-     - "tinta" BIC ballpoint blue: signature accent (ticks, links, brand)
-     - "verde" check: "got it" / purchased confirmations
-     - "tomate" red pen: destructive / errors / corrections
-     - "miel" highlighter yellow: highlights, promotions, attention */
-  --tinta-0: #1a3fa0; /* BIC pen blue, primary accent */
-  --tinta-1: #2c56c1; /* hover */
+  --paper-0: #eef1f5;
+  --paper-1: #e3e7ed;
+  --paper-2: #d5dae2;
+  --paper-edge: #b4bac4;
+  --ink-0: #15161b;
+  --ink-1: #353742;
+  --ink-2: #6a6d7a;
+  --ink-3: #94969f;
+  --tinta-0: #1a3fa0;
+  --tinta-1: #2c56c1;
   --tinta-bg: rgb(26 63 160 / 8%);
   --tinta-border: rgb(26 63 160 / 28%);
-  --verde-0: #2f7a4a; /* grocer-green check */
+  --verde-0: #2f7a4a;
   --verde-1: #459362;
   --verde-bg: rgb(47 122 74 / 10%);
   --verde-border: rgb(47 122 74 / 32%);
-  --tomate-0: #c0392b; /* red-pen / sale / errors */
+  --tomate-0: #c0392b;
   --tomate-1: #d14538;
   --tomate-bg: rgb(192 57 43 / 9%);
   --tomate-border: rgb(192 57 43 / 30%);
-  --miel-0: #c9941f; /* highlighter / promo — never a text colour */
+  --miel-0: #c9941f;
   --miel-1: #e0a92d;
   --miel-bg: rgb(201 148 31 / 14%);
   --miel-border: rgb(201 148 31 / 38%);
-
-  /* Highlighter — translucent marker backgrounds */
   --highlight-yellow: rgb(245 213 71 / 55%);
   --highlight-green: rgb(123 198 139 / 40%);
-
-  /* Shadows — cool blue-grey tint so they read against the cool paper
-     rather than smudging over it. Two layers: tight contact + soft ambient. */
   --shadow-sm:
     0 1px 1px rgb(30 35 55 / 10%), 0 2px 4px -2px rgb(30 35 55 / 14%);
   --shadow-md:
@@ -65,15 +33,7 @@
     0 2px 4px rgb(30 35 55 / 14%), 0 16px 32px -8px rgb(30 35 55 / 24%);
   --shadow-sheet:
     0 -2px 4px rgb(30 35 55 / 10%), 0 -16px 40px -6px rgb(30 35 55 / 22%);
-
-  /* Focus ring — accessible, brand-colored */
   --focus-ring: 0 0 0 3px rgb(26 63 160 / 30%);
-
-  /* ── SHEET MODEL — paper on cardboard ─────────────────────
-     A list is a sheet (--paper-0) on a board (--board-*). The board is
-     per person and per list; its six hues are material, confined to an
-     open list. Each hue pairs with its own ink, and every pair holds
-     4.5:1 in both lights. */
   --board-kraft: #c2a982;
   --board-lino: #c8c2b3;
   --board-salvia: #a9b8a5;
@@ -86,14 +46,6 @@
   --board-ink-niebla: #15161b;
   --board-ink-barro: #15161b;
   --board-ink-pizarra: #15161b;
-
-  /* Relief never changes with the light; only how it is drawn does. A
-     sheet carries border-top (edge-lit), border-bottom (edge-cast) AND
-     box-shadow (sheet-cast). Light paints the shadow and turns the edges
-     transparent; dark paints the edges and a hard cast instead. The one
-     exception is the modal sheet's bottom edge, undrawn for its own
-     reason where it is declared. Rungs 1/2/3 go from the list sheet down
-     to inline paper scraps. */
   --edge-lit-1: transparent;
   --edge-lit-2: transparent;
   --edge-lit-3: transparent;
@@ -104,47 +56,22 @@
     0 1px 1.5px rgb(22 27 45 / 16%), 0 4px 9px -4px rgb(22 27 45 / 30%);
   --sheet-cast-receipt:
     0 1px 1px rgb(22 27 45 / 16%), 0 2px 5px -3px rgb(22 27 45 / 30%);
-
-  /* Rim light on the receipt's cut edge — a 1.5px background layer, not a
-     border: it must paint ABOVE the veil and the paper texture. */
   --sheet-rim: linear-gradient(
     to bottom,
     rgb(255 255 255 / 58%) 0 1px,
     rgb(255 255 255 / 22%) 1px 1.5px
   );
-
-  /* Multiply veil that dims a settled (receipt) sheet against the live one. */
   --veil: rgb(21 22 27 / 4%);
-
-  /* Dimming layer behind a modal sheet. Black-based in both themes: a scrim
-     must always darken, so it cannot ride a token that inverts with the
-     theme. Like the veil, it deepens in dark instead of lightening. */
   --scrim: rgb(21 22 27 / 10%);
-
-  /* The die-cut hole between pending and cart. In light the hole simply
-     shows the board through; in dark it is deeper than any board. */
   --void: transparent;
-
-  /* A modal sheet lifted above the page, and the secondary chart series.
-     Both equal existing paper rungs in light and step UP in dark: there
-     is no room below the sheet at night. */
   --paper-lift: var(--paper-0);
   --series: var(--paper-2);
-
-  /* Crease geometry, shared by both themes. Lower grammage creases finer AND
-     harder, so relief is not constant across the two stocks. Deterministic
-     from the seed: a sheet is reproducible from parameters, never an asset. */
   --paper-facet-list: 80px;
   --paper-facet-receipt: 16px;
   --paper-relief-list: 0.55;
   --paper-relief-receipt: 0.8;
   --paper-seed: 62;
-
-  /* Absolute RGB delta, not a multiplier: multiplying a near-black paper
-     yields no usable range, which is why light and dark differ so much. */
   --paper-amp: 10;
-
-  /* ── 2. SEMANTIC ALIASES ────────────────────────────────── */
   --bg: var(--paper-0);
   --bg-sunken: var(--paper-1);
   --bg-raised: var(--paper-0);
@@ -155,16 +82,13 @@
   --fg-placeholder: var(--ink-3);
   --border: var(--paper-edge);
   --border-strong: #9ca3ae;
-
-  /* Row dividers. Solid hairline for stacked rows; the dashed stroke is
-     a step stronger because dashes have half the pixels (rule 19). */
   --rule: #e3e7ed;
   --rule-dashed: #b4bac4;
   --accent: var(--tinta-0);
   --accent-hover: var(--tinta-1);
   --accent-bg: var(--tinta-bg);
   --accent-border: var(--tinta-border);
-  --accent-fg: #eef1f5; /* text on accent surface */
+  --accent-fg: #eef1f5;
   --success: var(--verde-0);
   --success-bg: var(--verde-bg);
   --success-border: var(--verde-border);
@@ -174,36 +98,25 @@
   --warn: var(--miel-0);
   --warn-bg: var(--miel-bg);
   --warn-border: var(--miel-border);
-
-  /* ── 3. TYPOGRAPHY ──────────────────────────────────────── */
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Bree Serif', ui-serif, Georgia, serif;
-  --font-serif: var(--font-display); /* legacy alias */
+  --font-serif: var(--font-display);
   --font-hand: 'Caveat', 'Bradley Hand', cursive;
-
-  /* The household's handwriting, as distinct from --font-hand's brand voice.
-     Provisional: an appearance section in settings is planned, so never
-     hard-code a face in a component — always resolve through this token. */
   --font-written: 'Patrick Hand SC', 'Bradley Hand', cursive;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
-
-  /* Optical-size correction for --font-written. Script faces differ enormously
-     in cap height, so sizes are calc()'d against this rather than set in px:
-     Patrick Hand SC at 18.9px measures a 13.03px cap, which JetBrains Mono
-     only reaches at 17.5px. Swapping the face means re-measuring this number. */
   --written-scale: 0.9;
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 14px;
-  --fs-15: 15px; /* body — minimum touch-readable */
-  --fs-16: 16px; /* body large */
+  --fs-15: 15px;
+  --fs-16: 16px;
   --fs-18: 18px;
-  --fs-20: 20px; /* card titles */
+  --fs-20: 20px;
   --fs-24: 24px;
   --fs-28: 28px;
   --fs-32: 32px;
-  --fs-40: 40px; /* screen titles */
-  --fs-56: 56px; /* hero */
+  --fs-40: 40px;
+  --fs-56: 56px;
   --lh-tight: 1.15;
   --lh-snug: 1.3;
   --lh-base: 1.5;
@@ -212,8 +125,6 @@
   --tracking-base: 0;
   --tracking-wide: 0.04em;
   --tracking-caps: 0.1em;
-
-  /* ── 4. SPACING ─────────────────────────────────────────── */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -223,30 +134,23 @@
   --space-7: 48px;
   --space-8: 64px;
   --space-9: 96px;
-
-  /* ── 5. RADII ───────────────────────────────────────────── */
   --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
   --r-xl: 20px;
   --r-pill: 999px;
-  --r-sheet: 2px; /* paper is cut, not rounded — never use an interface radius on a sheet */
-
-  /* ── 6. HIT TARGETS / SIZES ─────────────────────────────── */
-  --hit-min: 44px; /* WCAG/iOS minimum touch target */
-  --hit-tap: 48px; /* generous; primary affordances */
-  --hit-sheet: 56px; /* sheet rows / large CTAs */
-
-  /* ── 7. MOTION ──────────────────────────────────────────── */
+  --r-sheet: 2px;
+  --hit-min: 44px;
+  --hit-tap: 48px;
+  --hit-sheet: 56px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* sheet open */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --dur-fast: 120ms;
   --dur-base: 200ms;
   --dur-slow: 320ms;
 
-  /* ── 8. ROOT DEFAULTS ───────────────────────────────────── */
   color-scheme: light dark;
   font-family: var(--font-sans);
   font-size: var(--fs-16);
@@ -258,12 +162,8 @@
   text-rendering: optimizeLegibility;
 }
 
-/* ── 9. DARK MODE ─────────────────────────────────────────── */
 @media (prefers-color-scheme: dark) {
   :root {
-    /* The same table at night. The sheet keeps its rank above the board;
-       relief moves from shadows to edges (rule 17). Material colours keep
-       their hue and gain saturation as they drop a band (rule 18). */
     --paper-0: #252731;
     --paper-1: #2e313b;
     --paper-2: #3c4050;
@@ -306,10 +206,6 @@
     --board-niebla: #0f1e33;
     --board-barro: #331409;
     --board-pizarra: #1b1c24;
-
-    /* Each ink leans toward its own board's hue: the cardboard tints
-       what is written on it. A shared cool ink read blue on the warm
-       boards. */
     --board-ink-kraft: #e9e3d6;
     --board-ink-lino: #e9e3d6;
     --board-ink-salvia: #dfe8d9;
@@ -335,8 +231,6 @@
   }
 }
 
-/* Explicit override classes so the appearance switcher (and docs/preview
-   cards) can force either mode regardless of OS setting. */
 .theme-light {
   color-scheme: light;
 
@@ -515,7 +409,6 @@
   --paper-amp: 20;
 }
 
-/* ── 10. SEMANTIC TYPE CLASSES ────────────────────────────── */
 .t-hero {
   font-family: var(--font-display);
   font-size: var(--fs-56);
@@ -601,10 +494,6 @@
   font-weight: 600;
 }
 
-/* The stamp: the one sanctioned exception to the 15px content floor — 11px
-   uppercase, because the stamp is a mark and the row containing it is the
-   target (DESIGN.md, Hierarchy). Printed, so mono; the colour comes from
-   whatever mark it sits in. */
 .stamp {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -620,17 +509,10 @@
   font-weight: 600;
   line-height: 1;
   color: var(--accent);
-
-  /* a little tilt — like a real annotation */
   transform: rotate(-2deg);
   display: inline-block;
 }
 
-/* ── 11. PAPER BACKGROUND UTILITIES ───────────────────────── */
-
-/* A faint ruled-paper background, sized at line-height so the
-   "lines" pass under text rows naturally. Use sparingly:
-   list backgrounds, empty states, marketing surfaces. */
 .bg-ruled {
   background-color: var(--bg);
   background-image: linear-gradient(
