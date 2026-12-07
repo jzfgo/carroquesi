@@ -181,6 +181,7 @@ const scan = (over = {}) => ({
   receipt_at: '2026-07-21',
   receipt_total: 8.13,
   has_file: true,
+  file_content_type: 'image/jpeg',
   file_pages: null,
   created_at: '2026-07-21T20:00:00',
   ...over,
@@ -334,7 +335,9 @@ test('several scans with files: the latest wins', async () => {
 })
 
 test('a PDF renders the icon box with its page count, no URL fetch', async () => {
-  const loadScans = vi.fn(async () => [scan({ file_pages: 3 })])
+  const loadScans = vi.fn(async () => [
+    scan({ file_content_type: 'application/pdf', file_pages: 3 }),
+  ])
   const loadThumbUrl = vi.fn(async () => thumbUrl())
   const { container } = render(
     <TripCard
@@ -351,6 +354,26 @@ test('a PDF renders the icon box with its page count, no URL fetch', async () =>
     ),
   )
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
+  expect(loadThumbUrl).not.toHaveBeenCalled()
+})
+
+test('a PDF whose page count was never read is still a PDF', async () => {
+  const loadScans = vi.fn(async () => [
+    scan({ file_content_type: 'application/pdf', file_pages: null }),
+  ])
+  const loadThumbUrl = vi.fn(async () => thumbUrl())
+  const { container } = render(
+    <TripCard
+      trip={makeTrip({ has_receipt: true })}
+      loadItems={noItems}
+      receiptScan
+      loadReceiptScans={loadScans}
+      loadReceiptThumbUrl={loadThumbUrl}
+    />,
+  )
+  await waitFor(() =>
+    expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument(),
+  )
   expect(loadThumbUrl).not.toHaveBeenCalled()
 })
 

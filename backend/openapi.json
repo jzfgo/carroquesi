@@ -453,6 +453,7 @@
             "title": "Ean"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "title": "Name",
             "type": "string"
@@ -790,6 +791,7 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1290,6 +1292,7 @@
             "title": "Ean"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "title": "Name",
             "type": "string"
@@ -2613,6 +2616,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "file_content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Content Type"
+          },
           "file_pages": {
             "anyOf": [
               {
@@ -2673,6 +2687,7 @@
           "receipt_at",
           "receipt_total",
           "has_file",
+          "file_content_type",
           "file_pages",
           "created_at"
         ],
@@ -7608,6 +7623,22 @@
           },
           {
             "in": "header",
+            "name": "x-client-timezone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Timezone"
+            }
+          },
+          {
+            "in": "header",
             "name": "x-dev-user-id",
             "required": false,
             "schema": {
@@ -7709,6 +7740,22 @@
             "schema": {
               "title": "List Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-client-timezone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Timezone"
             }
           },
           {

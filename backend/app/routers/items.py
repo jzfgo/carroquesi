@@ -1,5 +1,4 @@
 import logging
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, status
@@ -11,15 +10,14 @@ from app.db.models import (
     List,
     ListItem,
     Purchase,
-    ReceiptScan,
     User,
     pack_columns,
 )
 from app.dependencies import CurrentSession, MemberDep, MemberOrDefaultDep
 from app.schemas.items import ItemCreate, ItemRead, ItemUpdate
 from app.services import trips
-from app.services.bought_by_weight import mark_bought_by_weight
 from app.services.client_day import ClientTimezone
+from app.services.item_read import read_item, read_items
 from app.services.pack_from_name import (
     drop_format_when_weighed,
     fill_from_name,
@@ -66,36 +64,10 @@ def get_items(
             col(ListItem.created_at).asc(),
         )
     )
-    items = session.exec(query).all()
-    _attach_purchase_ends_at(session, items)
-    mark_bought_by_weight(session, lst.id, items)
-    return items
+    return read_items(session, session.exec(query).all())
 
 
 router.get("", response_model=list[ItemRead])(get_items)
-
-
-def _attach_purchase_ends_at(session: Session, items: Sequence[ListItem]) -> None:
-    trip_ids = {item.purchase_id for item in items if item.purchase_id is not None}
-    if not trip_ids:
-        return
-    trips_by_id = {
-        trip.id: trip
-        for trip in session.exec(select(Purchase).where(col(Purchase.id).in_(trip_ids))).all()
-    }
-    scanned = set(
-        session.exec(
-            select(ReceiptScan.purchase_id)
-            .where(col(ReceiptScan.purchase_id).in_(trip_ids))
-            .distinct()
-        ).all()
-    )
-    for item in items:
-        trip = trips_by_id.get(item.purchase_id) if item.purchase_id else None
-        if trip is not None:
-            object.__setattr__(item, "purchase_ends_at", trips.ends_at(trip))
-            object.__setattr__(item, "purchase_has_receipt", trip.id in scanned)
-            object.__setattr__(item, "purchase_store", trip.store)
 
 
 def _take_format_of_ean(session: Session, item: ListItem, ean: str) -> None:
@@ -157,7 +129,7 @@ def add_item(
     session.commit()
     session.refresh(item)
     _notify_safely(session, lst, current_user, "added", item.name)
-    return item
+    return read_item(session, item)
 
 
 router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)(add_item)
@@ -228,10 +200,9 @@ def update_item(
     _bump(lst, session)
     session.commit()
     session.refresh(item)
-    _attach_purchase_ends_at(session, [item])
     if not was_purchased and item.purchased_at is not None:
         _notify_safely(session, lst, current_user, "purchased", item.name)
-    return item
+    return read_item(session, item)
 
 
 router.patch("/{item_id}", response_model=ItemRead)(update_item)

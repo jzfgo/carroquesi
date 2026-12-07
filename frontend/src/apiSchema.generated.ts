@@ -1642,6 +1642,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** File Content Type */
+            file_content_type: string | null;
             /** File Pages */
             file_pages: number | null;
             /** Has File */
@@ -3440,6 +3442,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-client-timezone"?: string | null;
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
                 "x-api-key"?: string | null;
@@ -3479,6 +3482,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-client-timezone"?: string | null;
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
                 "x-api-key"?: string | null;

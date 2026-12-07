@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.chains import ArticleCode
-from app.schemas.items import PackFormat
+from app.schemas.items import ITEM_NAME_MAX_LENGTH, PackFormat
 
 
 class ParsedLine(BaseModel):
@@ -82,7 +82,7 @@ class NameMappingCreate(BaseModel):
 
 
 class NewPurchasedItem(BaseModel):
-    name: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     brand: str | None = None
     ean: str | None = None
     price: float
@@ -139,5 +139,6 @@ class ReceiptScanSummary(BaseModel):
     receipt_at: datetime | None
     receipt_total: float | None
     has_file: bool
+    file_content_type: str | None
     file_pages: int | None
     created_at: datetime

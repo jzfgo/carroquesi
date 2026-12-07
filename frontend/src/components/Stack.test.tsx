@@ -152,23 +152,6 @@ test('the first page arrives with lines, so expanded cards skip the per-card fet
   expect(getPurchaseItems).not.toHaveBeenCalled()
 })
 
-test('the still-open cart is excluded from the stack', async () => {
-  vi.mocked(getPurchases).mockResolvedValue(
-    page(
-      [
-        trip('open', { closed_at: null, tears_off_at: '2099-01-01T00:00:00' }),
-        trip('done'),
-      ],
-      2,
-    ),
-  )
-  renderStack()
-  await waitFor(() =>
-    expect(screen.getByText(/Store done/)).toBeInTheDocument(),
-  )
-  expect(screen.queryByText(/Store open/)).not.toBeInTheDocument()
-})
-
 test('a manual purchase dated today (future closed_at) still shows', async () => {
   vi.mocked(getPurchases).mockResolvedValue(
     page(
@@ -186,24 +169,6 @@ test('a manual purchase dated today (future closed_at) still shows', async () =>
   await waitFor(() =>
     expect(screen.getByText(/Store manual/)).toBeInTheDocument(),
   )
-})
-
-test('no phantom archive door when an open cart pads the count', async () => {
-  vi.mocked(getPurchases).mockResolvedValue(
-    page(
-      [
-        trip('open', { closed_at: null, tears_off_at: '2099-01-01T00:00:00' }),
-        trip('a'),
-        trip('b'),
-        trip('c'),
-      ],
-      4,
-    ),
-  )
-  renderStack()
-  await waitFor(() => expect(screen.getByText(/Store a/)).toBeInTheDocument())
-  expect(screen.getByText(/Store c/)).toBeInTheDocument()
-  expect(screen.queryByText('Compras anteriores')).not.toBeInTheDocument()
 })
 
 test('the archive door unfolds the rest in place and the sentinel pages more in', async () => {

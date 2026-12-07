@@ -391,6 +391,7 @@ def test_purchase_scans_lists_the_trips_scans_oldest_first(client, trip_with_sca
     assert first["receipt_at"] == "2026-04-11T17:42:00Z"
     assert first["receipt_total"] == pytest.approx(42.5)
     assert first["has_file"] is True
+    assert first["file_content_type"] == "application/pdf"
     assert first["file_pages"] == 2
     assert first["created_at"] == "2026-04-11T18:00:00Z"
     assert "file_path" not in first
@@ -398,6 +399,7 @@ def test_purchase_scans_lists_the_trips_scans_oldest_first(client, trip_with_sca
 
     second = body[1]
     assert second["has_file"] is False
+    assert second["file_content_type"] is None
     assert second["file_pages"] is None
 
 

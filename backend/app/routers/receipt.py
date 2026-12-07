@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime, time, tzinfo
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import and_
 from sqlmodel import col, select
 
@@ -28,7 +28,7 @@ from app.schemas.receipt import (
 )
 from app.services import feature_flags, receipt_storage, trips
 from app.services.article_mappings import remember_article
-from app.services.client_day import resolve_timezone
+from app.services.client_day import ClientTimezone
 from app.services.money import reject_bad_amount, reject_bad_price, reject_bad_reduction
 from app.services.pack_from_name import (
     drop_format_when_weighed,
@@ -173,12 +173,11 @@ def _infer_past_target(
 def scan_receipt(
     list_id: str,
     body: ReceiptScanRequest,
-    request: Request,
+    client_tz: ClientTimezone,
     session: CurrentSession,
     list_and_user: MemberDep,
 ):
     _, current_user = list_and_user
-    client_tz = resolve_timezone(request.headers.get("x-client-timezone"))
     _require_receipt_processing_allowed(session, current_user)
 
     reject_bad_amount(body.receipt_total, "receipt_total")
@@ -269,12 +268,11 @@ router.post("/lists/{list_id}/receipt", response_model=ReceiptScanResult)(scan_r
 def apply_receipt_prices(
     list_id: str,
     body: ReceiptPriceBatch,
-    request: Request,
+    client_tz: ClientTimezone,
     session: CurrentSession,
     list_and_user: MemberDep,
 ):
     _, current_user = list_and_user
-    client_tz = resolve_timezone(request.headers.get("x-client-timezone"))
 
     _require_receipt_processing_allowed(session, current_user)
 
@@ -637,6 +635,7 @@ def list_purchase_receipt_scans(
             receipt_at=scan.receipt_at,
             receipt_total=scan.receipt_total,
             has_file=scan.file_path is not None,
+            file_content_type=scan.file_content_type,
             file_pages=scan.file_pages,
             created_at=scan.created_at,
         )
