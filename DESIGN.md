@@ -204,10 +204,10 @@ through the paper (the seam, the die-cut), never behind content:
 
 Each hue pairs with its own `--board-ink-*`; the pair is computed per hue, not
 chosen, and every pair holds 4.5:1 in both lights (measured: min 7.19:1 in
-light, 11.81:1 in dark). In light all six inks resolve to `#15161b`; in dark
-they flip to light ink — `#e4ded3` on warm boards, `#d9dbe1` on cool ones.
-Each dark ink leans toward its own board's hue: one shared cool ink read blue
-on the warm boards.
+light, 11.81:1 in dark). In light all six inks resolve to `#15161b`. In dark
+they flip to a light ink tinted toward its own board: kraft and lino
+`#e9e3d6`, salvia `#dfe8d9`, niebla `#d9e0ea`, barro `#eddcd6`, pizarra
+`#dcdee4`. One shared cool ink read blue on the warm boards.
 
 **Identity is shared; orientation is personal** (_la identidad es compartida;
 la orientación es de cada uno_, rule 20). A list's emoji and name are seen by
