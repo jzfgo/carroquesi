@@ -238,6 +238,14 @@ def test_staged_counts() -> None:
         except ratchet.GitError as e:
             expect("the missing path is named", "gone.py" in str(e), True)
 
+    with tempfile.TemporaryDirectory() as tmp:
+        ratchet.ROOT = pathlib.Path(tmp)
+        try:
+            ratchet.tracked_files()
+            failures.append("listing files outside a repo should raise")
+        except ratchet.GitError as e:
+            expect("the git failure names ls-files", "ls-files" in str(e), True)
+
 
 test_css_comments()
 test_strip_python()

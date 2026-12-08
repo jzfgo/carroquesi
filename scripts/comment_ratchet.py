@@ -125,13 +125,7 @@ def git(*args: str) -> str:
 
 
 def tracked_files() -> list[str]:
-    out = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*.py", "*.css"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    out = git("ls-files", "-z", "--", "*.py", "*.css")
     return [f for f in out.split("\0") if f and not EXCLUDED.search(f)]
 
 

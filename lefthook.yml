@@ -91,7 +91,9 @@ pre-commit:
         fi
 
     - name: comment-ratchet
-      glob: "*.{py,css}"
+      glob:
+        - "*.{py,css}"
+        - "scripts/comment-baseline.json"
       run: python3 scripts/comment_ratchet.py --staged
 
     - name: secrets
