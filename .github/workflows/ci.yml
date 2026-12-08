@@ -173,6 +173,9 @@ jobs:
       - name: Test CI changed-area filter
         run: python3 scripts/test-ci-changed-areas.py
 
+      - name: Test comment ratchet
+        run: python3 scripts/test-comment-ratchet.py
+
       - name: Comment ratchet
         run: python3 scripts/comment_ratchet.py
 

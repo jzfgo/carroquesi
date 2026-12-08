@@ -10,6 +10,8 @@
 # version behaves differently, run `lefthook run pre-commit -v` once and
 # check the paths it actually passes.
 
+min_version: 1.10.10
+
 pre-commit:
   parallel: true
   jobs:
@@ -91,8 +93,10 @@ pre-commit:
         fi
 
     - name: comment-ratchet
-      glob: "*.{py,css}"
-      run: python3 scripts/comment_ratchet.py
+      glob:
+        - "*.{py,css}"
+        - "scripts/comment-baseline.json"
+      run: python3 scripts/comment_ratchet.py --staged
 
     - name: secrets
       run: |
