@@ -92,19 +92,20 @@ function renderSheet(
   { onScanReceipt }: { onScanReceipt?: () => void } = {},
 ) {
   const onDone = vi.fn()
+  const onClose = vi.fn()
   render(
     <CloseTripSheet
       listId="l1"
       getToken={getToken}
       cartItems={cartItems}
       displayStore={(s) => s}
-      onClose={vi.fn()}
+      onClose={onClose}
       onDone={onDone}
       showToast={showToast}
       onScanReceipt={onScanReceipt}
     />,
   )
-  return { onDone }
+  return { onDone, onClose }
 }
 
 test('the scan hand-off shows only when onScanReceipt is wired, and calls it', () => {
@@ -546,4 +547,24 @@ test('offline, the chip refuses with the offline toast', () => {
   expect(
     screen.queryByRole('button', { name: 'leer etiqueta' }),
   ).not.toBeInTheDocument()
+})
+
+test('an untouched close dismisses without asking', async () => {
+  const { onClose } = renderSheet([item({ id: 'a' })])
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
+test('a close with a confirmed price asks before it is dismissed', () => {
+  const { onClose } = renderSheet([
+    item({ id: 'a', name: 'Leche', price: null }),
+  ])
+  fireEvent.change(screen.getByRole('combobox', { name: /tienda/i }), {
+    target: { value: 'Mercadona' },
+  })
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
 })

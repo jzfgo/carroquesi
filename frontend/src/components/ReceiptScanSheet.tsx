@@ -612,6 +612,7 @@ export default function ReceiptScanSheet({
                 : 'Revisar ticket'
       }
       onClose={onClose}
+      guard={!submitted}
       onDismiss={
         labelScan
           ? endLabelScan

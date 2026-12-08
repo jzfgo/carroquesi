@@ -98,3 +98,20 @@ test('the scan action is absent when the flag is off (no onScanReceipt)', () => 
   renderSheet()
   expect(screen.queryByText('Escanear el ticket')).not.toBeInTheDocument()
 })
+
+test('an untouched form closes on dismiss, a typed one asks first', async () => {
+  const { onClose } = renderSheet()
+  fireEvent.change(screen.getByPlaceholderText('0,00'), {
+    target: { value: '12,40' },
+  })
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
+test('an untouched form closes without asking', async () => {
+  const { onClose } = renderSheet()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})

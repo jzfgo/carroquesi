@@ -104,7 +104,7 @@ export function ReceiptIllegibleSheet({
   }
 
   return (
-    <Sheet className="rill" label="No se lee el ticket" onClose={onClose}>
+    <Sheet className="rill" label="No se lee el ticket" onClose={onClose} guard>
       <div className="rill-head">
         <span className="rill-head__thumb" aria-hidden>
           <ImageOff size={20} strokeWidth={1.8} />

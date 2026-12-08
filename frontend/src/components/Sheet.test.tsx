@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Sheet, type SheetHandle } from './Sheet'
 
@@ -117,6 +118,117 @@ describe('dismissal', () => {
       </Sheet>,
     )
     ref.current!.close()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+})
+
+describe('unsaved work guard', () => {
+  function Draft() {
+    const [text, setText] = useState('')
+    return (
+      <input
+        aria-label="borrador"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+    )
+  }
+
+  function escape() {
+    fireEvent.keyDown(document, { key: 'Escape' })
+  }
+
+  it('asks before Escape or a scrim tap closes a guarded sheet', () => {
+    const onClose = vi.fn()
+    render(
+      <Sheet label="Ficha" onClose={onClose} guard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    escape()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      '¿Descartar los cambios?',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Seguir editando' }),
+    ).toHaveFocus()
+    expect(screen.queryByText('contenido')).not.toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    fireEvent.click(document.querySelector('.modal-sheet-scrim')!)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('button', { name: 'Descartar' }),
+    ).toBeInTheDocument()
+  })
+
+  it('closes on «Descartar»', () => {
+    const onClose = vi.fn()
+    render(
+      <Sheet label="Ficha" onClose={onClose} guard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    escape()
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('a second dismiss keeps editing, with the work intact', () => {
+    render(
+      <Sheet label="Ficha" onClose={vi.fn()} guard>
+        <Draft />
+      </Sheet>,
+    )
+    fireEvent.change(screen.getByLabelText('borrador'), {
+      target: { value: 'leche' },
+    })
+    escape()
+    escape()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Ficha')
+    expect(screen.getByLabelText('borrador')).toHaveValue('leche')
+    expect(screen.getByLabelText('borrador')).toBeVisible()
+  })
+
+  it('snaps a swiped panel back instead of leaving it dragged', () => {
+    render(
+      <Sheet label="Ficha" onClose={vi.fn()} guard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    const grip = document.querySelector('.modal-sheet__grip')!
+    fireEvent.touchStart(grip, { touches: [{ clientY: 0 }] })
+    fireEvent.touchMove(grip, { touches: [{ clientY: 400 }] })
+    fireEvent.touchEnd(grip, { changedTouches: [{ clientY: 400 }] })
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      '¿Descartar los cambios?',
+    )
+    expect(panel().style.transform).toBe('')
+  })
+
+  it('lets a sub-step go back before it guards', () => {
+    const onClose = vi.fn()
+    const onDismiss = vi.fn()
+    render(
+      <Sheet label="Ficha" onClose={onClose} onDismiss={onDismiss} guard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    escape()
+    expect(onDismiss).toHaveBeenCalledOnce()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Ficha')
+  })
+
+  it('never asks when the sheet closes itself', () => {
+    const onClose = vi.fn()
+    const ref = { current: null as SheetHandle | null }
+    render(
+      <Sheet label="Ficha" onClose={onClose} guard ref={ref}>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    act(() => ref.current!.close())
     expect(onClose).toHaveBeenCalledOnce()
   })
 })

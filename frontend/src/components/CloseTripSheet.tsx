@@ -109,10 +109,12 @@ export function CloseTripSheet({
   const [lines, setLines] = useState<DraftLine[]>(() =>
     cartItems ? cartItems.map(toDraft) : [],
   )
+  const [loadedLines, setLoadedLines] = useState(lines)
   const [store, setStore] = useState('')
   const [extraStores, setExtraStores] = useState<string[]>([])
   const [storeSubsheet, setStoreSubsheet] = useState(false)
   const [date, setDate] = useState(initialDate ?? todayInputValue())
+  const [startDate] = useState(date)
   const [editing, setEditing] = useState<
     (({ index: number } | { add: true }) & { draft?: DraftLine }) | null
   >(null)
@@ -141,7 +143,10 @@ export function CloseTripSheet({
     if (!purchaseId) return
     let cancelled = false
     getPurchaseItems(getToken, listId, purchaseId).then((items) => {
-      if (!cancelled) setLines(items.map(toDraft))
+      if (cancelled) return
+      const loaded = items.map(toDraft)
+      setLines(loaded)
+      setLoadedLines(loaded)
     })
     return () => {
       cancelled = true
@@ -392,6 +397,12 @@ export function CloseTripSheet({
       className={`close-sheet${step !== 'table' ? ' close-sheet--editing' : ''}`}
       step={step}
       onClose={onClose}
+      guard={
+        lines !== loadedLines ||
+        store !== '' ||
+        extraStores.length > 0 ||
+        date !== startDate
+      }
       onDismiss={
         step === 'label'
           ? () => endLabelScan()

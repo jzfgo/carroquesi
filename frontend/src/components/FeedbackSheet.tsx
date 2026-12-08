@@ -33,7 +33,12 @@ export function FeedbackSheet({
   }
 
   return (
-    <Sheet className="feedback-sheet" label="Enviar feedback" onClose={onClose}>
+    <Sheet
+      className="feedback-sheet"
+      label="Enviar feedback"
+      onClose={onClose}
+      guard={message.trim() !== ''}
+    >
       <form className="feedback-sheet__form" onSubmit={handleSubmit}>
         <h2 className="feedback-sheet__title">Enviar feedback</h2>
         <label className="feedback-sheet__field">
