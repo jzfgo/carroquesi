@@ -92,7 +92,7 @@ pre-commit:
 
     - name: comment-ratchet
       glob: "*.{py,css}"
-      run: python3 scripts/comment_ratchet.py
+      run: python3 scripts/comment_ratchet.py --staged
 
     - name: secrets
       run: |

@@ -22,11 +22,18 @@ CSS_DIRECTIVE = re.compile(r"/\*\s*stylelint-")
 Comment = tuple[int, str]
 
 
+def _python_comment_tokens(source: str) -> list[tokenize.TokenInfo]:
+    return [
+        tok
+        for tok in tokenize.generate_tokens(io.StringIO(source).readline)
+        if tok.type == tokenize.COMMENT and not PY_DIRECTIVE.match(tok.string)
+    ]
+
+
 def python_comments(source: str) -> list[Comment]:
-    found: list[Comment] = []
-    for tok in tokenize.generate_tokens(io.StringIO(source).readline):
-        if tok.type == tokenize.COMMENT and not PY_DIRECTIVE.match(tok.string):
-            found.append((tok.start[0], tok.string))
+    found: list[Comment] = [
+        (tok.start[0], tok.string) for tok in _python_comment_tokens(source)
+    ]
     for node in ast.walk(ast.parse(source)):
         if not isinstance(
             node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
@@ -75,24 +82,27 @@ READERS = {".py": python_comments, ".css": css_comments}
 def strip_python(source: str) -> str:
     lines = source.splitlines(keepends=True)
     drop: set[int] = set()
-    for line, text in python_comments(source):
-        if text.startswith("#"):
-            row = lines[line - 1]
-            code = row[: row.index(text)].rstrip()
-            if code:
-                lines[line - 1] = code + "\n"
-            else:
-                drop.add(line)
+    for tok in _python_comment_tokens(source):
+        line, col = tok.start
+        code = lines[line - 1][:col].rstrip()
+        if code:
+            lines[line - 1] = code + "\n"
+        else:
+            drop.add(line)
     for node in ast.walk(ast.parse(source)):
         body = getattr(node, "body", None)
         if isinstance(body, list) and body and _docstring(body[0]):
             first = body[0]
-            if len(body) == 1:
-                indent = " " * first.col_offset
-                lines[first.lineno - 1] = f"{indent}...\n"
-                drop.update(range(first.lineno + 1, (first.end_lineno or 0) + 1))
+            start, end = first.lineno, first.end_lineno or first.lineno
+            before = lines[start - 1].encode()[: first.col_offset].decode()
+            after = lines[end - 1].encode()[first.end_col_offset or 0 :].decode()
+            stub = "..." if len(body) == 1 else ""
+            row = before + stub + after
+            drop.update(range(start + 1, end + 1))
+            if row.strip():
+                lines[start - 1] = row
             else:
-                drop.update(range(first.lineno, (first.end_lineno or 0) + 1))
+                drop.add(start)
     kept = [row for i, row in enumerate(lines, 1) if i not in drop]
     result = "".join(kept)
     ast.parse(result)
@@ -110,12 +120,37 @@ def tracked_files() -> list[str]:
     return [f for f in out.splitlines() if not EXCLUDED.search(f)]
 
 
-def comments_in(path: str) -> list[Comment]:
-    return READERS[Path(path).suffix]((ROOT / path).read_text())
+def comments_in(path: str, source: str | None = None) -> list[Comment]:
+    if source is None:
+        source = (ROOT / path).read_text()
+    return READERS[Path(path).suffix](source)
 
 
-def counts() -> dict[str, int]:
-    found = {f: len(comments_in(f)) for f in tracked_files() if (ROOT / f).exists()}
+def staged_sources(paths: list[str]) -> dict[str, str]:
+    batch = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=ROOT,
+        input="".join(f":{p}\n" for p in paths).encode(),
+        capture_output=True,
+        check=True,
+    ).stdout
+    sources: dict[str, str] = {}
+    at = 0
+    for path in paths:
+        header_end = batch.index(b"\n", at)
+        size = int(batch[at:header_end].split()[2])
+        sources[path] = batch[header_end + 1 : header_end + 1 + size].decode()
+        at = header_end + 1 + size + 1
+    return sources
+
+
+def counts(staged: bool = False) -> dict[str, int]:
+    files = tracked_files()
+    if staged:
+        sources = staged_sources(files)
+        found = {f: len(comments_in(f, sources[f])) for f in files}
+    else:
+        found = {f: len(comments_in(f)) for f in files if (ROOT / f).exists()}
     return {f: n for f, n in sorted(found.items()) if n}
 
 
@@ -134,19 +169,40 @@ def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
     return errors
 
 
+class GitError(Exception):
+    pass
+
+
+def git(*args: str) -> str:
+    done = subprocess.run(
+        ["git", *args], cwd=ROOT, capture_output=True, text=True
+    )
+    if done.returncode:
+        raise GitError(f"git {' '.join(args)} failed: {done.stderr.strip()}")
+    return done.stdout
+
+
+def parse_renames(out: str) -> dict[str, str]:
+    fields = out.split("\0")
+    found: dict[str, str] = {}
+    for i in range(0, len(fields) - 2, 3):
+        found[fields[i + 2]] = fields[i + 1]
+    return found
+
+
 def renames() -> dict[str, str]:
-    out = subprocess.run(
-        ["git", "diff", "-M", "--name-status", "--diff-filter=R", "origin/develop"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    ).stdout
-    rows = [line.split("\t") for line in out.splitlines()]
-    return {new: old for _, old, new in rows}
+    base = git("merge-base", "HEAD", "origin/develop").strip()
+    return parse_renames(
+        git("diff", "-M", "-z", "--name-status", "--diff-filter=R", base)
+    )
 
 
-def moved(grown: list[str], current: dict[str, int], baseline: dict[str, int]) -> bool:
-    sources = renames()
+def moved(
+    grown: list[str],
+    current: dict[str, int],
+    baseline: dict[str, int],
+    sources: dict[str, str],
+) -> bool:
     return all(
         p in sources
         and not (ROOT / sources[p]).exists()
@@ -169,6 +225,9 @@ def main() -> int:
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--list", nargs="+", metavar="FILE")
     parser.add_argument("--strip", nargs="+", metavar="FILE.py")
+    parser.add_argument(
+        "--staged", action="store_true", help="read files from the git index"
+    )
     args = parser.parse_args()
 
     if args.strip:
@@ -183,14 +242,20 @@ def main() -> int:
                 print(f"{path}:{line}: {text.strip().splitlines()[0]}")
         return 0
 
-    current = counts()
+    current = counts(staged=args.staged)
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
 
     if args.update:
         grown = [p for p, n in current.items() if n > baseline.get(p, 0)]
-        if baseline and grown and not moved(grown, current, baseline):
-            print("New comments cannot enter the baseline:", *grown, sep="\n  ")
-            return 1
+        if baseline and grown:
+            try:
+                sources = renames()
+            except GitError as e:
+                print(f"Cannot look for renamed files: {e}")
+                return 1
+            if not moved(grown, current, baseline, sources):
+                print("New comments cannot enter the baseline:", *grown, sep="\n  ")
+                return 1
         BASELINE.write_text(json.dumps(current, indent=2) + "\n")
         print(f"Baseline: {sum(current.values())} comments in {len(current)} files")
         return 0

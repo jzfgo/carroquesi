@@ -55,6 +55,7 @@ test:
 test-tooling:
     python3 .claude/hooks/test_hooks.py
     python3 scripts/test-ci-changed-areas.py
+    python3 scripts/test-comment-ratchet.py
 
 # Regenerate the OpenAPI snapshot and the frontend types derived from it
 openapi:
