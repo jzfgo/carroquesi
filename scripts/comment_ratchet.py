@@ -12,7 +12,7 @@ import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASELINE = ROOT / "scripts" / "comment-baseline.json"
+BASELINE = "scripts/comment-baseline.json"
 EXCLUDED = re.compile(r"(^|/)(alembic/versions|docs/)|\.generated\.")
 PY_DIRECTIVE = re.compile(
     r"#!|#\s*(-\*-|noqa|type:|ty:|pragma|fmt:|ruff:|pyright:|mypy:)"
@@ -97,6 +97,8 @@ def strip_python(source: str) -> str:
             before = lines[start - 1].encode()[: first.col_offset].decode()
             after = lines[end - 1].encode()[first.end_col_offset or 0 :].decode()
             stub = "..." if len(body) == 1 else ""
+            if not stub:
+                after = re.sub(r"^\s*;\s*", "", after)
             row = before + stub + after
             drop.update(range(start + 1, end + 1))
             if row.strip():
@@ -109,15 +111,28 @@ def strip_python(source: str) -> str:
     return result
 
 
+class GitError(Exception):
+    pass
+
+
+def git(*args: str) -> str:
+    done = subprocess.run(
+        ["git", *args], cwd=ROOT, capture_output=True, text=True
+    )
+    if done.returncode:
+        raise GitError(f"git {' '.join(args)} failed: {done.stderr.strip()}")
+    return done.stdout
+
+
 def tracked_files() -> list[str]:
     out = subprocess.run(
-        ["git", "ls-files", "--", "*.py", "*.css"],
+        ["git", "ls-files", "-z", "--", "*.py", "*.css"],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    return [f for f in out.splitlines() if not EXCLUDED.search(f)]
+    return [f for f in out.split("\0") if f and not EXCLUDED.search(f)]
 
 
 def comments_in(path: str, source: str | None = None) -> list[Comment]:
@@ -138,7 +153,10 @@ def staged_sources(paths: list[str]) -> dict[str, str]:
     at = 0
     for path in paths:
         header_end = batch.index(b"\n", at)
-        size = int(batch[at:header_end].split()[2])
+        header = batch[at:header_end].split()
+        if header[-1] == b"missing":
+            raise GitError(f"{path} is not in the index")
+        size = int(header[2])
         sources[path] = batch[header_end + 1 : header_end + 1 + size].decode()
         at = header_end + 1 + size + 1
     return sources
@@ -154,6 +172,15 @@ def counts(staged: bool = False) -> dict[str, int]:
     return {f: n for f, n in sorted(found.items()) if n}
 
 
+def read_baseline(staged: bool = False) -> dict[str, int]:
+    if staged:
+        if not git("ls-files", "--", BASELINE).strip():
+            return {}
+        return json.loads(git("show", f":{BASELINE}"))
+    path = ROOT / BASELINE
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
 def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
     errors = []
     for path, n in current.items():
@@ -167,19 +194,6 @@ def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
                 f" {current.get(path, 0)}. Run with --update to lock in the drop."
             )
     return errors
-
-
-class GitError(Exception):
-    pass
-
-
-def git(*args: str) -> str:
-    done = subprocess.run(
-        ["git", *args], cwd=ROOT, capture_output=True, text=True
-    )
-    if done.returncode:
-        raise GitError(f"git {' '.join(args)} failed: {done.stderr.strip()}")
-    return done.stdout
 
 
 def parse_renames(out: str) -> dict[str, str]:
@@ -242,8 +256,12 @@ def main() -> int:
                 print(f"{path}:{line}: {text.strip().splitlines()[0]}")
         return 0
 
-    current = counts(staged=args.staged)
-    baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
+    try:
+        current = counts(staged=args.staged)
+        baseline = read_baseline(staged=args.staged)
+    except GitError as e:
+        print(f"Cannot read the git index: {e}")
+        return 1
 
     if args.update:
         grown = [p for p, n in current.items() if n > baseline.get(p, 0)]
@@ -256,7 +274,7 @@ def main() -> int:
             if not moved(grown, current, baseline, sources):
                 print("New comments cannot enter the baseline:", *grown, sep="\n  ")
                 return 1
-        BASELINE.write_text(json.dumps(current, indent=2) + "\n")
+        (ROOT / BASELINE).write_text(json.dumps(current, indent=2) + "\n")
         print(f"Baseline: {sum(current.values())} comments in {len(current)} files")
         return 0
 

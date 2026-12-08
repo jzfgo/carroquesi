@@ -83,6 +83,11 @@ def test_strip_python() -> None:
             "def ñ(): ...\n",
         ),
         (
+            "a one-line def drops the semicolon after its docstring",
+            'def f(): """doc"""; return 1\n',
+            "def f(): return 1\n",
+        ),
+        (
             "a docstring alone in a body becomes ...",
             'def f():\n    """doc\n    more"""\n',
             "def f():\n    ...\n",
@@ -194,11 +199,44 @@ def test_staged_counts() -> None:
         ratchet.ROOT = root
         (root / "a.py").write_text("x = 1  # one\n")
         (root / "b.css").write_text("a {}\n")
+        (root / "ñ.py").write_text("# ñ\n")
+        (root / "scripts").mkdir()
+        (root / ratchet.BASELINE).write_text('{"a.py": 1}\n')
         run(root, "add", ".")
         (root / "a.py").write_text("x = 1\n")
         (root / "b.css").write_text("/* new */\n")
-        expect("the index is read", ratchet.counts(staged=True), {"a.py": 1})
-        expect("the working tree is read", ratchet.counts(), {"b.css": 1})
+        (root / ratchet.BASELINE).write_text("{}\n")
+        expect(
+            "the index is read, non-ASCII paths unquoted",
+            ratchet.counts(staged=True),
+            {"a.py": 1, "ñ.py": 1},
+        )
+        expect(
+            "the working tree is read, non-ASCII paths unquoted",
+            ratchet.counts(),
+            {"b.css": 1, "ñ.py": 1},
+        )
+        expect(
+            "the staged baseline is read from the index",
+            ratchet.read_baseline(staged=True),
+            {"a.py": 1},
+        )
+        expect(
+            "the baseline is read from the working tree",
+            ratchet.read_baseline(),
+            {},
+        )
+        run(root, "rm", "-qf", "--cached", ratchet.BASELINE)
+        expect(
+            "an unstaged baseline is empty",
+            ratchet.read_baseline(staged=True),
+            {},
+        )
+        try:
+            ratchet.staged_sources(["gone.py"])
+            failures.append("a path missing from the index should raise")
+        except ratchet.GitError as e:
+            expect("the missing path is named", "gone.py" in str(e), True)
 
 
 test_css_comments()
