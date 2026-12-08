@@ -404,7 +404,9 @@ export function CloseTripSheet({
         extraStores.length > 0 ||
         date !== startDate
       }
-      stepGuard={step === 'adjust' && adjustDirty}
+      stepGuard={
+        step === 'adjust' && (adjustDirty || editing?.draft !== undefined)
+      }
       onDismiss={
         step === 'label'
           ? () => endLabelScan()

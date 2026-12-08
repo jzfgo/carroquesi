@@ -580,6 +580,25 @@ test('an untouched line editor goes back to the table without asking', () => {
   ).toBeInTheDocument()
 })
 
+test('a line editor back from a label scan still asks before it is dismissed', async () => {
+  vi.mocked(getLabel).mockResolvedValue(LABEL)
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Contramuslo deshuesado' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+  await scanAndUse()
+  expect(screen.getByDisplayValue('Contramuslo deshuesado')).toBeInTheDocument()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+})
+
 test('an edited line editor asks, and «Descartar» goes back to the table', async () => {
   const { onClose } = renderSheet([
     item({ id: 'a', name: 'Contramuslo', quantity: '2' }),
