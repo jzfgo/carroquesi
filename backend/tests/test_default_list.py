@@ -1,5 +1,9 @@
 from datetime import UTC, datetime
+from unittest.mock import patch
 
+import pytest
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from app.db.models import List, ListMember, User
@@ -7,6 +11,8 @@ from app.services.default_list import (
     backfill_all_defaults,
     ensure_default,
     has_default,
+    resolve_default,
+    set_default,
 )
 
 
@@ -122,3 +128,84 @@ def test_ensure_default_is_noop_when_already_set(session: Session):
 
     assert m2.is_default is False
     assert m1.is_default is True
+
+
+def test_database_refuses_a_second_default(session: Session):
+    user = _user(session, "u1")
+    a = _list(session, user.id, "A", datetime(2026, 1, 1, tzinfo=UTC))
+    b = _list(session, user.id, "B", datetime(2026, 1, 1, tzinfo=UTC))
+    session.add(ListMember(list_id=a.id, user_id=user.id, is_default=True))
+    session.flush()
+
+    session.add(ListMember(list_id=b.id, user_id=user.id, is_default=True))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_set_default_moves_the_default_whatever_the_row_order(session: Session):
+    user = _user(session, "u1")
+    lists = [_list(session, user.id, n, datetime(2026, 1, 1, tzinfo=UTC)) for n in "ABC"]
+    members = [_member(session, lst.id, user.id) for lst in lists]
+    by_id = sorted(members, key=lambda m: m.id)
+    set_default(session, user.id, by_id[-1].list_id)
+    session.flush()
+
+    set_default(session, user.id, by_id[0].list_id)
+    session.flush()
+
+    default = resolve_default(session, user.id)
+    assert default is not None
+    assert default.id == by_id[0].list_id
+    assert _defaults(session, user.id) == [by_id[0].list_id]
+
+
+def test_ensure_default_leaves_the_loser_of_a_race_without_a_default(session: Session):
+    user = _user(session, "u1")
+    first = _list(session, user.id, "First", datetime(2026, 1, 1, tzinfo=UTC))
+    second = _list(session, user.id, "Second", datetime(2026, 1, 1, tzinfo=UTC))
+    winner = _member(session, first.id, user.id)
+    loser = _member(session, second.id, user.id)
+    session.exec(update(ListMember).where(col(ListMember.id) == winner.id).values(is_default=True))
+
+    with patch("app.services.default_list.has_default", side_effect=_loses_the_first_check()):
+        ensure_default(session, loser)
+    session.flush()
+
+    assert loser.is_default is False
+    assert _defaults(session, user.id) == [first.id]
+
+
+def _defaults(session: Session, user_id: str) -> list[str]:
+    return list(
+        session.exec(
+            select(ListMember.list_id).where(
+                ListMember.user_id == user_id, col(ListMember.is_default).is_(True)
+            )
+        ).all()
+    )
+
+
+def test_ensure_default_raises_when_no_default_explains_the_failure(session: Session):
+    user = _user(session, "u1")
+    first = _list(session, user.id, "First", datetime(2026, 1, 1, tzinfo=UTC))
+    second = _list(session, user.id, "Second", datetime(2026, 1, 1, tzinfo=UTC))
+    winner = _member(session, first.id, user.id)
+    loser = _member(session, second.id, user.id)
+    session.exec(update(ListMember).where(col(ListMember.id) == winner.id).values(is_default=True))
+
+    with (
+        patch("app.services.default_list.has_default", side_effect=[False, False]),
+        pytest.raises(IntegrityError),
+    ):
+        ensure_default(session, loser)
+
+
+def _loses_the_first_check():
+    calls = 0
+
+    def check(session: Session, user_id: str) -> bool:
+        nonlocal calls
+        calls += 1
+        return calls > 1 and has_default(session, user_id)
+
+    return check

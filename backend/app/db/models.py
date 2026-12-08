@@ -44,6 +44,15 @@ class List(SQLModel, table=True):
 
 class ListMember(SQLModel, table=True):
     __tablename__ = "list_members"
+    __table_args__ = (
+        Index(
+            "uq_list_members_default_per_user",
+            "user_id",
+            unique=True,
+            sqlite_where=text("is_default"),
+            postgresql_where=text("is_default"),
+        ),
+    )
 
     id: str = Field(default_factory=_uuid, primary_key=True)
     list_id: str = Field(foreign_key="lists.id")
