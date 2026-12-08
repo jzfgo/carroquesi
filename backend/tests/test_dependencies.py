@@ -1,7 +1,10 @@
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from firebase_admin import auth as firebase_auth
 from sqlmodel import Session, select
 
 from app.db.models import ListMember, User
+from app.db.session import get_session
 
 
 def _clear_default(session: Session, list_id: str) -> None:
@@ -111,3 +114,44 @@ def test_default_is_per_membership_not_per_list(
     bob_lists = {lst["id"]: lst["is_default"] for lst in other_client.get("/lists").json()}
     assert bob_lists[shared["id"]] is False
     assert bob_lists[bob_list["id"]] is True
+
+
+def _make_auth_app(session: Session) -> FastAPI:
+    from app.dependencies import CurrentUser
+
+    auth_app = FastAPI()
+
+    @auth_app.get("/whoami")
+    def whoami(current_user: CurrentUser):
+        return {"id": current_user.id}
+
+    def _get_session():
+        yield session
+
+    auth_app.dependency_overrides[get_session] = _get_session
+    return auth_app
+
+
+def test_certificate_fetch_error_returns_503(session: Session, monkeypatch):
+    def _raise_cert_error(_token: str):
+        raise firebase_auth.CertificateFetchError("Could not fetch certs", cause=None)
+
+    monkeypatch.setattr("app.dependencies.verify_id_token", _raise_cert_error)
+
+    with TestClient(_make_auth_app(session), raise_server_exceptions=False) as auth_client:
+        response = auth_client.get("/whoami", headers={"Authorization": "Bearer some-token"})
+
+    assert response.status_code == 503
+
+
+def test_invalid_token_still_returns_401(session: Session, monkeypatch):
+    def _raise_invalid(_token: str):
+        raise firebase_auth.InvalidIdTokenError("Bad token")
+
+    monkeypatch.setattr("app.dependencies.verify_id_token", _raise_invalid)
+
+    with TestClient(_make_auth_app(session), raise_server_exceptions=False) as auth_client:
+        response = auth_client.get("/whoami", headers={"Authorization": "Bearer bad-token"})
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid token"

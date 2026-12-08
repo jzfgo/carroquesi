@@ -3,6 +3,7 @@ from typing import Annotated, Any, TypeAlias
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from firebase_admin import auth as firebase_auth
 from sqlmodel import Session, col, select
 
 from app.core.config import get_settings
@@ -58,6 +59,11 @@ def _authenticate(
     if credentials is not None:
         try:
             decoded: dict[str, Any] = verify_id_token(credentials.credentials)
+        except firebase_auth.CertificateFetchError:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication service unavailable",
+            ) from None
         except Exception:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
