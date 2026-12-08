@@ -1807,6 +1807,22 @@ def test_a_repeated_targeted_apply_is_refused_and_duplicates_nothing(
     assert session.get_one(ReceiptScan, scan.id).purchase_id == SETTLED_ID
 
 
+def test_an_apply_that_closed_nothing_is_not_applied_again(client, session, user):
+    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()["scan_id"]
+    batch = _mapping_batch("Mercadona", "BEBIDA ALMENDRAS 0%", "Bebida de almendras") | {
+        "scan_id": scan_id
+    }
+
+    first = client.post(f"/lists/{LIST_ID}/receipt-prices", json=batch)
+    assert first.status_code == 200
+    session.expire_all()
+    assert session.get_one(ReceiptScan, scan_id).purchase_id is None
+
+    second = client.post(f"/lists/{LIST_ID}/receipt-prices", json=batch)
+    assert second.status_code == 409
+    assert second.json()["detail"] == "scan_already_linked"
+
+
 def test_targeted_apply_keeps_a_scan_already_on_that_purchase(client, session, user, settled_trip):
     scan = ReceiptScan(list_id=LIST_ID, scanned_by=user.id, parsed_lines=[], purchase_id=SETTLED_ID)
     session.add(scan)
