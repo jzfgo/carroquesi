@@ -1,9 +1,11 @@
 import {
+  Activity,
   useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '../hooks/useFocusTrap'
@@ -21,12 +23,16 @@ interface Props {
   labelledBy?: string
   className?: string
   step?: string
+  guard?: boolean
+  stepGuard?: boolean
   ref?: React.Ref<SheetHandle>
   children: React.ReactNode
 }
 
 const EXIT_MARGIN_MS = 80
 const STEP_FADE_MS = 140
+const DISCARD_STEP = 'discard'
+const DISCARD_TITLE = '¿Descartar los cambios?'
 
 let scrollLocks = 0
 let overflowBeforeLock = ''
@@ -63,6 +69,8 @@ export function Sheet({
   labelledBy,
   className,
   step,
+  guard = false,
+  stepGuard = false,
   ref,
   children,
 }: Props) {
@@ -71,9 +79,22 @@ export function Sheet({
   const closingRef = useRef(false)
   const closedRef = useRef(false)
   const exitTimerRef = useRef<number | null>(null)
-  const callbacksRef = useRef({ onClose, onDismiss })
+  const [confirming, setConfirming] = useState(false)
+  const callbacksRef = useRef({
+    onClose,
+    onDismiss,
+    guard,
+    stepGuard,
+    confirming,
+  })
   useEffect(() => {
-    callbacksRef.current = { onClose, onDismiss }
+    callbacksRef.current = {
+      onClose,
+      onDismiss,
+      guard,
+      stepGuard,
+      confirming,
+    }
   })
 
   const finishClose = useCallback(() => {
@@ -110,17 +131,44 @@ export function Sheet({
 
   const dismiss = useCallback(() => {
     if (closingRef.current) return
+    const {
+      onDismiss: override,
+      guard,
+      stepGuard,
+      confirming,
+    } = callbacksRef.current
+    const asks = override ? stepGuard : guard
+    if (!confirming && !override && !asks) {
+      beginClose()
+      return
+    }
+    const el = panelRef.current
+    if (el?.style.transform) {
+      el.style.transition = 'transform var(--dur-slow) var(--ease-spring)'
+      el.style.transform = ''
+    }
+    if (confirming) setConfirming(false)
+    else if (asks) setConfirming(true)
+    else override?.()
+  }, [beginClose])
+
+  const discard = useCallback(() => {
     const { onDismiss: override } = callbacksRef.current
-    if (override) override()
-    else beginClose()
+    if (!override) {
+      beginClose()
+      return
+    }
+    setConfirming(false)
+    override()
   }, [beginClose])
 
   useImperativeHandle(ref, () => ({ close: beginClose }), [beginClose])
 
-  const shownStep = useRef(step)
+  const fadeStep = confirming ? DISCARD_STEP : step
+  const shownStep = useRef(fadeStep)
   useLayoutEffect(() => {
-    if (shownStep.current === step) return
-    shownStep.current = step
+    if (shownStep.current === fadeStep) return
+    shownStep.current = fadeStep
     const panel = panelRef.current
     if (!panel) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -131,7 +179,7 @@ export function Sheet({
         easing: 'ease',
       })
     }
-  }, [step])
+  }, [fadeStep])
 
   const swipe = useSwipeToDismiss(panelRef, dismiss)
   useFocusTrap(panelRef)
@@ -165,8 +213,8 @@ export function Sheet({
         className={`modal-sheet${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label={label}
-        aria-labelledby={labelledBy}
+        aria-label={confirming ? DISCARD_TITLE : label}
+        aria-labelledby={confirming ? undefined : labelledBy}
         tabIndex={-1}
         ref={panelRef}
         {...swipe}
@@ -174,7 +222,30 @@ export function Sheet({
         <div className="modal-sheet__grip">
           <div className="modal-sheet__handle" />
         </div>
-        {children}
+        <Activity mode={confirming ? 'hidden' : 'visible'}>{children}</Activity>
+        {confirming && (
+          <div className="modal-sheet__discard">
+            <h2 className="modal-sheet__discard-title">{DISCARD_TITLE}</h2>
+            <p className="modal-sheet__discard-body">
+              Lo que no has guardado se pierde.
+            </p>
+            <button
+              type="button"
+              className="modal-sheet__discard-btn modal-sheet__discard-btn--keep"
+              autoFocus
+              onClick={() => setConfirming(false)}
+            >
+              Seguir editando
+            </button>
+            <button
+              type="button"
+              className="modal-sheet__discard-btn modal-sheet__discard-btn--drop"
+              onClick={discard}
+            >
+              Descartar
+            </button>
+          </div>
+        )}
       </div>
     </>,
     document.body,

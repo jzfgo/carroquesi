@@ -42,6 +42,7 @@ export function SaveTicketSheet({
   const [storeSubsheet, setStoreSubsheet] = useState(false)
   const [newStoreText, setNewStoreText] = useState('')
   const [date, setDate] = useState(today())
+  const [startDate] = useState(date)
   const [totalText, setTotalText] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -96,6 +97,12 @@ export function SaveTicketSheet({
       className={`save-sheet${step !== 'form' ? ' save-sheet--editing' : ''}`}
       step={step}
       onClose={onClose}
+      guard={
+        store !== '' ||
+        extraStores.length > 0 ||
+        totalText !== '' ||
+        date !== startDate
+      }
       onDismiss={step === 'store' ? () => setStoreSubsheet(false) : undefined}
       label={step === 'store' ? 'Nueva tienda' : 'Guardar un ticket'}
     >

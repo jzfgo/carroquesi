@@ -301,12 +301,20 @@ test('a save closes the sheet; a failed one keeps the edits', async () => {
   expect(onSave).toHaveBeenCalledTimes(2)
 })
 
-test('closing the sheet with edits saves nothing', async () => {
+test('closing the sheet with edits asks first, and discarding saves nothing', async () => {
   const { onSave, onClose } = renderSheet()
   editBrand('Pascual')
   fireEvent.keyDown(document, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
   await waitFor(() => expect(onClose).toHaveBeenCalled())
   expect(onSave).not.toHaveBeenCalled()
+})
+
+test('closing the sheet without edits does not ask', async () => {
+  const { onClose } = renderSheet()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
 })
 
 test('a dismiss inside an editor goes back to the sheet, not the list', () => {

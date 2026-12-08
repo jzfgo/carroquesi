@@ -1350,3 +1350,16 @@ describe('ReceiptScanSheet — a format follows its item', () => {
     expect(patches.find((p) => p.item_id === 'item-1')).toBeUndefined()
   })
 })
+
+describe('ReceiptScanSheet — unsaved review', () => {
+  it('asks before a dismiss throws the review away', () => {
+    const { onClose } = renderSheet()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    expect(saveButton()).toBeInTheDocument()
+  })
+})

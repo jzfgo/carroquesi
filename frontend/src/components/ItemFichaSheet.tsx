@@ -720,6 +720,7 @@ export function ItemFichaSheet({
       label={label}
       step={subState}
       onClose={onClose}
+      guard={dirty}
       onDismiss={
         scanning
           ? () => setScanning(false)

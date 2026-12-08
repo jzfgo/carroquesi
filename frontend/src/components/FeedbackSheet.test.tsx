@@ -73,4 +73,24 @@ describe('FeedbackSheet', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledOnce()
   })
+
+  it('asks before Escape drops a typed message', () => {
+    const onClose = vi.fn()
+    render(
+      <FeedbackSheet
+        defaultEmail={null}
+        isSubmitting={false}
+        onSubmit={vi.fn()}
+        onClose={onClose}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText(/mensaje/i), {
+      target: { value: 'Falla el escáner' },
+    })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('button', { name: 'Seguir editando' }),
+    ).toBeInTheDocument()
+  })
 })
