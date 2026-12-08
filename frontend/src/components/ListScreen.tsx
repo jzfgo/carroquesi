@@ -576,7 +576,6 @@ export function ListScreen({
         setReceiptScanResult(null)
         setReceiptScanTarget(null)
         setReceiptImage(null, false)
-        setPendingScan(null)
         invalidateAfterTripChange()
       }
       try {
