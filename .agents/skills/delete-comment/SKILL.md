@@ -61,7 +61,7 @@ Write in plain, short English. Name tables, columns and functions, never line nu
 python3 scripts/comment_ratchet.py --strip <files.py>   # removes every comment and docstring, keeps directives
 ```
 
-Edit TypeScript and CSS by hand. Then format, lint, typecheck and test the touched side. Removing a docstring from a FastAPI route or schema changes the OpenAPI text: run `just openapi` and commit the regenerated files.
+Edit TypeScript and CSS by hand. Then format, lint, typecheck and test the touched side. Removing a docstring from a FastAPI route or schema changes the OpenAPI text. If the text says something a client needs, move it to `description=` on the route's registration or `Field(description=...)` on the field; otherwise let it go. Then run `just openapi` and commit the regenerated files.
 
 Lower both baselines:
 
