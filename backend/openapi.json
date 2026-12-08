@@ -2938,18 +2938,6 @@
       },
       "UserRead": {
         "properties": {
-          "api_key_last_used_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Api Key Last Used At"
-          },
           "display_name": {
             "anyOf": [
               {
@@ -2972,11 +2960,6 @@
             },
             "title": "Features",
             "type": "array"
-          },
-          "has_api_key": {
-            "default": false,
-            "title": "Has Api Key",
-            "type": "boolean"
           },
           "id": {
             "title": "Id",

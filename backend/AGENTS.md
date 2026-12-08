@@ -17,6 +17,7 @@ mutmut does not mutate decorated functions. Only `@staticmethod` and `@classmeth
 
 ## Key conventions
 
+- **API docs come from `description=`, never a docstring.** A route takes `description=` on its registration, and a schema field takes `Field(description=...)`. Both reach `openapi.json` and the JSDoc in `apiSchema.generated.ts`. A docstring is a comment and the ratchet counts it.
 - **Endpoints are registered without a decorator.** Write the endpoint as a plain function, then register it on the line after the function, with the same arguments a decorator would take. Keep the registration next to its function, because registration order is route-matching order. Never write `@router.get(...)`: mutmut would make no mutants for the endpoint, and `tests/test_routes_undecorated.py` fails on any route decorator under `app/routers/`.
 
   ```python

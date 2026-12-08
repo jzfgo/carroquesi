@@ -1740,8 +1740,6 @@ export interface components {
         };
         /** UserRead */
         UserRead: {
-            /** Api Key Last Used At */
-            api_key_last_used_at?: string | null;
             /** Display Name */
             display_name: string | null;
             /** Email */
@@ -1751,11 +1749,6 @@ export interface components {
              * @default []
              */
             features: string[];
-            /**
-             * Has Api Key
-             * @default false
-             */
-            has_api_key: boolean;
             /** Id */
             id: string;
             /** Photo Url */
