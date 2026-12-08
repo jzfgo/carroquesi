@@ -137,7 +137,9 @@ def test_sends_the_package_size_as_a_format(client: TestClient, httpx_mock: HTTP
     assert data["pack"] == {"count": 6, "content": 33, "unit": "cl"}
 
 
-def test_a_size_that_is_not_plain_sends_no_format(client: TestClient, session: Session):
+def test_a_size_that_is_not_plain_sends_no_format(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session
+):
     session.add(BarcodeCache(ean=_EAN13, name="Agua", quantity="500 g (2 x 250 g)"))
     session.commit()
     assert client.get(f"/barcode/{_EAN13}").json()["pack"] is None
