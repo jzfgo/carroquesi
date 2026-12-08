@@ -9,6 +9,15 @@ import subprocess
 import sys
 import tempfile
 
+for name in (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_COMMON_DIR",
+):
+    os.environ.pop(name, None)
+
 HERE = pathlib.Path(__file__).parent
 spec = importlib.util.spec_from_file_location("ratchet", HERE / "comment_ratchet.py")
 assert spec and spec.loader
@@ -239,11 +248,8 @@ def test_staged_counts() -> None:
         except ratchet.GitError as e:
             expect("the missing path is named", "gone.py" in str(e), True)
 
-    saved = dict(os.environ)
     with tempfile.TemporaryDirectory() as tmp:
         ratchet.ROOT = pathlib.Path(tmp)
-        for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
-            os.environ.pop(name, None)
         os.environ["GIT_CEILING_DIRECTORIES"] = str(pathlib.Path(tmp).parent)
         try:
             ratchet.tracked_files()
@@ -251,8 +257,7 @@ def test_staged_counts() -> None:
         except ratchet.GitError as e:
             expect("the git failure names ls-files", "ls-files" in str(e), True)
         finally:
-            os.environ.clear()
-            os.environ.update(saved)
+            del os.environ["GIT_CEILING_DIRECTORIES"]
 
 
 test_css_comments()
