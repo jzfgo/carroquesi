@@ -278,7 +278,7 @@ export function DashboardScreen() {
   if (fetchError) {
     return (
       <div className="dashboard-screen dashboard-screen--centered">
-        <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
+        <p style={{ margin: 0, color: 'var(--ink-2)' }}>
           No se pudieron cargar tus listas
         </p>
         <button
