@@ -368,9 +368,23 @@ export function bandGeometry(
     return s.vs[s.vs.length - 1]
   }
 
-  const sampleTs = [...new Set(lineStores.flatMap((s) => s.ts))].sort(
+  const vertexTs = [...new Set(lineStores.flatMap((s) => s.ts))].sort(
     (a, b) => a - b,
   )
+  const crossingTs: number[] = []
+  for (let i = 1; i < vertexTs.length; i++) {
+    const a = vertexTs[i - 1]
+    const b = vertexTs[i]
+    const spanning = lineStores.filter((s) => s.first <= a && s.last >= b)
+    for (let j = 0; j < spanning.length; j++) {
+      for (let k = j + 1; k < spanning.length; k++) {
+        const da = valueAt(spanning[j], a)! - valueAt(spanning[k], a)!
+        const db = valueAt(spanning[j], b)! - valueAt(spanning[k], b)!
+        if (da * db < 0) crossingTs.push(a + ((b - a) * da) / (da - db))
+      }
+    }
+  }
+  const sampleTs = [...vertexTs, ...crossingTs].sort((a, b) => a - b)
   const samples = sampleTs.map((t) => {
     const vals: number[] = []
     for (const s of lineStores) {

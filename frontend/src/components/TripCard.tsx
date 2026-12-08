@@ -29,6 +29,7 @@ interface Props {
   loadReceiptFileUrl?: (scanId: string) => Promise<ReceiptFileUrlResult>
   loadReceiptThumbUrl?: (scanId: string) => Promise<ReceiptThumbUrlResult>
   onScanReceipt?: (target: ReceiptScanTarget) => void
+  onReceiptError?: () => void
 }
 
 const noop = () => {}
@@ -46,6 +47,7 @@ export function TripCard({
   loadReceiptFileUrl,
   loadReceiptThumbUrl,
   onScanReceipt,
+  onReceiptError,
 }: Props) {
   const proto = trip.closed_at == null
   const search = matchingLines != null
@@ -106,7 +108,7 @@ export function TripCard({
       .then((r) =>
         setViewer({ url: r.url, contentType: r.content_type, pages: r.pages }),
       )
-      .catch(noop)
+      .catch(() => onReceiptError?.())
   }
   const thumb = showThumb && (
     <TripReceiptThumb

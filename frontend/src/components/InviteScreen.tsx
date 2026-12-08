@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { acceptInvite, ApiError, getInvitePreview } from '../lib/api'
+import { markSharingIntent } from '../lib/sharingIntent'
 import './InviteScreen.css'
 import { Mascot } from './Mascot'
 import { WaitlistScreen } from './WaitlistScreen'
@@ -80,7 +81,7 @@ export function InviteScreen() {
       setScreenState('accepting')
       try {
         const data = await acceptInvite(getToken, inviteId)
-        localStorage.setItem('push-sharing-intent', '1')
+        markSharingIntent(data.list_id)
         navigate(`/lists/${data.list_id}`)
       } catch (err) {
         showError(err)
@@ -112,7 +113,7 @@ export function InviteScreen() {
     setScreenState('accepting')
     try {
       const data = await acceptInvite(getToken, inviteId)
-      localStorage.setItem('push-sharing-intent', '1')
+      markSharingIntent(data.list_id)
       navigate(`/lists/${data.list_id}`)
     } catch (err) {
       showError(err)

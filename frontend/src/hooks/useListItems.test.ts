@@ -1051,6 +1051,25 @@ describe('useListItems — a read that lands after a write', () => {
     }
   })
 
+  it('a read no write raced asks no second read', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { result } = renderHook(() =>
+        useListItems('list-1', mockGetToken, mockShowToast),
+      )
+      await waitFor(() => expect(result.current.status).toBe('success'))
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000)
+      })
+
+      expect(api.getListUpdatedAt).toHaveBeenCalledTimes(2)
+      expect(api.getListItems).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('does not cache a list whose items belong to another one', async () => {
     localStorage.setItem(
       'cqs_list_cache_list-2',

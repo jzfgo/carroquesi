@@ -35,14 +35,24 @@ const written =
 describe('reconcileItems', () => {
   it('takes the server list when nothing was written locally', () => {
     const server = [item('a'), item('b')]
-    const merged = reconcileItems(server, [item('a')], nothingWritten)
+    const { items: merged, keptLocal } = reconcileItems(
+      server,
+      [item('a')],
+      nothingWritten,
+    )
+    expect(keptLocal).toBe(false)
     expect(merged.map((i) => i.id)).toEqual(['a', 'b'])
   })
 
   it('keeps the local value of an item written after the read started', () => {
     const server = [item('a', { purchased: false }), item('b')]
     const local = [item('a', { purchased: true }), item('b')]
-    const merged = reconcileItems(server, local, written('a'))
+    const { items: merged, keptLocal } = reconcileItems(
+      server,
+      local,
+      written('a'),
+    )
+    expect(keptLocal).toBe(true)
     expect(merged.map((i) => i.id)).toEqual(['a', 'b'])
     expect(merged[0].purchased).toBe(true)
   })
@@ -50,41 +60,67 @@ describe('reconcileItems', () => {
   it('takes the server value of an item written before the read started', () => {
     const server = [item('a', { purchased: false })]
     const local = [item('a', { purchased: true })]
-    const merged = reconcileItems(server, local, nothingWritten)
+    const { items: merged, keptLocal } = reconcileItems(
+      server,
+      local,
+      nothingWritten,
+    )
+    expect(keptLocal).toBe(false)
     expect(merged[0].purchased).toBe(false)
   })
 
   it('keeps a local delete the server has not applied yet', () => {
     const server = [item('a'), item('b')]
-    const merged = reconcileItems(server, [item('b')], written('a'))
+    const { items: merged, keptLocal } = reconcileItems(
+      server,
+      [item('b')],
+      written('a'),
+    )
+    expect(keptLocal).toBe(true)
     expect(merged.map((i) => i.id)).toEqual(['b'])
   })
 
   it('keeps a local add the server does not know about yet', () => {
     const server = [item('a'), item('b')]
     const local = [item('a'), item('tmp-1'), item('b')]
-    const merged = reconcileItems(server, local, written('tmp-1'))
+    const { items: merged, keptLocal } = reconcileItems(
+      server,
+      local,
+      written('tmp-1'),
+    )
+    expect(keptLocal).toBe(true)
     expect(merged.map((i) => i.id)).toEqual(['a', 'tmp-1', 'b'])
   })
 
   it('drops a local item the server removed and nobody wrote here', () => {
-    const merged = reconcileItems(
+    const { items: merged, keptLocal } = reconcileItems(
       [item('a')],
       [item('a'), item('b')],
       written(),
     )
+    expect(keptLocal).toBe(false)
     expect(merged.map((i) => i.id)).toEqual(['a'])
   })
 
   it('clamps a local-only item whose index is past the merged end', () => {
     const local = [item('a'), item('b'), item('tmp-1')]
-    const merged = reconcileItems([], local, written('tmp-1'))
+    const { items: merged, keptLocal } = reconcileItems(
+      [],
+      local,
+      written('tmp-1'),
+    )
+    expect(keptLocal).toBe(true)
     expect(merged.map((i) => i.id)).toEqual(['tmp-1'])
   })
 
   it('applies the server order to items nobody wrote', () => {
     const server = [item('b'), item('a')]
-    const merged = reconcileItems(server, [item('a'), item('b')], written())
+    const { items: merged, keptLocal } = reconcileItems(
+      server,
+      [item('a'), item('b')],
+      written(),
+    )
+    expect(keptLocal).toBe(false)
     expect(merged.map((i) => i.id)).toEqual(['b', 'a'])
   })
 })

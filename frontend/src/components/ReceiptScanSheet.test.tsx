@@ -797,6 +797,7 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
   it('a barcode scan fills the create bar for its row', () => {
     renderSheet({
       pendingScan: {
+        scanId: 'scan-1',
         index: 3,
         product: {
           ean: '8410000000123',
@@ -809,6 +810,26 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     })
     expect(screen.getByText('Línea del ticket')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Cacahuetes #Frit')).toBeInTheDocument()
+  })
+
+  it('a barcode scan made for another receipt is ignored', () => {
+    renderSheet({
+      pendingScan: {
+        scanId: 'scan-0',
+        index: 3,
+        product: {
+          ean: '8410000000123',
+          name: 'Cacahuetes',
+          brand: 'Frit',
+          stores: [],
+          pack: null,
+        },
+      },
+    })
+    expect(screen.queryByText('Línea del ticket')).not.toBeInTheDocument()
+    expect(
+      screen.queryByDisplayValue('Cacahuetes #Frit'),
+    ).not.toBeInTheDocument()
   })
 })
 
