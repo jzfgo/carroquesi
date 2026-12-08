@@ -166,7 +166,7 @@ When introducing a new significant tradeoff (a new infrastructure dependency, a 
 - Production ships only through the deploy PR `develop` → `main`, merged with a **merge commit** (the `main` ruleset allows nothing else); pushes to `main` deploy **production**. The merge commit keeps `develop` an ancestor of `main`, so `develop` is never reset. A squash would give `main` a commit `develop` lacks, and every later deploy PR would conflict
 - Nothing else targets `main`: a fix for production lands on `develop` and ships in a release. A PR straight into `main` leaves a change staging never ran and the changelog never lists
 - Use squash merge for every PR into `develop`, release version PRs included
-- Linear marks an issue Done when a PR that names its ID merges: in the title, body or branch name, with or without a closing keyword. A PR that does only part of an issue must leave the ID out and link the work from a Linear comment instead
+- Linear marks an issue Done when a PR that names its ID merges. In the title or branch name the bare ID is enough. In the body it needs a closing keyword («Closes JAV-xx», one line per issue): a bare ID there links nothing, so a PR that closes several issues lists each with its own keyword. A PR that does only part of an issue must leave the ID out and link the work from a Linear comment instead
 - When asked to 'update X', assume this includes committing and pushing unless stated otherwise
 - Always check git status for untracked changes before assuming worktree is clean
 - If the current worktree contains unrelated or unexpected changes, stop and ask before proceeding
