@@ -13,6 +13,7 @@ beforeEach(() => {
   HTMLElement.prototype.setPointerCapture = vi.fn()
   return () => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture')
   }
 })
@@ -159,4 +160,25 @@ test('a wide row never needs more than 96px', () => {
   })
 
   expect(row.dataset.dismissing).toBe('true')
+})
+
+test('under reduced motion a past-threshold swipe dismisses with no slide to wait for', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+    })),
+  )
+  const onDismiss = vi.fn()
+  const { getByTestId } = render(createElement(Row, { onDismiss }))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 90, 102)
+    pointer(row, 'pointerup', 90, 102)
+  })
+
+  expect(onDismiss).toHaveBeenCalledTimes(1)
 })
