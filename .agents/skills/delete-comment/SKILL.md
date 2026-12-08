@@ -10,6 +10,8 @@ The codebase bans comments. Two ratchets let the existing ones go down, never up
 - **Python and CSS:** `scripts/comment_ratchet.py`, baseline in `scripts/comment-baseline.json` (count per file; docstrings count).
 - **TypeScript:** the `local/no-comments` ESLint rule (`frontend/eslint-rules/no-comments.js`), baseline in `frontend/eslint-suppressions.json`.
 
+Only Python, CSS and TypeScript are in scope. JavaScript config (`vite.config`, `eslint.config.js`), shell scripts, YAML and every other file keep their comments: leave them alone.
+
 Both fail when a file has more comments than its baseline, and also when it has fewer, so every drop is locked in. Tool directives (`# noqa`, `# type:`, `eslint-disable`, `@ts-expect-error`, `stylelint-disable`, …) are not comments.
 
 ## 1. Pick the slice
