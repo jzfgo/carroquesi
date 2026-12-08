@@ -65,6 +65,9 @@ export function useSwipeToDismissRow(onDismiss: () => void) {
     if (Math.abs(deltaXRef.current) >= threshold) {
       activePointer.current = null
       setPhase('dismissing')
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        onDismiss()
+      }
     } else {
       reset()
     }
