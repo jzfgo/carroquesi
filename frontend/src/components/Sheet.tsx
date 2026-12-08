@@ -24,6 +24,7 @@ interface Props {
   className?: string
   step?: string
   guard?: boolean
+  stepGuard?: boolean
   ref?: React.Ref<SheetHandle>
   children: React.ReactNode
 }
@@ -69,6 +70,7 @@ export function Sheet({
   className,
   step,
   guard = false,
+  stepGuard = false,
   ref,
   children,
 }: Props) {
@@ -78,9 +80,21 @@ export function Sheet({
   const closedRef = useRef(false)
   const exitTimerRef = useRef<number | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const callbacksRef = useRef({ onClose, onDismiss, guard, confirming })
+  const callbacksRef = useRef({
+    onClose,
+    onDismiss,
+    guard,
+    stepGuard,
+    confirming,
+  })
   useEffect(() => {
-    callbacksRef.current = { onClose, onDismiss, guard, confirming }
+    callbacksRef.current = {
+      onClose,
+      onDismiss,
+      guard,
+      stepGuard,
+      confirming,
+    }
   })
 
   const finishClose = useCallback(() => {
@@ -117,8 +131,14 @@ export function Sheet({
 
   const dismiss = useCallback(() => {
     if (closingRef.current) return
-    const { onDismiss: override, guard, confirming } = callbacksRef.current
-    if (!confirming && !override && !guard) {
+    const {
+      onDismiss: override,
+      guard,
+      stepGuard,
+      confirming,
+    } = callbacksRef.current
+    const asks = override ? stepGuard : guard
+    if (!confirming && !override && !asks) {
       beginClose()
       return
     }
@@ -128,8 +148,18 @@ export function Sheet({
       el.style.transform = ''
     }
     if (confirming) setConfirming(false)
-    else if (override) override()
-    else setConfirming(true)
+    else if (asks) setConfirming(true)
+    else override?.()
+  }, [beginClose])
+
+  const discard = useCallback(() => {
+    const { onDismiss: override } = callbacksRef.current
+    if (!override) {
+      beginClose()
+      return
+    }
+    setConfirming(false)
+    override()
   }, [beginClose])
 
   useImperativeHandle(ref, () => ({ close: beginClose }), [beginClose])
@@ -210,7 +240,7 @@ export function Sheet({
             <button
               type="button"
               className="modal-sheet__discard-btn modal-sheet__discard-btn--drop"
-              onClick={beginClose}
+              onClick={discard}
             >
               Descartar
             </button>

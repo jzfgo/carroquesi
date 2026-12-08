@@ -220,6 +220,25 @@ describe('unsaved work guard', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Ficha')
   })
 
+  it('asks on a guarded sub-step, and «Descartar» goes back instead of closing', () => {
+    const onClose = vi.fn()
+    const onDismiss = vi.fn()
+    render(
+      <Sheet label="Ficha" onClose={onClose} onDismiss={onDismiss} stepGuard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    escape()
+    expect(onDismiss).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      '¿Descartar los cambios?',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+    expect(onDismiss).toHaveBeenCalledOnce()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Ficha')
+  })
+
   it('never asks when the sheet closes itself', () => {
     const onClose = vi.fn()
     const ref = { current: null as SheetHandle | null }

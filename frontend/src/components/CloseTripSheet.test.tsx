@@ -568,3 +568,43 @@ test('a close with a confirmed price asks before it is dismissed', () => {
     screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
   ).toBeInTheDocument()
 })
+
+test('an untouched line editor goes back to the table without asking', () => {
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('button', { name: /^Guardar compra/ }),
+  ).toBeInTheDocument()
+})
+
+test('an edited line editor asks, and «Descartar» goes back to the table', async () => {
+  const { onClose } = renderSheet([
+    item({ id: 'a', name: 'Contramuslo', quantity: '2' }),
+  ])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Contramuslo deshuesado' },
+  })
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Contramuslo deshuesado',
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Guardar compra/ }))
+  await waitFor(() => expect(closePurchase).toHaveBeenCalled())
+  const body = vi.mocked(closePurchase).mock.calls.at(-1)![2]
+  expect(body.lines[0]).toMatchObject({ item_id: 'a', name: 'Contramuslo' })
+  expect(onClose).not.toHaveBeenCalled()
+})

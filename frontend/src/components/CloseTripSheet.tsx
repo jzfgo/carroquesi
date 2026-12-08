@@ -137,6 +137,7 @@ export function CloseTripSheet({
     | null
   >(null)
   const [editorKey, setEditorKey] = useState(0)
+  const [adjustDirty, setAdjustDirty] = useState(false)
   const [dropped, setDropped] = useState<string[]>([])
 
   useEffect(() => {
@@ -403,6 +404,7 @@ export function CloseTripSheet({
         extraStores.length > 0 ||
         date !== startDate
       }
+      stepGuard={step === 'adjust' && adjustDirty}
       onDismiss={
         step === 'label'
           ? () => endLabelScan()
@@ -452,6 +454,7 @@ export function CloseTripSheet({
           onDone={applyEdit}
           onRemove={removeEditing}
           onBack={() => setEditing(null)}
+          onDirtyChange={setAdjustDirty}
         />
       ) : step === 'store' ? (
         <NewStoreStep

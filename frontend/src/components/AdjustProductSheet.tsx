@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatAmount, formatFigure, parseAmount } from '../lib/formatPrice'
 import {
   deriveUnit,
@@ -37,6 +37,7 @@ interface Props {
   onRemove: () => void
   onBack: () => void
   onScanLabel?: (draft: DraftLine) => void
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 export function AdjustProductSheet({
@@ -46,15 +47,26 @@ export function AdjustProductSheet({
   onRemove,
   onBack,
   onScanLabel,
+  onDirtyChange,
 }: Props) {
   const [name, setName] = useState(line.name)
   const [brand, setBrand] = useState(line.brand ?? '')
   const [quantity, setQuantity] = useState(line.quantity ?? '')
-  const [priceText, setPriceText] = useState(
-    line.price != null ? formatFigure(line.price) : '',
-  )
+  const startPrice = line.price != null ? formatFigure(line.price) : ''
+  const [priceText, setPriceText] = useState(startPrice)
   const [priceTouched, setPriceTouched] = useState(line.price != null)
   const [pack, setPack] = useState<PackFormat | null | undefined>(line.pack)
+
+  const dirty =
+    name !== line.name ||
+    brand !== (line.brand ?? '') ||
+    quantity !== (line.quantity ?? '') ||
+    priceText !== startPrice ||
+    pack === undefined ||
+    !samePack(pack, line.pack)
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   const { pricePer, suffix } = deriveUnit(quantity)
   const price = parseAmount(priceText)
