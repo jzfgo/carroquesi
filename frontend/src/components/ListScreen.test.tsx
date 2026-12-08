@@ -1224,6 +1224,31 @@ describe('receipt price confirmation toast', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  function rejectApply(status: number, detail: string) {
+    const err = new api.ApiError(status, JSON.stringify({ detail }))
+    err.status = status
+    err.message = JSON.stringify({ detail })
+    vi.mocked(api.submitReceiptPrices).mockRejectedValue(err)
+  }
+
+  it('closes the review as saved when a retry finds the scan already on a purchase', async () => {
+    rejectApply(409, 'scan_already_linked')
+    await openReceiptSheetAndConfirm()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('El ticket ya estaba guardado')
+    await waitFor(() =>
+      expect(screen.queryByText('Confirmar (mock)')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('keeps the review open when the apply fails for any other reason', async () => {
+    rejectApply(409, 'purchase_not_closed')
+    await openReceiptSheetAndConfirm()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No se pudieron guardar los precios')
+    expect(screen.getByText('Confirmar (mock)')).toBeInTheDocument()
+  })
+
   it('reports only the created-items clause when no prices changed', async () => {
     vi.mocked(api.submitReceiptPrices).mockResolvedValue({
       items_updated: 0,
