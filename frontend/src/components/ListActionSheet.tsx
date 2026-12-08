@@ -96,6 +96,7 @@ export function ListActionSheet({
     <Sheet
       ref={sheetRef}
       className="list-action-sheet"
+      step={subState}
       label={LABELS[subState]}
       onClose={onClose}
       onDismiss={

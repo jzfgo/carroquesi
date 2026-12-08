@@ -26,6 +26,10 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
 })
 
+if (typeof Element !== 'undefined' && !Element.prototype.animate) {
+  Element.prototype.animate = () => ({}) as Animation
+}
+
 if (typeof window !== 'undefined' && !window.matchMedia) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,

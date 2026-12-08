@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useImperativeHandle, useRef } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss'
@@ -14,11 +20,13 @@ interface Props {
   label?: string
   labelledBy?: string
   className?: string
+  step?: string
   ref?: React.Ref<SheetHandle>
   children: React.ReactNode
 }
 
 const EXIT_MARGIN_MS = 80
+const STEP_FADE_MS = 140
 
 let scrollLocks = 0
 let overflowBeforeLock = ''
@@ -54,6 +62,7 @@ export function Sheet({
   label,
   labelledBy,
   className,
+  step,
   ref,
   children,
 }: Props) {
@@ -107,6 +116,22 @@ export function Sheet({
   }, [beginClose])
 
   useImperativeHandle(ref, () => ({ close: beginClose }), [beginClose])
+
+  const shownStep = useRef(step)
+  useLayoutEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    const panel = panelRef.current
+    if (!panel) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const el of panel.children) {
+      if (el.classList.contains('modal-sheet__grip')) continue
+      el.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: STEP_FADE_MS,
+        easing: 'ease',
+      })
+    }
+  }, [step])
 
   const swipe = useSwipeToDismiss(panelRef, dismiss)
   useFocusTrap(panelRef)

@@ -94,12 +94,13 @@ export function SaveTicketSheet({
   return (
     <Sheet
       className={`save-sheet${step !== 'form' ? ' save-sheet--editing' : ''}`}
+      step={step}
       onClose={onClose}
       onDismiss={step === 'store' ? () => setStoreSubsheet(false) : undefined}
       label={step === 'store' ? 'Nueva tienda' : 'Guardar un ticket'}
     >
       {step === 'store' ? (
-        <div className="save-sheet__view">
+        <div>
           <button
             type="button"
             className="save-sheet__back"
@@ -135,7 +136,7 @@ export function SaveTicketSheet({
           </div>
         </div>
       ) : (
-        <div className="save-sheet__view">
+        <div>
           <div className="save-sheet__head">
             <h2 className="save-sheet__title">Guardar un ticket</h2>
             <p className="save-sheet__subtitle">

@@ -156,6 +156,7 @@ export function SettingsSheet({
     <Sheet
       ref={sheetRef}
       className="settings-sheet"
+      step={confirming ? 'confirm' : consentPrompt ? 'consent' : 'main'}
       label={
         confirming
           ? 'Regenerar clave'
