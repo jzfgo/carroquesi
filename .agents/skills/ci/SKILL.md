@@ -27,6 +27,8 @@ The test pins the fail-open paths more than the happy path:
 - **Three shells.** GitHub runs `run:` steps as `bash -e`, and `set -u` does not clear an inherited `-e`. This once made the classifier fail closed in CI while a local `bash -c` run looked healthy. Also, `/bin/sh` is bash on macOS but dash on the runner, so a bashism passes locally and breaks in CI. The test runs dash when it is installed (`brew install dash`).
 - **A nested `AGENTS.md` runs its area's suite**, unlike the root one, because it matches the area prefix. That is the fail-open direction, so it stays.
 
+**Do not exclude `*.md` from an area.** It was weighed and refused (JAV-67). The frontend job runs `prettier --check .`, and Prettier checks every `.md` under `frontend/`. A Markdown-only diff skipped there would pass with bad formatting. The backend reads no `.md`, but `backend/AGENTS.md` is its only one, so an exception saves almost nothing and splits the rule in two.
+
 Playwright is currently **advisory** — it is not in `CI gate`'s `needs`, so a PR can merge with E2E red. Promote it deliberately, not as a side effect of another change.
 
 CI runs the suite on two workers, and `retries: 2` means a first-attempt failure still reports as a pass. So judge any change to parallelism on a `--retries=0` run: the retries exist to absorb noise, and they absorb real defects just as well. `frontend/tests/README.md` records what the numbers were and which bug this hid.
