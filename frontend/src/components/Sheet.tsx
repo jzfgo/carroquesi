@@ -80,6 +80,7 @@ export function Sheet({
   const closedRef = useRef(false)
   const exitTimerRef = useRef<number | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const resumeFocusRef = useRef<HTMLElement | null>(null)
   const callbacksRef = useRef({
     onClose,
     onDismiss,
@@ -148,8 +149,12 @@ export function Sheet({
       el.style.transform = ''
     }
     if (confirming) setConfirming(false)
-    else if (asks) setConfirming(true)
-    else override?.()
+    else if (asks) {
+      const active = document.activeElement
+      resumeFocusRef.current =
+        active instanceof HTMLElement && el?.contains(active) ? active : null
+      setConfirming(true)
+    } else override?.()
   }, [beginClose])
 
   const discard = useCallback(() => {
@@ -158,9 +163,16 @@ export function Sheet({
       beginClose()
       return
     }
+    resumeFocusRef.current = null
     setConfirming(false)
     override()
   }, [beginClose])
+
+  useLayoutEffect(() => {
+    if (confirming) return
+    resumeFocusRef.current?.focus()
+    resumeFocusRef.current = null
+  }, [confirming])
 
   useImperativeHandle(ref, () => ({ close: beginClose }), [beginClose])
 

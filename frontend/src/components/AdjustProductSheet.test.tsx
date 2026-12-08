@@ -33,6 +33,27 @@ function renderSheet(over: Partial<DraftLine> = {}, isNew = false) {
   return { onDone, onRemove, onBack }
 }
 
+test('an edited editor reports clean once it closes', () => {
+  const onDirtyChange = vi.fn()
+  const { unmount } = render(
+    <AdjustProductSheet
+      line={base}
+      isNew={false}
+      onDone={vi.fn()}
+      onRemove={vi.fn()}
+      onBack={vi.fn()}
+      onDirtyChange={onDirtyChange}
+    />,
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Leche entera' },
+  })
+  expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+
+  unmount()
+  expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+})
+
 test('the unit is derived from the quantity — /ud for a count, /kg for a weight', () => {
   renderSheet({ quantity: '6' })
   expect(screen.getByText('/ud')).toBeInTheDocument()

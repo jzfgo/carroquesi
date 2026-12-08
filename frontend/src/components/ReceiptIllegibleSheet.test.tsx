@@ -52,6 +52,15 @@ test('seeds the rescued store, date and total, all editable', () => {
   expect(screen.getByRole('button', { name: /jul/ })).toBeInTheDocument()
 })
 
+test('an untouched rescue still asks before a dismiss gesture drops it', () => {
+  const { onClose } = renderSheet()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+})
+
 test('offers the three actions and the three failure-time tips', () => {
   renderSheet()
   expect(screen.getByText('Repetir la foto')).toBeInTheDocument()

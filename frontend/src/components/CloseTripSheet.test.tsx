@@ -580,6 +580,35 @@ test('an untouched line editor goes back to the table without asking', () => {
   ).toBeInTheDocument()
 })
 
+test('an untouched line editor back from a cancelled label scan goes back without asking', () => {
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Contramuslo',
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('button', { name: /^Guardar compra/ }),
+  ).toBeInTheDocument()
+})
+
+test('a line editor closed with «Hecho» and no change leaves the close untouched', async () => {
+  const { onClose } = renderSheet([
+    item({ id: 'a', name: 'Contramuslo', quantity: '2' }),
+  ])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
 test('a line editor back from a label scan still asks before it is dismissed', async () => {
   vi.mocked(getLabel).mockResolvedValue(LABEL)
   renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])

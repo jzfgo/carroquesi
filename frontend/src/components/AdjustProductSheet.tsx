@@ -67,6 +67,7 @@ export function AdjustProductSheet({
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
   const { pricePer, suffix } = deriveUnit(quantity)
   const price = parseAmount(priceText)
