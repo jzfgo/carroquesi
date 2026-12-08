@@ -9,8 +9,8 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 3px solid var(--color-border);
-  border-top-color: var(--color-primary);
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
   animation: spin 0.8s linear infinite;
   display: block;
 }

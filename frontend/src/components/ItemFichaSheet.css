@@ -1,6 +1,6 @@
 .item-ficha-sheet {
-  --color-primary: var(--ink-1);
-  --color-primary-bg: color-mix(in srgb, var(--ink-1) 10%, transparent);
+  --chart-ink: var(--ink-1);
+  --chart-band: color-mix(in srgb, var(--ink-1) 10%, transparent);
 
   overflow-x: clip;
 }

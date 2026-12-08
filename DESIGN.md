@@ -762,9 +762,8 @@ superseding the plain switch in frame `21a`.
 
 - **Don't** write a raw `font-size` in px in a component; sizes come from the
   scale.
-- **Don't** use the compatibility aliases in `index.css` (`--text`,
-  `--text-h`, `--bg2`, `--shadow`, `--sans`, `--heading`). They are marked for
-  removal once components consume canonical tokens.
+- **Don't** add a second name for a token. Components read the canonical
+  tokens in `colorsAndType.css`; an alias lets a theme change miss one name.
 - **Don't** strike through purchased items — no strikethrough anywhere.
 - **Don't** dim a row with `opacity`; secondary is said with ink and weight.
 - **Don't** show a price on a pending item unless it is a real recorded

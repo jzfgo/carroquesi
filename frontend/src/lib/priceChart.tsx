@@ -158,7 +158,7 @@ export function Sparkline({
               cx={d.x.toFixed(1)}
               cy={height / 2}
               r="2"
-              fill="var(--color-primary, #0a84ff)"
+              fill="var(--chart-ink)"
               opacity={d.valid ? undefined : '0.5'}
             />
           ),
@@ -174,16 +174,12 @@ export function Sparkline({
       preserveAspectRatio="none"
     >
       {areaPaths.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill="var(--color-primary-bg, rgba(10,132,255,0.15))"
-        />
+        <path key={i} d={d} fill="var(--chart-band)" />
       ))}
       {pathD && (
         <path
           d={pathD}
-          stroke="var(--color-primary, #0a84ff)"
+          stroke="var(--chart-ink)"
           strokeWidth={strokeWidth}
           fill="none"
         />
@@ -194,7 +190,7 @@ export function Sparkline({
           cx={x.toFixed(1)}
           cy={height / 2}
           r="2"
-          fill="var(--color-primary, #0a84ff)"
+          fill="var(--chart-ink)"
           opacity="0.5"
         />
       ))}
@@ -478,16 +474,12 @@ export function PriceBand({
   return (
     <svg className={className} viewBox={`0 0 ${width} ${height}`}>
       {bandPaths.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill="var(--color-primary-bg, rgba(10,132,255,0.15))"
-        />
+        <path key={i} d={d} fill="var(--chart-band)" />
       ))}
       {avgPathD && (
         <path
           d={avgPathD}
-          stroke="var(--color-primary, #0a84ff)"
+          stroke="var(--chart-ink)"
           strokeWidth={strokeWidth}
           fill="none"
           strokeLinejoin="round"
@@ -500,7 +492,7 @@ export function PriceBand({
           cx={d.x.toFixed(1)}
           cy={d.y.toFixed(1)}
           r="2"
-          fill="var(--color-primary, #0a84ff)"
+          fill="var(--chart-ink)"
         />
       ))}
       {hollow.map((p, i) => (
