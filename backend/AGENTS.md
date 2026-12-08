@@ -13,6 +13,8 @@
 
 Run with `just backend mutation` (or scope to a module with `just backend mutation "app.routers.purchases.*"`). Configured under `[tool.mutmut]` in `backend/pyproject.toml`. The recipe ignores `test_store_key.py`, `test_e2e_contract.py`, and `test_quantity.py` because `mutmut` copies `backend/` into `mutants/` and cross-tree `../frontend/...` relative paths do not resolve there. Equivalent or deliberate best-effort survivors do not block; `/open-pr` runs it scoped to changed `app/services/**` and `app/routers/**` modules.
 
+The recipe also sets `no_proxy=*`. mutmut forks one worker per mutant, and an `httpx` request reads the system proxies through `urllib.request.getproxies()`. On macOS that calls SystemConfiguration, which crashes in a forked child, so the mutant ends as «segfault». With any `*_proxy` variable set, Python reads the proxies from the environment and never makes that call. Tests stub HTTP, so no request needs a proxy.
+
 mutmut does not mutate decorated functions. Only `@staticmethod` and `@classmethod` are exempt, and no setting changes this. This is why routes are registered without a decorator (see Key conventions). The same limit applies in `app/services/`: a function under `@lru_cache` or a `@property` gets no mutants.
 
 ## Key conventions
