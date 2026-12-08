@@ -100,6 +100,18 @@ interface ToastState {
   action?: { label: string; onClick: () => void }
 }
 
+function isScanAlreadyLinked(err: unknown): boolean {
+  if (!(err instanceof ApiError) || err.status !== 409) return false
+  try {
+    return (
+      (JSON.parse(err.message) as { detail?: unknown }).detail ===
+      'scan_already_linked'
+    )
+  } catch {
+    return false
+  }
+}
+
 export function ListScreen({
   listId,
   listName,
@@ -561,6 +573,13 @@ export function ListScreen({
       meta: ReceiptConfirmMeta,
     ): Promise<boolean> => {
       if (!receiptScanResult) return false
+      const endScan = () => {
+        setReceiptScanResult(null)
+        setReceiptScanTarget(null)
+        setReceiptImage(null, false)
+        setPendingScan(null)
+        invalidateAfterTripChange()
+      }
       try {
         const data = await submitReceiptPrices(getToken, listId, {
           scan_id: receiptScanResult.scan_id,
@@ -572,10 +591,7 @@ export function ListScreen({
           mappings,
           purchase_id: receiptScanTarget?.purchaseId ?? null,
         })
-        setReceiptScanResult(null)
-        setReceiptScanTarget(null)
-        setReceiptImage(null, false)
-        setPendingScan(null)
+        endScan()
         const n = data.items_updated
         const c = data.items_created
         const parts: string[] = []
@@ -594,9 +610,13 @@ export function ListScreen({
           parts.push(`${s} línea${s !== 1 ? 's' : ''} ya en otro ticket`)
         }
         setToast(parts.length > 0 ? parts.join(' · ') : 'No se guardó nada')
-        invalidateAfterTripChange()
         return true
-      } catch {
+      } catch (err) {
+        if (isScanAlreadyLinked(err)) {
+          endScan()
+          setToast('El ticket ya estaba guardado')
+          return true
+        }
         setToast('No se pudieron guardar los precios')
         return false
       }

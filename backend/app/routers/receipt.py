@@ -303,6 +303,17 @@ def apply_receipt_prices(
     if body.purchase_id is not None:
         target = _resolve_target_purchase(session, list_id, body.purchase_id, now)
 
+    scan: ReceiptScan | None = None
+    if body.scan_id:
+        scan = session.get(ReceiptScan, body.scan_id)
+        if scan is None or scan.list_id != list_id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
+        if scan.purchase_id is not None and (target is None or scan.purchase_id != target.id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="scan_already_linked",
+            )
+
     open_trip: Purchase | None = trips.find_open_trip(session, list_id, now)
 
     def settle_trip() -> Purchase:
@@ -472,15 +483,13 @@ def apply_receipt_prices(
         target.total = body.receipt_total
         session.add(target)
 
-    if body.scan_id:
-        scan = session.get(ReceiptScan, body.scan_id)
-        if scan:
-            scan.items_updated = updated + created
-            if target is not None:
-                scan.purchase_id = target.id
-            elif closed_trip is not None:
-                scan.purchase_id = closed_trip.id
-            session.add(scan)
+    if scan is not None:
+        scan.items_updated = updated + created
+        if target is not None:
+            scan.purchase_id = target.id
+        elif closed_trip is not None:
+            scan.purchase_id = closed_trip.id
+        session.add(scan)
 
     lst = session.get(List, list_id)
     if lst:

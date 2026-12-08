@@ -496,7 +496,7 @@ def create_manual_purchase(
         if scan.purchase_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Scan is already linked to a purchase",
+                detail="scan_already_linked",
             )
 
     store = body.store if (body.store and body.store.strip()) else None

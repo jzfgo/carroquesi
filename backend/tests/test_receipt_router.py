@@ -1678,6 +1678,71 @@ def test_targeted_zero_line_scan_links_at_creation(client, session, settled_trip
     assert session.get_one(ReceiptScan, scan_id).purchase_id == SETTLED_ID
 
 
+def _pending_pan(session, user):
+    session.add(
+        ListItem(id="item-pan-guard", list_id=LIST_ID, name="Pan de molde", added_by=user.id)
+    )
+    session.commit()
+
+
+def _settle_pan_batch(scan_id):
+    return {
+        "scan_id": scan_id,
+        "receipt_date": "2026-04-11T17:42:00Z",
+        "patches": [_price_patch("item-pan-guard", 1.25)],
+        "new_items": [],
+        "mappings": [],
+    }
+
+
+def test_apply_cannot_link_another_lists_scan(client, session, user):
+    session.add(List(id="list-other-household", name="Otra casa", owner_id=user.id))
+    scan = ReceiptScan(list_id="list-other-household", scanned_by=user.id, parsed_lines=[])
+    session.add(scan)
+    _pending_pan(session, user)
+
+    response = client.post(f"/lists/{LIST_ID}/receipt-prices", json=_settle_pan_batch(scan.id))
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Scan not found"
+
+    session.expire_all()
+    assert session.get_one(ReceiptScan, scan.id).purchase_id is None
+    assert session.get_one(ListItem, "item-pan-guard").purchased_at is None
+    assert session.exec(select(Purchase)).all() == []
+
+
+def test_apply_cannot_move_a_scan_off_its_purchase(client, session, user, settled_trip):
+    scan = ReceiptScan(list_id=LIST_ID, scanned_by=user.id, parsed_lines=[], purchase_id=SETTLED_ID)
+    session.add(scan)
+    _pending_pan(session, user)
+
+    response = client.post(f"/lists/{LIST_ID}/receipt-prices", json=_settle_pan_batch(scan.id))
+    assert response.status_code == 409
+    assert response.json()["detail"] == "scan_already_linked"
+
+    session.expire_all()
+    assert session.get_one(ReceiptScan, scan.id).purchase_id == SETTLED_ID
+    assert session.get_one(ListItem, "item-pan-guard").purchased_at is None
+    assert [trip.id for trip in session.exec(select(Purchase)).all()] == [SETTLED_ID]
+
+
+def test_targeted_apply_keeps_a_scan_already_on_that_purchase(client, session, user, settled_trip):
+    scan = ReceiptScan(list_id=LIST_ID, scanned_by=user.id, parsed_lines=[], purchase_id=SETTLED_ID)
+    session.add(scan)
+    session.commit()
+
+    response = client.post(
+        f"/lists/{LIST_ID}/receipt-prices",
+        json=_targeted_batch(
+            scan_id=scan.id, patches=[_price_patch("item-settled-unpriced", 1.10)]
+        ),
+    )
+    assert response.status_code == 200
+
+    session.expire_all()
+    assert session.get_one(ReceiptScan, scan.id).purchase_id == SETTLED_ID
+
+
 def _post_raw_json(client, url: str, body: str):
     return client.post(url, content=body.encode(), headers={"content-type": "application/json"})
 
