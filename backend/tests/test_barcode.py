@@ -37,7 +37,7 @@ _OPF_URL_EAN13 = f"https://es.openproductsfacts.org/api/v2/product/{_EAN13}.json
 _OPFF_URL_EAN13 = f"https://es.openpetfoodfacts.org/api/v2/product/{_EAN13}.json"
 
 
-def test_invalid_ean_returns_422(client: TestClient):
+def test_invalid_ean_returns_422(client: TestClient, httpx_mock: HTTPXMock):
     assert client.get("/barcode/123").status_code == 422
     assert client.get("/barcode/ABCDEFGHIJKLM").status_code == 422
     assert client.get("/barcode/123456789012345").status_code == 422
