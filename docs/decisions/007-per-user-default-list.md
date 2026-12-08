@@ -25,9 +25,13 @@ list X and want different defaults. So the flag lives on `list_members`, not
 `lists`.
 
 - **Model:** `list_members.is_default: bool` (default false). At most one
-  `is_default=true` per user, enforced in-app inside each mutating transaction
-  (`backend/app/services/default_list.py` — `set_default` clears the user's other
-  memberships). No DB-level partial unique index (a possible future hardening).
+  `is_default=true` per user. The partial unique index
+  `uq_list_members_default_per_user` on `(user_id) WHERE is_default` enforces
+  it in the database, so a race or a new write path cannot make a second
+  default. `backend/app/services/default_list.py` writes in an order the index
+  accepts: `set_default` clears the user's other defaults before it sets the new
+  one, and `ensure_default` sets the flag in a savepoint. When it loses a race
+  to a concurrent first list, the new membership simply stays non-default.
 - **Resolver:** `"default"` resolves **only** to the caller's flagged
   membership. There is **no most-recently-updated fallback** — a non-deterministic
   fallback is precisely the behavior this feature removes. If the user has no

@@ -1,3 +1,5 @@
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from app.db.models import List, ListMember
@@ -15,16 +17,25 @@ def has_default(session: Session, user_id: str) -> bool:
 
 
 def ensure_default(session: Session, membership: ListMember) -> None:
-    if not has_default(session, membership.user_id):
-        membership.is_default = True
-        session.add(membership)
+    if has_default(session, membership.user_id):
+        return
+    session.add(membership)
+    session.flush()
+    try:
+        with session.begin_nested():
+            membership.is_default = True
+            session.flush()
+    except IntegrityError:
+        if not has_default(session, membership.user_id):
+            raise
 
 
 def set_default(session: Session, user_id: str, list_id: str) -> None:
-    memberships = session.exec(select(ListMember).where(ListMember.user_id == user_id)).all()
-    for m in memberships:
-        m.is_default = m.list_id == list_id
-        session.add(m)
+    mine = col(ListMember.user_id) == user_id
+    session.exec(update(ListMember).where(mine).values(is_default=False))
+    session.exec(
+        update(ListMember).where(mine, col(ListMember.list_id) == list_id).values(is_default=True)
+    )
 
 
 def resolve_default(session: Session, user_id: str) -> List | None:
