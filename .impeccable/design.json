@@ -563,7 +563,7 @@
     ],
     "donts": [
       "Don't write a raw font-size in px in a component.",
-      "Don't use the compatibility aliases in index.css (--text, --text-h, --bg2, --shadow).",
+      "Don't add a second name for a token. Components read the canonical tokens in colorsAndType.css; an alias lets a theme change miss one name.",
       "Don't put a rule between rows inside a sheet.",
       "Don't strike through purchased items.",
       "Don't show a price on an unpurchased item unless it is a real recorded figure, styled as a hint.",
