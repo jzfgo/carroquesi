@@ -253,7 +253,7 @@ test('a proto close defaults its date to the day it covered, not today', async (
   expect(body.purchase_id).toBe('p1')
 })
 
-test('«Confirmar los precios sugeridos» applies the inherited price', async () => {
+test('«Confirmar los precios sugeridos» applies the inherited price, and a dismiss asks before dropping it', async () => {
   vi.mocked(getPriceHistory).mockResolvedValue({
     entries: [
       {
@@ -284,6 +284,11 @@ test('«Confirmar los precios sugeridos» applies the inherited price', async ()
     ).toBeInTheDocument(),
   )
   expect(screen.queryByText('(precio sugerido)')).not.toBeInTheDocument()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
 })
 
 test('tapping a row opens the adjust-product editor (10d)', () => {
