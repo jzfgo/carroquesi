@@ -305,7 +305,7 @@ def apply_receipt_prices(
 
     scan: ReceiptScan | None = None
     if body.scan_id:
-        scan = session.get(ReceiptScan, body.scan_id)
+        scan = session.get(ReceiptScan, body.scan_id, with_for_update=True)
         if scan is None or scan.list_id != list_id:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
         if scan.purchase_id is not None and (target is None or scan.purchase_id != target.id):

@@ -1726,6 +1726,61 @@ def test_apply_cannot_move_a_scan_off_its_purchase(client, session, user, settle
     assert [trip.id for trip in session.exec(select(Purchase)).all()] == [SETTLED_ID]
 
 
+def test_a_repeated_apply_is_refused_and_duplicates_nothing(client, session, user):
+    _pending_pan(session, user)
+    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()["scan_id"]
+    batch = _settle_pan_batch(scan_id) | {
+        "store": "Mercadona",
+        "new_items": [{"name": "Chocolate negro", "price": 1.80}],
+    }
+
+    first = client.post(f"/lists/{LIST_ID}/receipt-prices", json=batch)
+    assert first.status_code == 200
+    session.expire_all()
+    linked_to = session.get_one(ReceiptScan, scan_id).purchase_id
+    assert linked_to is not None
+
+    second = client.post(f"/lists/{LIST_ID}/receipt-prices", json=batch)
+    assert second.status_code == 409
+    assert second.json()["detail"] == "scan_already_linked"
+
+    session.expire_all()
+    assert session.get_one(ReceiptScan, scan_id).purchase_id == linked_to
+    assert len(session.exec(select(Purchase)).all()) == 1
+    chocolates = session.exec(select(ListItem).where(ListItem.name == "Chocolate negro")).all()
+    assert len(chocolates) == 1
+
+
+def test_targeted_apply_cannot_move_a_scan_off_another_purchase(
+    client, session, user, settled_trip
+):
+    other = Purchase(
+        id="trip-other",
+        list_id=LIST_ID,
+        opened_at=datetime(2026, 3, 1, 9, 0, 0, tzinfo=UTC),
+        tears_off_at=datetime(2026, 3, 2, 0, 0, 0, tzinfo=UTC),
+        closed_at=datetime(2026, 3, 2, 0, 0, 0, tzinfo=UTC),
+    )
+    scan = ReceiptScan(
+        list_id=LIST_ID, scanned_by=user.id, parsed_lines=[], purchase_id="trip-other"
+    )
+    session.add_all([other, scan])
+    session.commit()
+
+    response = client.post(
+        f"/lists/{LIST_ID}/receipt-prices",
+        json=_targeted_batch(
+            scan_id=scan.id, patches=[_price_patch("item-settled-unpriced", 1.10)]
+        ),
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "scan_already_linked"
+
+    session.expire_all()
+    assert session.get_one(ReceiptScan, scan.id).purchase_id == "trip-other"
+    assert session.get_one(ListItem, "item-settled-unpriced").price is None
+
+
 def test_targeted_apply_keeps_a_scan_already_on_that_purchase(client, session, user, settled_trip):
     scan = ReceiptScan(list_id=LIST_ID, scanned_by=user.id, parsed_lines=[], purchase_id=SETTLED_ID)
     session.add(scan)
