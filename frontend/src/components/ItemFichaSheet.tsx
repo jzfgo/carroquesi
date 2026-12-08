@@ -718,7 +718,7 @@ export function ItemFichaSheet({
       ref={sheetRef}
       className="item-ficha-sheet"
       label={label}
-      step={scanning ? 'scan' : subState}
+      step={subState}
       onClose={onClose}
       onDismiss={
         scanning
