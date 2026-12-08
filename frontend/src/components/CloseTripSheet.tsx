@@ -390,6 +390,7 @@ export function CloseTripSheet({
   return (
     <Sheet
       className={`close-sheet${step !== 'table' ? ' close-sheet--editing' : ''}`}
+      step={step}
       onClose={onClose}
       onDismiss={
         step === 'label'

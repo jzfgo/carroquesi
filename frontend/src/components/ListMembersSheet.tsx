@@ -197,6 +197,7 @@ export function ListMembersSheet({
   return (
     <Sheet
       className="list-members-sheet"
+      step={subState.kind}
       label={LABELS[subState.kind]}
       onClose={onClose}
       onDismiss={

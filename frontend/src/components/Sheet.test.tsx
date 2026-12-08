@@ -327,3 +327,52 @@ describe('body scroll lock', () => {
     expect(document.body.style.overflow).toBe('')
   })
 })
+
+describe('Sheet step swap', () => {
+  function stubReducedMotion(reduce: boolean) {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: reduce, media: query })),
+    )
+  }
+
+  function renderStep(step: string) {
+    return (
+      <Sheet label="Pasos" step={step} onClose={vi.fn()}>
+        <p>{step}</p>
+      </Sheet>
+    )
+  }
+
+  it('fades the new step in, and leaves the grip alone', () => {
+    stubReducedMotion(false)
+    const animate = vi.spyOn(Element.prototype, 'animate')
+    const { rerender } = render(renderStep('a'))
+    expect(animate).not.toHaveBeenCalled()
+
+    rerender(renderStep('b'))
+
+    expect(animate).toHaveBeenCalledOnce()
+    expect(animate.mock.contexts[0]).toBe(screen.getByText('b'))
+    expect(animate.mock.calls[0]).toEqual([
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 140, easing: 'ease' },
+    ])
+  })
+
+  it('does not fade when the step stays the same', () => {
+    stubReducedMotion(false)
+    const animate = vi.spyOn(Element.prototype, 'animate')
+    const { rerender } = render(renderStep('a'))
+    rerender(renderStep('a'))
+    expect(animate).not.toHaveBeenCalled()
+  })
+
+  it('does not fade under reduced motion', () => {
+    stubReducedMotion(true)
+    const animate = vi.spyOn(Element.prototype, 'animate')
+    const { rerender } = render(renderStep('a'))
+    rerender(renderStep('b'))
+    expect(animate).not.toHaveBeenCalled()
+  })
+})

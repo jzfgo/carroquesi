@@ -591,6 +591,15 @@ export default function ReceiptScanSheet({
   return (
     <Sheet
       className="rss"
+      step={
+        labelScan
+          ? 'label'
+          : addingStore
+            ? 'store'
+            : resolving
+              ? `resolve-${resolvingIndex}`
+              : 'review'
+      }
       label={
         labelScan
           ? 'Etiqueta de peso'

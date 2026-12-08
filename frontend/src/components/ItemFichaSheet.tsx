@@ -413,7 +413,6 @@ export function ItemFichaSheet({
     known: boolean | null
     brand: string | null
   } | null>(null)
-  const [back, setBack] = useState(false)
   const [renameValue, setRenameValue] = useState(item.name)
   const [entries, setEntries] = useState<PriceEntry[]>([])
   const trimmed = renameValue.trim()
@@ -471,7 +470,6 @@ export function ItemFichaSheet({
   }, [openTip])
 
   function go(next: SubState) {
-    setBack(next === 'main')
     setSubState(next)
     setOpenTip(null)
     setFresh(new Set())
@@ -720,6 +718,7 @@ export function ItemFichaSheet({
       ref={sheetRef}
       className="item-ficha-sheet"
       label={label}
+      step={scanning ? 'scan' : subState}
       onClose={onClose}
       onDismiss={
         scanning
@@ -729,10 +728,7 @@ export function ItemFichaSheet({
             : () => go('main')
       }
     >
-      <div
-        key={subState}
-        className={`ficha-pane${back ? ' ficha-pane--back' : ''}`}
-      >
+      <div key={subState}>
         {subState === 'main' && (
           <div className="ficha">
             <div className="ficha__header">

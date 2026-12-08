@@ -561,28 +561,6 @@
   color: var(--ink-2);
 }
 
-.ficha-pane {
-  animation: ficha-pane-in var(--dur-slow) var(--ease-spring);
-}
-
-.ficha-pane--back {
-  animation-name: ficha-pane-back;
-}
-
-@keyframes ficha-pane-in {
-  from {
-    transform: translateX(32px);
-    opacity: 0;
-  }
-}
-
-@keyframes ficha-pane-back {
-  from {
-    transform: translateX(-32px);
-    opacity: 0;
-  }
-}
-
 .ficha__field-values {
   display: flex;
   align-items: baseline;
@@ -858,10 +836,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ficha-pane {
-    animation: none;
-  }
-
   .ficha__badge--pulse::before {
     display: none;
   }
