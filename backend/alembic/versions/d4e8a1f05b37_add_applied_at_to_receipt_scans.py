@@ -1,7 +1,7 @@
 """add applied_at to receipt_scans
 
 Revision ID: d4e8a1f05b37
-Revises: 9b1e4d7c2a60
+Revises: a7c2e9d41b63
 Create Date: 2026-12-08 12:00:00.000000
 
 When a receipt apply wrote the scan's lines. A second apply of the same scan
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d4e8a1f05b37"
-down_revision: str | Sequence[str] | None = "9b1e4d7c2a60"
+down_revision: str | Sequence[str] | None = "a7c2e9d41b63"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
