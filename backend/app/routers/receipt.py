@@ -308,7 +308,9 @@ def apply_receipt_prices(
         scan = session.get(ReceiptScan, body.scan_id, with_for_update=True)
         if scan is None or scan.list_id != list_id:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
-        if scan.purchase_id is not None and (target is None or scan.purchase_id != target.id):
+        if scan.applied_at is not None or (
+            scan.purchase_id is not None and (target is None or scan.purchase_id != target.id)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="scan_already_linked",
@@ -485,6 +487,7 @@ def apply_receipt_prices(
 
     if scan is not None:
         scan.items_updated = updated + created
+        scan.applied_at = now
         if target is not None:
             scan.purchase_id = target.id
         elif closed_trip is not None:

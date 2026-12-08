@@ -193,6 +193,7 @@ class ReceiptScan(SQLModel, table=True):
     inference_source: str | None = None
     items_updated: int = 0
     created_at: datetime = Field(default_factory=_now)
+    applied_at: datetime | None = None
     purchase_id: str | None = Field(default=None, foreign_key="purchases.id", index=True)
     file_path: str | None = None
     file_content_type: str | None = None

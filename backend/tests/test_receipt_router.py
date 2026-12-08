@@ -1781,6 +1781,32 @@ def test_targeted_apply_cannot_move_a_scan_off_another_purchase(
     assert session.get_one(ListItem, "item-settled-unpriced").price is None
 
 
+def test_a_repeated_targeted_apply_is_refused_and_duplicates_nothing(
+    client, session, user, settled_trip
+):
+    scan = ReceiptScan(list_id=LIST_ID, scanned_by=user.id, parsed_lines=[], purchase_id=SETTLED_ID)
+    session.add(scan)
+    session.commit()
+    batch = _targeted_batch(
+        scan_id=scan.id,
+        new_items=[{"name": "Chocolate negro", "price": 1.80, "store": "Mercadona"}],
+        receipt_total=4.30,
+    )
+
+    first = client.post(f"/lists/{LIST_ID}/receipt-prices", json=batch)
+    assert first.status_code == 200
+    assert first.json()["items_created"] == 1
+
+    second = client.post(f"/lists/{LIST_ID}/receipt-prices", json=batch)
+    assert second.status_code == 409
+    assert second.json()["detail"] == "scan_already_linked"
+
+    session.expire_all()
+    chocolates = session.exec(select(ListItem).where(ListItem.name == "Chocolate negro")).all()
+    assert [line.purchase_id for line in chocolates] == [SETTLED_ID]
+    assert session.get_one(ReceiptScan, scan.id).purchase_id == SETTLED_ID
+
+
 def test_targeted_apply_keeps_a_scan_already_on_that_purchase(client, session, user, settled_trip):
     scan = ReceiptScan(list_id=LIST_ID, scanned_by=user.id, parsed_lines=[], purchase_id=SETTLED_ID)
     session.add(scan)
