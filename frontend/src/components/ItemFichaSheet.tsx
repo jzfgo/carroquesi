@@ -531,13 +531,24 @@ export function ItemFichaSheet({
         : canFillPack && product?.pack
           ? { value: product.pack, source: 'off' as const }
           : null
+    const ownCode = ean === item.ean
+    const restored =
+      ownCode &&
+      !!candidate &&
+      !!item.pack &&
+      samePack(item.pack, candidate.value)
     const filled =
       candidate &&
-      !(ean === item.ean && now.pack && samePack(now.pack, candidate.value))
+      !restored &&
+      !(ownCode && now.pack && samePack(now.pack, candidate.value))
         ? candidate
         : null
     const next: ItemDraft = {}
     if (brand) next.brand = brand
+    if (restored) {
+      next.pack = item.pack
+      if (item.pack_source) next.pack_source = item.pack_source
+    }
     if (filled) {
       next.pack = filled.value
       next.pack_source = filled.source

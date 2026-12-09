@@ -894,6 +894,39 @@ test('rescanning the line own code keeps the format source it had', async () => 
   expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
 })
 
+test('going back to the line own code after another one restores its format source', async () => {
+  vi.mocked(getBarcode)
+    .mockResolvedValueOnce({ ...leche, ean: '8480000118318', brand: null })
+    .mockResolvedValueOnce({ ...leche, list_pack: leche.pack })
+  renderSheet({
+    ...blank,
+    ean: leche.ean,
+    brand: 'Hacendado',
+    pack: leche.pack,
+    pack_source: 'copied',
+  })
+
+  fireEvent.click(
+    screen.getByRole('button', { name: /código\s*8480000118325/i }),
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'Código' }), {
+    target: { value: '8480000118318' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+  expect(await screen.findByText('de Open Food Facts')).toBeInTheDocument()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+
+  expect(await screen.findByText('de tu lista')).toBeInTheDocument()
+  expect(screen.queryByText('de Open Food Facts')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
+})
+
 test('a format the server filled after a failed lookup still shows in the toast', async () => {
   vi.mocked(getBarcode).mockRejectedValue(new ApiError(503, 'Cache error'))
   const { onToast } = renderSheet(
