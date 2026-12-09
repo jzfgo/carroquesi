@@ -1078,7 +1078,10 @@ export interface components {
             price_per: "KILOGRAM" | null;
             /** Price Store */
             price_store: string | null;
-            /** Purchase Ends At */
+            /**
+             * Purchase Ends At
+             * @description When the item's trip stops taking changes; null while pending; the Unix epoch (1970-01-01T00:00:00Z) for a purchased item with no live trip.
+             */
             purchase_ends_at?: string | null;
             /**
              * Purchase Has Receipt
