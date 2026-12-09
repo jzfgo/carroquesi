@@ -70,17 +70,18 @@ def test_backfill_name_folded_fills_stale_rows_and_is_idempotent(session: Sessio
     assert session.get_one(ListItem, first.id).name_folded == "pimenton"
 
 
-def test_backfill_name_folded_touches_only_rows_never_folded(session: Session, user):
+def test_backfill_name_folded_rewrites_a_fold_left_behind_by_a_rename(session: Session, user):
     lst = List(name="Casa", owner_id=user.id)
     session.add(lst)
     session.commit()
 
-    item = ListItem(list_id=lst.id, name="Pan", added_by=user.id)
-    session.add(item)
+    renamed = ListItem(list_id=lst.id, name="Pan integral", added_by=user.id)
+    in_step = ListItem(list_id=lst.id, name="Leche", added_by=user.id)
+    session.add_all([renamed, in_step])
     session.commit()
 
     session.exec(
-        sa.update(ListItem).where(col(ListItem.id) == item.id).values(name_folded="sentinel")
+        sa.update(ListItem).where(col(ListItem.id) == renamed.id).values(name_folded="pan")
     )
     session.commit()
 
@@ -88,7 +89,8 @@ def test_backfill_name_folded_touches_only_rows_never_folded(session: Session, u
     session.commit()
     session.expire_all()
 
-    assert session.get_one(ListItem, item.id).name_folded == "sentinel"
+    assert session.get_one(ListItem, renamed.id).name_folded == "pan integral"
+    assert session.get_one(ListItem, in_step.id).name_folded == "leche"
 
 
 def test_backfill_name_folded_with_nothing_to_do(session: Session):
