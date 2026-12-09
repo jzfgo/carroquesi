@@ -661,6 +661,7 @@
                 "type": "null"
               }
             ],
+            "description": "When the item's trip stops taking changes; null while pending; the Unix epoch (1970-01-01T00:00:00Z) for a purchased item with no live trip.",
             "title": "Purchase Ends At"
           },
           "purchase_has_receipt": {

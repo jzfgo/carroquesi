@@ -130,9 +130,10 @@ header.
   six copies (including the SQL one in the dashboard counts) were replaced
   by the trip-open rule in JAV-125. `ItemRead.purchase_ends_at` carries the
   boundary to clients; the frontend mirror (`lib/isTripOpen.ts`) treats a
-  missing value as open, while the backend treats a purchased item with no
-  live trip row as closed — the write-grace window still rescues fresh
-  writes either way.
+  missing value as open (for optimistic writes), while the backend treats a
+  purchased item with no live trip row as closed and emits the Unix epoch
+  (`1970-01-01T00:00:00Z`) in `purchase_ends_at` so clients read it as closed
+  too — the write-grace window still rescues fresh writes either way.
 - A repeat purchase (Siri, a retried request) of a purchased line never
   stamps `updated_at`, or it would reopen the grace window on a closed trip.
   The request stays a repeat when every other field it sends is a product

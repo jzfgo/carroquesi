@@ -71,7 +71,13 @@ class ItemRead(BaseModel):
     pack_source: PackSource | None = None
     purchased_at: datetime | None
     purchase_id: str | None = None
-    purchase_ends_at: datetime | None = None
+    purchase_ends_at: datetime | None = Field(
+        default=None,
+        description=(
+            "When the item's trip stops taking changes; null while pending; "
+            "the Unix epoch (1970-01-01T00:00:00Z) for a purchased item with no live trip."
+        ),
+    )
     purchase_has_receipt: bool = False
     purchase_store: str | None = None
     bought_by_weight: bool = False

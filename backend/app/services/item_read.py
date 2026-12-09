@@ -1,10 +1,13 @@
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 from sqlmodel import Session, col, select
 
 from app.db.models import ListItem, Purchase, ReceiptScan
 from app.schemas.items import ItemRead
 from app.services import trips
+
+ORPHAN_PURCHASE_ENDS_AT = datetime(1970, 1, 1, tzinfo=UTC)
 
 
 def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
@@ -46,6 +49,8 @@ def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
             facts["purchase_ends_at"] = trips.ends_at(trip)
             facts["purchase_has_receipt"] = trip.id in scanned
             facts["purchase_store"] = trip.store
+        elif item.purchased_at is not None:
+            facts["purchase_ends_at"] = ORPHAN_PURCHASE_ENDS_AT
         reads.append(ItemRead.model_validate(item, from_attributes=True).model_copy(update=facts))
     return reads
 
