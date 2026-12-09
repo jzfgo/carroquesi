@@ -847,6 +847,54 @@ test('a code Open Food Facts does not know still shows and saves the list format
   )
 })
 
+test('rescanning the line own code keeps the format source it had', async () => {
+  vi.mocked(getBarcode).mockResolvedValue({ ...leche, list_pack: leche.pack })
+  renderSheet({
+    ...blank,
+    ean: leche.ean,
+    brand: 'Hacendado',
+    pack: leche.pack,
+    pack_source: 'off',
+  })
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+
+  await waitFor(() => expect(getBarcode).toHaveBeenCalled())
+  expect(await screen.findByText('de Open Food Facts')).toBeInTheDocument()
+  expect(screen.queryByText('de tu lista')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
+})
+
+test('a format the server filled after a failed lookup still shows in the toast', async () => {
+  vi.mocked(getBarcode).mockRejectedValue(new ApiError(503, 'Cache error'))
+  const { onToast } = renderSheet(
+    blank,
+    {},
+    {
+      pack: SIX_BY_ONE_AND_A_HALF,
+      pack_source: 'copied',
+    },
+  )
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  await waitFor(() => expect(getBarcode).toHaveBeenCalled())
+
+  await saveDraft()
+
+  await waitFor(() =>
+    expect(onToast).toHaveBeenCalledWith({
+      lead: 'Código guardado.',
+      message: 'Formato copiado de otra línea de tu lista.',
+    }),
+  )
+})
+
 async function scanLeche(over: Partial<ListItem>) {
   vi.mocked(getBarcode).mockResolvedValue(leche)
   const handlers = renderSheet({ ...blank, ...over })

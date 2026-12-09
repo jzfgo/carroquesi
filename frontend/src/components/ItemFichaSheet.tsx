@@ -495,7 +495,8 @@ export function ItemFichaSheet({
     if (scan && patch.ean === scan.ean) {
       const brand = !!scan.brand && patch.brand === scan.brand
       const pack: FilledPack =
-        scan.pack && patch.pack && samePack(patch.pack, scan.pack.value)
+        patch.pack === undefined ||
+        (scan.pack && patch.pack && samePack(patch.pack, scan.pack.value))
           ? filledPack(item, saved)
           : null
       onToast(codeToast(scan.known, brand, pack))
@@ -524,12 +525,16 @@ export function ItemFichaSheet({
     const canFillPack =
       hasFormat &&
       (!now.pack || now.pack_source === 'off' || now.pack_source === 'copied')
-    const filled =
+    const candidate =
       canFillPack && product?.list_pack
         ? { value: product.list_pack, source: 'copied' as const }
         : canFillPack && product?.pack
           ? { value: product.pack, source: 'off' as const }
           : null
+    const filled =
+      candidate && !(now.pack && samePack(now.pack, candidate.value))
+        ? candidate
+        : null
     const next: ItemDraft = {}
     if (brand) next.brand = brand
     if (filled) {
