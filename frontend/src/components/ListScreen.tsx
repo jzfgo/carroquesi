@@ -34,6 +34,7 @@ import { parseInput } from '../lib/parseInput'
 import { canReceivePush, enablePush, permissionState } from '../lib/push'
 import { parseReceiptWithAi } from '../lib/receiptAi'
 import { countPdfPages, uploadReceiptFile } from '../lib/receiptUpload'
+import { isScanAlreadyLinked } from '../lib/scanAlreadyLinked'
 import { hasSharingIntent } from '../lib/sharingIntent'
 import { storeKey } from '../lib/storeKey'
 import type {
@@ -99,18 +100,6 @@ interface ToastState {
   lead?: string
   strong?: string
   action?: { label: string; onClick: () => void }
-}
-
-function isScanAlreadyLinked(err: unknown): boolean {
-  if (!(err instanceof ApiError) || err.status !== 409) return false
-  try {
-    return (
-      (JSON.parse(err.message) as { detail?: unknown }).detail ===
-      'scan_already_linked'
-    )
-  } catch {
-    return false
-  }
 }
 
 export function ListScreen({
@@ -1378,11 +1367,13 @@ export function ListScreen({
             setIllegibleRescue(null)
             setReceiptImage(null, false)
           }}
-          onDone={() => {
+          onDone={(alreadySaved) => {
             setIllegibleRescue(null)
             setReceiptImage(null, false)
             invalidateAfterTripChange()
-            setToast('Compra guardada')
+            setToast(
+              alreadySaved ? 'El ticket ya estaba guardado' : 'Compra guardada',
+            )
           }}
           onRetakePhoto={() => {
             setIllegibleRescue(null)
