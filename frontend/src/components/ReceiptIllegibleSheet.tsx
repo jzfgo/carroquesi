@@ -7,7 +7,7 @@ import {
   ZapOff,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { manualPurchase } from '../lib/api'
+import { ApiError, manualPurchase } from '../lib/api'
 import { isOnline } from '../lib/connectivity'
 import { formatFigure, parseAmount } from '../lib/formatPrice'
 import { toDateInputValue, todayInputValue } from '../lib/receiptDate'
@@ -28,7 +28,7 @@ interface Props {
   storeOptions: string[]
   displayStore: (raw: string) => string
   onClose: () => void
-  onDone: () => void
+  onDone: (alreadySaved?: boolean) => void
   onRetakePhoto: () => void
   onDiscard: () => void
   showToast: (msg: string) => void
@@ -96,7 +96,11 @@ export function ReceiptIllegibleSheet({
       }
       await manualPurchase(getToken, listId, body)
       onDone()
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        onDone(true)
+        return
+      }
       showToast('No se pudo guardar la compra')
     } finally {
       setSaving(false)

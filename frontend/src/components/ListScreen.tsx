@@ -1378,11 +1378,13 @@ export function ListScreen({
             setIllegibleRescue(null)
             setReceiptImage(null, false)
           }}
-          onDone={() => {
+          onDone={(alreadySaved) => {
             setIllegibleRescue(null)
             setReceiptImage(null, false)
             invalidateAfterTripChange()
-            setToast('Compra guardada')
+            setToast(
+              alreadySaved ? 'El ticket ya estaba guardado' : 'Compra guardada',
+            )
           }}
           onRetakePhoto={() => {
             setIllegibleRescue(null)

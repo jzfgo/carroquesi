@@ -1638,6 +1638,42 @@ describe('targeted receipt attach (25b)', () => {
     ).toBeInTheDocument()
     expect(uploadReceiptFile).not.toHaveBeenCalled()
   })
+
+  it('closes the rescue as already saved and refreshes the stack on a 409', async () => {
+    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue(illegibleParse)
+    const err = new api.ApiError(
+      409,
+      JSON.stringify({ detail: 'scan_already_linked' }),
+    )
+    err.status = 409
+    err.message = JSON.stringify({ detail: 'scan_already_linked' })
+    vi.mocked(api.manualPurchase).mockRejectedValueOnce(err)
+    const { container } = render(
+      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
+    )
+    pickFile(container)
+    const sheet = await screen.findByRole('dialog', {
+      name: 'No se lee el ticket',
+    })
+    const purchasesCallsBefore = vi.mocked(api.getPurchases).mock.calls.length
+    fireEvent.click(
+      within(sheet).getByRole('button', {
+        name: 'Guardar solo la tienda y el total',
+      }),
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('El ticket ya estaba guardado')
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'No se lee el ticket' }),
+      ).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(vi.mocked(api.getPurchases).mock.calls.length).toBeGreaterThan(
+        purchasesCallsBefore,
+      ),
+    )
+  })
 })
 
 describe('pendingScan scan binding', () => {
