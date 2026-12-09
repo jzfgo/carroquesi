@@ -1,8 +1,10 @@
+import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any, TypeAlias
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from firebase_admin import auth as firebase_auth
 from sqlmodel import Session, col, select
 
 from app.core.config import get_settings
@@ -12,6 +14,8 @@ from app.db.session import get_session
 from app.services.api_keys import hash_key
 from app.services.client_day import parse_timezone
 from app.services.default_list import resolve_default
+
+logger = logging.getLogger(__name__)
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -58,6 +62,12 @@ def _authenticate(
     if credentials is not None:
         try:
             decoded: dict[str, Any] = verify_id_token(credentials.credentials)
+        except firebase_auth.CertificateFetchError:
+            logger.warning("Firebase certificate fetch failed", exc_info=True)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication service unavailable",
+            ) from None
         except Exception:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
