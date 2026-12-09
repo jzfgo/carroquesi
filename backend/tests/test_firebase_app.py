@@ -41,3 +41,20 @@ def test_a_broken_credentials_file_is_reported_as_unavailable_and_not_cached(mon
 
     assert raised.value.__cause__ is error
     assert firebase._app is None
+
+
+def test_a_failing_app_initialisation_is_reported_as_unavailable_and_not_cached(monkeypatch):
+    error = ValueError("The default Firebase app already exists.")
+
+    def failing_initialize_app(cred, options=None):
+        raise error
+
+    monkeypatch.setattr(firebase, "_app", None)
+    monkeypatch.setattr(credentials, "Certificate", lambda path: "cred")
+    monkeypatch.setattr(firebase_admin, "initialize_app", failing_initialize_app)
+
+    with pytest.raises(firebase.FirebaseUnavailableError) as raised:
+        firebase.get_firebase_app()
+
+    assert raised.value.__cause__ is error
+    assert firebase._app is None
