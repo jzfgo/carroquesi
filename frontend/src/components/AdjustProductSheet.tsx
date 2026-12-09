@@ -70,7 +70,11 @@ export function AdjustProductSheet({
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
 
-  const { pricePer, suffix } = deriveUnit(quantity)
+  const pricePer =
+    sameQuantity && line.price != null
+      ? line.price_per
+      : deriveUnit(quantity).pricePer
+  const suffix = pricePer === 'KILOGRAM' ? '/kg' : '/ud'
   const price = parseAmount(priceText)
   const factor = parseQuantityFactor(quantity, pricePer)
   const lineTotal = price != null && factor != null ? price * factor : null
@@ -81,12 +85,7 @@ export function AdjustProductSheet({
   const draft = (): DraftLine => {
     if (!dirty) return line
     const nextPrice = samePrice ? line.price : price
-    const nextPricePer =
-      samePrice && sameQuantity
-        ? line.price_per
-        : nextPrice != null
-          ? pricePer
-          : null
+    const nextPricePer = nextPrice != null ? pricePer : null
     return {
       ...line,
       name: name.trim(),

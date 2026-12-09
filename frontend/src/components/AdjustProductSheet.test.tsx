@@ -125,6 +125,43 @@ test('changing only the quantity of a €/kg line keeps its raw price and re-der
   )
 })
 
+test('typing a weight as the quantity of a /ud line saves it as €/kg', () => {
+  const { onDone } = renderSheet({ quantity: '6', price: 2, price_per: null })
+  fireEvent.change(screen.getByPlaceholderText('6'), {
+    target: { value: '1,2 kg' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      quantity: '1,2 kg',
+      price: 2,
+      price_per: 'KILOGRAM',
+    }),
+  )
+})
+
+test('a €/kg line with no quantity shows /kg and no line total', () => {
+  renderSheet({ quantity: null, price: 2.999, price_per: 'KILOGRAM' })
+  expect(screen.getByText('/kg')).toBeInTheDocument()
+  expect(screen.queryByText('/ud')).not.toBeInTheDocument()
+  expect(screen.getByText('—')).toBeInTheDocument()
+})
+
+test('repricing a €/kg line with no quantity keeps it €/kg', () => {
+  const { onDone } = renderSheet({
+    quantity: null,
+    price: 2.999,
+    price_per: 'KILOGRAM',
+  })
+  fireEvent.change(screen.getByDisplayValue('3,00'), {
+    target: { value: '3,49' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 3.49, price_per: 'KILOGRAM' }),
+  )
+})
+
 test('the unit is derived from the quantity — /ud for a count, /kg for a weight', () => {
   renderSheet({ quantity: '6' })
   expect(screen.getByText('/ud')).toBeInTheDocument()
