@@ -76,6 +76,7 @@ def test_suggestions_returns_multiple_stores(client: TestClient):
 def test_suggestions_limited_to_current_membership(
     client: TestClient, other_client: TestClient, session: Session
 ):
+    client.post("/lists", json={"name": "Mine"})
     other_lst = other_client.post("/lists", json={"name": "Other"}).json()
     other_client.post(f"/lists/{other_lst['id']}/items", json={"name": "SecretItem"})
 
@@ -122,3 +123,59 @@ def test_suggestions_answer_at_most_ten(client: TestClient):
 
     names = [s["name"] for s in client.get("/suggestions?q=pan").json()]
     assert names == [f"Pan {n:02}" for n in range(10)]
+
+
+def test_suggestions_escape_like_wildcards(client: TestClient):
+    lst = client.post("/lists", json={"name": "List"}).json()
+    client.post(f"/lists/{lst['id']}/items", json={"name": "100% Zumos"})
+    client.post(f"/lists/{lst['id']}/items", json={"name": "1000 Hojas"})
+    client.post(f"/lists/{lst['id']}/items", json={"name": "A_B"})
+    client.post(f"/lists/{lst['id']}/items", json={"name": "AXB"})
+
+    assert [s["name"] for s in client.get("/suggestions", params={"q": "100%"}).json()] == [
+        "100% Zumos"
+    ]
+    assert [s["name"] for s in client.get("/suggestions", params={"q": "a_"}).json()] == ["A_B"]
+
+
+def test_suggestions_follow_item_renames(client: TestClient):
+    lst = client.post("/lists", json={"name": "List"}).json()
+    item = client.post(f"/lists/{lst['id']}/items", json={"name": "Leche"}).json()
+
+    client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"name": "Yogur griego"})
+
+    assert client.get("/suggestions?q=lech").json() == []
+    assert [s["name"] for s in client.get("/suggestions?q=yog").json()] == ["Yogur griego"]
+
+
+def test_suggestions_prefer_most_recent_created_at_over_insertion_order(
+    client: TestClient, session: Session, user
+):
+    from datetime import UTC, datetime, timedelta
+
+    from app.db.models import ListItem
+
+    lst = client.post("/lists", json={"name": "List"}).json()
+    now = datetime.now(UTC)
+    session.add(
+        ListItem(
+            list_id=lst["id"],
+            name="pimenton",
+            brand="Vieja",
+            added_by=user.id,
+            created_at=now - timedelta(days=5),
+        )
+    )
+    session.add(
+        ListItem(
+            list_id=lst["id"],
+            name="Pimentón",
+            brand="Nueva",
+            added_by=user.id,
+            created_at=now,
+        )
+    )
+    session.commit()
+
+    [hit] = client.get("/suggestions?q=pim").json()
+    assert (hit["name"], hit["brand"]) == ("Pimentón", "Nueva")

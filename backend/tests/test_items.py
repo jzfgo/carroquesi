@@ -614,6 +614,16 @@ def test_add_duplicate_ean_rejected(client: TestClient):
     assert response.status_code == 409
 
 
+def test_add_same_name_as_a_pending_item_on_another_list_allowed(client: TestClient):
+    first = _create_list(client)
+    second = client.post("/lists", json={"name": "Otra"}).json()
+    client.post(f"/lists/{first['id']}/items", json={"name": "Leche", "ean": "1234567890123"})
+    response = client.post(
+        f"/lists/{second['id']}/items", json={"name": "Leche", "ean": "1234567890123"}
+    )
+    assert response.status_code == 201
+
+
 def test_add_same_name_as_purchased_item_allowed(client: TestClient):
     lst = _create_list(client)
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "Pan"}).json()
