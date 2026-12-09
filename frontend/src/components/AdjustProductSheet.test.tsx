@@ -103,6 +103,28 @@ test('editing only the name of a €/kg line keeps its raw price and KILOGRAM un
   )
 })
 
+test('changing only the quantity of a €/kg line keeps its raw price and re-derives the unit', () => {
+  const original: DraftLine = {
+    ...base,
+    name: 'Ternera',
+    quantity: null,
+    price: 2.999,
+    price_per: 'KILOGRAM',
+  }
+  const { onDone } = renderSheet(original)
+  fireEvent.change(screen.getByPlaceholderText('6'), {
+    target: { value: '3' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      quantity: '3',
+      price: 2.999,
+      price_per: null,
+    }),
+  )
+})
+
 test('the unit is derived from the quantity — /ud for a count, /kg for a weight', () => {
   renderSheet({ quantity: '6' })
   expect(screen.getByText('/ud')).toBeInTheDocument()
