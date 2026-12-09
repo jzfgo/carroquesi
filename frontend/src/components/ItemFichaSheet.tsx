@@ -537,12 +537,7 @@ export function ItemFichaSheet({
       !!candidate &&
       !!item.pack &&
       samePack(item.pack, candidate.value)
-    const filled =
-      candidate &&
-      !restored &&
-      !(ownCode && now.pack && samePack(now.pack, candidate.value))
-        ? candidate
-        : null
+    const filled = candidate && !restored ? candidate : null
     const next: ItemDraft = {}
     if (brand) next.brand = brand
     if (restored) {
