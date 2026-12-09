@@ -277,3 +277,38 @@ test('the new-store subsheet returns to «Corregir la compra»', () => {
     screen.getByRole('button', { name: 'Corregir la compra' }),
   ).toBeInTheDocument()
 })
+
+test('a picked store under a renamed display name sends its raw spelling', async () => {
+  vi.mocked(patchPurchase).mockResolvedValue({} as never)
+  renderSheet({
+    trip: makeTrip({ store: 'Lidl' }),
+    storeOptions: ['Lidl', 'Merca'],
+    displayStore: (s) => (s === 'Merca' ? 'Mercadona' : s),
+  })
+  fireEvent.change(screen.getByLabelText('Tienda'), {
+    target: { value: 'Mercadona' },
+  })
+  fireEvent.click(saveChanges())
+  await waitFor(() => expect(patchPurchase).toHaveBeenCalled())
+  expect(vi.mocked(patchPurchase).mock.calls.at(-1)![3]).toEqual({
+    store: 'Merca',
+  })
+})
+
+test('a manual save sends a renamed store by its raw spelling', async () => {
+  renderSheet({
+    storeOptions: ['Merca'],
+    displayStore: (s) => (s === 'Merca' ? 'Mercadona' : s),
+  })
+  fireEvent.change(screen.getByLabelText('Tienda'), {
+    target: { value: 'Mercadona' },
+  })
+  fireEvent.click(screen.getByText('Guardar compra'))
+  await waitFor(() => expect(manualPurchase).toHaveBeenCalled())
+  expect(vi.mocked(manualPurchase).mock.calls.at(-1)![2].store).toBe('Merca')
+})
+
+test('a total with sub-cent digits reads as unchanged when the sheet opens', () => {
+  renderSheet({ trip: makeTrip({ total: 12.345 }) })
+  expect(saveChanges()).toBeDisabled()
+})

@@ -59,27 +59,32 @@ export function SaveTicketSheet({
   const [totalText, setTotalText] = useState(
     trip?.total != null ? formatFigure(trip.total) : '',
   )
+  const [startTotal] = useState(() => parseAmount(totalText))
   const [saving, setSaving] = useState(false)
 
-  const stores = useMemo(() => {
+  const { stores, rawByShown } = useMemo(() => {
     const seen = new Set<string>()
     const out: string[] = []
+    const raws = new Map<string, string>()
     for (const raw of [...storeOptions, ...extraStores]) {
       if (!raw) continue
       const key = storeKey(raw)
       if (!seen.has(key)) {
         seen.add(key)
-        out.push(displayStore(raw))
+        const shown = displayStore(raw)
+        out.push(shown)
+        if (!raws.has(shown)) raws.set(shown, raw)
       }
     }
-    return out
+    return { stores: out, rawByShown: raws }
   }, [storeOptions, extraStores, displayStore])
+  const storeToSend = (rawByShown.get(store) ?? store).trim() || null
 
   const storeChanged =
     trip != null &&
     storeKey(store) !== storeKey(trip.store ? displayStore(trip.store) : '')
   const dateChanged = trip != null && date !== startDate
-  const totalChanged = trip != null && parseAmount(totalText) !== trip.total
+  const totalChanged = trip != null && parseAmount(totalText) !== startTotal
   const changed = storeChanged || dateChanged || totalChanged
   const totalMissing =
     trip != null && trip.total != null && parseAmount(totalText) == null
@@ -104,7 +109,7 @@ export function SaveTicketSheet({
     if (trip) {
       try {
         const body: PurchasePatchBody = {}
-        if (storeChanged) body.store = store.trim() || null
+        if (storeChanged) body.store = storeToSend
         if (dateChanged) body.date = date
         if (totalChanged) body.total = parseAmount(totalText)
         await patchPurchase(getToken, listId, trip.id, body)
@@ -119,7 +124,7 @@ export function SaveTicketSheet({
     try {
       const body: PurchaseManualBody = {
         date,
-        store: store.trim() || null,
+        store: storeToSend,
         total: parseAmount(totalText),
       }
       await manualPurchase(getToken, listId, body)
