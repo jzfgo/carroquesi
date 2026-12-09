@@ -80,6 +80,8 @@ export function Sheet({
   const closedRef = useRef(false)
   const exitTimerRef = useRef<number | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const lastFocusRef = useRef<HTMLElement | null>(null)
+  const resumeFocusRef = useRef<HTMLElement | null>(null)
   const callbacksRef = useRef({
     onClose,
     onDismiss,
@@ -148,8 +150,11 @@ export function Sheet({
       el.style.transform = ''
     }
     if (confirming) setConfirming(false)
-    else if (asks) setConfirming(true)
-    else override?.()
+    else if (asks) {
+      const target = lastFocusRef.current
+      resumeFocusRef.current = target && el?.contains(target) ? target : null
+      setConfirming(true)
+    } else override?.()
   }, [beginClose])
 
   const discard = useCallback(() => {
@@ -158,9 +163,17 @@ export function Sheet({
       beginClose()
       return
     }
+    resumeFocusRef.current = null
+    lastFocusRef.current = null
     setConfirming(false)
     override()
   }, [beginClose])
+
+  useLayoutEffect(() => {
+    if (confirming) return
+    resumeFocusRef.current?.focus()
+    resumeFocusRef.current = null
+  }, [confirming])
 
   useImperativeHandle(ref, () => ({ close: beginClose }), [beginClose])
 
@@ -217,6 +230,11 @@ export function Sheet({
         aria-labelledby={confirming ? undefined : labelledBy}
         tabIndex={-1}
         ref={panelRef}
+        onFocus={(e) => {
+          if (!confirming && e.target instanceof HTMLElement) {
+            lastFocusRef.current = e.target
+          }
+        }}
         {...swipe}
       >
         <div className="modal-sheet__grip">

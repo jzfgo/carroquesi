@@ -9,6 +9,7 @@ import {
 import { isOnline } from '../lib/connectivity'
 import { formatUnitPrice } from '../lib/formatPrice'
 import { parseQuantityFactor } from '../lib/itemCost'
+import { samePack } from '../lib/packFormat'
 import { todayInputValue } from '../lib/receiptDate'
 import { storeKey } from '../lib/storeKey'
 import { storeOffer, withExtraStore } from '../lib/storeOffer'
@@ -56,6 +57,27 @@ interface Props {
   showToast: (message: string) => void
   onDone: () => void
   onScanReceipt?: () => void
+}
+
+function sameLine(a: DraftLine, b: DraftLine): boolean {
+  return (
+    a.item_id === b.item_id &&
+    a.name === b.name &&
+    a.brand === b.brand &&
+    a.quantity === b.quantity &&
+    a.price === b.price &&
+    a.price_per === b.price_per &&
+    a.included === b.included &&
+    a.ean === b.ean &&
+    a.bought_by_weight === b.bought_by_weight &&
+    a.label === b.label &&
+    samePack(a.pack, b.pack) &&
+    !!a.packEdited === !!b.packEdited
+  )
+}
+
+function sameLines(a: DraftLine[], b: DraftLine[]): boolean {
+  return a.length === b.length && a.every((line, i) => sameLine(line, b[i]))
 }
 
 function toDraft(item: ListItem): DraftLine {
@@ -137,7 +159,12 @@ export function CloseTripSheet({
   >({})
   const [labelScan, setLabelScan] = useState<
     | { from: 'table'; index: number; phase: LabelScanPhase }
-    | { from: 'adjust'; draft: DraftLine; phase: LabelScanPhase }
+    | {
+        from: 'adjust'
+        draft: DraftLine
+        dirty: boolean
+        phase: LabelScanPhase
+      }
     | null
   >(null)
   const [editorKey, setEditorKey] = useState(0)
@@ -239,13 +266,18 @@ export function CloseTripSheet({
     )
   }
 
+  const closeEditor = () => {
+    setEditing(null)
+    setAdjustDirty(false)
+  }
+
   const applyEdit = (edited: DraftLine) => {
     if (editing && 'index' in editing) {
       setLines((prev) => prev.map((l, i) => (i === editing.index ? edited : l)))
     } else {
       setLines((prev) => [...prev, edited])
     }
-    setEditing(null)
+    closeEditor()
   }
 
   const removeEditing = () => {
@@ -254,7 +286,7 @@ export function CloseTripSheet({
       if (line.item_id) setDropped((d) => [...d, line.item_id!])
       setLines((prev) => prev.filter((_, i) => i !== editing.index))
     }
-    setEditing(null)
+    closeEditor()
   }
 
   const editorDraft: DraftLine | null = editing?.draft
@@ -291,11 +323,16 @@ export function CloseTripSheet({
       showToast('Sin conexión')
       return
     }
-    setLabelScan({ from: 'adjust', draft, phase: 'scanning' })
+    setLabelScan({
+      from: 'adjust',
+      draft,
+      dirty: adjustDirty,
+      phase: 'scanning',
+    })
   }
 
   function endLabelScan(draft?: DraftLine) {
-    if (labelScan?.from === 'adjust' && editing) {
+    if (labelScan?.from === 'adjust' && editing && (draft || labelScan.dirty)) {
       setEditing({ ...editing, draft: draft ?? labelScan.draft })
       setEditorKey((k) => k + 1)
     }
@@ -404,7 +441,7 @@ export function CloseTripSheet({
       step={sheetStep}
       onClose={onClose}
       guard={
-        lines !== loadedLines ||
+        !sameLines(lines, loadedLines) ||
         store !== '' ||
         extraStores.length > 0 ||
         date !== startDate
@@ -416,7 +453,7 @@ export function CloseTripSheet({
         step === 'label'
           ? () => endLabelScan()
           : step === 'adjust'
-            ? () => setEditing(null)
+            ? closeEditor
             : step === 'store'
               ? () => setStoreSubsheet(false)
               : undefined
@@ -463,7 +500,7 @@ export function CloseTripSheet({
           isNew={!!editing && 'add' in editing}
           onDone={applyEdit}
           onRemove={removeEditing}
-          onBack={() => setEditing(null)}
+          onBack={closeEditor}
           onDirtyChange={setAdjustDirty}
         />
       ) : step === 'store' ? (

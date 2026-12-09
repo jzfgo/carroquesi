@@ -253,7 +253,7 @@ test('a proto close defaults its date to the day it covered, not today', async (
   expect(body.purchase_id).toBe('p1')
 })
 
-test('«Confirmar los precios sugeridos» applies the inherited price', async () => {
+test('«Confirmar los precios sugeridos» applies the inherited price, and a dismiss asks before dropping it', async () => {
   vi.mocked(getPriceHistory).mockResolvedValue({
     entries: [
       {
@@ -284,6 +284,11 @@ test('«Confirmar los precios sugeridos» applies the inherited price', async ()
     ).toBeInTheDocument(),
   )
   expect(screen.queryByText('(precio sugerido)')).not.toBeInTheDocument()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
 })
 
 test('tapping a row opens the adjust-product editor (10d)', () => {
@@ -580,6 +585,58 @@ test('an untouched line editor goes back to the table without asking', () => {
   ).toBeInTheDocument()
 })
 
+test('an untouched line editor back from a cancelled label scan goes back without asking', () => {
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Contramuslo',
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('button', { name: /^Guardar compra/ }),
+  ).toBeInTheDocument()
+})
+
+test('a line editor closed with «Hecho» and no change leaves the close untouched', async () => {
+  const { onClose } = renderSheet([
+    item({ id: 'a', name: 'Contramuslo', quantity: '2', price: 1.9 }),
+  ])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
+test('«Hecho» with no edits on a €/kg line neither triggers the guard nor alters its price', async () => {
+  const { onClose } = renderSheet([
+    item({
+      id: 'a',
+      name: 'Ternera',
+      quantity: null,
+      price: 2.999,
+      price_per: 'KILOGRAM',
+    }),
+  ])
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Ternera\b/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+
+  fireEvent.click(screen.getByRole('button', { name: /^Guardar compra/ }))
+  await waitFor(() => expect(closePurchase).toHaveBeenCalled())
+  expect(vi.mocked(closePurchase).mock.calls.at(-1)![2].lines[0]).toMatchObject(
+    { price: 2.999, price_per: 'KILOGRAM', quantity: null },
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
 test('a line editor back from a label scan still asks before it is dismissed', async () => {
   vi.mocked(getLabel).mockResolvedValue(LABEL)
   renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
@@ -592,6 +649,29 @@ test('a line editor back from a label scan still asks before it is dismissed', a
   fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
   await scanAndUse()
   expect(screen.getByDisplayValue('Contramuslo deshuesado')).toBeInTheDocument()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+})
+
+test('an edited line editor keeps its edits through a cancelled label scan, and still asks', () => {
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Contramuslo deshuesado' },
+  })
+  const animate = vi.spyOn(Element.prototype, 'animate')
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+  expect(animate).toHaveBeenCalled()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Contramuslo deshuesado',
+  )
 
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(

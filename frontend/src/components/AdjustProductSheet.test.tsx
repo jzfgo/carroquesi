@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { Activity } from 'react'
 import { expect, test, vi } from 'vitest'
 import { AdjustProductSheet, type DraftLine } from './AdjustProductSheet'
 
@@ -32,6 +33,134 @@ function renderSheet(over: Partial<DraftLine> = {}, isNew = false) {
   )
   return { onDone, onRemove, onBack }
 }
+
+test('an edited editor stays dirty while hidden under Activity', () => {
+  const onDirtyChange = vi.fn()
+  const { rerender } = render(
+    <Activity mode="visible">
+      <AdjustProductSheet
+        line={base}
+        isNew={false}
+        onDone={vi.fn()}
+        onRemove={vi.fn()}
+        onBack={vi.fn()}
+        onDirtyChange={onDirtyChange}
+      />
+    </Activity>,
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Leche entera' },
+  })
+  expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+
+  rerender(
+    <Activity mode="hidden">
+      <AdjustProductSheet
+        line={base}
+        isNew={false}
+        onDone={vi.fn()}
+        onRemove={vi.fn()}
+        onBack={vi.fn()}
+        onDirtyChange={onDirtyChange}
+      />
+    </Activity>,
+  )
+  expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+})
+
+test('Hecho with no edits preserves a €/kg line without rounding or dropping its unit', () => {
+  const original: DraftLine = {
+    ...base,
+    name: 'Ternera',
+    quantity: null,
+    price: 1.239,
+    price_per: 'KILOGRAM',
+  }
+  const { onDone } = renderSheet(original)
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(original)
+})
+
+test('editing only the name of a €/kg line keeps its raw price and KILOGRAM unit', () => {
+  const original: DraftLine = {
+    ...base,
+    name: 'Ternera',
+    quantity: null,
+    price: 2.999,
+    price_per: 'KILOGRAM',
+  }
+  const { onDone } = renderSheet(original)
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Ternera gallega' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      name: 'Ternera gallega',
+      price: 2.999,
+      price_per: 'KILOGRAM',
+    }),
+  )
+})
+
+test('changing only the quantity of a €/kg line keeps its raw price and re-derives the unit', () => {
+  const original: DraftLine = {
+    ...base,
+    name: 'Ternera',
+    quantity: null,
+    price: 2.999,
+    price_per: 'KILOGRAM',
+  }
+  const { onDone } = renderSheet(original)
+  fireEvent.change(screen.getByPlaceholderText('6'), {
+    target: { value: '3' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      quantity: '3',
+      price: 2.999,
+      price_per: null,
+    }),
+  )
+})
+
+test('typing a weight as the quantity of a /ud line saves it as €/kg', () => {
+  const { onDone } = renderSheet({ quantity: '6', price: 2, price_per: null })
+  fireEvent.change(screen.getByPlaceholderText('6'), {
+    target: { value: '1,2 kg' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      quantity: '1,2 kg',
+      price: 2,
+      price_per: 'KILOGRAM',
+    }),
+  )
+})
+
+test('a €/kg line with no quantity shows /kg and no line total', () => {
+  renderSheet({ quantity: null, price: 2.999, price_per: 'KILOGRAM' })
+  expect(screen.getByText('/kg')).toBeInTheDocument()
+  expect(screen.queryByText('/ud')).not.toBeInTheDocument()
+  expect(screen.getByText('—')).toBeInTheDocument()
+})
+
+test('repricing a €/kg line with no quantity keeps it €/kg', () => {
+  const { onDone } = renderSheet({
+    quantity: null,
+    price: 2.999,
+    price_per: 'KILOGRAM',
+  })
+  fireEvent.change(screen.getByDisplayValue('3,00'), {
+    target: { value: '3,49' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 3.49, price_per: 'KILOGRAM' }),
+  )
+})
 
 test('the unit is derived from the quantity — /ud for a count, /kg for a weight', () => {
   renderSheet({ quantity: '6' })
@@ -75,6 +204,61 @@ test('confirming the suggested price sets it; Hecho then saves that price', () =
   fireEvent.click(screen.getByText('Hecho'))
   expect(onDone).toHaveBeenCalledWith(
     expect.objectContaining({ price: 2.49, price_per: 'KILOGRAM' }),
+  )
+})
+
+test('confirming a €/kg suggestion on a line with no quantity saves it €/kg', () => {
+  const { onDone } = renderSheet({
+    quantity: null,
+    suggested: { price: 2.49, price_per: 'KILOGRAM' },
+  })
+  expect(screen.getByText('/kg')).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText('Usar el precio sugerido'))
+  expect(screen.getByText('/kg')).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Hecho'))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 2.49, price_per: 'KILOGRAM' }),
+  )
+})
+
+test('confirming a per-unit suggestion on a line weighed by its quantity saves it per unit', () => {
+  const { onDone } = renderSheet({
+    quantity: '500 g',
+    suggested: { price: 3, price_per: null },
+  })
+  fireEvent.click(screen.getByLabelText('Usar el precio sugerido'))
+  fireEvent.click(screen.getByText('Hecho'))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 3, price_per: null }),
+  )
+})
+
+test('confirming a suggestion after typing a quantity takes the unit from the quantity', () => {
+  const { onDone } = renderSheet({
+    quantity: null,
+    suggested: { price: 2.49, price_per: 'KILOGRAM' },
+  })
+  fireEvent.change(screen.getByPlaceholderText('6'), {
+    target: { value: '3' },
+  })
+  fireEvent.click(screen.getByLabelText('Usar el precio sugerido'))
+  fireEvent.click(screen.getByText('Hecho'))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ quantity: '3', price: 2.49, price_per: null }),
+  )
+})
+
+test('typing a price other than the suggestion takes the unit from the quantity', () => {
+  const { onDone } = renderSheet({
+    quantity: null,
+    suggested: { price: 2.49, price_per: 'KILOGRAM' },
+  })
+  fireEvent.change(screen.getByPlaceholderText('2,49'), {
+    target: { value: '1,99' },
+  })
+  fireEvent.click(screen.getByText('Hecho'))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 1.99, price_per: null }),
   )
 })
 

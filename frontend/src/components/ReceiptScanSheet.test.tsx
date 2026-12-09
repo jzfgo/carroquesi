@@ -715,6 +715,20 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     expect(screen.queryByText('Línea del ticket')).not.toBeInTheDocument()
   })
 
+  it('a dismiss gesture on a half-typed resolve goes back without asking', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.change(screen.getByPlaceholderText(/Nombre del producto/), {
+      target: { value: 'Cacahuete dulce' },
+    })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(
+      screen.queryByRole('dialog', { name: '¿Descartar los cambios?' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Asignar producto')).toBeInTheDocument()
+    expect(screen.queryByText('Línea del ticket')).not.toBeInTheDocument()
+  })
+
   it('typing fetches catalogue suggestions and a tap prefills the bar', async () => {
     const onFetchSuggestions = vi.fn(async () => [
       { name: 'Cacahuetes fritos', brand: 'El Corte Inglés', stores: [] },

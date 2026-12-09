@@ -239,6 +239,48 @@ describe('unsaved work guard', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Ficha')
   })
 
+  it('keeps Tab inside the two buttons while it asks', () => {
+    render(
+      <Sheet label="Ficha" onClose={vi.fn()} guard>
+        <Draft />
+        <button>Guardar</button>
+      </Sheet>,
+    )
+    escape()
+    const keep = screen.getByRole('button', { name: 'Seguir editando' })
+    const drop = screen.getByRole('button', { name: 'Descartar' })
+
+    drop.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(keep).toHaveFocus()
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(drop).toHaveFocus()
+  })
+
+  it('gives focus back to the field it had once editing resumes', () => {
+    render(
+      <Sheet label="Ficha" onClose={vi.fn()} guard>
+        <Draft />
+      </Sheet>,
+    )
+    const field = screen.getByRole('textbox', { name: 'borrador' })
+
+    field.focus()
+    escape()
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    expect(field).toHaveFocus()
+
+    escape()
+    escape()
+    expect(field).toHaveFocus()
+
+    field.blur()
+    fireEvent.click(document.querySelector('.modal-sheet-scrim')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    expect(field).toHaveFocus()
+  })
+
   it('never asks when the sheet closes itself', () => {
     const onClose = vi.fn()
     const ref = { current: null as SheetHandle | null }

@@ -57,36 +57,53 @@ export function AdjustProductSheet({
   const [priceTouched, setPriceTouched] = useState(line.price != null)
   const [pack, setPack] = useState<PackFormat | null | undefined>(line.pack)
 
+  const sameQuantity = quantity === (line.quantity ?? '')
+  const samePrice = priceText === startPrice
   const dirty =
     name !== line.name ||
     brand !== (line.brand ?? '') ||
-    quantity !== (line.quantity ?? '') ||
-    priceText !== startPrice ||
+    !sameQuantity ||
+    !samePrice ||
     pack === undefined ||
     !samePack(pack, line.pack)
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
 
-  const { pricePer, suffix } = deriveUnit(quantity)
+  const showSuggestion =
+    line.suggested != null && !priceTouched && priceText === ''
+  const onSuggestion =
+    line.suggested != null &&
+    sameQuantity &&
+    (showSuggestion || priceText === formatFigure(line.suggested.price))
+
+  const pricePer =
+    sameQuantity && line.price != null
+      ? line.price_per
+      : onSuggestion
+        ? line.suggested!.price_per
+        : deriveUnit(quantity).pricePer
+  const suffix = pricePer === 'KILOGRAM' ? '/kg' : '/ud'
   const price = parseAmount(priceText)
   const factor = parseQuantityFactor(quantity, pricePer)
   const lineTotal = price != null && factor != null ? price * factor : null
 
-  const showSuggestion =
-    line.suggested != null && !priceTouched && priceText === ''
-
-  const draft = (): DraftLine => ({
-    ...line,
-    name: name.trim(),
-    brand: brand.trim() || null,
-    quantity: quantity.trim() || null,
-    price,
-    price_per: price != null ? pricePer : null,
-    pack: pack === undefined ? line.pack : pack,
-    packEdited:
-      line.packEdited || (pack !== undefined && !samePack(pack, line.pack)),
-  })
+  const draft = (): DraftLine => {
+    if (!dirty) return line
+    const nextPrice = samePrice ? line.price : price
+    const nextPricePer = nextPrice != null ? pricePer : null
+    return {
+      ...line,
+      name: name.trim(),
+      brand: brand.trim() || null,
+      quantity: quantity.trim() || null,
+      price: nextPrice,
+      price_per: nextPricePer,
+      pack: pack === undefined ? line.pack : pack,
+      packEdited:
+        line.packEdited || (pack !== undefined && !samePack(pack, line.pack)),
+    }
+  }
 
   const commit = () => onDone(draft())
 
