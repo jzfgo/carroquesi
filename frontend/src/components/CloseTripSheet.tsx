@@ -266,13 +266,18 @@ export function CloseTripSheet({
     )
   }
 
+  const closeEditor = () => {
+    setEditing(null)
+    setAdjustDirty(false)
+  }
+
   const applyEdit = (edited: DraftLine) => {
     if (editing && 'index' in editing) {
       setLines((prev) => prev.map((l, i) => (i === editing.index ? edited : l)))
     } else {
       setLines((prev) => [...prev, edited])
     }
-    setEditing(null)
+    closeEditor()
   }
 
   const removeEditing = () => {
@@ -281,7 +286,7 @@ export function CloseTripSheet({
       if (line.item_id) setDropped((d) => [...d, line.item_id!])
       setLines((prev) => prev.filter((_, i) => i !== editing.index))
     }
-    setEditing(null)
+    closeEditor()
   }
 
   const editorDraft: DraftLine | null = editing?.draft
@@ -448,7 +453,7 @@ export function CloseTripSheet({
         step === 'label'
           ? () => endLabelScan()
           : step === 'adjust'
-            ? () => setEditing(null)
+            ? closeEditor
             : step === 'store'
               ? () => setStoreSubsheet(false)
               : undefined
@@ -495,7 +500,7 @@ export function CloseTripSheet({
           isNew={!!editing && 'add' in editing}
           onDone={applyEdit}
           onRemove={removeEditing}
-          onBack={() => setEditing(null)}
+          onBack={closeEditor}
           onDirtyChange={setAdjustDirty}
         />
       ) : step === 'store' ? (

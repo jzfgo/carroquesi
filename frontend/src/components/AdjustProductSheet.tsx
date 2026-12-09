@@ -67,7 +67,6 @@ export function AdjustProductSheet({
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
   const { pricePer, suffix } = deriveUnit(quantity)
   const price = parseAmount(priceText)
@@ -77,17 +76,21 @@ export function AdjustProductSheet({
   const showSuggestion =
     line.suggested != null && !priceTouched && priceText === ''
 
-  const draft = (): DraftLine => ({
-    ...line,
-    name: name.trim(),
-    brand: brand.trim() || null,
-    quantity: quantity.trim() || null,
-    price,
-    price_per: price != null ? pricePer : null,
-    pack: pack === undefined ? line.pack : pack,
-    packEdited:
-      line.packEdited || (pack !== undefined && !samePack(pack, line.pack)),
-  })
+  const draft = (): DraftLine =>
+    dirty
+      ? {
+          ...line,
+          name: name.trim(),
+          brand: brand.trim() || null,
+          quantity: quantity.trim() || null,
+          price,
+          price_per: price != null ? pricePer : null,
+          pack: pack === undefined ? line.pack : pack,
+          packEdited:
+            line.packEdited ||
+            (pack !== undefined && !samePack(pack, line.pack)),
+        }
+      : line
 
   const commit = () => onDone(draft())
 

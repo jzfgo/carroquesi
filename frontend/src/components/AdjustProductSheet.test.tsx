@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { Activity } from 'react'
 import { expect, test, vi } from 'vitest'
 import { AdjustProductSheet, type DraftLine } from './AdjustProductSheet'
 
@@ -33,25 +34,51 @@ function renderSheet(over: Partial<DraftLine> = {}, isNew = false) {
   return { onDone, onRemove, onBack }
 }
 
-test('an edited editor reports clean once it closes', () => {
+test('an edited editor stays dirty while hidden under Activity', () => {
   const onDirtyChange = vi.fn()
-  const { unmount } = render(
-    <AdjustProductSheet
-      line={base}
-      isNew={false}
-      onDone={vi.fn()}
-      onRemove={vi.fn()}
-      onBack={vi.fn()}
-      onDirtyChange={onDirtyChange}
-    />,
+  const { rerender } = render(
+    <Activity mode="visible">
+      <AdjustProductSheet
+        line={base}
+        isNew={false}
+        onDone={vi.fn()}
+        onRemove={vi.fn()}
+        onBack={vi.fn()}
+        onDirtyChange={onDirtyChange}
+      />
+    </Activity>,
   )
   fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
     target: { value: 'Leche entera' },
   })
   expect(onDirtyChange).toHaveBeenLastCalledWith(true)
 
-  unmount()
-  expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  rerender(
+    <Activity mode="hidden">
+      <AdjustProductSheet
+        line={base}
+        isNew={false}
+        onDone={vi.fn()}
+        onRemove={vi.fn()}
+        onBack={vi.fn()}
+        onDirtyChange={onDirtyChange}
+      />
+    </Activity>,
+  )
+  expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+})
+
+test('Hecho with no edits preserves a €/kg line without rounding or dropping its unit', () => {
+  const original: DraftLine = {
+    ...base,
+    name: 'Ternera',
+    quantity: null,
+    price: 1.239,
+    price_per: 'KILOGRAM',
+  }
+  const { onDone } = renderSheet(original)
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(original)
 })
 
 test('the unit is derived from the quantity — /ud for a count, /kg for a weight', () => {

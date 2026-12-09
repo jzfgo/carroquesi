@@ -604,12 +604,35 @@ test('an untouched line editor back from a cancelled label scan goes back withou
 
 test('a line editor closed with «Hecho» and no change leaves the close untouched', async () => {
   const { onClose } = renderSheet([
-    item({ id: 'a', name: 'Contramuslo', quantity: '2' }),
+    item({ id: 'a', name: 'Contramuslo', quantity: '2', price: 1.9 }),
   ])
   fireEvent.click(
     screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
+test('«Hecho» with no edits on a €/kg line neither triggers the guard nor alters its price', async () => {
+  const { onClose } = renderSheet([
+    item({
+      id: 'a',
+      name: 'Ternera',
+      quantity: null,
+      price: 2.999,
+      price_per: 'KILOGRAM',
+    }),
+  ])
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Ternera\b/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+
+  fireEvent.click(screen.getByRole('button', { name: /^Guardar compra/ }))
+  await waitFor(() => expect(closePurchase).toHaveBeenCalled())
+  expect(vi.mocked(closePurchase).mock.calls.at(-1)![2].lines[0]).toMatchObject(
+    { price: 2.999, price_per: 'KILOGRAM', quantity: null },
+  )
+
   fireEvent.keyDown(document, { key: 'Escape' })
   await waitFor(() => expect(onClose).toHaveBeenCalled())
 })

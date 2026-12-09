@@ -274,6 +274,11 @@ describe('unsaved work guard', () => {
     escape()
     escape()
     expect(field).toHaveFocus()
+
+    field.blur()
+    fireEvent.click(document.querySelector('.modal-sheet-scrim')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    expect(field).toHaveFocus()
   })
 
   it('never asks when the sheet closes itself', () => {

@@ -80,6 +80,7 @@ export function Sheet({
   const closedRef = useRef(false)
   const exitTimerRef = useRef<number | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const lastFocusRef = useRef<HTMLElement | null>(null)
   const resumeFocusRef = useRef<HTMLElement | null>(null)
   const callbacksRef = useRef({
     onClose,
@@ -150,9 +151,8 @@ export function Sheet({
     }
     if (confirming) setConfirming(false)
     else if (asks) {
-      const active = document.activeElement
-      resumeFocusRef.current =
-        active instanceof HTMLElement && el?.contains(active) ? active : null
+      const target = lastFocusRef.current
+      resumeFocusRef.current = target && el?.contains(target) ? target : null
       setConfirming(true)
     } else override?.()
   }, [beginClose])
@@ -164,6 +164,7 @@ export function Sheet({
       return
     }
     resumeFocusRef.current = null
+    lastFocusRef.current = null
     setConfirming(false)
     override()
   }, [beginClose])
@@ -229,6 +230,11 @@ export function Sheet({
         aria-labelledby={confirming ? undefined : labelledBy}
         tabIndex={-1}
         ref={panelRef}
+        onFocus={(e) => {
+          if (!confirming && e.target instanceof HTMLElement) {
+            lastFocusRef.current = e.target
+          }
+        }}
         {...swipe}
       >
         <div className="modal-sheet__grip">
