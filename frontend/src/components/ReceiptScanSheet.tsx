@@ -219,7 +219,7 @@ export default function ReceiptScanSheet({
     setAppliedScan(pendingScan)
     const { index, product } = pendingScan
     setResolveRadioId(null)
-    setResolveText(withBrandSigil(product.name, product.brand))
+    setResolveText(withBrandSigil(product.name ?? '', product.brand))
     setResolveEan(product.ean)
     setResolveDirty(false)
     setResolveSuggestions([])

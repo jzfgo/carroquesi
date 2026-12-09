@@ -307,8 +307,12 @@ export async function getDueSuggestions(
 export async function getBarcode(
   getToken: () => Promise<string>,
   ean: string,
+  listId?: string,
 ): Promise<BarcodeRead> {
-  return apiFetch(getToken, `/barcode/${ean}`) as Promise<BarcodeRead>
+  const path = listId
+    ? `/barcode/${ean}?${new URLSearchParams({ list_id: listId }).toString()}`
+    : `/barcode/${ean}`
+  return apiFetch(getToken, path) as Promise<BarcodeRead>
 }
 
 export function getChains(

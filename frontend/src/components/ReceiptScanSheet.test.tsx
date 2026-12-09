@@ -819,6 +819,7 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
           brand: 'Frit',
           stores: [],
           pack: null,
+          list_pack: null,
         },
       },
     })
@@ -837,6 +838,7 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
           brand: 'Frit',
           stores: [],
           pack: null,
+          list_pack: null,
         },
       },
     })

@@ -551,17 +551,14 @@ const leche = {
   brand: 'Hacendado',
   stores: [],
   pack: { count: 6, content: 1, unit: 'l' as const },
+  list_pack: null,
 }
 
 const blank = { name: 'Leche semidesnatada', brand: null, ean: null }
 
 test('the Código row types a code by hand and fills only empty fields', async () => {
   vi.mocked(getBarcode).mockResolvedValue(leche)
-  const { onSave, onToast } = renderSheet(
-    blank,
-    {},
-    { pack: leche.pack, pack_source: 'off' },
-  )
+  const { onSave, onToast } = renderSheet(blank)
 
   fireEvent.click(screen.getByRole('button', { name: /código\s*sin código/i }))
   const input = screen.getByRole('textbox', { name: 'Código' })
@@ -570,13 +567,23 @@ test('the Código row types a code by hand and fills only empty fields', async (
   fireEvent.change(input, { target: { value: '8480000118325' } })
   fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
 
-  await waitFor(() => expect(getBarcode).toHaveBeenCalled())
+  await waitFor(() =>
+    expect(getBarcode).toHaveBeenCalledWith(
+      expect.any(Function),
+      '8480000118325',
+      'l1',
+    ),
+  )
+  expect(screen.getByText('6 × 1 L')).toBeInTheDocument()
+  expect(screen.getByText('de Open Food Facts')).toBeInTheDocument()
   expect(onSave).not.toHaveBeenCalled()
   expect(onToast).not.toHaveBeenCalled()
   await saveDraft()
   expect(onSave).toHaveBeenCalledWith({
     ean: '8480000118325',
     brand: 'Hacendado',
+    pack: leche.pack,
+    pack_source: 'off',
   })
   expect(onToast).toHaveBeenCalledWith({
     lead: 'Código guardado.',
@@ -597,6 +604,8 @@ test('the scan button reads a code with the same flow', async () => {
   expect(onSave).toHaveBeenCalledWith({
     ean: '8480000118325',
     brand: 'Hacendado',
+    pack: leche.pack,
+    pack_source: 'off',
   })
 })
 
@@ -693,36 +702,47 @@ test('another code on the line asks before replacing it', async () => {
   expect(onSave).toHaveBeenCalledWith({
     ean: '8480000118325',
     brand: 'Hacendado',
+    pack: leche.pack,
+    pack_source: 'off',
   })
 })
 
 test.each([
-  [
-    'off' as const,
-    { pack: leche.pack, pack_source: 'off' as const },
-    'Formato añadido desde Open Food Facts.',
-  ],
-  ['manual' as const, {}, ''],
+  ['off' as const, true, 'Formato añadido desde Open Food Facts.'],
+  ['copied' as const, true, 'Formato añadido desde Open Food Facts.'],
+  ['manual' as const, false, ''],
 ])(
-  'the toast says what the server did to a format (source %s)',
-  async (source, filled, message) => {
+  'replacing a code replaces a guessed format before saving, never a manual one (source %s)',
+  async (source, replaced, message) => {
     vi.mocked(getBarcode).mockResolvedValue({ ...leche, brand: null })
-    const { onToast } = renderSheet(
-      {
-        ...blank,
-        ean: '8480000118318',
-        pack: { count: 1, content: 1, unit: 'l' },
-        pack_source: source,
-      },
-      {},
-      filled,
-    )
+    const { onToast } = renderSheet({
+      ...blank,
+      ean: '8480000118318',
+      pack: { count: 1, content: 1, unit: 'l' },
+      pack_source: source,
+    })
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Escanear el código de barras' }),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+
+    await waitFor(() => expect(getBarcode).toHaveBeenCalled())
+    if (replaced) {
+      expect(await screen.findByText('6 × 1 L')).toBeInTheDocument()
+      expect(screen.getByText('de Open Food Facts')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('group', { name: 'Formato en Open Food Facts' }),
+      ).toBeNull()
+    } else {
+      expect(
+        await screen.findByRole('group', {
+          name: 'Formato en Open Food Facts',
+        }),
+      ).toBeInTheDocument()
+    }
+
     await saveDraft()
 
     await waitFor(() =>
@@ -739,27 +759,47 @@ const SIX_BY_ONE_AND_A_HALF = { count: 6, content: 1.5, unit: 'l' as const }
 test.each([
   [
     'a format copied from the list',
-    { brand: null },
-    { pack: SIX_BY_ONE_AND_A_HALF, pack_source: 'copied' as const },
+    blank,
+    { brand: null, list_pack: SIX_BY_ONE_AND_A_HALF },
+    'de tu lista',
     'Formato copiado de otra línea de tu lista.',
   ],
   [
     'a brand from Open Food Facts and a format from the list',
-    {},
-    { pack: SIX_BY_ONE_AND_A_HALF, pack_source: 'copied' as const },
+    blank,
+    { list_pack: SIX_BY_ONE_AND_A_HALF },
+    'de tu lista',
     'Marca añadida desde Open Food Facts. Formato copiado de otra línea de tu lista.',
   ],
-  ['no format on a line sold by weight', { brand: null }, {}, ''],
+  [
+    'no format on a line sold by weight',
+    { ...blank, price_per: 'KILOGRAM' as const },
+    { brand: null, list_pack: SIX_BY_ONE_AND_A_HALF },
+    null,
+    '',
+  ],
 ])(
-  'the toast says what the save filled: %s',
-  async (_, product, filled, message) => {
+  'the sheet and toast reflect the filled format: %s',
+  async (_, line, product, sourceLabel, message) => {
     vi.mocked(getBarcode).mockResolvedValue({ ...leche, ...product })
-    const { onToast } = renderSheet(blank, {}, filled)
+    const { onToast } = renderSheet(line)
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Escanear el código de barras' }),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+
+    await waitFor(() => expect(getBarcode).toHaveBeenCalled())
+    if (sourceLabel) {
+      expect(await screen.findByText('6 × 1,5 L')).toBeInTheDocument()
+      expect(screen.getByText(sourceLabel)).toBeInTheDocument()
+      expect(
+        screen.queryByRole('group', { name: 'Formato en Open Food Facts' }),
+      ).toBeNull()
+    } else {
+      expect(screen.queryByText('6 × 1,5 L')).toBeNull()
+    }
+
     await saveDraft()
 
     await waitFor(() =>
@@ -771,25 +811,171 @@ test.each([
   },
 )
 
-test('a code Open Food Facts does not know still says the list gave a format', async () => {
-  vi.mocked(getBarcode).mockRejectedValue(new ApiError(404, 'Not found'))
+test('a code Open Food Facts does not know still shows and saves the list format', async () => {
+  vi.mocked(getBarcode).mockResolvedValue({
+    ean: leche.ean,
+    name: null,
+    brand: null,
+    stores: [],
+    pack: null,
+    list_pack: SIX_BY_ONE_AND_A_HALF,
+  })
+  const { onSave, onToast } = renderSheet(blank)
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+
+  expect(await screen.findByText('6 × 1,5 L')).toBeInTheDocument()
+  expect(screen.getByText('de tu lista')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /open food facts/i })).toBeNull()
+
+  await saveDraft()
+
+  expect(onSave).toHaveBeenCalledWith({
+    ean: leche.ean,
+    pack: SIX_BY_ONE_AND_A_HALF,
+    pack_source: 'copied',
+  })
+  await waitFor(() =>
+    expect(onToast).toHaveBeenCalledWith({
+      lead: 'Código guardado.',
+      message:
+        'Open Food Facts no lo conoce. Formato copiado de otra línea de tu lista.',
+    }),
+  )
+})
+
+test('a new code whose list format matches the current one still relabels it', async () => {
+  vi.mocked(getBarcode).mockResolvedValue({
+    ...leche,
+    brand: null,
+    list_pack: leche.pack,
+  })
+  const { onSave } = renderSheet({
+    ...blank,
+    ean: '8480000118318',
+    pack: leche.pack,
+    pack_source: 'off',
+  })
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+
+  expect(await screen.findByText('de tu lista')).toBeInTheDocument()
+
+  await saveDraft()
+
+  expect(onSave).toHaveBeenCalledWith({ ean: leche.ean })
+})
+
+test('rescanning the line own code keeps the format source it had', async () => {
+  vi.mocked(getBarcode).mockResolvedValue({ ...leche, list_pack: leche.pack })
+  renderSheet({
+    ...blank,
+    ean: leche.ean,
+    brand: 'Hacendado',
+    pack: leche.pack,
+    pack_source: 'off',
+  })
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+
+  await waitFor(() => expect(getBarcode).toHaveBeenCalled())
+  expect(await screen.findByText('de Open Food Facts')).toBeInTheDocument()
+  expect(screen.queryByText('de tu lista')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
+})
+
+test('going back to the line own code after another one restores its format source', async () => {
+  vi.mocked(getBarcode)
+    .mockResolvedValueOnce({ ...leche, ean: '8480000118318', brand: null })
+    .mockResolvedValueOnce({ ...leche, list_pack: leche.pack })
+  renderSheet({
+    ...blank,
+    ean: leche.ean,
+    brand: 'Hacendado',
+    pack: leche.pack,
+    pack_source: 'copied',
+  })
+
+  fireEvent.click(
+    screen.getByRole('button', { name: /código\s*8480000118325/i }),
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'Código' }), {
+    target: { value: '8480000118318' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+  expect(await screen.findByText('de Open Food Facts')).toBeInTheDocument()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+
+  expect(await screen.findByText('de tu lista')).toBeInTheDocument()
+  expect(screen.queryByText('de Open Food Facts')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
+})
+
+test('going back to a line own code with no saved format takes its list format', async () => {
+  vi.mocked(getBarcode)
+    .mockResolvedValueOnce({ ...leche, ean: '8480000118318', brand: null })
+    .mockResolvedValueOnce({ ...leche, list_pack: leche.pack })
+  renderSheet({ ...blank, ean: leche.ean, brand: 'Hacendado' })
+
+  fireEvent.click(
+    screen.getByRole('button', { name: /código\s*8480000118325/i }),
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'Código' }), {
+    target: { value: '8480000118318' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+  expect(await screen.findByText('de Open Food Facts')).toBeInTheDocument()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+
+  expect(await screen.findByText('de tu lista')).toBeInTheDocument()
+  expect(screen.queryByText('de Open Food Facts')).toBeNull()
+})
+
+test('a format the server filled after a failed lookup still shows in the toast', async () => {
+  vi.mocked(getBarcode).mockRejectedValue(new ApiError(503, 'Cache error'))
   const { onToast } = renderSheet(
     blank,
     {},
-    { pack: SIX_BY_ONE_AND_A_HALF, pack_source: 'copied' },
+    {
+      pack: SIX_BY_ONE_AND_A_HALF,
+      pack_source: 'copied',
+    },
   )
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Escanear el código de barras' }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  await waitFor(() => expect(getBarcode).toHaveBeenCalled())
+
   await saveDraft()
 
   await waitFor(() =>
     expect(onToast).toHaveBeenCalledWith({
       lead: 'Código guardado.',
-      message:
-        'Open Food Facts no lo conoce. Formato copiado de otra línea de tu lista.',
+      message: 'Formato copiado de otra línea de tu lista.',
     }),
   )
 })
@@ -834,6 +1020,8 @@ test('a taken suggestion can be undone while the sheet is open', async () => {
   expect(onSave).toHaveBeenCalledWith({
     ean: '8480000118325',
     brand: 'Hacendado',
+    pack: leche.pack,
+    pack_source: 'off',
   })
 })
 
@@ -909,7 +1097,7 @@ test('a filled brand is no suggestion, a different one is', async () => {
 })
 
 test('a different format keeps the typed one and is offered with its source', async () => {
-  const { onSave } = await scanLeche({
+  const { onSave, onToast } = await scanLeche({
     brand: 'Hacendado',
     pack: { count: 12, content: 1, unit: 'l' },
     pack_source: 'manual',
@@ -925,6 +1113,10 @@ test('a different format keeps the typed one and is offered with its source', as
     pack_source: 'off',
     ean: '8480000118325',
   })
+  expect(onToast).toHaveBeenCalledWith({
+    lead: 'Código guardado.',
+    message: '',
+  })
 })
 
 test('opening the sheet looks nothing up: no suggestion without a scan', async () => {
@@ -934,10 +1126,13 @@ test('opening the sheet looks nothing up: no suggestion without a scan', async (
   expect(screen.queryByRole('button', { name: /open food facts/i })).toBeNull()
 })
 
-test('a format from the catalogue says where it came from', () => {
+test.each([
+  ['off' as const, 'de Open Food Facts'],
+  ['copied' as const, 'de tu lista'],
+])('a format with source %s says where it came from', (pack_source, label) => {
   renderSheet({
     pack: { count: 6, content: 1, unit: 'l' },
-    pack_source: 'off',
+    pack_source,
   })
-  expect(screen.getByText('de Open Food Facts')).toBeInTheDocument()
+  expect(screen.getByText(label)).toBeInTheDocument()
 })

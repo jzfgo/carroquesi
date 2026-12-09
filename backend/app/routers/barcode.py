@@ -7,9 +7,9 @@ from sqlmodel import select
 
 from app.core.http import HEADERS as _OFF_HEADERS
 from app.db.models import BarcodeCache
-from app.dependencies import CurrentSession, CurrentUser
+from app.dependencies import CurrentSession, CurrentUser, require_member
 from app.schemas.barcode import BarcodeRead
-from app.services.pack_from_name import format_from_off
+from app.services.pack_from_name import format_from_off, format_in_list
 from app.services.store_key import store_key
 
 router = APIRouter(tags=["barcode"])
@@ -36,13 +36,14 @@ def _parse_stores(raw: str | None) -> list[str]:
     return list(by_key.values())
 
 
-def _to_read(entry: BarcodeCache) -> BarcodeRead:
+def _to_read(entry: BarcodeCache, list_pack: dict | None = None) -> BarcodeRead:
     return BarcodeRead(
         ean=entry.ean,
         name=entry.name,
         brand=entry.brand,
         stores=_parse_stores(entry.stores),
         pack=format_from_off(entry.quantity),
+        list_pack=list_pack,
     )
 
 
@@ -81,13 +82,21 @@ def get_barcode(
     ean: Annotated[str, Path(pattern=_EAN_PATTERN)],
     current_user: CurrentUser,
     session: CurrentSession,
+    list_id: str | None = None,
 ) -> BarcodeRead:
+    list_pack: dict | None = None
+    if list_id is not None:
+        require_member(list_id, current_user, session)
+        list_pack = format_in_list(session, list_id, ean)
+
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
     if cached:
-        return _to_read(cached)
+        return _to_read(cached, list_pack)
 
     result = _fetch_product(ean)
     if result is None:
+        if list_pack is not None:
+            return BarcodeRead(ean=ean, list_pack=list_pack)
         raise HTTPException(status_code=404, detail="Product not found")
 
     name, brand, stores, quantity = result
@@ -99,11 +108,19 @@ def get_barcode(
         session.rollback()
         cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
         if cached:
-            return _to_read(cached)
+            return _to_read(cached, list_pack)
         raise HTTPException(status_code=503, detail="Cache error") from None
 
     session.refresh(entry)
-    return _to_read(entry)
+    return _to_read(entry, list_pack)
 
 
-router.get("/barcode/{ean}", response_model=BarcodeRead)(get_barcode)
+router.get(
+    "/barcode/{ean}",
+    response_model=BarcodeRead,
+    description=(
+        "Look up an EAN in Open Food Facts. When list_id is given, also returns "
+        "list_pack from the latest line in that list with the same EAN, and "
+        "answers 200 with name=null if only the list has a format."
+    ),
+)(get_barcode)

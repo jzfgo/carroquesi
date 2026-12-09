@@ -18,7 +18,7 @@ const sameText = (a: string, b: string) =>
   foldText(a.trim()) === foldText(b.trim())
 
 export function differingFields(
-  line: Pick<ListItem, 'name' | 'brand' | 'pack' | 'price_per'>,
+  line: Pick<ListItem, 'name' | 'brand' | 'pack' | 'pack_source' | 'price_per'>,
   catalogue: Catalogue,
 ): CatalogueField[] {
   return ORDER.filter((field) => {
@@ -33,6 +33,9 @@ export function differingFields(
       )
     }
     if (line.price_per === 'KILOGRAM') return false
+    if (line.pack_source === 'off' || line.pack_source === 'copied') {
+      return false
+    }
     const pack = line.pack ?? null
     return !!pack && !!catalogue.pack && !samePack(pack, catalogue.pack)
   })

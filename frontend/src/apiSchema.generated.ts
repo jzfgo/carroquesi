@@ -82,7 +82,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Barcode */
+        /**
+         * Get Barcode
+         * @description Look up an EAN in Open Food Facts. When list_id is given, also returns list_pack from the latest line in that list with the same EAN, and answers 200 with name=null if only the list has a format.
+         */
         get: operations["get_barcode_barcode__ean__get"];
         put?: never;
         post?: never;
@@ -892,14 +895,15 @@ export interface components {
         /** BarcodeRead */
         BarcodeRead: {
             /** Brand */
-            brand: string | null;
+            brand?: string | null;
             /** Ean */
             ean: string;
+            list_pack?: components["schemas"]["PackFormat"] | null;
             /** Name */
-            name: string;
+            name?: string | null;
             pack?: components["schemas"]["PackFormat"] | null;
             /** Stores */
-            stores: string[];
+            stores?: string[];
         };
         /** BoardPrefUpdate */
         BoardPrefUpdate: {
@@ -1951,7 +1955,9 @@ export interface operations {
     };
     get_barcode_barcode__ean__get: {
         parameters: {
-            query?: never;
+            query?: {
+                list_id?: string | null;
+            };
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;

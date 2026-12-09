@@ -739,7 +739,7 @@ export function ListScreen({
         return
       }
       void addScanned({
-        name: product.name,
+        name: product.name ?? product.ean,
         brand: product.brand,
         stores: withOwnBrandStore(product.brand, []),
         quantity: null,
@@ -831,7 +831,7 @@ export function ListScreen({
           stores = withOwnBrandStore(product.brand, stores)
         }
         void addScanned({
-          name: product.name,
+          name: product.name ?? product.ean,
           brand: parsed.brand ?? product.brand,
           stores,
           quantity: null,

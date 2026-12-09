@@ -88,6 +88,7 @@ interface Props {
 
 const EAN = /^(\d{8}|\d{13})$/
 const FROM_OFF = 'de Open Food Facts'
+const FROM_LIST = 'de tu lista'
 
 const FIELD_LABEL: Record<CatalogueField, string> = {
   name: 'Nombre',
@@ -408,10 +409,12 @@ export function ItemFichaSheet({
   const dirty = Object.keys(patch).length > 0
   const [saving, setSaving] = useState(false)
   const [looking, setLooking] = useState(false)
+  const lookupRef = useRef(0)
   const [scan, setScan] = useState<{
     ean: string
     known: boolean | null
     brand: string | null
+    pack: { value: PackFormat; source: 'off' | 'copied' } | null
   } | null>(null)
   const [renameValue, setRenameValue] = useState(item.name)
   const [entries, setEntries] = useState<PriceEntry[]>([])
@@ -491,7 +494,12 @@ export function ItemFichaSheet({
     }
     if (scan && patch.ean === scan.ean) {
       const brand = !!scan.brand && patch.brand === scan.brand
-      onToast(codeToast(scan.known, brand, filledPack(item, saved)))
+      const pack: FilledPack =
+        patch.pack === undefined ||
+        (scan.pack && patch.pack && samePack(patch.pack, scan.pack.value))
+          ? filledPack(item, saved)
+          : null
+      onToast(codeToast(scan.known, brand, pack))
     }
     sheetRef.current?.close()
   }
@@ -499,28 +507,72 @@ export function ItemFichaSheet({
   async function readCode(ean: string) {
     go('main')
     edit({ ean })
+    const id = ++lookupRef.current
     let product: Awaited<ReturnType<typeof getBarcode>> | null = null
     let known: boolean | null = true
     setLooking(true)
     try {
-      product = await getBarcode(getToken, ean)
+      product = await getBarcode(getToken, ean, listId)
+      if (product.name === null) known = false
     } catch (err) {
       known = err instanceof ApiError && err.status === 404 ? false : null
     } finally {
-      setLooking(false)
+      if (id === lookupRef.current) setLooking(false)
     }
+    if (id !== lookupRef.current) return
     const now = shownRef.current
     const brand = product?.brand && !now.brand ? product.brand : null
-    if (brand) edit({ brand })
-    setScan({ ean, known, brand })
-    if (!product) return
+    const canFillPack =
+      hasFormat &&
+      (!now.pack || now.pack_source === 'off' || now.pack_source === 'copied')
+    const candidate =
+      canFillPack && product?.list_pack
+        ? { value: product.list_pack, source: 'copied' as const }
+        : canFillPack && product?.pack
+          ? { value: product.pack, source: 'off' as const }
+          : null
+    const ownCode = ean === item.ean
+    const restored =
+      ownCode &&
+      !!candidate &&
+      !!item.pack &&
+      samePack(item.pack, candidate.value)
+    const filled = candidate && !restored ? candidate : null
+    const next: ItemDraft = {}
+    if (brand) next.brand = brand
+    if (restored) {
+      next.pack = item.pack
+      if (item.pack_source) next.pack_source = item.pack_source
+    }
+    if (filled) {
+      next.pack = filled.value
+      next.pack_source = filled.source
+    }
+    if (Object.keys(next).length > 0) edit(next)
+    setScan({ ean, known, brand, pack: filled })
+    if (!product || product.name === null) {
+      setCatalogue(null)
+      setIgnored(new Set())
+      setUndo({})
+      setFresh(new Set())
+      setOpenTip(null)
+      return
+    }
     const found: Catalogue = {
       ean,
       name: product.name,
       brand: product.brand,
       pack: product.pack,
     }
-    const fields = differingFields({ ...now, brand: brand ?? now.brand }, found)
+    const fields = differingFields(
+      {
+        ...now,
+        brand: brand ?? now.brand,
+        pack: filled ? filled.value : now.pack,
+        pack_source: filled ? filled.source : now.pack_source,
+      },
+      found,
+    )
     setCatalogue(found)
     setIgnored(new Set())
     setUndo({})
@@ -784,7 +836,13 @@ export function ItemFichaSheet({
                   value={shown.pack ? formatPack(shown.pack) : null}
                   empty="Sin formato"
                   mono
-                  source={shown.pack_source === 'off' ? FROM_OFF : undefined}
+                  source={
+                    shown.pack_source === 'off'
+                      ? FROM_OFF
+                      : shown.pack_source === 'copied'
+                        ? FROM_LIST
+                        : undefined
+                  }
                   onEdit={() => {
                     setDraftPack(shown.pack ?? null)
                     go('format')
