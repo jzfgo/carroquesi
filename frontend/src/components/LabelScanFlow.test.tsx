@@ -359,4 +359,34 @@ describe('LabelScanFlow', () => {
       await screen.findByText('No reconozco esta etiqueta'),
     ).toBeInTheDocument()
   })
+
+  it('reports each phase change to the parent sheet', async () => {
+    const onPhaseChange = vi.fn()
+    vi.mocked(getLabel).mockResolvedValueOnce(POLLO).mockResolvedValueOnce(null)
+    setup({ onPhaseChange })
+    expect(onPhaseChange).not.toHaveBeenCalled()
+
+    await read()
+    await screen.findByText('Etiqueta leída')
+    expect(onPhaseChange.mock.calls).toEqual([['reading'], ['read']])
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Volver a escanear' }),
+    )
+    expect(onPhaseChange.mock.calls).toEqual([
+      ['reading'],
+      ['read'],
+      ['scanning'],
+    ])
+
+    await read()
+    await screen.findByText('No reconozco esta etiqueta')
+    expect(onPhaseChange.mock.calls).toEqual([
+      ['reading'],
+      ['read'],
+      ['scanning'],
+      ['reading'],
+      ['error'],
+    ])
+  })
 })

@@ -1363,3 +1363,47 @@ describe('ReceiptScanSheet — unsaved review', () => {
     expect(saveButton()).toBeInTheDocument()
   })
 })
+
+describe('ReceiptScanSheet — label scan step fades', () => {
+  it('fades every label scan phase swap', async () => {
+    const label: LabelRead = {
+      format: 'mercadona-24',
+      article: '01234',
+      reduced: false,
+      weight_g: 346,
+      price_per_kg_cents: 882,
+      total_cents: 305,
+      chain: 'Mercadona',
+    }
+    let resolveLabel!: (value: LabelRead | null) => void
+    vi.mocked(getLabel).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveLabel = resolve
+        }),
+    )
+    const animate = vi.spyOn(Element.prototype, 'animate')
+    renderSheet({ store: 'Mercadona' })
+    expect(animate).not.toHaveBeenCalled()
+
+    fireEvent.click(openRow('BEBIDA ALMENDRAS'))
+    expect(animate).toHaveBeenCalled()
+
+    animate.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+    expect(animate).toHaveBeenCalledOnce()
+
+    animate.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'leer etiqueta' }))
+    expect(animate).toHaveBeenCalledOnce()
+
+    animate.mockClear()
+    resolveLabel(label)
+    expect(await screen.findByText('Revisa la etiqueta')).toBeInTheDocument()
+    expect(animate).toHaveBeenCalledOnce()
+
+    animate.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a escanear' }))
+    expect(animate).toHaveBeenCalledOnce()
+  })
+})

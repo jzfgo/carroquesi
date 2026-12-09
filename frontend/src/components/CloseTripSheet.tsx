@@ -21,7 +21,11 @@ import {
 import type { ListItem, PurchaseLine } from '../types'
 import { AdjustProductSheet, type DraftLine } from './AdjustProductSheet'
 import './CloseTripSheet.css'
-import { LabelScanFlow, type UsedLabel } from './LabelScanFlow'
+import {
+  LabelScanFlow,
+  type LabelScanPhase,
+  type UsedLabel,
+} from './LabelScanFlow'
 import { NewStoreStep } from './NewStoreStep'
 import {
   DatePill,
@@ -132,8 +136,8 @@ export function CloseTripSheet({
     >
   >({})
   const [labelScan, setLabelScan] = useState<
-    | { from: 'table'; index: number }
-    | { from: 'adjust'; draft: DraftLine }
+    | { from: 'table'; index: number; phase: LabelScanPhase }
+    | { from: 'adjust'; draft: DraftLine; phase: LabelScanPhase }
     | null
   >(null)
   const [editorKey, setEditorKey] = useState(0)
@@ -279,7 +283,7 @@ export function CloseTripSheet({
       showToast('Sin conexión')
       return
     }
-    setLabelScan({ from: 'table', index })
+    setLabelScan({ from: 'table', index, phase: 'scanning' })
   }
 
   function scanFromEditor(draft: DraftLine) {
@@ -287,7 +291,7 @@ export function CloseTripSheet({
       showToast('Sin conexión')
       return
     }
-    setLabelScan({ from: 'adjust', draft })
+    setLabelScan({ from: 'adjust', draft, phase: 'scanning' })
   }
 
   function endLabelScan(draft?: DraftLine) {
@@ -393,10 +397,16 @@ export function CloseTripSheet({
       : storeSubsheet
         ? 'store'
         : 'table'
+  const sheetStep =
+    step === 'label'
+      ? `label-${labelScan!.phase}`
+      : step === 'adjust'
+        ? `adjust-${editing && 'index' in editing ? editing.index : 'add'}-${editorKey}`
+        : step
   return (
     <Sheet
       className={`close-sheet${step !== 'table' ? ' close-sheet--editing' : ''}`}
-      step={step}
+      step={sheetStep}
       onClose={onClose}
       guard={
         lines !== loadedLines ||
@@ -446,6 +456,9 @@ export function CloseTripSheet({
             endLabelScan()
           }}
           onCancel={() => endLabelScan()}
+          onPhaseChange={(phase) =>
+            setLabelScan((s) => (s ? { ...s, phase } : s))
+          }
         />
       ) : step === 'adjust' ? (
         <AdjustProductSheet
