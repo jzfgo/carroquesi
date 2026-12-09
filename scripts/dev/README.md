@@ -37,7 +37,7 @@ dev auth bypass (`VITE_DEV_USER_ID`).
 
 ```bash
 TOKEN=$(python scripts/dev/get_token.py)
-curl -H "Authorization: Bearer $TOKEN" $API_BASE_URL/dashboard
+curl -H "Authorization: Bearer $TOKEN" $API_BASE_URL/lists
 ```
 
 ## Security notes
