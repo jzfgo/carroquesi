@@ -233,6 +233,21 @@ test('confirming a per-unit suggestion on a line weighed by its quantity saves i
   )
 })
 
+test('confirming a suggestion after typing a quantity takes the unit from the quantity', () => {
+  const { onDone } = renderSheet({
+    quantity: null,
+    suggested: { price: 2.49, price_per: 'KILOGRAM' },
+  })
+  fireEvent.change(screen.getByPlaceholderText('6'), {
+    target: { value: '3' },
+  })
+  fireEvent.click(screen.getByLabelText('Usar el precio sugerido'))
+  fireEvent.click(screen.getByText('Hecho'))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ quantity: '3', price: 2.49, price_per: null }),
+  )
+})
+
 test('typing a price other than the suggestion takes the unit from the quantity', () => {
   const { onDone } = renderSheet({
     quantity: null,

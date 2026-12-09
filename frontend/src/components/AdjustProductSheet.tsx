@@ -74,7 +74,6 @@ export function AdjustProductSheet({
     line.suggested != null && !priceTouched && priceText === ''
   const onSuggestion =
     line.suggested != null &&
-    line.price == null &&
     sameQuantity &&
     (showSuggestion || priceText === formatFigure(line.suggested.price))
 
