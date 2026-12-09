@@ -89,7 +89,7 @@ Open, deliberately undecided:
 Real assets that exist and may be used:
 
 - Mascot artwork (`frontend/src/assets/mascot.png`) and the full PWA icon set (`frontend/public/`: favicon, maskable, monochrome, apple-touch, OG image).
-- A realistic seed dataset: 3 users, 4 lists, 128 items with price history across 6 stores (`just seed`) — usable for populated states and screenshots.
+- A realistic seed dataset: 3 users, 4 lists, 128 items with price history across 6 stores (`just backend seed`) — usable for populated states and screenshots.
 - Ten Architecture Decision Records in `docs/decisions/`, a maintained `CHANGELOG.md`, and a versioned release history.
 - A working dev auth bypass for capturing real UI without Google Sign-In.
 
