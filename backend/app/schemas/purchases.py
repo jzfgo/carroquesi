@@ -50,6 +50,12 @@ class PurchaseManualBody(BaseModel):
     scan_id: str | None = None
 
 
+class PurchasePatchBody(BaseModel):
+    store: str | None = Field(default=None, max_length=100)
+    date: date_cls | None = None
+    total: float | None = None
+
+
 class PurchaseRead(BaseModel):
     id: str
     list_id: str
