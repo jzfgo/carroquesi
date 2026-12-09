@@ -81,6 +81,28 @@ test('Hecho with no edits preserves a €/kg line without rounding or dropping i
   expect(onDone).toHaveBeenCalledWith(original)
 })
 
+test('editing only the name of a €/kg line keeps its raw price and KILOGRAM unit', () => {
+  const original: DraftLine = {
+    ...base,
+    name: 'Ternera',
+    quantity: null,
+    price: 2.999,
+    price_per: 'KILOGRAM',
+  }
+  const { onDone } = renderSheet(original)
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Ternera gallega' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      name: 'Ternera gallega',
+      price: 2.999,
+      price_per: 'KILOGRAM',
+    }),
+  )
+})
+
 test('the unit is derived from the quantity — /ud for a count, /kg for a weight', () => {
   renderSheet({ quantity: '6' })
   expect(screen.getByText('/ud')).toBeInTheDocument()
