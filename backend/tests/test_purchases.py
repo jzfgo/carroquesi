@@ -2036,6 +2036,17 @@ def test_an_open_trip_cannot_be_corrected(client: TestClient, session: Session):
     assert response.json()["detail"] == "Purchase is still open"
 
 
+def test_a_manual_purchase_of_today_can_be_corrected_before_its_midnight(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    assert _aware(datetime.fromisoformat(made["closed_at"])) > datetime.now(UTC)
+
+    response = _correct(client, lst["id"], made["id"], total=11)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 11
+
+
 def test_a_purchase_of_another_list_is_not_found(client: TestClient):
     mine = _create_list(client)
     other = _create_list(client)
