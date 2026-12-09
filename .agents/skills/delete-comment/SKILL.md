@@ -21,7 +21,7 @@ Work in a worktree. Keep a pass reviewable: about 100–300 comments.
 ```bash
 python3 -c "import json;d=json.load(open('scripts/comment-baseline.json'));[print(n,f) for f,n in sorted(d.items(),key=lambda x:-x[1])[:20]]"
 python3 -c "import json;d=json.load(open('frontend/eslint-suppressions.json'));[print(v['local/no-comments']['count'],f) for f,v in sorted(d.items(),key=lambda x:-x[1]['local/no-comments']['count'])[:20]]"
-python3 scripts/comment_ratchet.py --list <files>      # py/css comments with line numbers
+uv run --project backend --no-sync python scripts/comment_ratchet.py --list <files>      # py/css comments with line numbers
 printf '{}' > "$TMPDIR/no-suppressions.json"
 cd frontend && node_modules/.bin/eslint --pass-on-unpruned-suppressions --suppressions-location "$TMPDIR/no-suppressions.json" <files>   # ts/tsx
 ```
@@ -60,7 +60,7 @@ Write in plain, short English. Name tables, columns and functions, never line nu
 ## 5. Delete and lock in
 
 ```bash
-python3 scripts/comment_ratchet.py --strip <files.py>   # removes every comment and docstring, keeps directives
+uv run --project backend --no-sync python scripts/comment_ratchet.py --strip <files.py>   # removes every comment and docstring, keeps directives
 ```
 
 Edit TypeScript and CSS by hand. Then format, lint, typecheck and test the touched side. Removing a docstring from a FastAPI route or schema changes the OpenAPI text. If the text says something a client needs, move it to `description=` on the route's registration or `Field(description=...)` on the field; otherwise let it go. Then run `just openapi` and commit the regenerated files.
