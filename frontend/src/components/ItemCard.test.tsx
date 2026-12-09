@@ -34,12 +34,10 @@ const BASE_ITEM: ListItem = {
   updated_at: '',
 }
 
-// An instant inside today / clearly on a previous day, local time.
 const TODAY = new Date().toISOString().slice(0, 19)
 const YESTERDAY = new Date(Date.now() - 48 * 3600_000)
   .toISOString()
   .slice(0, 19)
-// A closed trip: purchase stopped taking changes an hour ago.
 const ENDED = new Date(Date.now() - 3600_000).toISOString().slice(0, 19)
 const STILL_OPEN = new Date(Date.now() + 3600_000).toISOString().slice(0, 19)
 
@@ -61,10 +59,6 @@ function renderCard(
   )
 }
 
-// ---------------------------------------------------------------------------
-// Pending — an instruction in the written voice
-// ---------------------------------------------------------------------------
-
 test('renders item name', () => {
   renderCard(BASE_ITEM)
   expect(screen.getByText('Leche Entera')).toBeInTheDocument()
@@ -72,9 +66,6 @@ test('renders item name', () => {
 
 test('renders the quantity column as bare digits for a plain count', () => {
   const { container } = renderCard(BASE_ITEM)
-  // Placement is CSS; what the selector needs is the qty in its own column,
-  // outside the meta row. «2 unidades» prints as bare «2» per 21b — UD is
-  // dropped from the unpurchased column; the stored value is untouched.
   const qty = container.querySelector('.item-card__qty')
   expect(qty).toHaveTextContent(/^2$/)
   expect(qty?.closest('.item-card__text')).toBeNull()
@@ -117,10 +108,6 @@ test('every row carries the row-tap chevron', () => {
   expect(container.querySelector('.item-card__chevron')).toBeInTheDocument()
 })
 
-// ---------------------------------------------------------------------------
-// The two touch targets
-// ---------------------------------------------------------------------------
-
 test('tapping the circle calls onTogglePurchased', () => {
   const handler = vi.fn()
   renderCard(BASE_ITEM, { onTogglePurchased: handler })
@@ -134,10 +121,6 @@ test('tapping the row body opens the item actions', () => {
   fireEvent.click(screen.getByRole('button', { name: /leche entera/i }))
   expect(handler).toHaveBeenCalledWith('i1')
 })
-
-// ---------------------------------------------------------------------------
-// In cart — purchased on a trip that is still open
-// ---------------------------------------------------------------------------
 
 test('a purchased item on an open trip is in the cart, not bought', () => {
   const item = {
@@ -189,10 +172,6 @@ test('in-cart meta carries the brand alone — no store on any row', () => {
   )
 })
 
-// ---------------------------------------------------------------------------
-// Bought — a printed record
-// ---------------------------------------------------------------------------
-
 const BOUGHT_ITEM: ListItem = {
   ...BASE_ITEM,
   purchased: true,
@@ -211,11 +190,6 @@ test('a purchased item on a closed trip carries the bought modifier', () => {
   expect(container.querySelector('.item-card--cart')).not.toBeInTheDocument()
 })
 
-// jsdom does not apply the stylesheet, so the mono voice and the absence of a
-// strikethrough cannot be seen here. What this layer can check is the shape
-// the CSS selectors need: name and meta must sit inside the bought modifier
-// for the record voice to land on them, and the quantity folds into the meta
-// row («487 G · Hacendado») — a record's line keeps only name and amount.
 test('bought state puts the name and a qty-bearing meta inside the modifier', () => {
   const { container } = renderCard(BOUGHT_ITEM)
   const row = container.querySelector('.item-card--bought')!
@@ -229,8 +203,6 @@ test('bought state puts the name and a qty-bearing meta inside the modifier', ()
 })
 
 test('bought row prints the amount — comma decimal, € after the figure', () => {
-  // '487g' parses as a pack descriptor (factor 1): the total IS the price
-  // and no unit line repeats it.
   const { container } = renderCard(BOUGHT_ITEM)
   expect(container.querySelector('.item-card__amount-total')).toHaveTextContent(
     /^3,50 €$/,
@@ -241,7 +213,6 @@ test('bought row prints the amount — comma decimal, € after the figure', () 
 })
 
 test('a multi-unit record totals the line and drops the unit price beneath', () => {
-  // 21b: «5,34 €» over «0,89 €/UD» — the big figure is what the line cost.
   const item = {
     ...BOUGHT_ITEM,
     price: 0.89,
@@ -338,14 +309,9 @@ test('a bought row names no store — that context is the purchase sheet header'
   expect(meta).not.toHaveTextContent('Mercadona')
 })
 
-// ---------------------------------------------------------------------------
-// The re-buy control — replaces the check on non-today records
-// ---------------------------------------------------------------------------
-
 test('a non-today record offers re-buy instead of the check', () => {
   const onClone = vi.fn()
   renderCard(BOUGHT_ITEM, { onClone })
-  // Mutually exclusive: the re-buy control takes the circle's slot.
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   const rebuy = screen.getByRole('button', { name: /volver a comprar/i })
   fireEvent.click(rebuy)
@@ -389,10 +355,6 @@ test('no re-buy control without an onClone handler — the check stays', () => {
   ).not.toBeInTheDocument()
   expect(screen.getByRole('checkbox')).toBeInTheDocument()
 })
-
-// ---------------------------------------------------------------------------
-// Offline
-// ---------------------------------------------------------------------------
 
 test('the circle renders dashed while offline', () => {
   mockUseOnline.mockReturnValue(false)

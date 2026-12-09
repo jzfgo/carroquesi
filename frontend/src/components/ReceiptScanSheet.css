@@ -1,9 +1,3 @@
-/* The panel chrome (surface, corners, shadow, grabber, slide) comes from the
-   shared Sheet primitive. This adds the height cap with an internal scroll
-   region, and the whole 13a/18b/13b visual grammar. The dashed accent is the
-   system-wide "esto aún no es real" signal; it tracks the accent in both
-   themes, one step stronger than the standard --accent-border so a dashed
-   stroke reads as strongly as a solid one despite having half the pixels. */
 .rss {
   max-height: 92dvh;
   overflow: hidden;
@@ -34,8 +28,6 @@
   gap: 1px;
 }
 
-/* The tappable PDF thumb: same column stack as the placeholder, with the
-   page count under the badge and the enlarge disc signalling the pager. */
 .rss-thumb--pdfdoc {
   flex-direction: column;
   gap: 1px;
@@ -99,13 +91,10 @@
   border-top: 3px solid var(--accent-fg);
 }
 
-/* ── the list ── */
 .rss-body .psheet-tablehead {
   position: sticky;
   top: 0;
   z-index: 2;
-
-  /* The sheet's own surface, so the head reads as part of it. */
   background: var(--paper-lift);
 }
 
@@ -118,9 +107,6 @@
 .rss-row__check {
   width: 20px;
   height: 20px;
-
-  /* The row's column gap is the subgrid's 8px; this keeps the product 10px
-     from the box, plus the box's own 3px margin. */
   margin-right: 5px;
   accent-color: var(--accent);
   cursor: pointer;
@@ -169,8 +155,6 @@
   color: var(--ink-2);
 }
 
-/* Targeted review: what saving the line does to the record (fill / correction /
-   no-op / new line). Quiet ink — the offer, not the product, is the aside. */
 .rss-annot__change {
   flex-shrink: 0;
   font-size: 0.72rem;
@@ -178,14 +162,11 @@
   color: var(--ink-2);
 }
 
-/* Confirmed (matched / user-resolved): solid ink, no underline */
 .rss-annot--solid .rss-annot__name {
   color: var(--ink-0);
   font-weight: 500;
 }
 
-/* Interpreted / still to name: accent + dashed underline; the elbow and the
-   brand inherit the accent because the whole conjecture is unconfirmed. */
 .rss-annot--dashed .rss-annot__name {
   color: var(--accent);
   border-bottom: 1px dashed var(--rss-dashed);
@@ -206,8 +187,6 @@
   color: var(--ink-2);
 }
 
-/* Targeted review: the paper's total will replace the recorded one — said in
-   words above the cuadre so the overwrite is reviewed, never silent. */
 .rss-totalchange {
   margin-bottom: 8px;
   font-size: 0.78rem;
@@ -238,8 +217,6 @@
   border-width: 0 2px 2px 0;
   transform: translateY(-1px) rotate(45deg);
 }
-
-/* ── image lightbox ── */
 
 .rss-ticketline {
   padding: 14px 20px 12px;
@@ -276,20 +253,15 @@
   color: var(--ink-0);
 }
 
-/* The Importe correction (JAV-185): the same editor chrome as the header
-   store/date controls, under its own eyebrow. The raw line above keeps the
-   read amount; this holds what the review works with. */
 .rss-qtyprice {
   padding: 18px 20px 0;
   flex-shrink: 0;
 }
 
-/* «Formato» sits under «Cantidad y precio», as in 10d. */
 .rss-pack {
   padding-top: 16px;
 }
 
-/* A corrected total, on the verde ground the close editor's line total uses. */
 .rss-corrected {
   display: flex;
   align-items: baseline;
@@ -325,9 +297,6 @@
 .rss-resolve-body {
   flex: 1;
   overflow-y: auto;
-
-  /* Bottom padding keeps the smart bar off the Asignar foot — the breathing
-     room the (deferred, JAV-177) helper link would otherwise have provided. */
   padding: 14px 20px 16px;
 }
 
@@ -434,9 +403,6 @@
   padding: 1px 7px;
 }
 
-/* The paper-0 fill sits on a paper-0 sheet, so a hairline plus a tight contact
-   shadow — not a diffuse cast — is what lifts the bar off the sheet. The accent
-   ring on :focus-within mirrors the add bar (SmartInputBar). */
 .rss-create__bar {
   display: flex;
   align-items: center;
@@ -480,8 +446,6 @@
   cursor: pointer;
 }
 
-/* Catalogue matches for the typed text — the canonical add bar's dropdown,
-   sitting above the bar like it does in 2d. */
 .rss-create__suggestions {
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -525,8 +489,6 @@
   padding: 6px 4px 0;
 }
 
-/* The underline is the border, not text-decoration, so it keeps the softer
-   accent-border ink under the accent text. */
 .rss-create__help-link {
   border: none;
   border-bottom: 1px solid var(--accent-border);

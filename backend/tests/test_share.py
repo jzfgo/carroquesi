@@ -13,7 +13,6 @@ from app.routers import share
 
 @pytest.fixture(name="client")
 def client_fixture(session: Session):
-    # The page is public, so a bare app with only this router and no auth.
     app = FastAPI()
     app.include_router(share.router)
     app.dependency_overrides[get_session] = lambda: session
@@ -83,8 +82,6 @@ def test_share_page_escapes_list_name(client: TestClient, session: Session, user
 
 
 def test_share_page_escapes_token_in_script(client: TestClient):
-    # The token is a path segment, so it can carry markup. Inside <script> the
-    # browser does not decode HTML entities, so the JS string must use \u escapes.
     body = client.get("/i/a%3Cb%3Ec").text
 
     assert "a<b>c" not in body

@@ -20,7 +20,6 @@ vi.mock('../lib/api', () => ({
   updateItem: vi.fn(),
 }))
 
-// The camera is LabelScanner's to test; here a read is a button.
 vi.mock('./LabelScanner', () => ({
   LabelScanner: ({
     onDetect,
@@ -38,7 +37,6 @@ vi.mock('./LabelScanner', () => ({
   ),
 }))
 
-// The frames' «Contramuslo deshuesado»: 346 g at 8,82 €/kg is 3,05.
 const LABEL: LabelRead = {
   format: 'mercadona-24',
   article: '01234',
@@ -94,19 +92,20 @@ function renderSheet(
   { onScanReceipt }: { onScanReceipt?: () => void } = {},
 ) {
   const onDone = vi.fn()
+  const onClose = vi.fn()
   render(
     <CloseTripSheet
       listId="l1"
       getToken={getToken}
       cartItems={cartItems}
       displayStore={(s) => s}
-      onClose={vi.fn()}
+      onClose={onClose}
       onDone={onDone}
       showToast={showToast}
       onScanReceipt={onScanReceipt}
     />,
   )
-  return { onDone }
+  return { onDone, onClose }
 }
 
 test('the scan hand-off shows only when onScanReceipt is wired, and calls it', () => {
@@ -132,7 +131,6 @@ test('renders each line and sums the confirmed total', () => {
   ])
   expect(screen.getByText('Leche')).toBeInTheDocument()
   expect(screen.getByText('Café')).toBeInTheDocument()
-  // 1,90 + 3,29 = 5,19
   expect(
     screen.getByRole('button', { name: /Guardar compra · 5,19\s€/ }),
   ).toBeInTheDocument()
@@ -165,10 +163,7 @@ test('a store-less cart still offers registry stores and «+ otra»', async () =
       showToast={showToast}
     />,
   )
-  // Registry stores are offered though the cart names none.
   expect(screen.getByRole('option', { name: 'Mercadona' })).toBeInTheDocument()
-  // «+ otra» opens the «Nueva tienda» step; the typed store is confirmed
-  // there, joins the offer, and is what saves.
   fireEvent.change(screen.getByLabelText('Tienda'), {
     target: { value: ADD_STORE },
   })
@@ -229,14 +224,11 @@ test('«Guardar compra» closes with the store, date and per-line fields', async
     name: 'Leche',
     brand: 'Hacendado',
   })
-  // A format nobody touched is not sent: resending it could undo a
-  // co-shopper's correction.
   expect(body.lines[0]).not.toHaveProperty('pack')
   await waitFor(() => expect(onDone).toHaveBeenCalled())
 })
 
 test('a proto close defaults its date to the day it covered, not today', async () => {
-  // A proto's lines are fetched; seed one so the save has something to claim.
   vi.mocked(getPurchaseItems).mockResolvedValue([
     item({ id: 'a', name: 'Leche', price: 1.9, stores: ['Lidl'] }),
   ])
@@ -261,7 +253,7 @@ test('a proto close defaults its date to the day it covered, not today', async (
   expect(body.purchase_id).toBe('p1')
 })
 
-test('«Confirmar los precios sugeridos» applies the inherited price', async () => {
+test('«Confirmar los precios sugeridos» applies the inherited price, and a dismiss asks before dropping it', async () => {
   vi.mocked(getPriceHistory).mockResolvedValue({
     entries: [
       {
@@ -279,28 +271,29 @@ test('«Confirmar los precios sugeridos» applies the inherited price', async ()
   })
   renderSheet([item({ id: 'a', name: 'Leche', price: null, quantity: '1' })])
 
-  // The suggestion arrives and the batch-confirm row appears.
   await waitFor(() =>
     expect(
       screen.getByText(/Confirmar el precio sugerido/),
     ).toBeInTheDocument(),
   )
-  // While suggested, the dashed badge also says its state for screen readers.
   expect(screen.getByText('(precio sugerido)')).toBeInTheDocument()
   fireEvent.click(screen.getByText(/Confirmar el precio sugerido/))
-  // Confirmed → it now counts toward the total and drops the suggested voice.
   await waitFor(() =>
     expect(
       screen.getByRole('button', { name: /Guardar compra · 2,50\s€/ }),
     ).toBeInTheDocument(),
   )
   expect(screen.queryByText('(precio sugerido)')).not.toBeInTheDocument()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
 })
 
 test('tapping a row opens the adjust-product editor (10d)', () => {
   renderSheet([item({ id: 'a', name: 'Leche' })])
   fireEvent.click(screen.getByRole('button', { name: /^Ajustar Leche\b/ }))
-  // 10d is a sub-sheet with a back-galón and the Producto field.
   expect(screen.getByText('Producto')).toBeInTheDocument()
 })
 
@@ -511,7 +504,6 @@ test('a blank «Añadir producto» that scans and goes back adds no line', async
   fireEvent.click(screen.getByText('Añadir producto'))
   fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
   await scanAndUse()
-  // Still a new line: it discards, it does not «quit the cart».
   expect(screen.getByRole('button', { name: 'Descartar' })).toBeInTheDocument()
   expect(screen.getByDisplayValue('0,346 kg')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Cerrar compra/ }))
@@ -532,7 +524,6 @@ test('a scan cancelled from 10d leaves the line as it was', async () => {
   })
   fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar escáner' }))
-  // Back in 10d with the typed (blank) name; going back drops the edit.
   expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue('')
   fireEvent.click(screen.getByRole('button', { name: /Cerrar compra/ }))
 
@@ -561,4 +552,203 @@ test('offline, the chip refuses with the offline toast', () => {
   expect(
     screen.queryByRole('button', { name: 'leer etiqueta' }),
   ).not.toBeInTheDocument()
+})
+
+test('an untouched close dismisses without asking', async () => {
+  const { onClose } = renderSheet([item({ id: 'a' })])
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
+test('a close with a confirmed price asks before it is dismissed', () => {
+  const { onClose } = renderSheet([
+    item({ id: 'a', name: 'Leche', price: null }),
+  ])
+  fireEvent.change(screen.getByRole('combobox', { name: /tienda/i }), {
+    target: { value: 'Mercadona' },
+  })
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+})
+
+test('an untouched line editor goes back to the table without asking', () => {
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('button', { name: /^Guardar compra/ }),
+  ).toBeInTheDocument()
+})
+
+test('an untouched line editor back from a cancelled label scan goes back without asking', () => {
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Contramuslo',
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('button', { name: /^Guardar compra/ }),
+  ).toBeInTheDocument()
+})
+
+test('a line editor closed with «Hecho» and no change leaves the close untouched', async () => {
+  const { onClose } = renderSheet([
+    item({ id: 'a', name: 'Contramuslo', quantity: '2', price: 1.9 }),
+  ])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
+test('«Hecho» with no edits on a €/kg line neither triggers the guard nor alters its price', async () => {
+  const { onClose } = renderSheet([
+    item({
+      id: 'a',
+      name: 'Ternera',
+      quantity: null,
+      price: 2.999,
+      price_per: 'KILOGRAM',
+    }),
+  ])
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Ternera\b/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+
+  fireEvent.click(screen.getByRole('button', { name: /^Guardar compra/ }))
+  await waitFor(() => expect(closePurchase).toHaveBeenCalled())
+  expect(vi.mocked(closePurchase).mock.calls.at(-1)![2].lines[0]).toMatchObject(
+    { price: 2.999, price_per: 'KILOGRAM', quantity: null },
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+})
+
+test('a line editor back from a label scan still asks before it is dismissed', async () => {
+  vi.mocked(getLabel).mockResolvedValue(LABEL)
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Contramuslo deshuesado' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+  await scanAndUse()
+  expect(screen.getByDisplayValue('Contramuslo deshuesado')).toBeInTheDocument()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+})
+
+test('an edited line editor keeps its edits through a cancelled label scan, and still asks', () => {
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Contramuslo deshuesado' },
+  })
+  const animate = vi.spyOn(Element.prototype, 'animate')
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+  expect(animate).toHaveBeenCalled()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Contramuslo deshuesado',
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+})
+
+test('an edited line editor asks, and «Descartar» goes back to the table', async () => {
+  const { onClose } = renderSheet([
+    item({ id: 'a', name: 'Contramuslo', quantity: '2' }),
+  ])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Contramuslo deshuesado' },
+  })
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Contramuslo deshuesado',
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Guardar compra/ }))
+  await waitFor(() => expect(closePurchase).toHaveBeenCalled())
+  const body = vi.mocked(closePurchase).mock.calls.at(-1)![2]
+  expect(body.lines[0]).toMatchObject({ item_id: 'a', name: 'Contramuslo' })
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+test('fades every label scan phase swap', async () => {
+  let resolveLabel!: (label: LabelRead | null) => void
+  vi.mocked(getLabel).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveLabel = resolve
+      }),
+  )
+  const animate = vi.spyOn(Element.prototype, 'animate')
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '1' })])
+  expect(animate).not.toHaveBeenCalled()
+
+  fireEvent.click(chip('Contramuslo')!)
+  expect(animate).toHaveBeenCalled()
+
+  animate.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: 'leer etiqueta' }))
+  expect(animate).toHaveBeenCalled()
+
+  animate.mockClear()
+  resolveLabel(LABEL)
+  expect(await screen.findByText('Etiqueta leída')).toBeInTheDocument()
+  expect(animate).toHaveBeenCalled()
+
+  animate.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a escanear' }))
+  expect(animate).toHaveBeenCalled()
+})
+
+test('reopening the label scan after a read fades the camera only once', async () => {
+  vi.mocked(getLabel).mockResolvedValue(LABEL)
+  const animate = vi.spyOn(Element.prototype, 'animate')
+  renderSheet([
+    item({ id: 'a', name: 'Contramuslo', quantity: '1' }),
+    item({ id: 'b', name: 'Pechuga', quantity: '1' }),
+  ])
+
+  fireEvent.click(chip('Contramuslo')!)
+  await scanAndUse()
+
+  animate.mockClear()
+  fireEvent.click(chip('Pechuga')!)
+  expect(animate).toHaveBeenCalledOnce()
 })

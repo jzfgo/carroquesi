@@ -9,6 +9,7 @@ import {
 import { isOnline } from '../lib/connectivity'
 import { formatUnitPrice } from '../lib/formatPrice'
 import { parseQuantityFactor } from '../lib/itemCost'
+import { samePack } from '../lib/packFormat'
 import { todayInputValue } from '../lib/receiptDate'
 import { storeKey } from '../lib/storeKey'
 import { storeOffer, withExtraStore } from '../lib/storeOffer'
@@ -21,7 +22,11 @@ import {
 import type { ListItem, PurchaseLine } from '../types'
 import { AdjustProductSheet, type DraftLine } from './AdjustProductSheet'
 import './CloseTripSheet.css'
-import { LabelScanFlow, type UsedLabel } from './LabelScanFlow'
+import {
+  LabelScanFlow,
+  type LabelScanPhase,
+  type UsedLabel,
+} from './LabelScanFlow'
 import { NewStoreStep } from './NewStoreStep'
 import {
   DatePill,
@@ -43,24 +48,36 @@ import { WeightChip } from './WeightChip'
 interface Props {
   listId: string
   getToken: () => Promise<string>
-  /** Present for a torn-off proto-trip; absent closes the open cart. */
   purchaseId?: string
-  /** Default for the date control (YYYY-MM-DD). A proto passes the day it
-   *  covered so its close files there; the open cart leaves it as today. */
   initialDate?: string
-  /** The open cart's lines, when closing it (not fetched). */
   cartItems?: ListItem[]
-  /** The list's registered stores, offered even when the cart has none — so
-   *  a store-less cart can still pick one. */
   storeOptions?: string[]
   displayStore: (raw: string) => string
   onClose: () => void
   showToast: (message: string) => void
-  /** After a successful close — the parent refreshes the list + stack. */
   onDone: () => void
-  /** «Escanear el ticket en su lugar» — hand off to the receipt flow. Absent
-   *  when receipt scanning is off for the user, and so is the action. */
   onScanReceipt?: () => void
+}
+
+function sameLine(a: DraftLine, b: DraftLine): boolean {
+  return (
+    a.item_id === b.item_id &&
+    a.name === b.name &&
+    a.brand === b.brand &&
+    a.quantity === b.quantity &&
+    a.price === b.price &&
+    a.price_per === b.price_per &&
+    a.included === b.included &&
+    a.ean === b.ean &&
+    a.bought_by_weight === b.bought_by_weight &&
+    a.label === b.label &&
+    samePack(a.pack, b.pack) &&
+    !!a.packEdited === !!b.packEdited
+  )
+}
+
+function sameLines(a: DraftLine[], b: DraftLine[]): boolean {
+  return a.length === b.length && a.every((line, i) => sameLine(line, b[i]))
 }
 
 function toDraft(item: ListItem): DraftLine {
@@ -80,15 +97,12 @@ function toDraft(item: ListItem): DraftLine {
   }
 }
 
-// A line closes as reduced only from a reduced label read on it.
 function reductionOf(l: DraftLine) {
   return l.label
     ? reductionFields(l.label, l.price, l.price_per)
     : { reduced: false, price_before: null }
 }
 
-// The line's money: its confirmed total (price × quantity factor), the projected
-// total from a pending suggestion, or nothing.
 function lineTotal(
   line: DraftLine,
 ): { value: number; confirmed: boolean } | null {
@@ -121,21 +135,16 @@ export function CloseTripSheet({
   const [lines, setLines] = useState<DraftLine[]>(() =>
     cartItems ? cartItems.map(toDraft) : [],
   )
+  const [loadedLines, setLoadedLines] = useState(lines)
   const [store, setStore] = useState('')
-  // Stores added by hand through the «+ otra» sub-view — offered beside the
-  // cart's and the registry's, and selected on confirm.
   const [extraStores, setExtraStores] = useState<string[]>([])
-  // The «Nueva tienda» step: a content swap of this same sheet (never a second
-  // sheet), plus its field.
   const [storeSubsheet, setStoreSubsheet] = useState(false)
   const [date, setDate] = useState(initialDate ?? todayInputValue())
-  // The 10d editor, on a line or a blank add. `draft` holds its unsaved
-  // fields across a label scan; nothing reaches `lines` before «Listo».
+  const [startDate] = useState(date)
   const [editing, setEditing] = useState<
     (({ index: number } | { add: true }) & { draft?: DraftLine }) | null
   >(null)
   const [saving, setSaving] = useState(false)
-  // Item id → its price history, fetched once so store changes only re-filter.
   const [histories, setHistories] = useState<
     Record<
       string,
@@ -148,33 +157,34 @@ export function CloseTripSheet({
       }[]
     >
   >({})
-  // A weighed-label scan for one line, from its 10b row or its 10d editor:
-  // another step of this same sheet, which returns where it started.
   const [labelScan, setLabelScan] = useState<
-    | { from: 'table'; index: number }
-    | { from: 'adjust'; draft: DraftLine }
+    | { from: 'table'; index: number; phase: LabelScanPhase }
+    | {
+        from: 'adjust'
+        draft: DraftLine
+        dirty: boolean
+        phase: LabelScanPhase
+      }
     | null
   >(null)
-  // Remounts the 10d editor after a scan, so it shows the label's figures.
   const [editorKey, setEditorKey] = useState(0)
-  // Track which items should return to the pending list on save («Quitar»).
+  const [adjustDirty, setAdjustDirty] = useState(false)
   const [dropped, setDropped] = useState<string[]>([])
 
-  // A proto-trip's lines are fetched; the open cart's arrive as props.
   useEffect(() => {
     if (!purchaseId) return
     let cancelled = false
     getPurchaseItems(getToken, listId, purchaseId).then((items) => {
-      if (!cancelled) setLines(items.map(toDraft))
+      if (cancelled) return
+      const loaded = items.map(toDraft)
+      setLines(loaded)
+      setLoadedLines(loaded)
     })
     return () => {
       cancelled = true
     }
   }, [purchaseId, getToken, listId])
 
-  // The stores offered — those the cart's lines mention, plus the list's
-  // registered stores, so a store-less cart still has choices. «+ otra»
-  // covers anything not listed.
   const stores = useMemo(
     () =>
       storeOffer(
@@ -188,20 +198,14 @@ export function CloseTripSheet({
     [cartItems, storeOptions, extraStores, displayStore],
   )
 
-  // The active store: the picked or hand-added one, or the first offer as a
-  // default. A store-less list with nothing to offer leaves this empty, which
-  // keeps «Guardar compra» disabled until «+ otra» supplies one.
   const selectedStore = store || stores[0] || ''
 
-  // Confirm a hand-typed store from the «Nueva tienda» step: keep it in the
-  // offer and select it, then return to the table.
   const confirmNewStore = (v: string) => {
     setExtraStores((xs) => withExtraStore(xs, v))
     setStore(v)
     setStoreSubsheet(false)
   }
 
-  // Fetch each line's price history once, to seed the dashed suggestions.
   useEffect(() => {
     let cancelled = false
     for (const line of lines) {
@@ -218,9 +222,6 @@ export function CloseTripSheet({
     }
   }, [lines, getToken, listId, histories])
 
-  // Recompute each line's suggestion for the selected store from its history:
-  // the most recent priced (non-sin-precio) entry at that store. A reduced
-  // price was a one-off, so it is never suggested again.
   const withSuggestions = useMemo(() => {
     if (selectedStore === '') return lines
     const key = storeKey(selectedStore)
@@ -265,13 +266,18 @@ export function CloseTripSheet({
     )
   }
 
+  const closeEditor = () => {
+    setEditing(null)
+    setAdjustDirty(false)
+  }
+
   const applyEdit = (edited: DraftLine) => {
     if (editing && 'index' in editing) {
       setLines((prev) => prev.map((l, i) => (i === editing.index ? edited : l)))
     } else {
       setLines((prev) => [...prev, edited])
     }
-    setEditing(null)
+    closeEditor()
   }
 
   const removeEditing = () => {
@@ -280,8 +286,7 @@ export function CloseTripSheet({
       if (line.item_id) setDropped((d) => [...d, line.item_id!])
       setLines((prev) => prev.filter((_, i) => i !== editing.index))
     }
-    // An «add» in progress or a new line just vanishes.
-    setEditing(null)
+    closeEditor()
   }
 
   const editorDraft: DraftLine | null = editing?.draft
@@ -306,34 +311,34 @@ export function CloseTripSheet({
         : null
 
   function startLabelScan(index: number) {
-    // Offline is read-only: the action stays visible and refuses.
     if (!isOnline()) {
       showToast('Sin conexión')
       return
     }
-    setLabelScan({ from: 'table', index })
+    setLabelScan({ from: 'table', index, phase: 'scanning' })
   }
 
-  // From 10d the scan works on the editor's unsaved draft, which returns to
-  // the editor; a blank add stays an add until «Listo».
   function scanFromEditor(draft: DraftLine) {
     if (!isOnline()) {
       showToast('Sin conexión')
       return
     }
-    setLabelScan({ from: 'adjust', draft })
+    setLabelScan({
+      from: 'adjust',
+      draft,
+      dirty: adjustDirty,
+      phase: 'scanning',
+    })
   }
 
-  // Back to where the scan started; 10d gets `draft` (remounted to show it).
   function endLabelScan(draft?: DraftLine) {
-    if (labelScan?.from === 'adjust' && editing) {
+    if (labelScan?.from === 'adjust' && editing && (draft || labelScan.dirty)) {
       setEditing({ ...editing, draft: draft ?? labelScan.draft })
       setEditorKey((k) => k + 1)
     }
     setLabelScan(null)
   }
 
-  // Without a receipt, the label sets the amount: its weight and its €/kg.
   function withLabel(
     l: DraftLine,
     { code, label, priceBefore }: UsedLabel,
@@ -364,7 +369,6 @@ export function CloseTripSheet({
     endLabelScan()
   }
 
-  // The line being scanned is not «another line»; a blank add has no index.
   const scanIndex =
     labelScan?.from === 'table'
       ? labelScan.index
@@ -395,8 +399,6 @@ export function CloseTripSheet({
           name: l.name,
           brand: l.brand,
           article: l.label?.article ?? null,
-          // Only a format changed here: resending the one the sheet opened
-          // with would undo a co-shopper's correction and clear its EAN.
           ...(l.packEdited ? { pack: l.pack } : {}),
           ...reductionOf(l),
         })),
@@ -414,7 +416,6 @@ export function CloseTripSheet({
           })),
       }
       await closePurchase(getToken, listId, body)
-      // «Quitar del carro» lines return to the pending list.
       for (const id of dropped) {
         await updateItem(getToken, listId, id, { purchased: false }).catch(
           () => {},
@@ -426,10 +427,6 @@ export function CloseTripSheet({
     }
   }
 
-  // ONE sheet, whose contents swap between the 10b table, the 10d line editor,
-  // and the «Nueva tienda» step. A step never re-presents the sheet — the
-  // surface stays, only what it holds changes (the app-wide sheet↔sub-sheet
-  // rule). A dismiss gesture on any step goes back to the table, not away.
   const step: 'label' | 'adjust' | 'store' | 'table' = labelScan
     ? 'label'
     : editorDraft
@@ -437,15 +434,26 @@ export function CloseTripSheet({
       : storeSubsheet
         ? 'store'
         : 'table'
+  const sheetStep = labelScan ? `label-${labelScan.phase}` : step
   return (
     <Sheet
       className={`close-sheet${step !== 'table' ? ' close-sheet--editing' : ''}`}
+      step={sheetStep}
       onClose={onClose}
+      guard={
+        !sameLines(lines, loadedLines) ||
+        store !== '' ||
+        extraStores.length > 0 ||
+        date !== startDate
+      }
+      stepGuard={
+        step === 'adjust' && (adjustDirty || editing?.draft !== undefined)
+      }
       onDismiss={
         step === 'label'
           ? () => endLabelScan()
           : step === 'adjust'
-            ? () => setEditing(null)
+            ? closeEditor
             : step === 'store'
               ? () => setStoreSubsheet(false)
               : undefined
@@ -480,6 +488,9 @@ export function CloseTripSheet({
             endLabelScan()
           }}
           onCancel={() => endLabelScan()}
+          onPhaseChange={(phase) =>
+            setLabelScan((s) => (s ? { ...s, phase } : s))
+          }
         />
       ) : step === 'adjust' ? (
         <AdjustProductSheet
@@ -489,7 +500,8 @@ export function CloseTripSheet({
           isNew={!!editing && 'add' in editing}
           onDone={applyEdit}
           onRemove={removeEditing}
-          onBack={() => setEditing(null)}
+          onBack={closeEditor}
+          onDirtyChange={setAdjustDirty}
         />
       ) : step === 'store' ? (
         <NewStoreStep
@@ -506,7 +518,6 @@ export function CloseTripSheet({
               onSelect={setStore}
               onAddNew={() => setStoreSubsheet(true)}
             />
-            {/* A cleared picker keeps the day it had: a close needs one. */}
             <DatePill value={date} onChange={(day) => day && setDate(day)} />
           </PurchaseSheetHead>
 
@@ -543,7 +554,6 @@ export function CloseTripSheet({
                       )}
                     </>
                   }
-                  // With the chip, the chip takes the quantity's place.
                   qty={chip ? '' : (line.quantity ?? '')}
                   amount={
                     <PurchaseAmount
@@ -602,13 +612,10 @@ export function CloseTripSheet({
           </PurchaseTable>
 
           <div className="psheet-foot">
-            {/* The date always has a value here: it starts as the trip's day. */}
             <MissingToSaveNotice
               store={selectedStore === ''}
               date={false}
               unnamedLines={0}
-              // A close settles cart items: hand-added lines alone close
-              // nothing.
               nothingToSave={included.some((l) => l.item_id) ? null : 'cart'}
             />
             <SavePurchaseButton

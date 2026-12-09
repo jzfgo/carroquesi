@@ -1,6 +1,3 @@
-/* Self-hosted fonts (Fontsource, latin subset only) — one file per family
-   and weight in use, so the service worker can precache exactly these faces
-   and no request leaves the origin. */
 @import '@fontsource/geist/latin-400.css';
 @import '@fontsource/geist/latin-500.css';
 @import '@fontsource/geist/latin-600.css';
@@ -15,43 +12,16 @@
 @import '@fontsource/jetbrains-mono/latin-600.css';
 @import './colorsAndType.css';
 
-/* Compat aliases — map legacy component token names onto new canonical names.
-   Remove once every component consumes canonical tokens directly. */
 :root {
-  --color-bg: var(--paper-0);
-  --color-surface: var(--paper-0);
-  --color-border: var(--border);
-  --color-text: var(--ink-0);
-  --color-text-secondary: var(--ink-2);
-  --color-primary: var(--accent);
-  --color-muted: var(--ink-2);
-  --text: var(--ink-1);
-  --text-h: var(--ink-0);
-  --bg: var(--paper-0);
-  --bg2: var(--paper-1);
-  --border: var(--paper-edge);
-  --accent: var(--tinta-0);
-  --accent-bg: var(--tinta-bg);
-  --accent-border: var(--tinta-border);
-  --purchased: var(--ink-3);
-  --sans: var(--font-sans);
-  --heading: var(--font-display);
-  --mono: var(--font-mono);
-  --shadow: var(--shadow-md);
   --environment-band-height: 0px;
 }
 
-/* Border-box everywhere: an element's declared width includes its padding and
-   border. Without this, width:100% plus side padding overflows its container —
-   a footgun that had been patched per-component in dozens of places. */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
-/* Visually hidden, still read by screen readers — for state that the eye
-   gets from style alone (a dashed border, a colored disc). */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -64,13 +34,10 @@
   border: 0;
 }
 
-/* Align all lucide-react icons with surrounding text */
 .lucide {
   vertical-align: middle;
 }
 
-/* Alignment is not set here: nothing legitimate inherits centering from the
-   root, so anything centered declares it itself. */
 #root {
   min-height: 100svh;
   display: flex;
@@ -85,7 +52,7 @@ h1,
 h2 {
   font-family: var(--font-display);
   font-weight: 500;
-  color: var(--text-h);
+  color: var(--ink-0);
 }
 
 h1 {
@@ -107,10 +74,10 @@ p {
 
 code,
 .counter {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   display: inline-flex;
   border-radius: 4px;
-  color: var(--text-h);
+  color: var(--ink-0);
 }
 
 code {
@@ -126,7 +93,6 @@ code {
   }
 }
 
-/* Same overlay trick as the offline band: fixed, never in flow. */
 .environment-band {
   position: fixed;
   top: 0;
@@ -142,8 +108,6 @@ code {
   padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
 }
 
-/* The band is permanent (unlike the offline one), so layout must yield to
-   it: reserve its exact height instead of letting it cover the header. */
 body.has-environment-band {
   --environment-band-height: calc(env(safe-area-inset-top, 0px) + 26px);
 }

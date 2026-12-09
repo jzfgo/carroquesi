@@ -31,14 +31,12 @@ PROFILES: tuple[ChainProfile, ...] = (
     E_LECLERC,
 )
 
-# A store no profile claims: no own brands, no label decoders.
 GENERIC = ChainProfile(name="")
 
 _BY_KEY = {key: profile for profile in PROFILES for key in profile.store_keys}
 
 
 def chain_table() -> list[ChainRead]:
-    """The chain data clients get as data, never as logic."""
     return [
         ChainRead(
             name=p.name,
@@ -55,16 +53,6 @@ def profile_for(store: str) -> ChainProfile:
 
 
 def decode_label(code: str, store: str | None = None) -> LabelRead | None:
-    """Decode an in-store label, or refuse. `code` is what the camera read:
-    a barcode's digits or a QR's text.
-
-    With a known chain's store, only that chain's decoders run, and their
-    refusal is final: prefix 23 means one thing at Mercadona and may mean
-    another elsewhere. A store no chain claims says nothing about the
-    format, so it counts as no store. Without one, a label is accepted only
-    when exactly one chain reads it, so a code two chains could claim is
-    refused, not guessed.
-    """
     hinted = profile_for(store) if store is not None else GENERIC
     candidates = (hinted,) if hinted is not GENERIC else PROFILES
     reads = [

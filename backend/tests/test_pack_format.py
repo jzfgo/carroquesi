@@ -1,6 +1,3 @@
-"""A line's pack format: written by hand on the item, carried by re-buy,
-and the EAN it invalidates."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -41,7 +38,6 @@ def test_a_format_sent_with_a_new_item_is_typed(client: TestClient, session: Ses
 
 
 def test_a_typed_format_beats_the_one_in_the_name(client: TestClient):
-    """The name keeps its text: the format it carries is not this line's."""
     lst = _list(client)
 
     item = _item(client, lst["id"], name="Agua 6x1L", pack=SIX_BY_ONE_AND_A_HALF)
@@ -102,15 +98,15 @@ def test_null_removes_the_format(client: TestClient):
 @pytest.mark.parametrize(
     "pack",
     [
-        {"count": 1},  # says nothing: send null instead
+        {"count": 1},
         {"count": 0},
-        {"count": 6, "content": 1.5},  # a figure with no unit
+        {"count": 6, "content": 1.5},
         {"count": 6, "unit": "l"},
         {"count": 1, "content": 0, "unit": "l"},
-        {"count": 1, "content": 1e-300, "unit": "g"},  # would price at infinity
+        {"count": 1, "content": 1e-300, "unit": "g"},
         {"count": 1, "content": 1e9, "unit": "l"},
         {"count": 100_000},
-        {"count": 1, "content": 1.5, "unit": "litros"},  # the client maps spellings
+        {"count": 1, "content": 1.5, "unit": "litros"},
     ],
 )
 def test_an_invalid_format_is_refused(client: TestClient, pack: dict):
@@ -121,8 +117,6 @@ def test_an_invalid_format_is_refused(client: TestClient, pack: dict):
 
 
 def test_changing_the_format_clears_the_ean(client: TestClient):
-    """That EAN named the old format; keeping it would teach the barcode the
-    wrong size."""
     lst = _list(client)
     item = _item(client, lst["id"], ean="8410188011111")
 
@@ -150,7 +144,6 @@ def test_an_ean_that_is_not_8_or_13_digits_is_refused(client: TestClient):
     item = _item(client, lst["id"])
 
     assert _patch(client, lst["id"], item["id"], {"ean": "12345"}).status_code == 422
-    # Digits from another script are not a barcode.
     assert _patch(client, lst["id"], item["id"], {"ean": "٨٤١٠١٨٨٠"}).status_code == 422
 
 
@@ -167,8 +160,6 @@ def test_resending_the_same_format_keeps_the_ean(client: TestClient):
 def test_a_format_correction_does_not_reopen_the_unpurchase_grace(
     client: TestClient, session: Session
 ):
-    """Correcting the format of a closed purchase is not a write to the
-    purchase, so it must not make the record un-purchasable again."""
     from app.routers.items import UNPURCHASE_GRACE
 
     lst = _list(client)
@@ -208,8 +199,6 @@ def test_rebuy_keeps_the_format(client: TestClient, session: Session):
     assert response.json()["ean"] == "8410188011128"
     assert session.get_one(ListItem, response.json()["id"]).pack_source == "copied"
 
-    # The format was typed on the bought line, not on this one, so a name
-    # typed here still replaces it.
     again = response.json()
     renamed = _patch(client, lst["id"], again["id"], {"name": "Agua 6x1L"}).json()
     assert renamed["name"] == "Agua"
@@ -217,7 +206,6 @@ def test_rebuy_keeps_the_format(client: TestClient, session: Session):
 
 
 def test_a_scanned_ean_brings_the_format_its_last_line_carried(client: TestClient):
-    """The EAN names the format: adding by a known code gets that format."""
     lst = _list(client)
     first = _item(client, lst["id"], ean="8410188011128")
     _patch(client, lst["id"], first["id"], {"pack": SIX_BY_ONE_AND_A_HALF, "ean": "8410188011128"})
@@ -229,8 +217,6 @@ def test_a_scanned_ean_brings_the_format_its_last_line_carried(client: TestClien
 
 
 def _bought_line(session: Session, list_id: str, ean: str, minutes_ago: int, **pack) -> None:
-    """A bought line written straight to the table, so the test sets its
-    age and can leave its format empty while it keeps its EAN."""
     owner = session.get_one(ShoppingList, list_id).owner_id
     stamp = datetime.now(UTC) - timedelta(minutes=minutes_ago)
     session.add(
@@ -276,13 +262,10 @@ def test_a_line_with_the_ean_and_no_format_does_not_hide_an_older_one(
 
     again = _item(client, lst["id"], ean="8410188011128")
 
-    # A pack of pieces has a count and no content; it still counts as a format.
     assert again["pack"] == {"count": 12, "content": None, "unit": None}
 
 
 def test_a_count_of_one_alone_does_not_hide_an_older_format(client: TestClient, session: Session):
-    """One piece with no content is no format, so it must not stand in
-    front of an older line that has one."""
     lst = _list(client)
     _bought_line(session, lst["id"], "8410188011128", 60, pack_count=12)
     _bought_line(session, lst["id"], "8410188011128", 5, pack_count=1)
@@ -363,7 +346,6 @@ def test_the_lists_own_line_wins_over_open_food_facts(client: TestClient, sessio
 
 
 def _bought_with_format(client: TestClient, list_id: str, pack: dict) -> None:
-    """A bought line whose format was typed by hand, under the scanned EAN."""
     first = _item(client, list_id, ean="8410188011128")
     _patch(client, list_id, first["id"], {"pack": pack, "ean": "8410188011128"})
     _patch(client, list_id, first["id"], {"purchased": True})
@@ -580,8 +562,6 @@ def test_a_catalogue_format_taken_from_a_suggestion_keeps_its_source(client: Tes
 def test_taking_a_catalogue_format_wins_over_the_lists_own_line(
     client: TestClient, session: Session
 ):
-    """Sending the code back with the format taken is no new code, so the
-    list's own line must not copy its format over the one just taken."""
     lst = _list(client)
     _bought_line(
         session, lst["id"], "8410188011128", 5, pack_count=1, pack_content=1, pack_content_unit="l"
@@ -608,8 +588,6 @@ def test_a_source_without_a_format_changes_nothing(client: TestClient):
 
 
 def test_a_source_never_relabels_the_format_it_comes_with(client: TestClient):
-    """Resending the format already there with a guess's source would let a
-    later rename replace a format someone typed."""
     lst = _list(client)
     item = _item(client, lst["id"])
     _patch(client, lst["id"], item["id"], {"pack": SIX_BY_ONE_AND_A_HALF})
@@ -639,9 +617,6 @@ def test_a_scan_on_a_bought_line_does_not_reopen_the_unpurchase_grace(
     assert row.updated_at.replace(tzinfo=UTC) == long_ago
 
 
-# A line sold by weight has no format, wherever the format would come from.
-
-
 def _lines_of(client: TestClient, list_id: str) -> dict:
     return {i["name"]: i for i in client.get(f"/lists/{list_id}/items").json()}
 
@@ -664,7 +639,6 @@ def test_a_weighed_line_moves_the_size_in_its_name_to_the_quantity(client: TestC
 
 
 def test_a_weighed_line_with_a_quantity_keeps_its_name(client: TestClient):
-    """The quantity was typed apart, with its sigil, so it wins."""
     lst = _list(client)
 
     item = _item(
@@ -710,7 +684,6 @@ def test_a_price_per_kilo_moves_the_size_from_the_name_to_the_quantity(client: T
 
 
 def test_a_packaged_line_with_a_quantity_moves_the_weight_to_the_format(client: TestClient):
-    """Two bags of 1 kg: the weight is the product's format."""
     lst = _list(client)
 
     item = _item(client, lst["id"], name="Arroz 1kg", quantity="2")
@@ -722,8 +695,6 @@ def test_a_packaged_line_with_a_quantity_moves_the_weight_to_the_format(client: 
 def test_a_price_per_kilo_puts_the_weight_back_in_the_name_when_a_quantity_was_typed(
     client: TestClient,
 ):
-    """The usual order: the line is typed, and priced per kilo later. The
-    quantity is taken, so the weight goes back where it was typed."""
     lst = _list(client)
     item = _item(client, lst["id"], name="Ternera 1kg", quantity="2")
 
@@ -746,7 +717,6 @@ def test_a_weighed_line_with_a_quantity_keeps_grams_in_its_name(client: TestClie
 
 
 def test_a_weighed_line_with_a_quantity_drops_a_pack_of_weights(client: TestClient):
-    """Several pieces is no weight to buy: it leaves the name and goes."""
     lst = _list(client)
 
     item = _item(
@@ -776,7 +746,6 @@ def test_a_price_per_kilo_never_puts_a_code_format_in_the_name(
 def test_a_price_per_kilo_drops_a_pack_from_the_name_when_a_quantity_was_typed(
     client: TestClient,
 ):
-    """Only a single weight goes back: a pack is no weight to buy."""
     lst = _list(client)
     item = _item(client, lst["id"], name="Agua 6x1,5L", quantity="2")
 
@@ -788,8 +757,6 @@ def test_a_price_per_kilo_drops_a_pack_from_the_name_when_a_quantity_was_typed(
 
 
 def test_a_price_per_kilo_drops_a_format_a_code_brought(client: TestClient, session: Session):
-    """Only a size read in the name says how much to buy. The code stays:
-    nobody changed the format by hand."""
     _cache(session, "1 kg")
     lst = _list(client)
     item = _item(client, lst["id"], name="Ternera", ean="8410188011128")

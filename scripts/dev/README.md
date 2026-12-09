@@ -1,7 +1,8 @@
-# Dev Scripts — Headless access for Claude Code
+# Dev Scripts — API access for Claude Code
 
-These scripts let Claude Code interact with the production app using your account
-without needing an interactive browser.
+`get_token.py` mints an ID token for your account, so Claude Code can call the
+production API without an interactive browser. Local runs need none of this: use the
+dev auth bypass (`VITE_DEV_USER_ID`).
 
 ## Setup (one-time)
 
@@ -27,8 +28,7 @@ without needing an interactive browser.
    Or install directly into the active virtualenv:
 
    ```
-   uv pip install firebase-admin requests python-dotenv playwright
-   playwright install chromium
+   uv pip install firebase-admin requests python-dotenv
    ```
 
 ## Usage
@@ -37,28 +37,8 @@ without needing an interactive browser.
 
 ```bash
 TOKEN=$(python scripts/dev/get_token.py)
-curl -H "Authorization: Bearer $TOKEN" $API_BASE_URL/dashboard
+curl -H "Authorization: Bearer $TOKEN" $API_BASE_URL/lists
 ```
-
-### Screenshot a page
-
-```bash
-python scripts/dev/browser_session.py screenshot https://your-app.com/dashboard debug.png
-```
-
-### Dump a page's HTML
-
-```bash
-python scripts/dev/browser_session.py dump https://your-app.com/dashboard
-```
-
-## Auth injection note
-
-Firebase Auth on the web stores the session in `localStorage` under a project-specific
-dynamic key. If the frontend validates the token against Firebase servers on startup
-and the injected `dev_id_token` entry is not picked up, the most robust fallback is to
-call `signInWithCustomToken` directly in the browser console with the token printed by
-`get_token.py`. Claude Code can adjust `browser_session.py` based on actual behaviour.
 
 ## Security notes
 

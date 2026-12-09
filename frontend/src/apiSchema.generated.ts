@@ -15,20 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Issue Api Key
-         * @description Issue an API key only if the user doesn't already have one — never rotates.
-         *
-         *     First-time issuance and regeneration are deliberately separate: this endpoint is
-         *     idempotent so the "Añadir atajo a Siri" flow can't silently invalidate a key the
-         *     user already pasted into their Shortcut (which would happen if the client's
-         *     has_api_key state were stale or its /users/me load had failed). Rotation is only
-         *     ever triggered by the explicit /account/api-key/regenerate call. When a key
-         *     already exists we return key=None, since the stored hash can't be reversed to
-         *     re-display the plaintext.
-         *
-         *     Gated on the user having a default list: the shortcut sends list_id="default",
-         *     which only resolves for a user with an explicit default. Setting Siri up without
-         *     one would just produce a shortcut that 404s, so we block the flow here (detail
-         *     "no_default_list") and the client nudges the user to mark a list as default first.
+         * @description Issues a key only when the user has none, and never rotates one. When a key already exists it answers key=null, because the stored hash cannot be shown again. Rotation goes through /account/api-key/regenerate. Answers 409 no_default_list when the user has no default list.
          */
         post: operations["issue_api_key_account_api_key_post"];
         delete?: never;
@@ -80,10 +67,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Sync User
-         * @description Called by the frontend immediately after Firebase login.
-         */
+        /** Sync User */
         post: operations["sync_user_auth_sync_post"];
         delete?: never;
         options?: never;
@@ -98,7 +82,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Barcode */
+        /**
+         * Get Barcode
+         * @description Look up an EAN in Open Food Facts. When list_id is given, also returns list_pack from the latest line in that list with the same EAN, and answers 200 with name=null if only the list has a format.
+         */
         get: operations["get_barcode_barcode__ean__get"];
         put?: never;
         post?: never;
@@ -132,12 +119,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Label
-         * @description Decode an in-store label's code, as the camera read it: a barcode's
-         *     digits or a QR's text. `store` is the one store the scan is tied to, if
-         *     any; with it, only that chain's decoders run.
-         */
+        /** Get Label */
         get: operations["get_label_chains_labels_get"];
         put?: never;
         post?: never;
@@ -154,10 +136,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Label By Digits
-         * @description The digits-only form, for clients from before QR labels.
-         */
+        /** Get Label By Digits */
         get: operations["get_label_by_digits_chains_labels__digits__get"];
         put?: never;
         post?: never;
@@ -225,10 +204,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Invite Preview
-         * @description Public endpoint — no auth required. Used to show invite details before login.
-         */
+        /** Get Invite Preview */
         get: operations["get_invite_preview_invites__invite_id__get"];
         put?: never;
         post?: never;
@@ -266,14 +242,7 @@ export interface paths {
         /** Get Lists */
         get: operations["get_lists_lists_get"];
         put?: never;
-        /**
-         * Create List
-         * @description Create a list. A repeat of the same Idempotency-Key answers 200 with
-         *     the list the first request made.
-         *
-         *     The response can be lost after the commit. The client then sees a failure
-         *     for a list that exists, and a retry must not make a second one.
-         */
+        /** Create List */
         post: operations["create_list_lists_post"];
         delete?: never;
         options?: never;
@@ -308,13 +277,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Set Default List
-         * @description Mark this list as the caller's default (for Siri), clearing any prior one.
-         *
-         *     Per-user membership state — deliberately does NOT bump lists.updated_at, since
-         *     the flag is invisible to co-members and shouldn't trigger their polls.
-         */
+        /** Set Default List */
         put: operations["set_default_list_lists__list_id__default_put"];
         post?: never;
         delete?: never;
@@ -382,13 +345,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Elsewhere Match
-         * @description Find the searched name on another of the caller's lists.
-         *
-         *     Answers the empty-search line ("you have this on <list>") with the single
-         *     most relevant match, or null when the name appears nowhere else.
-         */
+        /** Get Elsewhere Match */
         get: operations["get_elsewhere_match_lists__list_id__items_elsewhere_get"];
         put?: never;
         post?: never;
@@ -496,14 +453,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Set Board Pref
-         * @description Pick the board this list sits on, for the caller only.
-         *
-         *     Personal presentation state — deliberately does NOT bump lists.updated_at,
-         *     the same rule as set_default_list: the board is invisible to co-members
-         *     and must not trigger their polls.
-         */
+        /** Set Board Pref */
         put: operations["set_board_pref_lists__list_id__prefs_board_put"];
         post?: never;
         delete?: never;
@@ -519,17 +469,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Report Pref
-         * @description Whether the monthly report for this list is on. Owner only: the
-         *     report goes to the owner, so nobody else has a setting to see.
-         */
+        /** Get Report Pref */
         get: operations["get_report_pref_lists__list_id__prefs_report_get"];
-        /**
-         * Set Report Pref
-         * @description Turn the monthly report on or off: the same opt-out row the email's
-         *     unsubscribe link writes. Personal, so it does not bump lists.updated_at.
-         */
+        /** Set Report Pref */
         put: operations["set_report_pref_lists__list_id__prefs_report_put"];
         post?: never;
         delete?: never;
@@ -545,21 +487,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Purchases
-         * @description The list's trips, newest shop first.
-         *
-         *     The sort key is when each trip stopped (or will stop) taking items —
-         *     the same instant the trip-open rule compares against. An open cart's
-         *     boundary is in the future, so it naturally sorts first; a trip that
-         *     tore off with nobody writing it down sorts by the day it covered, not
-         *     by whenever someone later looks at it. The id tie-break keeps pages
-         *     stable when two trips share a boundary.
-         *
-         *     `include_items` carries each trip's lines in the same answer: the stack
-         *     renders its first page's trips expanded, so one batched read here beats
-         *     one lines request per card.
-         */
+        /** List Purchases */
         get: operations["list_purchases_lists__list_id__purchases_get"];
         put?: never;
         post?: never;
@@ -578,25 +506,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Close Purchase
-         * @description Declare what a shop was — claim lines out of a trip and file them.
-         *
-         *     Claiming every item in the cart closes the trip in place; claiming fewer
-         *     splits the selection onto its own ticket and leaves the rest in the
-         *     cart. Absent a `date`, the ticket's dates derive from the claimed lines'
-         *     purchased_at and the close instant. A `date` back-dates it to a stated
-         *     day — its boundaries are mapped in the client timezone (ADR-012), the same
-         *     mapping a manual purchase uses, so it sorts under the day it covered.
-         *
-         *     A line may also carry a corrected name/brand (the adjust-product editor):
-         *     applied to the claimed item alongside its price and quantity.
-         *
-         *     No push fires here. Like the receipt apply, a close records a shop that
-         *     already happened — nothing joins the list unpurchased, and the impulse
-         *     buys it creates are born bought, the same shape that path creates
-         *     silently.
-         */
+        /** Close Purchase */
         post: operations["close_purchase_lists__list_id__purchases_close_post"];
         delete?: never;
         options?: never;
@@ -613,16 +523,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Create Manual Purchase
-         * @description Write down a shop by hand — a trip born closed, holding no lines.
-         *
-         *     Unlike a close, this claims nothing from the cart: it records that a shop
-         *     happened on a stated calendar day, optionally where and for how much. The
-         *     day is mapped to the trip's boundaries in the request's client timezone
-         *     (ADR-012), so a back-dated entry files under the day it covered rather than
-         *     under now.
-         */
+        /** Create Manual Purchase */
         post: operations["create_manual_purchase_lists__list_id__purchases_manual_post"];
         delete?: never;
         options?: never;
@@ -637,16 +538,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Search Purchases
-         * @description Search the list's whole purchase history (21b).
-         *
-         *     Every settled trip holding at least one line that matches the query, newest
-         *     shop first, each carrying only its matching lines and — through the summary's
-         *     line_count — how many it holds in all. The open cart is left out: its lines
-         *     live in the pending sheet, not the history, so showing them here would double
-         *     them. The query speaks the same sigils as the in-list search.
-         */
+        /** Search Purchases */
         get: operations["search_purchases_lists__list_id__purchases_search_get"];
         put?: never;
         post?: never;
@@ -656,6 +548,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lists/{list_id}/purchases/{purchase_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct Purchase */
+        patch: operations["correct_purchase_lists__list_id__purchases__purchase_id__patch"];
+        trace?: never;
+    };
     "/lists/{list_id}/purchases/{purchase_id}/items": {
         parameters: {
             query?: never;
@@ -663,10 +572,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Purchase Items
-         * @description The lines of one ticket, in the order they went into the cart.
-         */
+        /** Get Purchase Items */
         get: operations["get_purchase_items_lists__list_id__purchases__purchase_id__items_get"];
         put?: never;
         post?: never;
@@ -685,27 +591,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Rebuy Item
-         * @description Put a settled purchase's line back onto the pending list.
-         *
-         *     Re-buy takes one line of a past trip — a ListItem filed under it — and
-         *     creates a fresh pending row carrying the product's identity, the quantity
-         *     last bought, and the store it was bought at. The source line stays where
-         *     it is: this reorders the product, it does not un-file the shop.
-         *
-         *     An open cart is off limits. Its lines wear the green undo disc, and taking
-         *     one back onto the list is undo territory, not re-buy — so a line still in
-         *     the open trip is refused with a nudge to undo instead. A trip that closed
-         *     earlier today is already closed, so is_open is False and the re-buy goes
-         *     through; that is the same-day ficha exception, falling out of the open
-         *     rule rather than needing a rule of its own.
-         *
-         *     Idempotent against the add-item duplicate guard: if the product is already
-         *     on the pending list (same trimmed-lower name, or same ean), that existing
-         *     row is returned with 200 rather than a second copy created. A genuine
-         *     create answers 201.
-         */
+        /** Rebuy Item */
         post: operations["rebuy_item_lists__list_id__purchases__purchase_id__items__item_id__rebuy_post"];
         delete?: never;
         options?: never;
@@ -720,10 +606,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Purchase Receipt Scans
-         * @description The scans that reconciled one trip, oldest first. Membership only.
-         */
+        /** List Purchase Receipt Scans */
         get: operations["list_purchase_receipt_scans_lists__list_id__purchases__purchase_id__receipt_scans_get"];
         put?: never;
         post?: never;
@@ -774,15 +657,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Receipt File Url
-         * @description Mint a signed GET URL for a stored receipt file.
-         *
-         *     Membership only — no flag, no consent. Consent gates the act of
-         *     processing a receipt; viewing what the household already stored is not
-         *     that act, and a member who declined consent may still need to check a
-         *     price against the paper someone else scanned.
-         */
+        /** Get Receipt File Url */
         get: operations["get_receipt_file_url_lists__list_id__receipts__scan_id__file_url_get"];
         put?: never;
         post?: never;
@@ -799,15 +674,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Receipt Thumb Url
-         * @description Mint a signed GET URL for a small JPEG of a stored receipt image.
-         *
-         *     Gated like file-url: membership only. The original stays the one the
-         *     viewer opens; this is for the small box in the trip header. 404 when no
-         *     miniature can be made — no file recorded, the upload has not landed, or
-         *     the file is not an image (a PDF shows its page count instead).
-         */
+        /** Get Receipt Thumb Url */
         get: operations["get_receipt_thumb_url_lists__list_id__receipts__scan_id__thumb_url_get"];
         put?: never;
         post?: never;
@@ -826,17 +693,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Create Receipt Upload Url
-         * @description Mint a signed PUT URL so the client can store the original receipt.
-         *
-         *     Storing the file is part of processing the receipt, so the same flag and
-         *     consent gates as the scan apply. The file's path is recorded now, at mint
-         *     time: the bytes go straight to GCS, so the backend never learns whether
-         *     the PUT finished. There is no confirm step — re-minting overwrites the
-         *     same deterministic path, which both heals a failed upload and replaces a
-         *     stored file idempotently.
-         */
+        /** Create Receipt Upload Url */
         post: operations["create_receipt_upload_url_lists__list_id__receipts__scan_id__upload_url_post"];
         delete?: never;
         options?: never;
@@ -853,16 +710,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Mark List Seen
-         * @description Reset the caller's unseen watermark for this list.
-         *
-         *     Deliberately an explicit endpoint rather than a side effect of GET
-         *     /lists/{id}/items: hanging it off the GET would make notification
-         *     correctness depend on the visibilityState guard in useListItems.ts, an
-         *     implicit cross-module invariant a refactor could remove silently. It also
-         *     keeps a write out of a GET, which must stay safe to retry. See ADR-010.
-         */
+        /** Mark List Seen */
         post: operations["mark_list_seen_lists__list_id__seen_post"];
         delete?: never;
         options?: never;
@@ -980,10 +828,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Me
-         * @description Polled by the frontend every 60 s to pick up flag changes mid-session.
-         */
+        /** Get Me */
         get: operations["get_me_users_me_get"];
         put?: never;
         post?: never;
@@ -1003,10 +848,7 @@ export interface paths {
         get?: never;
         /**
          * Set Receipt Consent
-         * @description Record the user's receipt-scanning consent decision.
-         *
-         *     Re-sending the same decision is fine; the timestamp always reflects the
-         *     most recent time the user stated it.
+         * @description Records the user's receipt-scanning decision. Sending the same decision again is fine: the timestamp moves to the latest one.
          */
         put: operations["set_receipt_consent_users_me_receipt_consent_put"];
         post?: never;
@@ -1070,14 +912,15 @@ export interface components {
         /** BarcodeRead */
         BarcodeRead: {
             /** Brand */
-            brand: string | null;
+            brand?: string | null;
             /** Ean */
             ean: string;
+            list_pack?: components["schemas"]["PackFormat"] | null;
             /** Name */
-            name: string;
+            name?: string | null;
             pack?: components["schemas"]["PackFormat"] | null;
             /** Stores */
-            stores: string[];
+            stores?: string[];
         };
         /** BoardPrefUpdate */
         BoardPrefUpdate: {
@@ -1117,10 +960,7 @@ export interface components {
             /** Stores */
             stores: string[];
         };
-        /**
-         * ElsewhereMatchRead
-         * @description The searched name found on another list the caller belongs to.
-         */
+        /** ElsewhereMatchRead */
         ElsewhereMatchRead: {
             /** Last Purchased At */
             last_purchased_at: string | null;
@@ -1259,7 +1099,10 @@ export interface components {
             price_per: "KILOGRAM" | null;
             /** Price Store */
             price_store: string | null;
-            /** Purchase Ends At */
+            /**
+             * Purchase Ends At
+             * @description When the item's trip stops taking changes; null while pending; the Unix epoch (1970-01-01T00:00:00Z) for a purchased item with no live trip.
+             */
             purchase_ends_at?: string | null;
             /**
              * Purchase Has Receipt
@@ -1330,13 +1173,7 @@ export interface components {
             /** Name */
             name: string;
         };
-        /**
-         * ListMemberBrief
-         * @description A member as shown on list overviews: id and display name, nothing else.
-         *
-         *     Deliberately carries no email and no photo — the overview payload must not
-         *     leak contact details of co-members.
-         */
+        /** ListMemberBrief */
         ListMemberBrief: {
             /** Display Name */
             display_name: string;
@@ -1489,14 +1326,7 @@ export interface components {
             /** Id */
             id: string;
         };
-        /**
-         * PackFormat
-         * @description A line's pack format: 6 × 1,5 L, 108 g, or a pack of 12.
-         *
-         *     The content is sent as a figure and a unit; the client reads what was
-         *     typed («1,5 L», «108 gramos»). A format with count 1 and no content says
-         *     nothing, so it is refused: send null to remove a format.
-         */
+        /** PackFormat */
         PackFormat: {
             /** Content */
             content?: number | null;
@@ -1600,15 +1430,7 @@ export interface components {
             /** Total */
             total?: number | null;
         };
-        /**
-         * PurchaseLine
-         * @description One claimed line of the close sheet.
-         *
-         *     Unlike a receipt's PricePatch, `price` is optional: a line without an
-         *     amount is a legitimate outcome — bought, nobody kept the figure — and no
-         *     amount is invented for it. No store either: a ticket belongs to one shop,
-         *     stated once on the close.
-         */
+        /** PurchaseLine */
         PurchaseLine: {
             /** Article */
             article?: string | null;
@@ -1633,15 +1455,7 @@ export interface components {
              */
             reduced: boolean;
         };
-        /**
-         * PurchaseManualBody
-         * @description A shop entered by hand — a trip born closed, holding no lines.
-         *
-         *     Unlike a close, this names no items: it records that a shop happened on a
-         *     given calendar day, optionally where and for how much, without touching the
-         *     cart. `date` is the day the household lived through; the handler maps it to
-         *     the trip's boundaries in the request's client timezone (ADR-012).
-         */
+        /** PurchaseManualBody */
         PurchaseManualBody: {
             /**
              * Date
@@ -1655,10 +1469,7 @@ export interface components {
             /** Total */
             total?: number | null;
         };
-        /**
-         * PurchaseNewItem
-         * @description Something bought that was never on the list. Born already purchased.
-         */
+        /** PurchaseNewItem */
         PurchaseNewItem: {
             /** Article */
             article?: string | null;
@@ -1690,6 +1501,15 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PurchasePatchBody */
+        PurchasePatchBody: {
+            /** Date */
+            date?: string | null;
+            /** Store */
+            store?: string | null;
+            /** Total */
+            total?: number | null;
+        };
         /** PurchaseRead */
         PurchaseRead: {
             /** Closed At */
@@ -1713,35 +1533,18 @@ export interface components {
             /** Total */
             total: number | null;
         };
-        /**
-         * PurchaseSearchResults
-         * @description Every settled trip that matched a stack search, newest shop first.
-         */
+        /** PurchaseSearchResults */
         PurchaseSearchResults: {
             /** Results */
             results: components["schemas"]["PurchaseSearchTrip"][];
         };
-        /**
-         * PurchaseSearchTrip
-         * @description One trip in a stack search (21b).
-         *
-         *     Carries the trip's summary and only the lines whose name, brand or store
-         *     matched the query. How many lines the trip holds in all rides in the
-         *     summary's line_count, so the client can print «N de M» — N being the
-         *     number of matched lines here, M the trip's whole line count.
-         */
+        /** PurchaseSearchTrip */
         PurchaseSearchTrip: {
             /** Lines */
             lines: components["schemas"]["ItemRead"][];
             trip: components["schemas"]["PurchaseSummary"];
         };
-        /**
-         * PurchaseSummary
-         * @description One row of the purchase history page.
-         *
-         *     Carries what the page renders per ticket without fetching its lines:
-         *     how many lines it holds, and whether a receipt scan reconciled it.
-         */
+        /** PurchaseSummary */
         PurchaseSummary: {
             /** Closed At */
             closed_at: string | null;
@@ -1865,16 +1668,15 @@ export interface components {
             /** Unmatched */
             unmatched: components["schemas"]["UnmatchedLine"][];
         };
-        /**
-         * ReceiptScanSummary
-         * @description One scan of a trip, as the purchase page's thumbnails need it.
-         */
+        /** ReceiptScanSummary */
         ReceiptScanSummary: {
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** File Content Type */
+            file_content_type: string | null;
             /** File Pages */
             file_pages: number | null;
             /** Has File */
@@ -1888,10 +1690,7 @@ export interface components {
             /** Store */
             store: string | null;
         };
-        /**
-         * ReceiptScanTargetPurchase
-         * @description The settled purchase a past-dated scan was matched against.
-         */
+        /** ReceiptScanTargetPurchase */
         ReceiptScanTargetPurchase: {
             /** Id */
             id: string;
@@ -1924,10 +1723,7 @@ export interface components {
             /** Upload Url */
             upload_url: string;
         };
-        /**
-         * ReportPref
-         * @description Whether the list's owner gets the monthly report for it.
-         */
+        /** ReportPref */
         ReportPref: {
             /** Enabled */
             enabled: boolean;
@@ -1977,8 +1773,6 @@ export interface components {
         };
         /** UserRead */
         UserRead: {
-            /** Api Key Last Used At */
-            api_key_last_used_at?: string | null;
             /** Display Name */
             display_name: string | null;
             /** Email */
@@ -1988,11 +1782,6 @@ export interface components {
              * @default []
              */
             features: string[];
-            /**
-             * Has Api Key
-             * @default false
-             */
-            has_api_key: boolean;
             /** Id */
             id: string;
             /** Photo Url */
@@ -2192,7 +1981,9 @@ export interface operations {
     };
     get_barcode_barcode__ean__get: {
         parameters: {
-            query?: never;
+            query?: {
+                list_id?: string | null;
+            };
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
@@ -3566,6 +3357,47 @@ export interface operations {
             };
         };
     };
+    correct_purchase_lists__list_id__purchases__purchase_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+                "x-api-key"?: string | null;
+                "x-client-timezone"?: string | null;
+            };
+            path: {
+                purchase_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchasePatchBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_purchase_items_lists__list_id__purchases__purchase_id__items_get: {
         parameters: {
             query?: never;
@@ -3679,6 +3511,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-client-timezone"?: string | null;
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
                 "x-api-key"?: string | null;
@@ -3718,6 +3551,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "x-client-timezone"?: string | null;
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
                 "x-api-key"?: string | null;

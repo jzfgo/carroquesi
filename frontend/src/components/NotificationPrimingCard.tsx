@@ -8,19 +8,12 @@ const DISMISSED_KEY = 'push-priming-dismissed'
 interface Props {
   canReceive: boolean
   permission: PermissionState
-  /** True once the user has created or accepted an invite, or the list has 2+ members. */
   hasSharingIntent: boolean
   isIOS: boolean
-  /** Name of the list the card sits on — the offer names what it watches. */
   listName: string
   onEnable: () => void
 }
 
-/**
- * Priming, not the OS prompt. Notification permission is per-origin and granted
- * once forever, so a premature denial forecloses every list the user will ever
- * join. We ask only after sharing intent is demonstrated.
- */
 export function NotificationPrimingCard({
   canReceive,
   permission,

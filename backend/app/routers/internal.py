@@ -1,10 +1,3 @@
-"""Endpoints for machines, not people: scheduled jobs.
-
-Guarded by a shared token rather than a user: Cloud Scheduler and a plain
-cron both send one header, and no user account stands behind a job. Kept
-out of the OpenAPI schema because no client of the app calls them.
-"""
-
 import hmac
 from datetime import UTC, datetime
 from typing import Annotated
@@ -23,13 +16,11 @@ class MonthlyReportRun(BaseModel):
     sent: list[str]
     failed: list[str]
     already_done: list[str]
-    # Run ids, not list ids: these rows need a person.
     stuck: list[str]
 
 
 def _require_trigger_token(token: str | None) -> None:
     expected = get_settings().report_trigger_token
-    # An unset token turns the endpoint off. A 404 says nothing about it.
     if not expected:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     if token is None or not hmac.compare_digest(token.encode(), expected.encode()):

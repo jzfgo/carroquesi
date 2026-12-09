@@ -11,6 +11,7 @@ import { manualPurchase } from '../lib/api'
 import { isOnline } from '../lib/connectivity'
 import { formatFigure, parseAmount } from '../lib/formatPrice'
 import { toDateInputValue, todayInputValue } from '../lib/receiptDate'
+import { isScanAlreadyLinked } from '../lib/scanAlreadyLinked'
 import { storeKey } from '../lib/storeKey'
 import type { PurchaseManualBody } from '../types'
 import './ReceiptIllegibleSheet.css'
@@ -21,30 +22,19 @@ type Editing = 'store' | 'date' | 'total' | null
 interface Props {
   listId: string
   getToken: () => Promise<string>
-  /** The lineless scan holding the stored capture; the save links it to the
-   *  record it writes, so the purchase shows its paper from day one. Null when
-   *  storing the paper failed — the sheet then promises no photo. */
   scanId: string | null
-  /** What the parse rescued when it read no lines — each may be null. */
   rescuedStore: string | null
-  /** A UTC instant from the parse, or null; reduced to a calendar day here. */
   rescuedDate: string | null
   rescuedTotal: number | null
-  /** The list's stores, offered as datalist suggestions for the Tienda field. */
   storeOptions: string[]
   displayStore: (raw: string) => string
   onClose: () => void
-  /** After the partial record saves — the parent closes + refreshes the stack. */
-  onDone: () => void
-  /** «Repetir la foto» — reopen the source picker for a fresh read. */
+  onDone: (alreadySaved?: boolean) => void
   onRetakePhoto: () => void
-  /** «Descartar» — walk away; nothing was saved, so no confirm. */
   onDiscard: () => void
   showToast: (msg: string) => void
 }
 
-/** «26 jul» — the calendar day of a `YYYY-MM-DD`, built from parts to dodge the
- *  UTC-midnight shift that parsing the bare string would cause. */
 function formatDayLabel(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString('es-ES', {
@@ -53,21 +43,6 @@ function formatDayLabel(iso: string): string {
   })
 }
 
-/**
- * When the photo can't be read (18c): a scan that returned zero lines is not an
- * error to apologise for, it's a wrinkled ticket. The sheet shows what the parse
- * *did* rescue — store, date, total, all three editable — and offers to save
- * just that as a manual purchase (the merged JAV-129 endpoint). Store + date +
- * total keep the month's spending square; only per-product prices are lost, and
- * that beats forcing a retake. The capture itself is already stored against a
- * lineless scan by then, and the save hands that scan to the record — the
- * unreadable paper survives with the purchase it documents. «Descartar» goes last, in plain ink, no confirm —
- * an exit, not a button pressed by inertia. The three photo tips live here, at
- * failure time, because that's the one moment anyone reads how to take the photo.
- *
- * A standalone bottom sheet, a peer of the review/consent sheets — it is never
- * shown alongside them, so it doesn't touch the swap-contents-in-one-Sheet rule.
- */
 export function ReceiptIllegibleSheet({
   listId,
   getToken,
@@ -93,7 +68,6 @@ export function ReceiptIllegibleSheet({
   const [editing, setEditing] = useState<Editing>(null)
   const [saving, setSaving] = useState(false)
 
-  // One suggestion per store, deduped by key, labelled from the registry.
   const stores = useMemo(() => {
     const seen = new Set<string>()
     const out: string[] = []
@@ -109,7 +83,6 @@ export function ReceiptIllegibleSheet({
   }, [storeOptions, displayStore])
 
   const save = async () => {
-    // Offline is read-only: refuse before the write, like every other mutation.
     if (!isOnline()) {
       showToast('Sin conexión')
       return
@@ -118,18 +91,17 @@ export function ReceiptIllegibleSheet({
     try {
       const body: PurchaseManualBody = {
         date,
-        // A store is optional; a blank one is a bare record, not a shop named "".
         store: store.trim() || null,
         total: parseAmount(totalText),
-        // The stored capture rides along: the backend links the scan to the
-        // record it is about to write.
         scan_id: scanId,
       }
       await manualPurchase(getToken, listId, body)
       onDone()
-    } catch {
-      // Leave the sheet open so the rescued figures aren't lost to a transient
-      // failure, and say so — a reset spinner alone reads as nothing happened.
+    } catch (err) {
+      if (isScanAlreadyLinked(err)) {
+        onDone(true)
+        return
+      }
       showToast('No se pudo guardar la compra')
     } finally {
       setSaving(false)
@@ -137,7 +109,7 @@ export function ReceiptIllegibleSheet({
   }
 
   return (
-    <Sheet className="rill" label="No se lee el ticket" onClose={onClose}>
+    <Sheet className="rill" label="No se lee el ticket" onClose={onClose} guard>
       <div className="rill-head">
         <span className="rill-head__thumb" aria-hidden>
           <ImageOff size={20} strokeWidth={1.8} />

@@ -1,11 +1,7 @@
-/** What still keeps a purchase from saving. */
 export interface MissingToSave {
   store: boolean
   date: boolean
-  /** Checked receipt lines with no product yet. */
   unnamedLines: number
-  /** Nothing would be saved: no receipt line is checked (`ticket`), or no
-   *  product from the list is left in the close (`cart`). */
   nothingToSave?: 'ticket' | 'cart' | null
 }
 
@@ -14,10 +10,6 @@ const NOTHING_TO_SAVE = {
   cart: 'deja al menos un producto del carro',
 }
 
-/**
- * The sentence over a disabled save button: what to do so the purchase can
- * save. Null when nothing is missing.
- */
 export function missingToSaveText({
   store,
   date,

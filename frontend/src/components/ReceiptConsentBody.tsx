@@ -2,19 +2,10 @@ import { Receipt } from 'lucide-react'
 import './ReceiptConsent.css'
 
 interface Props {
-  /** Records the user's decision. */
   onDecision: (consent: 'granted' | 'declined') => void
-  /** Disables the buttons while a decision is being written. */
   busy?: boolean
 }
 
-/**
- * The receipt-scanning disclosure: honest about the AI read and the stored
- * file, then two ways out. Presentational — the caller records the decision.
- * It is rendered inside its own Sheet from the scan gate
- * (ReceiptConsentSheet) and swapped into the settings sheet when the toggle
- * is turned on, so it never mounts a second sheet of its own.
- */
 export function ReceiptConsentBody({ onDecision, busy = false }: Props) {
   return (
     <div className="receipt-consent">

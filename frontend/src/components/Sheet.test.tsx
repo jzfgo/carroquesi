@@ -1,10 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Sheet, type SheetHandle } from './Sheet'
 
-// jsdom applies no stylesheet, so the exit transition measures 0ms and the
-// close resolves synchronously — the same path a reduced-motion user takes.
-// Animated-path tests stub getComputedStyle to report a real duration.
 function stubExitDuration(duration: string) {
   vi.stubGlobal(
     'getComputedStyle',
@@ -120,6 +118,178 @@ describe('dismissal', () => {
       </Sheet>,
     )
     ref.current!.close()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+})
+
+describe('unsaved work guard', () => {
+  function Draft() {
+    const [text, setText] = useState('')
+    return (
+      <input
+        aria-label="borrador"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+    )
+  }
+
+  function escape() {
+    fireEvent.keyDown(document, { key: 'Escape' })
+  }
+
+  it('asks before Escape or a scrim tap closes a guarded sheet', () => {
+    const onClose = vi.fn()
+    render(
+      <Sheet label="Ficha" onClose={onClose} guard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    escape()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      '¿Descartar los cambios?',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Seguir editando' }),
+    ).toHaveFocus()
+    expect(screen.queryByText('contenido')).not.toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    fireEvent.click(document.querySelector('.modal-sheet-scrim')!)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('button', { name: 'Descartar' }),
+    ).toBeInTheDocument()
+  })
+
+  it('closes on «Descartar»', () => {
+    const onClose = vi.fn()
+    render(
+      <Sheet label="Ficha" onClose={onClose} guard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    escape()
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('a second dismiss keeps editing, with the work intact', () => {
+    render(
+      <Sheet label="Ficha" onClose={vi.fn()} guard>
+        <Draft />
+      </Sheet>,
+    )
+    fireEvent.change(screen.getByLabelText('borrador'), {
+      target: { value: 'leche' },
+    })
+    escape()
+    escape()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Ficha')
+    expect(screen.getByLabelText('borrador')).toHaveValue('leche')
+    expect(screen.getByLabelText('borrador')).toBeVisible()
+  })
+
+  it('snaps a swiped panel back instead of leaving it dragged', () => {
+    render(
+      <Sheet label="Ficha" onClose={vi.fn()} guard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    const grip = document.querySelector('.modal-sheet__grip')!
+    fireEvent.touchStart(grip, { touches: [{ clientY: 0 }] })
+    fireEvent.touchMove(grip, { touches: [{ clientY: 400 }] })
+    fireEvent.touchEnd(grip, { changedTouches: [{ clientY: 400 }] })
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      '¿Descartar los cambios?',
+    )
+    expect(panel().style.transform).toBe('')
+  })
+
+  it('lets a sub-step go back before it guards', () => {
+    const onClose = vi.fn()
+    const onDismiss = vi.fn()
+    render(
+      <Sheet label="Ficha" onClose={onClose} onDismiss={onDismiss} guard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    escape()
+    expect(onDismiss).toHaveBeenCalledOnce()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Ficha')
+  })
+
+  it('asks on a guarded sub-step, and «Descartar» goes back instead of closing', () => {
+    const onClose = vi.fn()
+    const onDismiss = vi.fn()
+    render(
+      <Sheet label="Ficha" onClose={onClose} onDismiss={onDismiss} stepGuard>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    escape()
+    expect(onDismiss).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      '¿Descartar los cambios?',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+    expect(onDismiss).toHaveBeenCalledOnce()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Ficha')
+  })
+
+  it('keeps Tab inside the two buttons while it asks', () => {
+    render(
+      <Sheet label="Ficha" onClose={vi.fn()} guard>
+        <Draft />
+        <button>Guardar</button>
+      </Sheet>,
+    )
+    escape()
+    const keep = screen.getByRole('button', { name: 'Seguir editando' })
+    const drop = screen.getByRole('button', { name: 'Descartar' })
+
+    drop.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(keep).toHaveFocus()
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(drop).toHaveFocus()
+  })
+
+  it('gives focus back to the field it had once editing resumes', () => {
+    render(
+      <Sheet label="Ficha" onClose={vi.fn()} guard>
+        <Draft />
+      </Sheet>,
+    )
+    const field = screen.getByRole('textbox', { name: 'borrador' })
+
+    field.focus()
+    escape()
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    expect(field).toHaveFocus()
+
+    escape()
+    escape()
+    expect(field).toHaveFocus()
+
+    field.blur()
+    fireEvent.click(document.querySelector('.modal-sheet-scrim')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    expect(field).toHaveFocus()
+  })
+
+  it('never asks when the sheet closes itself', () => {
+    const onClose = vi.fn()
+    const ref = { current: null as SheetHandle | null }
+    render(
+      <Sheet label="Ficha" onClose={onClose} guard ref={ref}>
+        <p>contenido</p>
+      </Sheet>,
+    )
+    act(() => ref.current!.close())
     expect(onClose).toHaveBeenCalledOnce()
   })
 })
@@ -253,7 +423,6 @@ describe('focus management', () => {
         <button>dos</button>
       </Sheet>,
     )
-    // A content swap unmounts the focused element; focus falls to <body>.
     ;(document.activeElement as HTMLElement).blur()
     expect(document.activeElement).toBe(document.body)
     fireEvent.keyDown(document, { key: 'Tab' })
@@ -297,8 +466,6 @@ describe('body scroll lock', () => {
   })
 
   it('keeps the lock while sheets overlap and releases it after the last one', () => {
-    // A second sheet mounts while the first is still playing its exit — the
-    // handoff that happens on every sheet→sheet transition.
     const first = render(
       <Sheet label="a" onClose={vi.fn()}>
         <p>una</p>
@@ -331,5 +498,54 @@ describe('body scroll lock', () => {
     expect(document.body.style.overflow).toBe('hidden')
     first.unmount()
     expect(document.body.style.overflow).toBe('')
+  })
+})
+
+describe('Sheet step swap', () => {
+  function stubReducedMotion(reduce: boolean) {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: reduce, media: query })),
+    )
+  }
+
+  function renderStep(step: string) {
+    return (
+      <Sheet label="Pasos" step={step} onClose={vi.fn()}>
+        <p>{step}</p>
+      </Sheet>
+    )
+  }
+
+  it('fades the new step in, and leaves the grip alone', () => {
+    stubReducedMotion(false)
+    const animate = vi.spyOn(Element.prototype, 'animate')
+    const { rerender } = render(renderStep('a'))
+    expect(animate).not.toHaveBeenCalled()
+
+    rerender(renderStep('b'))
+
+    expect(animate).toHaveBeenCalledOnce()
+    expect(animate.mock.contexts[0]).toBe(screen.getByText('b'))
+    expect(animate.mock.calls[0]).toEqual([
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 140, easing: 'ease' },
+    ])
+  })
+
+  it('does not fade when the step stays the same', () => {
+    stubReducedMotion(false)
+    const animate = vi.spyOn(Element.prototype, 'animate')
+    const { rerender } = render(renderStep('a'))
+    rerender(renderStep('a'))
+    expect(animate).not.toHaveBeenCalled()
+  })
+
+  it('does not fade under reduced motion', () => {
+    stubReducedMotion(true)
+    const animate = vi.spyOn(Element.prototype, 'animate')
+    const { rerender } = render(renderStep('a'))
+    rerender(renderStep('b'))
+    expect(animate).not.toHaveBeenCalled()
   })
 })

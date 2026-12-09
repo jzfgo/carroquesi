@@ -5,6 +5,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, select
 
@@ -16,13 +17,11 @@ from app.services import monthly_report
 from app.services.monthly_report import report_period, run_monthly_reports
 from tests.insights_factory import MADRID
 
-# 1 Nov 2026, 00:30 in Madrid — still 31 Oct in UTC and in New York.
 NOV_1_MADRID = datetime(2026, 10, 31, 23, 30, tzinfo=UTC)
 
 
 @pytest.fixture(name="sent")
 def sent_fixture(monkeypatch) -> list[tuple[str, str]]:
-    """Turn the mailer on and record each delivery as (list_id, period)."""
     sent: list[tuple[str, str]] = []
     monkeypatch.setattr(monthly_report, "mailer_ready", lambda: True)
     monkeypatch.setattr(
@@ -80,7 +79,6 @@ def test_without_a_default_the_zone_is_utc(session, user, sent):
 
     run_monthly_reports(session, NOV_1_MADRID)
 
-    # Still 31 Oct in UTC: last month is September.
     assert sent == [(lst.id, "2026-09")]
 
 
@@ -165,11 +163,16 @@ def test_a_running_row_is_never_sent_again_and_is_reported_once_stale(session, u
 
 
 def test_losing_the_insert_race_claims_nothing(session, user, sent, monkeypatch):
-    """Another trigger inserts the row between our read and our write."""
     user.timezone = "Europe/Madrid"
     lst = _list(session, user)
 
+    real_find = monthly_report._find
+    lost = []
+
     def find_then_lose_the_race(session, list_id, period):
+        if lost:
+            return real_find(session, list_id, period)
+        lost.append(True)
         session.add(ReportRun(list_id=list_id, period=period, timezone="UTC", status="running"))
         session.commit()
         return None
@@ -183,7 +186,6 @@ def test_losing_the_insert_race_claims_nothing(session, user, sent, monkeypatch)
 
 
 def test_losing_the_retry_race_claims_nothing(session, user, sent, monkeypatch):
-    """Another trigger takes the failed row back between our read and our update."""
     user.timezone = "Europe/Madrid"
     lst = _list(session, user)
     session.add(ReportRun(list_id=lst.id, period="2026-10", timezone="UTC", status="failed"))
@@ -197,8 +199,6 @@ def test_losing_the_retry_race_claims_nothing(session, user, sent, monkeypatch):
             text("UPDATE report_runs SET status = 'running' WHERE id = :id"), {"id": found.id}
         )
         session.commit()
-        # Our read still holds the old "failed". Set it without marking the
-        # row dirty, or autoflush would write it back before the update.
         set_committed_value(found, "status", "failed")
         return found
 
@@ -219,9 +219,6 @@ def test_without_a_mailer_nothing_is_claimed(session, user):
 
     assert summary.sent == [] and summary.already_done == []
     assert session.exec(select(ReportRun)).all() == []
-
-
-# --- the endpoint ---------------------------------------------------------
 
 
 @pytest.fixture(name="trigger")
@@ -258,3 +255,9 @@ def test_endpoint_runs_with_the_right_token(trigger, session, user, sent, monkey
 
     assert resp.status_code == 200
     assert resp.json() == {"sent": [lst.id], "failed": [], "already_done": [], "stuck": []}
+
+
+@pytest.mark.usefixtures("foreign_keys_enforced")
+def test_a_claim_on_a_missing_list_raises_instead_of_claiming_nothing(session):
+    with pytest.raises(IntegrityError):
+        monthly_report._claim(session, "no-such-list", "2026-10", MADRID, NOV_1_MADRID)

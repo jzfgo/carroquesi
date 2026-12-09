@@ -1,21 +1,20 @@
-"""Accent- and case-blind text folding for item names and brands."""
+from sqlalchemy import update
+from sqlmodel import Session, col, select
 
-import re
-import unicodedata
+from app.core.fold import fold_name
+from app.db.models import ListItem
+
+__all__ = ["backfill_name_folded", "fold_name"]
 
 
-def fold_name(text: str) -> str:
-    """Fold text for comparison: lowercase, strip accents (NFD, drop
-    combining marks), collapse whitespace runs, trim.
-
-    Callers compare folded text exactly, by prefix, or by substring — never
-    fuzzily. Fuzzy matching silently declares two different products the
-    same, the reason store auto-merge was rejected (ADR-013). So "pimenton"
-    finds "Pimentón" but "pimento" does not equal it. Distinct from
-    receipt_matcher.normalise, which also strips a leading quantity because
-    receipt lines carry one; item names don't. The frontend mirrors the
-    case and accent part in lib/foldText.ts.
-    """
-    text = text.lower()
-    text = "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
-    return re.sub(r"\s+", " ", text).strip()
+def backfill_name_folded(session: Session) -> None:
+    rows = session.exec(
+        select(col(ListItem.id), col(ListItem.name), col(ListItem.name_folded))
+    ).all()
+    stale = [
+        {"id": item_id, "name_folded": folded}
+        for item_id, name, stored in rows
+        if (folded := fold_name(name)) != stored
+    ]
+    if stale:
+        session.exec(update(ListItem), params=stale)

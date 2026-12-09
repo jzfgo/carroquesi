@@ -1,25 +1,10 @@
 .smart-input {
-  /* No surface of its own — handoff: "el pie sigue siendo cartón… sin
-     superficie propia". The footer is transparent so the pill floats over the
-     list: the board and the tickets scroll behind it, and the pill's own cast
-     is what lifts it off whatever is passing underneath. The scroll container
-     (.item-list) reserves 200px of bottom padding, so no ticket is ever
-     trapped behind the pill. */
   position: relative;
-
-  /* Own stacking context so the scrim's z-index:-1 stays local — behind the
-     pill, but still above the list (the whole footer is .bottom-panel z:100). */
   z-index: 0;
   background: transparent;
   padding: 8px 16px 28px;
 }
 
-/* The scrim: the board fades up from the screen's bottom edge, so a ticket
-   dissolves into the board as it descends toward the floating pill instead of
-   hard-cutting at the screen edge. Full-bleed and z-index:-1 so it sits behind
-   the pill and the previews; inert, so the list still takes touches where it
-   shows through. --board resolves from .list-screen, so the fade tracks the
-   list's own board colour. */
 .smart-input::before {
   content: '';
   position: absolute;
@@ -37,11 +22,6 @@
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 8px;
-
-  /* Solid paper backing: the footer is transparent now, and the top row's
-     --tinta-bg is a translucent tint — without an opaque ground beneath it the
-     scrolling list bleeds through the dropdown. It floats over the list as a
-     solid card, like the pill. */
   background: var(--paper-0);
   box-shadow: var(--shadow-sm);
 }
@@ -122,29 +102,15 @@
 }
 
 .smart-input__row {
-  /* The input pill (handoff 5d): a sheet of paper floating on the board, not a
-     well cut into it. No border — elevation is the cast alone, so the focus
-     state adds an accent ring to the shadow rather than colouring an edge. The
-     cast is 5d's exact value in light; 5d has no dark frame, so dark borrows the
-     system's dark floating-sheet cast (--sheet-cast-list), which already carries
-     the hard top edge the Same-Relief Rule wants in the dark. */
   --pill-cast:
     0 1px 2px rgb(30 35 55 / 12%), 0 6px 14px -4px rgb(30 35 55 / 18%);
 
   display: flex;
   gap: 8px;
   align-items: center;
-
-  /* Hold the row height across the trailing swap: the scan/send buttons are
-     --hit-min, the clear is smaller and some states show none, and the row
-     must not jump as the keyboard opens and closes. Border-box, so the guard
-     has to cover the tallest button plus the row's own vertical padding. */
   min-height: calc(var(--hit-min) + 12px);
   background: var(--paper-0);
   border-radius: var(--r-pill);
-
-  /* Asymmetric like 5d: the text is indented from the cut edge on the left, the
-     round trailing button hugs the right with only its 6px of breathing room. */
   padding: 6px 6px 6px 18px;
   box-shadow: var(--pill-cast);
 }
@@ -165,16 +131,9 @@
 }
 
 .smart-input__row:focus-within {
-  /* Keyboard-open ring (5d state 2): the accent rides over the cast, since
-     the pill has no border to recolour. An outline, not a shadow layer — a
-     fractional shadow ring antialiases unevenly against the cast's own
-     layers, and an outline follows the pill radius without joining the
-     shadow stack. */
   outline: 2px solid var(--accent);
 }
 
-/* Round and borderless (5d): the scanner is a bare icon on the pill, not a
-   chip. Elevation belongs to the pill; the button is just a target. */
 .smart-input__scan {
   width: var(--hit-min);
   height: var(--hit-min);
@@ -201,8 +160,6 @@
   font-family: inherit;
 }
 
-/* --ink-2 (muted text), not --ink-3: --ink-3 is a borders/inactive-marks ink
-   and fails contrast as text (the WCAG placeholder defect, JAV-153). */
 .smart-input__field::placeholder {
   color: var(--ink-2);
 }

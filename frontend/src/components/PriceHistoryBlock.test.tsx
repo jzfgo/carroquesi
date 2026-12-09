@@ -39,7 +39,6 @@ test('a store expands in place and its records appear', () => {
     />,
   )
 
-  // Collapsed: no record rows yet.
   expect(screen.queryByText('Mínimo')).not.toBeInTheDocument()
 
   fireEvent.click(screen.getByText('Mercadona'))
@@ -109,8 +108,6 @@ test('expanding one store leaves its siblings at full ink — no dimming', () =>
   fireEvent.click(screen.getByText('Mercadona'))
 
   const sibling = screen.getByText('Alcampo').closest('button')!
-  // Rule 5: dimming is a change of ink, not a drop in opacity — the sibling
-  // must keep both.
   expect(sibling.className).not.toMatch(/dim/i)
   const opacity = getComputedStyle(sibling).opacity
   expect(['', '1']).toContain(opacity)
@@ -160,7 +157,6 @@ test('a normalized amount carries its ≈ €/kg marker', () => {
 
   fireEvent.click(screen.getByText('Mercadona'))
 
-  // 2,00 for 500 g normalises to 4,00 €/kg.
   expect(screen.getByText(/≈ 4,00 €\/kg/)).toBeInTheDocument()
 })
 
@@ -215,9 +211,7 @@ test('a history with formats leads each row with the price per litre', () => {
   waterHistory()
   expect(screen.getAllByText('6 × 1,5 L').length).toBeGreaterThan(0)
   expect(screen.getByText('5 L')).toBeInTheDocument()
-  // The price per unit bought explains the figure above it.
   expect(screen.getByText(/^1,40\s€\/ud$/)).toBeInTheDocument()
-  // Once as the row's figure, once as the minimum.
   expect(screen.getAllByText(/^0,28\s€\/L$/)).toHaveLength(2)
 })
 

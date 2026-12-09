@@ -8,6 +8,7 @@ from sqlmodel import Session, select
 
 from app.db.models import List, ListItem, ListMember, PushToken, User
 from app.services.push import (
+    MAX_CONCURRENT_SENDS,
     notify_list_change,
     notify_ownership_change,
     recipients_for,
@@ -116,13 +117,10 @@ def test_count_includes_others_adds_and_purchases_only(session, user, other_user
     )
     session.commit()
 
-    # Recipient is other_user: only the item added by `user` counts.
     assert unseen_count_for(session, lst.id, other_user.id, watermark) == 1
 
 
 def test_count_treats_unknown_purchaser_as_someone_else(session, user, other_user):
-    """Rows predating purchased_by have NULL. SQL `!=` on NULL yields NULL, which
-    would silently drop them; is_distinct_from treats NULL as 'not me'."""
     lst = _make_shared_list(session, user, other_user)
     watermark = datetime(2026, 1, 1, tzinfo=UTC)
     session.add(
@@ -165,8 +163,6 @@ def test_count_uses_join_time_when_never_seen(session, user, other_user):
     )
     session.commit()
 
-    # Assert the watermark helper directly: this member holds no token, so
-    # recipients_for would return {} and tell us nothing about the fallback.
     assert watermark_for(member) == datetime(2026, 1, 10, tzinfo=UTC)
     assert unseen_count_for(session, lst.id, other_user.id, watermark_for(member)) == 1
 
@@ -179,34 +175,23 @@ def _fake_response(success: bool, exception=None):
 
 
 def _batch_for(message, exception=None):
-    """A BatchResponse-shaped mock with exactly one response per token sent.
-
-    We patch send_each_for_multicast, NOT the whole messaging module, so
-    _build_message constructs a real MulticastMessage and _is_dead_token sees the
-    real typed exceptions. Production zips tokens against responses with
-    strict=True, so the response count here must match message.tokens — a
-    mismatch is a genuine bug we want surfaced, not swallowed.
-    """
     return MagicMock(
         responses=[_fake_response(exception is None, exception) for _ in message.tokens]
     )
 
 
 def test_send_is_one_multicast_per_recipient_user(session, user, other_user):
-    """Counts differ per recipient, so recipients must not share a multicast."""
     third = User(firebase_uid="uid-carol", display_name="Carol", email="c@example.com")
     session.add(third)
     session.commit()
     lst = _make_shared_list(session, user, other_user)
     third_member = ListMember(list_id=lst.id, user_id=third.id)
     session.add(third_member)
-    # Deterministic watermarks so the counts are stable and genuinely differ.
     for m in session.exec(select(ListMember).where(ListMember.list_id == lst.id)).all():
         m.last_seen_at = datetime(2026, 1, 1, tzinfo=UTC)
     session.add(PushToken(user_id=other_user.id, token="bob-phone"))
     session.add(PushToken(user_id=other_user.id, token="bob-laptop"))
     session.add(PushToken(user_id=third.id, token="carol-phone"))
-    # Actor's item counts for both; Bob's item counts for Carol but not Bob.
     session.add(
         ListItem(
             list_id=lst.id,
@@ -229,12 +214,8 @@ def test_send_is_one_multicast_per_recipient_user(session, user, other_user):
         send.side_effect = lambda message: _batch_for(message)
         notify_list_change(session, lst, user, "added", "leche")
 
-    # Two users -> two calls. Bob's two devices share one.
     assert send.call_count == 2
 
-    # And each recipient got THEIR OWN count, not a shared one. This is the
-    # invariant the whole derived-count design rests on: call_count alone passes
-    # even if both recipients received an identical wrong number.
     count_by_token = {}
     for call in send.call_args_list:
         message = call.args[0]
@@ -263,9 +244,6 @@ def test_unregistered_token_is_pruned(session, user, other_user):
     session.commit()
 
     with patch("app.services.push.messaging.send_each_for_multicast") as send:
-        # A real typed UnregisteredError, the only signal that prunes. A prior
-        # version matched the substring "not found" in any exception, which would
-        # have let a global misconfiguration wipe the whole table.
         send.side_effect = lambda message: _batch_for(
             message, exception=messaging.UnregisteredError("Requested entity was not found")
         )
@@ -275,8 +253,6 @@ def test_unregistered_token_is_pruned(session, user, other_user):
 
 
 def test_generic_send_failure_does_not_prune(session, user, other_user):
-    """A non-typed failure (outage, quota, credential) must NOT delete tokens —
-    that would disable push for exactly the closed-app audience it serves."""
     lst = _make_shared_list(session, user, other_user)
     session.add(PushToken(user_id=other_user.id, token="live-tok"))
     session.commit()
@@ -297,17 +273,10 @@ def test_fcm_failure_never_raises(session, user, other_user):
 
     with patch("app.services.push.messaging.send_each_for_multicast") as send:
         send.side_effect = RuntimeError("FCM down")
-        notify_list_change(session, lst, user, "added", "leche")  # must not raise
+        notify_list_change(session, lst, user, "added", "leche")
 
 
 def test_send_returns_within_budget_when_fcm_hangs(session, user, other_user):
-    """The timeout must actually bound the handler.
-
-    A `with ThreadPoolExecutor(...)` block joins every submitted future on exit,
-    so `wait(timeout=...)` alone bounds nothing — a hung send would still hold
-    the request open. Every other test here returns or raises instantly and so
-    cannot tell the difference; this one can.
-    """
     lst = _make_shared_list(session, user, other_user)
     session.add(PushToken(user_id=other_user.id, token="tok"))
     session.commit()
@@ -328,15 +297,37 @@ def test_send_returns_within_budget_when_fcm_hangs(session, user, other_user):
             notify_list_change(session, lst, user, "added", "leche")
             elapsed = time.monotonic() - started
     finally:
-        # Release the abandoned worker so it cannot linger into later tests.
         release.set()
 
     assert elapsed < 5
 
 
+def test_hung_sends_never_grow_past_one_shared_pool(session, user, other_user):
+    lst = _make_shared_list(session, user, other_user)
+    session.add(PushToken(user_id=other_user.id, token="tok"))
+    session.commit()
+
+    release = threading.Event()
+
+    def _hang(message):
+        release.wait(30)
+        return _batch_for(message)
+
+    try:
+        with (
+            patch("app.services.push.messaging.send_each_for_multicast") as send,
+            patch("app.services.push.SEND_TIMEOUT_SECONDS", 0.05),
+        ):
+            send.side_effect = _hang
+            before = threading.active_count()
+            for _ in range(MAX_CONCURRENT_SENDS * 3):
+                notify_list_change(session, lst, user, "added", "leche")
+            assert threading.active_count() - before <= MAX_CONCURRENT_SENDS
+    finally:
+        release.set()
+
+
 def test_ownership_change_targets_each_audience(session, user, other_user):
-    """New owner hears "you now run this list"; other members hear "ownership
-    changed"; the old owner (the actor) hears nothing."""
     third = User(firebase_uid="uid-carol", display_name="Carol", email="c@example.com")
     session.add(third)
     session.commit()
@@ -363,7 +354,6 @@ def test_ownership_change_targets_each_audience(session, user, other_user):
 
 
 def test_ownership_change_payload_shape_matches_item_events(session, user, other_user):
-    """The worker composes copy from the same data fields for every event."""
     lst = _make_shared_list(session, user, other_user)
     session.add(PushToken(user_id=other_user.id, token="bob-tok"))
     session.commit()
@@ -430,7 +420,6 @@ def test_unpurchasing_does_not_notify(client, session, user):
 
 
 def test_purchasing_again_does_not_notify(client, session, user):
-    """Only the first purchase notifies. A repeat changes nothing."""
     lst = client.post("/lists", json={"name": "Casa"}).json()
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "leche"}).json()
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": True})

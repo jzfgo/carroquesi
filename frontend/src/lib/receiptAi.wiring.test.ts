@@ -8,10 +8,6 @@ import {
 import type { MockInstance } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Kept in its own file so stubbing generateContent — a whole fake model
-// response — never constrains the pure toReceiptInstant tests next door.
-// The accessor is stubbed because the real one would build the real Firebase
-// app, which needs credentials the test runner does not have.
 vi.mock('./firebase', () => ({
   getFirebaseAi: vi.fn(() => ({})),
 }))
@@ -21,16 +17,12 @@ const mockGetGenerativeModel = vi.fn<(...args: unknown[]) => unknown>(() => ({
   generateContent: (...args: unknown[]) => mockGenerateContent(...args),
 }))
 
-// Only getGenerativeModel is replaced. AIError, AIErrorCode and FinishReason
-// come from the real SDK, because the retry rules read them: a hand-written
-// stand-in would let a fixture assert a shape Google never produces.
 vi.mock('firebase/ai', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/ai')>()),
   getGenerativeModel: (ai: unknown, params: unknown) =>
     mockGetGenerativeModel(ai, params),
 }))
 
-/** What the SDK throws for an HTTP error response from the proxy. */
 const fetchError = (status: number) =>
   new AIError(
     AIErrorCode.FETCH_ERROR,
@@ -38,7 +30,6 @@ const fetchError = (status: number) =>
     { status, statusText: 'Error' },
   )
 
-/** What the SDK throws when a candidate comes back with a bad finish reason. */
 const responseError = (finishReason: FinishReason) =>
   new AIError(
     AIErrorCode.RESPONSE_ERROR,
@@ -80,9 +71,6 @@ describe('parseReceiptWithAi wiring', () => {
     mockGenerateContent.mockReset()
     mockGenerateContent.mockResolvedValue(successResponse)
 
-    // jsdom never loads a blob URL, so an unstubbed Image would sit until the
-    // resize timeout. Fire onerror instead: these tests are about the retry
-    // rules, and the resize ones below stub their own Image.
     vi.stubGlobal(
       'Image',
       class {
@@ -163,9 +151,6 @@ describe('parseReceiptWithAi wiring', () => {
 
     it('attributes a garbled response, not just the retry that follows it', async () => {
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // The suspected failure shape: the on-device model garbles its output,
-      // the retry lands in the cloud and succeeds. If only the success were
-      // logged, the fallback would stay invisible — the whole point is lost.
       mockGenerateContent
         .mockResolvedValueOnce({
           response: {
@@ -190,8 +175,6 @@ describe('parseReceiptWithAi wiring', () => {
         2,
         expect.stringContaining(InferenceSource.IN_CLOUD),
       )
-      // The request carries the source of the generation whose parse
-      // succeeded — that is the one whose lines the scan row records.
       expect(result.inference_source).toBe(InferenceSource.IN_CLOUD)
     })
   })
@@ -252,8 +235,6 @@ describe('parseReceiptWithAi wiring', () => {
 
     it('does not retry a 403 that says "blocked", as App Check rejections do', async () => {
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // The word in the message used to be what decided this, so a rejection
-      // reading like a content block was retried three times.
       mockGenerateContent.mockRejectedValue(
         new AIError(
           AIErrorCode.FETCH_ERROR,
@@ -270,7 +251,6 @@ describe('parseReceiptWithAi wiring', () => {
 
     it('retries a network-level failure, which carries no HTTP status', async () => {
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // Safari on a dropped connection, as the SDK re-wraps it.
       mockGenerateContent
         .mockRejectedValueOnce(
           new AIError(
@@ -299,8 +279,6 @@ describe('parseReceiptWithAi wiring', () => {
 
     it('does not retry a prompt-level block, which carries no candidate', async () => {
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // The other shape of RESPONSE_ERROR. The prompt itself was refused, so
-      // there is no candidate to read a finish reason from.
       mockGenerateContent.mockRejectedValue(
         new AIError(
           AIErrorCode.RESPONSE_ERROR,
@@ -332,7 +310,6 @@ describe('parseReceiptWithAi wiring', () => {
 
     it('retries truncated JSON, which a shorter generation can get past', async () => {
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // A response cut off at the token limit: valid so far, not valid JSON.
       mockGenerateContent
         .mockResolvedValueOnce({
           response: {
@@ -348,8 +325,6 @@ describe('parseReceiptWithAi wiring', () => {
 
     it('does not retry the SDK fetch timeout', async () => {
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // The SDK aborts its own request after 180s and throws this unwrapped.
-      // Three of those would hold the user behind the modal for nine minutes.
       mockGenerateContent.mockRejectedValue(
         new DOMException('Timeout has expired.', 'AbortError'),
       )
@@ -362,7 +337,6 @@ describe('parseReceiptWithAi wiring', () => {
 
     it('does not retry an error it cannot classify', async () => {
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // Mentions 500, but as a quota figure. Nothing typed says to retry.
       mockGenerateContent.mockRejectedValue(
         new Error('Quota exceeded: limit is 500 requests per day'),
       )
@@ -499,7 +473,6 @@ describe('parseReceiptWithAi wiring', () => {
     })
 
     it('scales a portrait receipt to 1000px wide, keeping its aspect ratio', async () => {
-      // The exact photo from the JAV-51 report.
       stubImage(1418, 3543)
       const drawImage = vi.fn()
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
@@ -544,7 +517,6 @@ describe('parseReceiptWithAi wiring', () => {
         () => 'data:image/jpeg;base64,' + 'R'.repeat(16),
       )
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // 12 bytes * 4 / 3 = 16 base64 chars — boundary for <= vs <.
       const file = new File([new ArrayBuffer(12)], 'receipt.jpg', {
         type: 'image/jpeg',
       })
@@ -564,8 +536,6 @@ describe('parseReceiptWithAi wiring', () => {
     it('sends an already-narrow image untouched, however heavy the file', async () => {
       stubImage(900, 2000)
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // 2 MB, so file size alone must not trigger a re-encode: shrinking it
-      // would cost legibility without reducing what the model reads.
       const file = new File([new ArrayBuffer(2 * 1024 * 1024)], 'receipt.png', {
         type: 'image/png',
       })
@@ -635,7 +605,6 @@ describe('parseReceiptWithAi wiring', () => {
         () => 'data:image/jpeg;base64,' + 'B'.repeat(2 * 1024 * 1024),
       )
       const { parseReceiptWithAi } = await import('./receiptAi')
-      // 1.1 MB in, so the 2 MB re-encode exceeds it even allowing for base64.
       const file = new File(
         [new ArrayBuffer(1.1 * 1024 * 1024)],
         'receipt.jpg',
@@ -664,9 +633,7 @@ describe('parseReceiptWithAi wiring', () => {
         class {
           onload: ((ev: Event) => void) | null = null
           onerror: ((ev: Event) => void) | null = null
-          set src(_val: string) {
-            // Neither handler ever fires.
-          }
+          set src(_val: string) {}
         },
       )
       const { parseReceiptWithAi } = await import('./receiptAi')

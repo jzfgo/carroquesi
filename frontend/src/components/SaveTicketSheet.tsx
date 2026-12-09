@@ -1,10 +1,15 @@
 import { Calendar, ChevronLeft, Receipt } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { manualPurchase } from '../lib/api'
+import { manualPurchase, patchPurchase } from '../lib/api'
 import { isOnline } from '../lib/connectivity'
-import { parseAmount } from '../lib/formatPrice'
+import { formatFigure, parseAmount } from '../lib/formatPrice'
+import { tripDateInput } from '../lib/itemCost'
 import { storeKey } from '../lib/storeKey'
-import type { PurchaseManualBody } from '../types'
+import type {
+  PurchaseManualBody,
+  PurchasePatchBody,
+  PurchaseSummary,
+} from '../types'
 import './SaveTicketSheet.css'
 import { Sheet } from './Sheet'
 import { StoreSelect } from './StoreSelect'
@@ -12,18 +17,13 @@ import { StoreSelect } from './StoreSelect'
 interface Props {
   listId: string
   getToken: () => Promise<string>
-  /** The list's stores, offered in the dropdown. A store is optional here —
-   *  a bare dated record is a legitimate purchase. */
   storeOptions?: string[]
   displayStore: (raw: string) => string
   onClose: () => void
-  /** After a saved record — the parent refreshes the list + stack. */
   onDone: () => void
-  /** Surfaces a refusal or failure as a toast (offline, or a lost save). */
   showToast: (msg: string) => void
-  /** «Escanear el ticket» — hand off to the receipt flow. Present only when
-   *  receipt scanning is on; absent hides the branch. */
   onScanReceipt?: () => void
+  trip?: PurchaseSummary
 }
 
 const today = () => {
@@ -33,16 +33,6 @@ const today = () => {
   ).padStart(2, '0')}`
 }
 
-/**
- * Save a ticket by hand (26a): write down a shop that was never tracked here.
- * Unlike closing the cart, this claims no lines — it records that a shop
- * happened on a stated day, optionally where and for how much (the merged
- * manual-purchase endpoint). When receipt scanning is on, «Escanear el ticket»
- * offers the richer path instead.
- *
- * One sheet whose contents swap between the form and the «Nueva tienda» step —
- * never a second sheet (the app-wide sheet↔sub-sheet rule).
- */
 export function SaveTicketSheet({
   listId,
   getToken,
@@ -52,33 +42,54 @@ export function SaveTicketSheet({
   onDone,
   showToast,
   onScanReceipt,
+  trip,
 }: Props) {
-  const [store, setStore] = useState('')
-  // Stores added by hand through «+ otra», offered beside the registry's.
-  const [extraStores, setExtraStores] = useState<string[]>([])
+  const [store, setStore] = useState(
+    trip?.store ? displayStore(trip.store) : '',
+  )
+  const [extraStores, setExtraStores] = useState<string[]>(
+    trip?.store ? [trip.store] : [],
+  )
   const [storeSubsheet, setStoreSubsheet] = useState(false)
   const [newStoreText, setNewStoreText] = useState('')
-  const [date, setDate] = useState(today())
-  const [totalText, setTotalText] = useState('')
+  const [date, setDate] = useState(
+    trip ? tripDateInput(trip.opened_at) : today(),
+  )
+  const [startDate] = useState(date)
+  const [totalText, setTotalText] = useState(
+    trip?.total != null ? formatFigure(trip.total) : '',
+  )
+  const [startTotal] = useState(() => parseAmount(totalText))
   const [saving, setSaving] = useState(false)
 
-  // One offer per store, deduped by key, labelled with the registry's name.
-  const stores = useMemo(() => {
+  const { stores, rawByShown } = useMemo(() => {
     const seen = new Set<string>()
     const out: string[] = []
+    const raws = new Map<string, string>()
     for (const raw of [...storeOptions, ...extraStores]) {
       if (!raw) continue
       const key = storeKey(raw)
       if (!seen.has(key)) {
         seen.add(key)
-        out.push(displayStore(raw))
+        const shown = displayStore(raw)
+        out.push(shown)
+        if (!raws.has(shown)) raws.set(shown, raw)
       }
     }
-    return out
+    return { stores: out, rawByShown: raws }
   }, [storeOptions, extraStores, displayStore])
+  const storeToSend = (rawByShown.get(store) ?? store).trim() || null
 
-  // Confirm a hand-typed store from the «Nueva tienda» step: keep it in the
-  // offer and select it, then return to the form.
+  const storeChanged =
+    trip != null &&
+    storeKey(store) !== storeKey(trip.store ? displayStore(trip.store) : '')
+  const dateChanged = trip != null && date !== startDate
+  const totalChanged = trip != null && parseAmount(totalText) !== startTotal
+  const changed = storeChanged || dateChanged || totalChanged
+  const totalMissing =
+    trip != null && trip.total != null && parseAmount(totalText) == null
+  const title = trip ? 'Corregir la compra' : 'Guardar un ticket'
+
   const confirmNewStore = () => {
     const v = newStoreText.trim()
     if (!v) return
@@ -90,25 +101,35 @@ export function SaveTicketSheet({
   }
 
   const save = async () => {
-    // Offline is read-only: refuse before the write, with a toast, like every
-    // other mutation — a silent no-op reads as nothing happened.
     if (!isOnline()) {
       showToast('Sin conexión')
       return
     }
     setSaving(true)
+    if (trip) {
+      try {
+        const body: PurchasePatchBody = {}
+        if (storeChanged) body.store = storeToSend
+        if (dateChanged) body.date = date
+        if (totalChanged) body.total = parseAmount(totalText)
+        await patchPurchase(getToken, listId, trip.id, body)
+        onDone()
+      } catch {
+        showToast('No se pudo guardar el cambio')
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
     try {
       const body: PurchaseManualBody = {
         date,
-        // A store is optional; a blank one is a bare record, not a shop named "".
-        store: store.trim() || null,
+        store: storeToSend,
         total: parseAmount(totalText),
       }
       await manualPurchase(getToken, listId, body)
       onDone()
     } catch {
-      // Leave the sheet open so the entry is not lost to a transient failure,
-      // and say so — the spinner resetting alone looks like nothing happened.
       showToast('No se pudo guardar la compra')
     } finally {
       setSaving(false)
@@ -119,19 +140,28 @@ export function SaveTicketSheet({
   return (
     <Sheet
       className={`save-sheet${step !== 'form' ? ' save-sheet--editing' : ''}`}
+      step={step}
       onClose={onClose}
+      guard={
+        trip
+          ? changed
+          : store !== '' ||
+            extraStores.length > 0 ||
+            totalText !== '' ||
+            date !== startDate
+      }
       onDismiss={step === 'store' ? () => setStoreSubsheet(false) : undefined}
-      label={step === 'store' ? 'Nueva tienda' : 'Guardar un ticket'}
+      label={step === 'store' ? 'Nueva tienda' : title}
     >
       {step === 'store' ? (
-        <div className="save-sheet__view">
+        <div>
           <button
             type="button"
             className="save-sheet__back"
             onClick={() => setStoreSubsheet(false)}
           >
             <ChevronLeft size={22} strokeWidth={1.8} aria-hidden />
-            Guardar un ticket
+            {title}
           </button>
           <div className="save-sheet__body">
             <label className="save-field">
@@ -160,15 +190,17 @@ export function SaveTicketSheet({
           </div>
         </div>
       ) : (
-        <div className="save-sheet__view">
+        <div>
           <div className="save-sheet__head">
-            <h2 className="save-sheet__title">Guardar un ticket</h2>
+            <h2 className="save-sheet__title">{title}</h2>
             <p className="save-sheet__subtitle">
-              De una compra que no apuntaste aquí
+              {trip
+                ? 'Cambia la tienda, la fecha o el total'
+                : 'De una compra que no apuntaste aquí'}
             </p>
           </div>
 
-          {onScanReceipt && (
+          {onScanReceipt && !trip && (
             <button
               type="button"
               className="save-sheet__scan"
@@ -180,8 +212,6 @@ export function SaveTicketSheet({
 
           <div className="save-sheet__field-block">
             <span className="save-field__label">Tienda · opcional</span>
-            {/* A store is optional: «Sin tienda» is a first-class choice, the
-                dropdown's stand-in for the chips' tap-to-clear. */}
             <StoreSelect
               className="save-sheet__store"
               options={stores}
@@ -210,7 +240,9 @@ export function SaveTicketSheet({
               </span>
             </label>
             <label className="save-sheet__field-block">
-              <span className="save-field__label">Total · opcional</span>
+              <span className="save-field__label">
+                {trip?.total != null ? 'Total' : 'Total · opcional'}
+              </span>
               <span className="save-total">
                 <input
                   className="save-total__input"
@@ -229,9 +261,13 @@ export function SaveTicketSheet({
               type="button"
               className="save-sheet__save"
               onClick={save}
-              disabled={saving}
+              disabled={saving || (trip != null && (!changed || totalMissing))}
             >
-              {saving ? 'Guardando…' : 'Guardar compra'}
+              {saving
+                ? 'Guardando…'
+                : trip
+                  ? 'Guardar cambios'
+                  : 'Guardar compra'}
             </button>
           </div>
         </div>

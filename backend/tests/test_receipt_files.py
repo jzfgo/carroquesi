@@ -1,7 +1,3 @@
-"""Tests for the receipt file endpoints: upload-URL mint, download URL, and
-the per-trip scan listing. GCS is always mocked — the suite never talks to
-GCP."""
-
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
@@ -21,8 +17,6 @@ SIGNED_URL = "https://signed.example/url"
 
 @pytest.fixture(autouse=True)
 def enable_receipt_flag(session, user):
-    """Grant the flag and consent so most tests exercise the endpoints'
-    own behaviour, not the gates in front of them."""
     row = _UserFeature(
         user_id=user.id,
         feature="ai_receipt_scanning",
@@ -46,8 +40,6 @@ def seed_list(session, user):
 
 @pytest.fixture(autouse=True)
 def mock_storage(monkeypatch) -> Iterator[MagicMock]:
-    """Configure the bucket and swap the GCS client for a mock. Unconfigured
-    tests blank receipt_storage_bucket on top of this."""
     monkeypatch.setattr(get_settings(), "receipt_storage_bucket", "test-bucket")
     client = MagicMock()
     client.bucket.return_value.blob.return_value.generate_signed_url.return_value = SIGNED_URL
@@ -64,15 +56,11 @@ def _mint(client, content_type="image/jpeg", pages=None, list_id=LIST_ID, scan_i
 
 @pytest.fixture(name="other_list_and_scan")
 def other_list_and_scan_fixture(session: Session, other_user):
-    """A list (and scan) that belongs to other_user, not user."""
     lst = List(id="list-files-other", name="Other List", owner_id=other_user.id)
     member = ListMember(list_id="list-files-other", user_id=other_user.id)
     scan = ReceiptScan(id="scan-other", list_id="list-files-other", scanned_by=other_user.id)
     session.add_all([lst, member, scan])
     session.commit()
-
-
-# --- upload-url mint ---
 
 
 def test_mint_answers_the_signed_url_and_its_lifetime(client):
@@ -92,7 +80,6 @@ def test_mint_records_the_file_metadata_on_the_scan(client, session, mock_storag
     assert scan.file_path == f"receipts/{LIST_ID}/{SCAN_ID}.jpg"
     assert scan.file_content_type == "image/jpeg"
     assert scan.file_pages is None
-    # The signature carries the shared cap.
     blob = mock_storage.bucket.return_value.blob.return_value
     kwargs = blob.generate_signed_url.call_args.kwargs
     assert kwargs["headers"] == {
@@ -112,8 +99,6 @@ def test_mint_accepts_a_pdf_and_records_its_pages(client, session):
 
 
 def test_mint_ignores_pages_on_an_image(client, session):
-    """Only a PDF has pages; a client that sends a count for a photo is
-    recorded as NULL, not as a one-page document."""
     response = _mint(client, content_type="image/jpeg", pages=2)
     assert response.status_code == 200
 
@@ -122,8 +107,6 @@ def test_mint_ignores_pages_on_an_image(client, session):
 
 
 def test_remint_overwrites_the_recorded_file_idempotently(client, session):
-    """No confirm step exists: re-minting is how a failed upload heals and
-    how a photo is replaced by a PDF. The record follows the latest mint."""
     assert _mint(client, content_type="image/jpeg").status_code == 200
     assert _mint(client, content_type="application/pdf", pages=2).status_code == 200
 
@@ -152,8 +135,6 @@ def test_mint_returns_403_without_consent(client, session, user, consent):
 
 
 def test_mint_consent_answers_before_the_storage_check(client, session, user, monkeypatch):
-    """Gate order: an unconsented user is told about consent, not about a
-    storage outage that is none of their business yet."""
     monkeypatch.setattr(get_settings(), "receipt_storage_bucket", "")
     user.receipt_consent = None
     session.add(user)
@@ -174,8 +155,6 @@ def test_mint_returns_404_for_an_unknown_scan(client):
 
 
 def test_mint_returns_404_for_another_lists_scan(client, session, other_user):
-    """A member of this list must not mint a path into another list's
-    prefix, even knowing the scan id."""
     lst = List(id="list-foreign", name="Foreign", owner_id=other_user.id)
     member = ListMember(list_id="list-foreign", user_id=other_user.id)
     scan = ReceiptScan(id="scan-foreign", list_id="list-foreign", scanned_by=other_user.id)
@@ -198,11 +177,7 @@ def test_mint_rejects_a_non_positive_page_count(client):
 
 
 def test_mint_returns_403_for_a_non_member(other_client):
-    """other_user is not on LIST_ID; membership answers before everything."""
     assert _mint(other_client).status_code == 403
-
-
-# --- file-url download ---
 
 
 def _stored_scan(session: Session) -> ReceiptScan:
@@ -239,8 +214,6 @@ def test_file_url_carries_the_pdf_page_count(client, session):
 
 
 def test_file_url_needs_no_flag_or_consent(client, session, user):
-    """Viewing what the household stored is not the act consent gates: a
-    member who declined must still be able to check the paper."""
     _stored_scan(session)
     user.receipt_consent = "declined"
     session.add(user)
@@ -254,8 +227,6 @@ def test_file_url_returns_404_when_no_file_was_ever_minted(client):
 
 
 def test_file_url_returns_404_when_the_content_type_is_missing(client, session):
-    """The mint records path and type together, so this row should not exist.
-    If it does, answer 404 rather than fail response validation."""
     scan = _stored_scan(session)
     scan.file_content_type = None
     session.add(scan)
@@ -288,9 +259,6 @@ def test_file_url_returns_503_when_storage_unconfigured(client, session, monkeyp
 def test_file_url_returns_403_for_a_non_member(other_client, session):
     _stored_scan(session)
     assert other_client.get(f"/lists/{LIST_ID}/receipts/{SCAN_ID}/file-url").status_code == 403
-
-
-# --- thumb-url download ---
 
 
 def test_thumb_url_answers_the_miniatures_signed_url(client, session, monkeypatch):
@@ -356,7 +324,6 @@ def test_thumb_url_returns_404_for_another_lists_scan(
     scan.file_content_type = "image/jpeg"
     session.add(scan)
     session.commit()
-    # A miniature exists, so only the list check can answer 404.
     monkeypatch.setattr(
         receipt_storage, "thumbnail_download_url", lambda *_: "https://signed.example/thumb"
     )
@@ -374,9 +341,6 @@ def test_thumb_url_returns_503_when_storage_unconfigured(client, session, monkey
 def test_thumb_url_returns_403_for_a_non_member(other_client, session):
     _stored_scan(session)
     assert other_client.get(f"/lists/{LIST_ID}/receipts/{SCAN_ID}/thumb-url").status_code == 403
-
-
-# --- purchase receipt-scan listing ---
 
 
 PURCHASE_ID = "purchase-files"
@@ -412,7 +376,6 @@ def trip_with_scans_fixture(session: Session, user):
         purchase_id=PURCHASE_ID,
         created_at=datetime(2026, 4, 11, 18, 5, tzinfo=UTC),
     )
-    # Added newest first, so only the ordering returns them oldest first.
     session.add_all([trip, without_file, with_file])
     session.commit()
 
@@ -428,20 +391,19 @@ def test_purchase_scans_lists_the_trips_scans_oldest_first(client, trip_with_sca
     assert first["receipt_at"] == "2026-04-11T17:42:00Z"
     assert first["receipt_total"] == pytest.approx(42.5)
     assert first["has_file"] is True
+    assert first["file_content_type"] == "application/pdf"
     assert first["file_pages"] == 2
     assert first["created_at"] == "2026-04-11T18:00:00Z"
-    # The listing points at files, it never signs URLs itself.
     assert "file_path" not in first
     assert "url" not in first
 
     second = body[1]
     assert second["has_file"] is False
+    assert second["file_content_type"] is None
     assert second["file_pages"] is None
 
 
 def test_purchase_scans_excludes_unlinked_scans(client, trip_with_scans):
-    """The seeded SCAN_ID scan has no purchase link; it is another trip's
-    (or no trip's) evidence, not this one's."""
     body = client.get(f"/lists/{LIST_ID}/purchases/{PURCHASE_ID}/receipt-scans").json()
     assert all(scan["id"] != SCAN_ID for scan in body)
 
@@ -475,7 +437,6 @@ def test_purchase_scans_returns_404_for_an_unknown_purchase(client):
 def test_purchase_scans_returns_404_for_another_lists_purchase(
     client, session, other_user, second_list
 ):
-    """Naming your own list does not open another list's trip."""
     trip = Purchase(
         id="purchase-foreign",
         list_id=second_list["id"],

@@ -110,7 +110,6 @@ def test_patch_features_unknown_user_returns_404(
 def test_patch_features_can_create_a_disabled_override(
     admin_client: TestClient, session: Session, user: User
 ):
-    # push_notifications is on by default, so only a stored False turns it off.
     response = admin_client.patch(
         f"/admin/users/{user.id}/features",
         json={"feature": "push_notifications", "enabled": False},

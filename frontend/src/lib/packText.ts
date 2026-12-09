@@ -1,15 +1,5 @@
 import type { ContentUnit, PackFormat } from './itemCost'
 
-/*
- * Reads the value of the input bar's `*` sigil: «6x1,5L», «108g», «12».
- *
- * The size grammar is the backend's (`format_in_quantity`). Both sides are
- * pinned to packTextVectors.json — change one only through that file. A count
- * alone («12», «12 uds», «x12», «pack de 12») is read with the name's count
- * spellings, plus the bare number: in a name or a quantity, «12» says nothing
- * about the pack, but after `*` it can only be a count.
- */
-
 const NUM = String.raw`(\d+(?:[.,]\d+)?)`
 const UNIT = 'kgs?|kilos?|grs?|gramos?|g|ml|cl|dl|lts?|litros?|l'
 
@@ -18,7 +8,6 @@ const COUNT_AND_CONTENT = new RegExp(
   'i',
 )
 const CONTENT = new RegExp(String.raw`^${NUM}\s*(${UNIT})\.?$`, 'i')
-// «12», «12 uds», «x12», «pack de 12»: the count spellings a name reads.
 const COUNT =
   /^(?:pack\s*(?:de\s*)?(\d+)|(\d+)\s*(?:uds?|unidades)\.?|[x×]\s*(\d+)|(\d+))$/i
 
@@ -42,10 +31,8 @@ const UNITS: Record<string, ContentUnit> = {
   litros: 'l',
 }
 
-// «1.000» is a thousand in Spanish: refused rather than read as one.
 const THOUSANDS = /^[1-9]\d{0,2}\.\d{3}$/
 
-// The bounds the API holds a format to.
 const MAX_COUNT = 1000
 const MIN_CONTENT = 0.001
 const MAX_CONTENT = 100_000
@@ -65,7 +52,6 @@ function pack(
   return { count, content: figure, unit: UNITS[unit.toLowerCase()] }
 }
 
-/** The format a sigil value names, or null when it names none. */
 export function readPackText(text: string): PackFormat | null {
   const trimmed = text.trim()
   let m = trimmed.match(COUNT_AND_CONTENT)

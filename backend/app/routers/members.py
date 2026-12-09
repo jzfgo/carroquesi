@@ -19,8 +19,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/lists/{list_id}/members", tags=["members"])
 
-# Ownership is a property of the list, not of a membership row, so the transfer
-# endpoint lives one path segment up from the members collection.
 owner_router = APIRouter(prefix="/lists/{list_id}", tags=["members"])
 
 
@@ -30,7 +28,6 @@ def _bump(lst: List, session: Session) -> None:
 
 
 def _notify_safely(session: Session, lst: List, actor: User, new_owner_id: str) -> None:
-    """Push is best-effort. A notification failure must never fail the transfer."""
     try:
         notify_ownership_change(session, lst, actor, new_owner_id)
     except Exception:  # pragma: no cover - notify_ownership_change already swallows
@@ -70,7 +67,6 @@ def add_member(
 ):
     lst, _ = list_and_user
 
-    # Check for duplicate pending invite
     existing_invite = session.exec(
         select(ListInvite).where(
             ListInvite.list_id == lst.id,
@@ -80,7 +76,6 @@ def add_member(
     if existing_invite:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invite already pending")
 
-    # Check if the email belongs to an existing user who is already a member
     target_user = session.exec(select(User).where(User.email == body.email)).first()
     if target_user is not None:
         already_member = session.exec(
@@ -118,8 +113,6 @@ def transfer_ownership(
     if member is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
 
-    # Only owner_id moves. Memberships (including the old owner's) and default-list
-    # flags stay exactly as they are; leaving afterwards is a separate call.
     lst.owner_id = body.user_id
     _bump(lst, session)
     session.commit()
@@ -141,9 +134,6 @@ def remove_member(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="List not found")
 
     if user_id == lst.owner_id:
-        # The owner leaving is recoverable — hand the list over first — so their
-        # own attempt names that way out. Anyone else targeting the owner is
-        # simply not allowed to remove them.
         if current_user.id == user_id:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT, detail="Transfer ownership before leaving"
@@ -152,7 +142,6 @@ def remove_member(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot remove the list owner"
         )
 
-    # Only owner or the member themselves can remove
     if current_user.id != lst.owner_id and current_user.id != user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
@@ -163,8 +152,6 @@ def remove_member(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
 
     session.delete(member)
-    # The board pref is state about a membership, so it leaves with it. A
-    # later re-join starts clean and gets a fresh lazy assignment.
     pref = session.exec(
         select(UserListPref).where(UserListPref.list_id == list_id, UserListPref.user_id == user_id)
     ).first()

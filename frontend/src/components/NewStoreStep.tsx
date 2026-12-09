@@ -2,16 +2,11 @@ import { useState } from 'react'
 import './AdjustProductSheet.css'
 import { PrimaryButton, SheetBackButton } from './PurchaseSheetParts'
 
-/**
- * The «Nueva tienda» step behind the store pill's «+ otra»: a content swap
- * of the same sheet, never a second sheet.
- */
 export function NewStoreStep({
   backLabel,
   onBack,
   onConfirm,
 }: {
-  /** The sheet the step returns to. */
   backLabel: string
   onBack: () => void
   onConfirm: (store: string) => void

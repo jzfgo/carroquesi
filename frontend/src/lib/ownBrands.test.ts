@@ -138,7 +138,6 @@ describe('readsLabelWeight', () => {
 describe('loadChains', () => {
   const getToken = () => Promise.resolve('t')
 
-  // Module state is the point under test, so each case gets a fresh copy.
   async function freshModule() {
     vi.resetModules()
     return import('./ownBrands')

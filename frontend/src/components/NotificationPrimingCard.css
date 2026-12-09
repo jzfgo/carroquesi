@@ -1,6 +1,3 @@
-/* A solid paper card: it sits on the list board but never fuses with it.
-   Colors come from tokens whose light values are the approved frame's hexes,
-   so dark mode keeps working. */
 .push-priming {
   display: flex;
   align-items: flex-start;
@@ -66,8 +63,6 @@
   justify-content: center;
   min-width: var(--hit-min, 44px);
   min-height: var(--hit-min, 44px);
-
-  /* Pull the oversized touch target back visually so it hugs the corner. */
   margin: -0.5rem -0.5rem -0.5rem 0;
   color: var(--ink-2);
   cursor: pointer;

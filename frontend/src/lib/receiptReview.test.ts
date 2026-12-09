@@ -37,7 +37,6 @@ test('without a correction the effective figures are the read ones', () => {
     pack: null,
   })
   expect(effectiveLineTotal(l, state())).toBe(4.58)
-  // The as-read unit price is the parse's own, never re-derived.
   expect(effectiveUnitPrice(l, state())).toBe(2.29)
 })
 

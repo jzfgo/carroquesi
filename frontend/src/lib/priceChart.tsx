@@ -7,12 +7,6 @@ import type { ChartEntry } from './priceNormalization'
 import { parseServerInstant } from './serverInstant'
 import { storeKey } from './storeKey'
 
-/**
- * Pure chart helpers shared by the price-history sheet and the product ficha's
- * price block. Both draw the same curve and read the same min/max/last figures
- * off a store's records, so the maths lives here once.
- */
-
 const SHORT_MONTHS = [
   'ene',
   'feb',
@@ -28,12 +22,6 @@ const SHORT_MONTHS = [
   'dic',
 ]
 
-/**
- * A record's day as «22 jul». Read straight from the ISO string's date part so
- * the label never shifts with the runner's timezone — a purchase filed on the
- * 22nd must read «22 jul» in every zone, and Intl on a UTC-midnight instant
- * would slide it a day either way.
- */
 export function formatChartDate(iso: string): string {
   const m = iso.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!m) return '—'
@@ -46,18 +34,11 @@ export function formatChartDate(iso: string): string {
 interface CurveGeometry {
   pathD: string
   areaPaths: string[]
-  /** X positions of gap points (a purchase with no plottable price). */
   gapX: number[]
-  /** Reduced prices: drawn as hollow points, off the line. */
   hollow: { x: number; y: number }[]
   validCount: number
 }
 
-/**
- * Turns a store's records (newest first) into an SVG line path, area-fill
- * paths, and the X of any gap point. X is time-proportional; a flat series
- * centres on the mid-line instead of hugging the top edge.
- */
 function curveGeometry(
   records: ChartEntry[],
   w: number,
@@ -96,8 +77,6 @@ function curveGeometry(
     if (r.displayAmount === null) return { x, y: null as number | null, r }
     return { x, y: getY(r.displayAmount), r }
   })
-  // The scale above spans every price, so a hollow point lands in frame; the
-  // line runs over the other points only, joined across the hollow ones.
   const pts = all.filter((p) => !(p.r.reduced && p.y !== null))
   const hollow = all
     .filter((p) => p.r.reduced && p.y !== null)
@@ -151,12 +130,6 @@ interface SparklineProps {
   className?: string
 }
 
-/**
- * The price curve as an inline SVG. One point (or none) renders as dots; two or
- * more render an area-filled line, with a muted dot for any gap. Sized by prop
- * so the same maths serves the collapsed row, the expanded chart, and the
- * ficha's big "último precio" curve.
- */
 export function Sparkline({
   records,
   width = 60,
@@ -173,7 +146,6 @@ export function Sparkline({
   )
 
   if (validCount < 2) {
-    // Too few points for a line: place a dot per record at the mid-line.
     const dots = pointsForDots(records, width, pad)
     return (
       <svg className={className} viewBox={`0 0 ${width} ${height}`}>
@@ -186,7 +158,7 @@ export function Sparkline({
               cx={d.x.toFixed(1)}
               cy={height / 2}
               r="2"
-              fill="var(--color-primary, #0a84ff)"
+              fill="var(--chart-ink)"
               opacity={d.valid ? undefined : '0.5'}
             />
           ),
@@ -202,16 +174,12 @@ export function Sparkline({
       preserveAspectRatio="none"
     >
       {areaPaths.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill="var(--color-primary-bg, rgba(10,132,255,0.15))"
-        />
+        <path key={i} d={d} fill="var(--chart-band)" />
       ))}
       {pathD && (
         <path
           d={pathD}
-          stroke="var(--color-primary, #0a84ff)"
+          stroke="var(--chart-ink)"
           strokeWidth={strokeWidth}
           fill="none"
         />
@@ -222,7 +190,7 @@ export function Sparkline({
           cx={x.toFixed(1)}
           cy={height / 2}
           r="2"
-          fill="var(--color-primary, #0a84ff)"
+          fill="var(--chart-ink)"
           opacity="0.5"
         />
       ))}
@@ -233,7 +201,6 @@ export function Sparkline({
   )
 }
 
-/** A reduced price: a ring in ink, on its own. */
 function HollowPoint({ x, y }: { x: number; y: number }) {
   return (
     <circle
@@ -284,17 +251,9 @@ interface PriceStats {
   latest: ChartEntry | null
   displayBasis: PriceBasis
   hasValid: boolean
-  /** Some record is a reduced price, which the minimum and maximum skip. */
   hasReduced: boolean
 }
 
-/**
- * Minimum, maximum, and latest price for a store's records (newest first).
- * The latest keeps its own record so a caller can fall back to its original
- * (un-normalised) amount when the display amount could not be computed. A
- * reduced price is the latest when it is the newest, because it is what was
- * paid, but never the minimum or maximum.
- */
 export function priceStats(records: ChartEntry[]): PriceStats {
   const valid = records
     .filter((r) => !r.reduced)
@@ -312,17 +271,11 @@ export function priceStats(records: ChartEntry[]): PriceStats {
 }
 
 interface BandGeometry {
-  /** Filled min–max ribbons, one per run of stores that overlap in time. */
   bandPaths: string[]
-  /** The average line, broken into one M…L… run per continuous stretch. */
   avgPathD: string
-  /** A dot per store seen only once — an observation, not a trend. */
   dots: { x: number; y: number }[]
-  /** Reduced prices: hollow points, outside the band and the line. */
   hollow: { x: number; y: number }[]
-  /** True when any moment had two or more stores, so the band has width. */
   hasWidth: boolean
-  /** Count of priced, dated points that reached the geometry. */
   validCount: number
 }
 
@@ -333,25 +286,12 @@ interface StoreSeries {
   vs: number[]
 }
 
-/**
- * Builds the combined price glance: one average line with a min–max band across
- * the stores tracked over time, plus a dot for any store seen only once.
- *
- * The rule that keeps it honest: a line is only ever drawn along a single
- * store's own points. At each moment the band and the average read across the
- * stores that genuinely overlap there — never joining two different stores into
- * one slope, which is a change of shop, not a change of price. A store seen once
- * cannot form a line, so it stays a dot; two stores that never shared a moment
- * leave a break in the average rather than a bridge between them.
- */
 export function bandGeometry(
   records: ChartEntry[],
   w: number,
   h: number,
   pad: number,
 ): BandGeometry {
-  // The glance plots priced, dated points only; gap records live in the
-  // per-store detail, not here.
   const priced = records
     .filter(
       (r): r is ChartEntry & { displayAmount: number; purchased_at: string } =>
@@ -366,8 +306,6 @@ export function bandGeometry(
 
   const validCount = priced.length
 
-  // Time spans the X axis; price spans the Y axis over every point, so a lone
-  // high or low observation still lands inside the frame.
   const allT = priced.map((p) => p.t)
   const allV = priced.map((p) => p.v)
   const minT = allT.length ? Math.min(...allT) : 0
@@ -381,8 +319,6 @@ export function bandGeometry(
   const getY = (v: number) =>
     minV === maxV ? h / 2 : pad + ((maxV - v) / vRange) * (h - 2 * pad)
 
-  // Group by store, averaging any points that share a timestamp so each store
-  // reads as a strictly increasing series.
   const hollow = priced
     .filter((p) => p.reduced)
     .map((p) => ({ x: getX(p.t), y: getY(p.v) }))
@@ -410,14 +346,11 @@ export function bandGeometry(
     if (ts.length >= 2 && ts[ts.length - 1] > ts[0]) {
       lineStores.push({ first: ts[0], last: ts[ts.length - 1], ts, vs })
     } else {
-      // One moment, however many receipts: a dot, never a line.
       for (let i = 0; i < ts.length; i++)
         dots.push({ x: getX(ts[i]), y: getY(vs[i]) })
     }
   }
 
-  // A store's price at time t, but only inside its own observed span — never
-  // extrapolated past the first or last time we actually saw it.
   const valueAt = (s: StoreSeries, t: number): number | null => {
     if (t < s.first || t > s.last) return null
     for (let i = 1; i < s.ts.length; i++) {
@@ -431,14 +364,23 @@ export function bandGeometry(
     return s.vs[s.vs.length - 1]
   }
 
-  // Sample at every line-store vertex. Store membership changes only at a
-  // vertex, and a mean of the present stores is linear between vertices, so the
-  // average line is exact. The band edges are only sampled here, so where two
-  // stores cross between vertices the ribbon cuts that corner and reads a touch
-  // narrow. That is cosmetic — it never bridges stores that do not overlap.
-  const sampleTs = [...new Set(lineStores.flatMap((s) => s.ts))].sort(
+  const vertexTs = [...new Set(lineStores.flatMap((s) => s.ts))].sort(
     (a, b) => a - b,
   )
+  const crossingTs: number[] = []
+  for (let i = 1; i < vertexTs.length; i++) {
+    const a = vertexTs[i - 1]
+    const b = vertexTs[i]
+    const spanning = lineStores.filter((s) => s.first <= a && s.last >= b)
+    for (let j = 0; j < spanning.length; j++) {
+      for (let k = j + 1; k < spanning.length; k++) {
+        const da = valueAt(spanning[j], a)! - valueAt(spanning[k], a)!
+        const db = valueAt(spanning[j], b)! - valueAt(spanning[k], b)!
+        if (da * db < 0) crossingTs.push(a + ((b - a) * da) / (da - db))
+      }
+    }
+  }
+  const sampleTs = [...vertexTs, ...crossingTs].sort((a, b) => a - b)
   const samples = sampleTs.map((t) => {
     const vals: number[] = []
     for (const s of lineStores) {
@@ -453,9 +395,6 @@ export function bandGeometry(
     }
   })
 
-  // Join two adjacent samples only when one store spans the whole gap between
-  // them. Otherwise they belong to stores that never shared a moment, and a
-  // line across them is the cross-store slope this chart exists to avoid.
   const runs: (typeof samples)[] = []
   let run: typeof samples = []
   for (let i = 0; i < samples.length; i++) {
@@ -483,8 +422,6 @@ export function bandGeometry(
         .map((s, j) => `${j === 0 ? 'M' : 'L'}${pt(getX(s.t), getY(s.avg))}`)
         .join(' '),
     )
-    // A ribbon needs two samples and some spread; a run that is one point or a
-    // lone store (hi === lo throughout) has no visible area.
     if (r.length >= 2 && r.some((s) => s.hi > s.lo)) {
       hasWidth = true
       const top = r
@@ -517,12 +454,6 @@ interface PriceBandProps {
   className?: string
 }
 
-/**
- * The ficha's combined price glance. Unlike the per-store Sparkline it never
- * joins two different stores into one line: it shows the average across the
- * stores tracked over time, a min–max band where they overlap, and a dot for
- * any store seen only once. Renders nothing when there is no priced history.
- */
 export function PriceBand({
   records,
   width = 120,
@@ -543,16 +474,12 @@ export function PriceBand({
   return (
     <svg className={className} viewBox={`0 0 ${width} ${height}`}>
       {bandPaths.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill="var(--color-primary-bg, rgba(10,132,255,0.15))"
-        />
+        <path key={i} d={d} fill="var(--chart-band)" />
       ))}
       {avgPathD && (
         <path
           d={avgPathD}
-          stroke="var(--color-primary, #0a84ff)"
+          stroke="var(--chart-ink)"
           strokeWidth={strokeWidth}
           fill="none"
           strokeLinejoin="round"
@@ -565,7 +492,7 @@ export function PriceBand({
           cx={d.x.toFixed(1)}
           cy={d.y.toFixed(1)}
           r="2"
-          fill="var(--color-primary, #0a84ff)"
+          fill="var(--chart-ink)"
         />
       ))}
       {hollow.map((p, i) => (

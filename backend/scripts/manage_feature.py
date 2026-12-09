@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""
-Direct-DB feature flag management (no running server required).
-
-Usage:
-    uv run python scripts/manage_feature.py <firebase_uid> <feature> <on|off|reset>
-
-Actions:
-    on    -- upsert UserFeature with enabled=True
-    off   -- upsert UserFeature with enabled=False
-    reset -- delete the row (user reverts to registry default)
-"""
 
 import sys
 from datetime import UTC, datetime
@@ -23,6 +12,12 @@ from app.db.models import User, UserFeature
 from app.db.session import get_engine
 from app.services.feature_flags import REGISTRY
 
+USAGE = """usage: uv run python scripts/manage_feature.py <firebase_uid> <feature> <on|off|reset>
+
+  on     enable the flag for the user
+  off    disable the flag for the user
+  reset  drop the override; the user gets the registry default"""
+
 
 def _now():
     return datetime.now(UTC)
@@ -30,7 +25,7 @@ def _now():
 
 def main():
     if len(sys.argv) != 4:
-        print(__doc__)
+        print(USAGE)
         sys.exit(1)
 
     firebase_uid, feature, action = sys.argv[1], sys.argv[2], sys.argv[3]

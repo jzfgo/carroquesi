@@ -1,17 +1,3 @@
-/* The item row: two voices on one sheet. Instructions are written in the
-   household's hand (--font-written); records are printed in mono. State is
-   carried by the circle, the typeface and the amount column — never by a
-   strikethrough, never by dimming the row.
-
-   Sizes follow the 30a proportions against the 24px circle: the written name
-   at calc(24px * --written-scale) carries a ~14.9px cap (Patrick Hand SC caps
-   measure 0.69 em), standing level with the circle's 15px glyph — the
-   handwriting is the dominant mark on the row. The printed record matches it
-   by cap height, not by px (the Cap-Height Rule — arithmetic at the bought
-   rules below), and everything else steps down from the name. */
-
-/* Rows sit directly on the paper — no rule between them. Rules belong to
-   sections: the sheet title and the store group headers. */
 .item-card {
   display: flex;
   align-items: center;
@@ -19,10 +5,6 @@
   padding: 0 20px;
 }
 
-/* ── The status circle — first touch target ─────────────────── */
-
-/* Painted at 24px; the ::before overlay stretches the tap to --hit-min
-   without growing the mark (the paint-small hit pattern). */
 .item-card__circle {
   position: relative;
   display: flex;
@@ -44,15 +26,10 @@
   inset: -10px;
 }
 
-/* Offline: the mark is a promise, not yet a record (dashed is refillable).
-   The filled states paint border and ground alike, so the dash only ever
-   shows on the empty pending circle. */
 .item-card__circle--offline {
   border-style: dashed;
 }
 
-/* The cart state fills the circle — a solid --tinta-0 disc carrying the
-   white cart glyph, as 30a draws it. Same 24px slot, same hit. */
 .item-card--cart .item-card__circle {
   border-color: var(--tinta-0);
   background: var(--tinta-0);
@@ -65,11 +42,6 @@
   color: var(--accent-fg);
 }
 
-/* The re-buy control takes the circle's slot on records from previous days —
-   it replaces the check rather than joining it. A bare ink glyph, no disc:
-   inside the sheet tinta resolves to --ink-1 (the Grayscale Ink Rule) — the
-   status circle is the one control that keeps its colour. Same paint-small
-   hit as the circle. */
 .item-card__rebuy {
   position: relative;
   display: flex;
@@ -91,8 +63,6 @@
   inset: -10px;
 }
 
-/* ── The row body — second touch target ─────────────────────── */
-
 .item-card__body {
   display: flex;
   align-items: center;
@@ -107,8 +77,6 @@
   cursor: pointer;
 }
 
-/* Name over meta on the left; the qty or amount column keeps the right
-   edge, centered on the row the way 21b sets it. */
 .item-card__text {
   display: flex;
   flex-direction: column;
@@ -128,11 +96,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The quantity column holds the row's right edge, still in the hand and at
-   the name's own size and ink — 21b's digits measure level with the name
-   caps (68:62 in the crop; Patrick Hand SC draws digits at cap height). The
-   figure is normalized for display (formatQuantity) but the stroke stays
-   the household's. */
 .item-card__qty {
   flex-shrink: 0;
   font-family: var(--font-written);
@@ -153,10 +116,6 @@
   color: var(--ink-1);
 }
 
-/* The amount column, as 21b prints it: the line total on top — name-sized
-   (mono digits sit at cap height, so --fs-20 matches the record name) but a
-   weight up, in the strongest ink on the row — and the unit price beneath
-   in the quiet figure voice («5,34» over «0,89/UD»). */
 .item-card__amount {
   display: flex;
   flex-direction: column;
@@ -174,7 +133,6 @@
   white-space: nowrap;
 }
 
-/* The reduced-price tag sits before the amount, in the row's ink. */
 .item-card__reduced {
   margin-right: 4px;
   vertical-align: -1px;
@@ -189,30 +147,18 @@
   white-space: nowrap;
 }
 
-/* The row-tap chevron: an inactive mark at the row's edge — --ink-3
-   territory, never text ink, never the accent. Decorative — the row body is
-   the control. */
 .item-card__chevron {
   flex-shrink: 0;
   margin-left: -4px;
   color: var(--ink-3);
 }
 
-/* An in-cart row keeps the written voice — you wrote it, and it is still
-   your instruction until the trip closes — but its ink lifts a step: 30a
-   sets TOMATES PERA a clear grey against pending's full black. --ink-2,
-   which holds AA on --paper-0 (the Surface-Relative Ink Rule). */
 .item-card--cart .item-card__name,
 .item-card--cart .item-card__qty,
 .item-card--cart .item-card__meta {
   color: var(--ink-2);
 }
 
-/* A bought row is a printed record: mono, uppercase — the SAME visual size
-   as the hand, matched by the Cap-Height Rule, never by px: Patrick Hand SC
-   at 18.9px carries a 13.03px cap that JetBrains Mono only reaches at
-   17.5px, so mono = hand × 17.5/18.9. The 21.6px hand name (cap 14.9px)
-   lands mono on 20px; the 16.2px hand meta on 15px — both on the scale. */
 .item-card--bought .item-card__name {
   font-family: var(--font-mono);
   font-size: var(--fs-20);

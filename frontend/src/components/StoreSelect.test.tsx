@@ -54,8 +54,6 @@ test('emptyLabel offers a no-store choice that selects back to empty', () => {
 
 test('without emptyLabel an empty value shows a non-choice placeholder', () => {
   render(<StoreSelect {...baseProps} options={[]} value="" />)
-  // By text, not role: the placeholder is not a choice, so it is absent from
-  // the accessibility tree on purpose (hidden + disabled).
   const placeholder = screen.getByText('Elige tienda') as HTMLOptionElement
   expect(placeholder.disabled).toBe(true)
   expect(placeholder.hidden).toBe(true)

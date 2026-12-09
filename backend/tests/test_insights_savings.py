@@ -13,7 +13,6 @@ MONTH_END = month_bounds(MONTH, MADRID)[1]
 def _bought(
     name: str, price: float, qty: float, days: list[str], store="Mercadona", basis="unit", **kw
 ):
-    """One trip per day at `store`, each buying `qty` of `name` at `price`."""
     trips, lines = [], []
     for day in days:
         t = trip(day, store)
@@ -41,8 +40,7 @@ def test_a_cheaper_price_at_another_chain_is_suggested():
     assert (s.paid_price, s.cheaper_price) == (1.20, 1.05)
     assert s.saving_pct == pytest.approx(0.125)
     assert s.cheaper_seen_at == date(2026, 10, 11)
-    # 0,15 € × 31 units in the window × 30 / 90
-    assert s.monthly_eur == pytest.approx(1.55)
+    assert s.monthly_eur == pytest.approx(0.15 * 31 * 30 / 90)
 
 
 def test_a_small_percentage_gap_is_not_suggested():
@@ -68,8 +66,6 @@ def test_per_unit_prices_that_spread_at_the_cheaper_store_are_not_trusted():
 
 
 def test_a_tray_whose_price_spreads_where_it_is_bought_is_not_trusted():
-    # A fixed-price tray varies with its weight. One price at the other store
-    # has nothing to spread against, so the paid store's prices decide.
     paid = (
         _bought("Filete", 6.00, 1, ["2026-08-10"])[0]
         + _bought("Filete", 7.20, 1, ["2026-09-10"])[0],
@@ -150,7 +146,6 @@ def test_a_reduced_price_elsewhere_is_not_a_cheaper_store():
 
 
 def test_a_reduced_price_paid_here_is_not_compared():
-    # A one-off markdown this month says nothing about the usual price here.
     paid = _bought("Filete", 9.00, 2, ["2026-10-10"], basis="kg", reduced=True)
     seen = _bought("Filete", 7.00, 1, ["2026-10-11"], store="Ahorramas", basis="kg")
 

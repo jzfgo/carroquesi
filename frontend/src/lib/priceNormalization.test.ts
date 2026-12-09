@@ -49,15 +49,15 @@ describe('normalizeEntries', () => {
     const result = normalizeEntries(entries)
     expect(result.isNormalized).toBe(true)
     expect(result.hasGaps).toBe(false)
-    expect(result.entries[0].displayAmount).toBeCloseTo(1.2) // 0.60 / 0.5
-    expect(result.entries[1].displayAmount).toBeCloseTo(2.8) // 2.80 / 1.0
+    expect(result.entries[0].displayAmount).toBeCloseTo(1.2)
+    expect(result.entries[1].displayAmount).toBeCloseTo(2.8)
     expect(result.entries[0].displayBasis).toBe('kg')
   })
 
   it('normalizes per-unit entry to €/kg when history mixes per-unit and per-kg', () => {
     const entries = [
-      entry({ amount: 0.6, quantity: '500g' }), // per-unit, 500g pack
-      entry({ amount: 1.2, price_per: 'KILOGRAM' }), // already €/kg
+      entry({ amount: 0.6, quantity: '500g' }),
+      entry({ amount: 1.2, price_per: 'KILOGRAM' }),
     ]
     const result = normalizeEntries(entries)
     expect(result.isNormalized).toBe(true)
@@ -69,18 +69,17 @@ describe('normalizeEntries', () => {
 
   it('yields displayAmount=null for a per-unit entry with no parseable SI quantity when normalization mode is active', () => {
     const entries = [
-      entry({ amount: 0.6, quantity: null }), // can't normalize
-      entry({ amount: 1.2, price_per: 'KILOGRAM' }), // triggers normalization mode
+      entry({ amount: 0.6, quantity: null }),
+      entry({ amount: 1.2, price_per: 'KILOGRAM' }),
     ]
     const result = normalizeEntries(entries)
-    expect(result.isNormalized).toBe(false) // no successful per-unit→€/kg conversion
+    expect(result.isNormalized).toBe(false)
     expect(result.hasGaps).toBe(true)
     expect(result.entries[0].displayAmount).toBeNull()
     expect(result.entries[1].displayAmount).toBe(1.2)
   })
 
   it('sets isNormalized=true only when a per-unit entry was actually converted', () => {
-    // One convertible + one gap
     const entries = [
       entry({ amount: 0.6, quantity: '500g' }),
       entry({ amount: 0.8, quantity: null }),

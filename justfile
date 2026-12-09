@@ -38,6 +38,12 @@ lint:
     just frontend lint
     just backend typecheck
     just backend lint
+    uv run --project backend --no-sync python scripts/comment_ratchet.py
+
+# Lock in deleted comments: lower both ratchet baselines
+comments-baseline:
+    uv run --project backend --no-sync python scripts/comment_ratchet.py --update
+    cd frontend && node_modules/.bin/eslint . --prune-suppressions
 
 # Run all tests (frontend + backend)
 test:
@@ -49,6 +55,7 @@ test:
 test-tooling:
     python3 .claude/hooks/test_hooks.py
     python3 scripts/test-ci-changed-areas.py
+    uv run --project backend --no-sync python scripts/test-comment-ratchet.py
 
 # Regenerate the OpenAPI snapshot and the frontend types derived from it
 openapi:

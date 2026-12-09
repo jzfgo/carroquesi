@@ -1,11 +1,3 @@
-"""The monthly report as an email: HTML and plain text from one view.
-
-Every sentence is a fixed template with slots, built here so it can be
-tested; the templates only lay it out. No LLM, no product categories, and
-no grammatical gender ("Pagaste…", never "la/lo compraste"). The approved
-design and its copy rules are in docs/design/handoff/jav-224-monthly-report.
-"""
-
 import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,23 +22,16 @@ from app.services.insights.schemas import (
 from app.services.mailer import Email
 from app.services.report_opt_out import opt_out_url
 
-# Between a figure and its unit, so "100,83 €" never wraps apart.
 NBSP = "\u00a0"
 MONTHS = (
     "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre"
 ).split()
 NUMBERS = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis"]
 TOP_PRODUCTS = 5
-# Within this of the baseline a month reads as "en línea": no rise or fall
-# to explain.
 IN_LINE = 0.05
-# A habit needs this many trips; fewer is not a pattern.
 HABIT_MIN_TRIPS = 3
-# The tallest bar in the trend chart, in pixels.
 BAR_MAX = 110
-# Plain text: dot leaders end at this column.
 TEXT_WIDTH = 46
-# Store and requester share bars: the first is accent, the rest step down.
 SHARE_COLOURS = ["accent", "mid", "low"]
 
 _env = Environment(
@@ -58,21 +43,15 @@ _env = Environment(
 )
 
 
-# --- formatting --------------------------------------------------------------
-
-
 def eur(amount: float) -> str:
-    """1234.5 -> "1.234,50 €", the Spanish way."""
     return f"{_number(amount, 2)}{NBSP}€"
 
 
 def eur_whole(amount: float) -> str:
-    """A difference in round euros: 250.4 -> "250 €"."""
     return f"{_number(amount, 0)}{NBSP}€"
 
 
 def eur_short(amount: float) -> str:
-    """Drops ",00": a threshold reads "1 €", not "1,00 €"."""
     return eur_whole(amount) if amount == int(amount) else eur(amount)
 
 
@@ -91,7 +70,6 @@ def _number(value: float, decimals: int) -> str:
 
 
 def sentence(clause: str) -> str:
-    """Capitalise the first letter only; Jinja's `capitalize` lowers the rest."""
     return clause[:1].upper() + clause[1:]
 
 
@@ -112,7 +90,6 @@ def _month_name(period: str) -> str:
 
 
 def quantity_label(product: ProductSpend) -> str | None:
-    """ "9 uds", "1 ud", "1,4 kg"; None when the lines cannot say."""
     q = product.quantity
     if q is None:
         return None
@@ -122,32 +99,24 @@ def quantity_label(product: ProductSpend) -> str | None:
 
 
 def _trimmed(value: float) -> str:
-    """Up to two decimals, no trailing zeros: 1.40 -> "1,4", 6.0 -> "6"."""
     text = f"{value:.2f}".rstrip("0").rstrip(".")
     return text.replace(".", ",")
 
 
-# --- the copy ----------------------------------------------------------------
-
-
 def baseline_phrase(baseline: Baseline, period: str) -> str:
-    """What the month is compared with, as the headline says it."""
     months = baseline.months
     if len(months) > 1:
         return f"tu media de los últimos {len(months)} meses"
     (only,) = months
-    # One month: name it. The year only when it is not this month's.
     return _month_name(only) if only[:4] == period[:4] else month_label(only)
 
 
 def baseline_caption(baseline: Baseline) -> str:
-    """Which months the mean is over, in words the reader can check."""
     months = baseline.months
     mean = eur(baseline.mean)
     if len(months) == 1:
         return f"Media de {_month_name(months[0])}, el único mes completo disponible: {mean}."
     if shift_month(months[0], len(months) - 1) != months[-1]:
-        # With gaps a range would claim months it left out.
         return f"Media de los {len(months)} meses completos disponibles: {mean}."
     first, last = months[0], months[-1]
     if first[:4] == last[:4]:
@@ -158,7 +127,6 @@ def baseline_caption(baseline: Baseline) -> str:
 
 
 def _direction(totals: Totals) -> str | None:
-    """ "up", "down", or None: in line with the baseline, or no baseline."""
     if totals.vs_average is None:
         return None
     if totals.vs_average >= IN_LINE:
@@ -169,7 +137,6 @@ def _direction(totals: Totals) -> str | None:
 
 
 def _total(totals: Totals) -> str:
-    # A line sum stood in for some ticket: the app marks that with «≈».
     return f"≈ {eur(totals.total)}" if totals.approximate else eur(totals.total)
 
 
@@ -188,7 +155,6 @@ def headline(totals: Totals, period: str) -> str:
     if direction is None:
         return f"{month}: {_total(totals)}, en línea con {against}"
     gap = abs(totals.total - totals.baseline.mean)
-    # Round euros read better, but a small gap would round to "0 €".
     diff = eur_whole(gap) if gap >= 1 else eur(gap)
     more = "más" if direction == "up" else "menos"
     return f"{month} costó {diff} {more} que {against}"
@@ -225,11 +191,6 @@ def _trips_sentence(totals: Totals, period: str) -> str:
 
 
 def _moves_sentence(moves: ProductMoves, direction: str, gap: float) -> str | None:
-    """How much of the difference the top movers explain. Their sum is on
-    line prices and the difference on ticket totals, so it can come out
-    larger: other products moved the other way, or the lines run over the
-    tickets. "Suman 180 € de una diferencia de 90 €" would be false, so the
-    sentence drops and the table alone shows them."""
     rows = moves.rises if direction == "up" else moves.falls
     explained = abs(sum(m.delta for m in rows))
     if not rows or explained > abs(gap):
@@ -279,7 +240,6 @@ def habit(top: TopProducts, totals: Totals) -> str | None:
 
 
 def markdowns_sentence(m: Markdowns) -> str | None:
-    """Only lines with an old price count; with none, the block hides."""
     if m.lines == 0:
         return None
     items = _count(m.lines, "artículo", "artículos")
@@ -290,24 +250,16 @@ def markdowns_sentence(m: Markdowns) -> str | None:
 
 
 def coverage_clauses(cov: Coverage) -> list[str]:
-    """The footer's honesty line, as clauses each surface joins its own way.
-
-    Empty for a month with no trips: there is nothing to qualify.
-    """
     if cov.trips == 0:
         return []
     clauses = []
-    # A trip can carry a total and no lines; "0 de 0 productos" says nothing.
     if cov.lines_total:
         product = _plural(cov.lines_total, "producto", "productos")
         clauses.append(f"{cov.lines_priced} de {cov.lines_total} {product} con precio")
     ticket = _plural(cov.trips, "ticket", "tickets")
     clauses.append(f"{cov.trips_confirmed} de {cov.trips} {ticket} con total confirmado")
     if cov.unattributed is None or cov.lines_over is None:
-        # No confirmed total to measure against; the ticket clause says so.
         return clauses
-    # The approved copy has one clause. Both appear only when some tickets
-    # fall short and others run over, so neither gap hides the other.
     if cov.unattributed > 0 or not cov.lines_over:
         clauses.append(f"{eur(cov.unattributed)} del total sin asignar a un producto")
     if cov.lines_over:
@@ -323,15 +275,11 @@ def coverage_clauses(cov: Coverage) -> list[str]:
     return clauses
 
 
-# --- the view ----------------------------------------------------------------
-
-
 @dataclass
 class Row:
     name: str
     value: str
     detail: str | None = None
-    # A share bar's width in percent, and its colour role.
     share: float = 0.0
     colour: str = "low"
 
@@ -369,7 +317,6 @@ def _share_rows(rows: list[Row], amounts: list[float]) -> list[Row]:
 
 def _chart(totals: Totals) -> list[Bar]:
     points = list(totals.series)
-    # Leading empty months are before the list, or say nothing yet.
     while len(points) > 1 and points[0].total == 0:
         points.pop(0)
     top = max((p.total for p in points), default=0) or 1
@@ -387,7 +334,6 @@ def _chart(totals: Totals) -> list[Bar]:
 
 
 def _chart_caption(totals: Totals, chart: list[Bar]) -> str:
-    # Only the bars drawn: a dropped leading month carries no mark to explain.
     approx = any(b.approximate for b in chart)
     parts = [
         "Euros de tickets; ≈ marca un mes con algún ticket sin total confirmado."
@@ -420,7 +366,6 @@ def _explain(moves: ProductMoves, direction: str, period: str) -> Section:
 
 def _top_row(p: ProductSpend) -> Row:
     quantity = quantity_label(p)
-    # A single unit says nothing; a pack reads "Mini hamburguesa, pack de 6".
     if p.measure == "ud" and p.quantity == 1:
         quantity = None
     meta = [x for x in [p.brand, quantity] if x]
@@ -430,7 +375,6 @@ def _top_row(p: ProductSpend) -> Row:
 def _savings(savings: CheaperElsewhere) -> list[Saving]:
     out = []
     for s in savings.suggestions:
-        # A unit price always names its unit: "1,89 €/ud", never a bare "1,89 €".
         per = {"kg": "/kg", "l": "/L"}.get(s.basis, "/ud")
         out.append(
             Saving(
@@ -478,8 +422,6 @@ def report_view(report: SpendReport, list_name: str) -> dict:
     assert isinstance(marked_down, Markdowns)
     period = report.period
     empty = totals.trips == 0
-    # Without a baseline the email keeps the headline, the lede, the top
-    # products, the savings and the footer; the rest compares, so it hides.
     compared = not empty and totals.baseline is not None and totals.vs_average is not None
     direction = _direction(totals) if compared else None
     shown_rule, empty_rule = _savings_rule(savings)
@@ -492,7 +434,6 @@ def report_view(report: SpendReport, list_name: str) -> dict:
             (f"Media {months}", pct(totals.vs_average)),
             ("Compras", str(totals.trips)),
         ]
-        # A tile's label sits over its figure; a line of text needs the verb.
         text_tiles = [tiles[0], (f"Frente a la media de {months}", tiles[1][1]), tiles[2]]
     chart = _chart(totals) if compared else []
     stores = (
@@ -506,8 +447,6 @@ def report_view(report: SpendReport, list_name: str) -> dict:
         if compared
         else []
     )
-    # A list with one member has one requester; so can a shared list in a
-    # month only one person filled. Either way the split says nothing.
     people = (
         _share_rows(
             [
@@ -550,13 +489,7 @@ def report_view(report: SpendReport, list_name: str) -> dict:
     }
 
 
-# --- plain text --------------------------------------------------------------
-
-
 def leader(name: str, value: str, suffix: str = "", width: int = TEXT_WIDTH) -> str:
-    """ "  Gasto ......... 681,95 €": the value ends at `width`. A long
-    name is cut with "…" so at least three dots stay between them; the
-    suffix (a quantity, a count) is never cut."""
     room = width - 2 - len(value) - 5 - len(suffix)
     if len(name) > room:
         name = name[: max(room - 1, 1)].rstrip() + "…"
@@ -576,9 +509,6 @@ _env.filters["wrap"] = wrap
 _env.filters["sentence"] = sentence
 
 
-# --- the email ---------------------------------------------------------------
-
-
 def build_report_email(report: SpendReport, lst: List, owner: User) -> Email:
     unsubscribe = opt_out_url(owner.id, lst.id)
     context = report_view(report, lst.name) | {
@@ -587,14 +517,11 @@ def build_report_email(report: SpendReport, lst: List, owner: User) -> Email:
     }
     return Email(
         to=owner.email,
-        # A header cannot hold a line break, and a list name can.
         subject=" ".join(
             f"{context['title_name']}: tu gasto de {month_label(report.period)}".split()
         ),
         text=_env.get_template("monthly_report.txt").render(context),
         html=_env.get_template("monthly_report.html").render(context),
-        # RFC 8058: mail clients show their own unsubscribe button and POST
-        # to the link, with no page in between.
         headers={
             "List-Unsubscribe": f"<{unsubscribe}>",
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

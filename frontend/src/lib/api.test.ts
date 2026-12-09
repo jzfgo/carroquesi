@@ -5,6 +5,7 @@ import {
   createItem,
   createList,
   deleteList,
+  getBarcode,
   getElsewhereMatch,
   getInvitePreview,
   getLabel,
@@ -437,6 +438,26 @@ describe('regenerateApiKey', () => {
       key: 'cqs_abc123',
       regenerated_at: '2026-07-16T00:00:00',
     })
+  })
+})
+
+describe('getBarcode', () => {
+  it('calls GET /barcode/{ean} without list_id when omitted', async () => {
+    mockFetch.mockReturnValue(
+      mockResponse({ ean: '8480000118325', name: 'Leche' }),
+    )
+    await getBarcode(mockGetToken, '8480000118325')
+    const url = mockFetch.mock.calls[0][0] as string
+    expect(url.endsWith('/barcode/8480000118325')).toBe(true)
+  })
+
+  it('passes list_id as a query parameter when given', async () => {
+    mockFetch.mockReturnValue(
+      mockResponse({ ean: '8480000118325', name: 'Leche', list_pack: null }),
+    )
+    await getBarcode(mockGetToken, '8480000118325', 'list-1')
+    const url = mockFetch.mock.calls[0][0] as string
+    expect(url.endsWith('/barcode/8480000118325?list_id=list-1')).toBe(true)
   })
 })
 

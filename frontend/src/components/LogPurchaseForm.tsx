@@ -18,7 +18,6 @@ interface Props {
     store: string | null,
     purchasedQuantity: string | null,
   ) => void
-  /** Resolves a raw store string to the list's canonical display name. */
   displayStore?: (raw: string) => string
 }
 
@@ -30,9 +29,6 @@ export default function LogPurchaseForm({
   onSave,
   displayStore = (raw) => raw,
 }: Props) {
-  // One offer per store: dedupe spelling variants by key and label with the
-  // registry's canonical name. The trip's store comes first, because the
-  // price was paid there.
   const storesByKey = new Map<string, string>()
   const offered = [
     ...(item.purchase_store ? [item.purchase_store] : []),
@@ -57,8 +53,6 @@ export default function LogPurchaseForm({
   const [addingStore, setAddingStore] = useState(false)
   const [newStore, setNewStore] = useState('')
 
-  // The unit is derived from the quantity, never a toggle (rule 10a): a weight
-  // typed there prices per kilo, anything else per unit.
   const { pricePer, suffix } = deriveUnit(purchasedQtyStr)
 
   const amount = parseFloat(amountStr)
@@ -76,8 +70,6 @@ export default function LogPurchaseForm({
 
   function handleSave() {
     if (!canSave) return
-    // A hand-typed store that keys-equal an existing chip reuses the chip's
-    // form, so price_store doesn't accumulate spelling variants.
     const typed = newStore.trim()
     const finalStore =
       addingStore && typed
@@ -108,10 +100,6 @@ export default function LogPurchaseForm({
             onChange={(e) => setPurchasedQtyStr(e.target.value)}
           />
           <span className="lps__sep">×</span>
-          {/* No autoFocus: this multi-field form opens without raising the
-              keyboard (the field waits for a tap). The «+ otra» store input
-              below keeps its autoFocus — it appears on a deliberate tap, not on
-              sheet open. */}
           <input
             className="lps__input"
             type="number"
@@ -122,7 +110,6 @@ export default function LogPurchaseForm({
             min="0"
             step="0.01"
           />
-          {/* One span, so the flex gap never splits «€» from «/ud». */}
           <span className="lps__euro">
             €<span className="lps__unit-suffix">{suffix}</span>
           </span>
@@ -139,8 +126,6 @@ export default function LogPurchaseForm({
 
       <div className="lps__field lps__field--last">
         <div className="lps__field-label">Tienda</div>
-        {/* «+ otra» reveals the field below (no sub-view here); while it is
-            open the select shows that entry as the current choice. */}
         <StoreSelect
           className="lps__store"
           options={stores}

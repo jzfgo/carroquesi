@@ -21,7 +21,7 @@ Follow the [README](README.md) for prerequisites and local setup. The short vers
 just frontend install
 just backend install
 just backend migrate
-just seed        # optional: realistic test data
+just backend seed  # optional: realistic test data
 just dev         # starts frontend + backend
 ```
 
@@ -31,7 +31,7 @@ For auth, use the dev bypass to avoid needing a real Google account locally:
 # backend/.env
 DEV_AUTH_BYPASS=true
 
-# frontend/.env.local
+# frontend/.env
 VITE_DEV_USER_ID=seed-alice   # or seed-bob / seed-carol
 ```
 
@@ -39,7 +39,7 @@ VITE_DEV_USER_ID=seed-alice   # or seed-bob / seed-carol
 
 ### Before touching any file
 
-Create a worktree or branch — never commit directly to `main`:
+Create a worktree or branch — never commit directly to `main` or `develop`:
 
 ```bash
 wt switch --create feat/my-feature   # if using worktrunk
@@ -69,7 +69,7 @@ fix: prevent duplicate item on rapid submit
 chore: bump vite to 6.x
 ```
 
-Types `feat` and `fix` appear in the changelog. Types `chore`, `docs`, `test`, and `ci` are excluded.
+Types `feat`, `fix`, `refactor`, `perf`, and `revert` appear in the changelog. Types `chore`, `docs`, `test`, `ci`, `build`, and `style` are excluded.
 
 `CHANGELOG.md` is generated at release time, not on your branch — leave it alone in a PR. Because PRs are squash-merged, entries generated before the squash describe commits that will not exist afterwards. The release's version PR is the one exception: it starts at the tip of `develop` and adds no `feat`/`fix` commits of its own, so it sees the same history `develop` will.
 
@@ -78,7 +78,7 @@ Types `feat` and `fix` appear in the changelog. Types `chore`, `docs`, `test`, a
 Run the full check:
 
 ```bash
-just ci   # frontend typecheck + lint + backend tests
+just ci   # format-check + typecheck + lint + all tests + tooling tests
 ```
 
 Make sure:

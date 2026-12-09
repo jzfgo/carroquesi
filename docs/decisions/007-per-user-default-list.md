@@ -25,13 +25,21 @@ list X and want different defaults. So the flag lives on `list_members`, not
 `lists`.
 
 - **Model:** `list_members.is_default: bool` (default false). At most one
-  `is_default=true` per user, enforced in-app inside each mutating transaction
-  (`backend/app/services/default_list.py` — `set_default` clears the user's other
-  memberships). No DB-level partial unique index (a possible future hardening).
+  `is_default=true` per user. The partial unique index
+  `uq_list_members_default_per_user` on `(user_id) WHERE is_default` enforces
+  it in the database, so a race or a new write path cannot make a second
+  default. `backend/app/services/default_list.py` writes in an order the index
+  accepts: `set_default` clears the user's other defaults before it sets the new
+  one, and `ensure_default` sets the flag in a savepoint. When it loses a race
+  to a concurrent first list, the new membership simply stays non-default.
 - **Resolver:** `"default"` resolves **only** to the caller's flagged
   membership. There is **no most-recently-updated fallback** — a non-deterministic
   fallback is precisely the behavior this feature removes. If the user has no
   default, the resolver returns 404.
+- **Only the Siri routes take `"default"`.** `require_member_or_default` is a
+  separate dependency from `require_member`. Folding it in would silently
+  widen `"default"` to every list-scoped router (members, invites, …), which
+  nobody needs or reviewed for that use.
 - **Auto-assign on first list:** when a user first creates *or* first joins a
   list, if they have no default yet, that membership becomes the default. This is
   the *only* automatic assignment and it is unambiguous (their one and only list).
@@ -48,7 +56,9 @@ list X and want different defaults. So the flag lives on `list_members`, not
   the caller's membership and clears their others in one transaction. It does
   **not** bump `lists.updated_at` — the flag is per-user membership state,
   invisible to co-members, and must not trigger their polls. Surfaced in the list
-  action sheet (both the dashboard dot-menu and the in-list menu).
+  action sheet (both the dashboard dot-menu and the in-list menu). There it is a
+  set-only switch: once on, it is `aria-disabled`, not `disabled`, so the tap
+  still lands and a toast says how to move the default (mark another list).
 - **Migration backfill:** the migration introducing `is_default` pins each
   existing user's default to their most-recently-updated list — a one-time
   snapshot of exactly where the old resolver would have sent "default" the day

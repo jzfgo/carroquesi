@@ -39,7 +39,6 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-// Same cadence as the list poll.
 const SYNC_RETRY_MS = 5000
 
 function isWaitlistAnswer(err: ApiError): boolean {
@@ -68,7 +67,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (DEV_USER_ID) {
-      // Dev bypass: skip Firebase, resolve user via backend using the seed firebase_uid
       const getToken = async () => 'dev-bypass'
       syncUser(getToken)
         .then((data) => {
@@ -95,7 +93,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let retryTimer: ReturnType<typeof setTimeout> | undefined
-    // A sync still in flight at unmount must not arm another retry.
     let disposed = false
 
     const sync = async (fbUser: FirebaseUser) => {
@@ -124,7 +121,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false)
       } catch (err) {
         if (disposed || firebaseUserRef.current !== fbUser) return
-        // Only an answer from the server can say the user has no access.
         if (
           err instanceof ApiError &&
           (err.status === 401 || err.status === 403)
@@ -135,17 +131,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLoading(false)
           return
         }
-        // Any other failure: the server was not reached, or it answered
-        // without saying the user has no access (5xx, 404, 429). Firebase
-        // says the user is signed in, so never fall through to the waitlist:
-        // paint the last confirmed profile, or keep loading if there is none,
-        // and try again later.
         const cached = loadCachedUser(fbUser.uid)
         if (cached) {
           setUser((prev) => prev ?? cached)
           setLoading(false)
         }
-        // Two failed syncs can overlap; keep only one retry armed.
         clearTimeout(retryTimer)
         retryTimer = setTimeout(() => void sync(fbUser), SYNC_RETRY_MS)
       }
@@ -171,29 +161,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // useCallback so the identity is stable: getToken is handed to consumers
-  // that put it in effect dependency arrays (useListSeen), where a fresh
-  // function each render would re-fire their effects for no reason. It
-  // closes over nothing but a module constant and a ref, so [] is correct.
   const getToken = useCallback(async (): Promise<string> => {
     if (DEV_USER_ID) return 'dev-bypass'
     if (!firebaseUserRef.current) throw new Error('Not authenticated')
     return getIdToken(firebaseUserRef.current, false)
   }, [])
 
-  // FCM rotates tokens silently, so refresh this device's registration once a
-  // user is established. Only ever refreshes a device that already opted in —
-  // syncPushToken will not create a registration on its own, so this cannot
-  // resurrect notifications the user turned off.
   const userId = user?.id
   useEffect(() => {
     if (!userId) return
     void syncPushToken(getToken)
   }, [userId, getToken])
 
-  // Records the receipt-scanning decision and reflects it locally so the gate
-  // and the settings toggle update without waiting for the next user sync. The
-  // PUT is idempotent server-side, so re-sending the same decision is fine.
   const recordReceiptConsent = useCallback(
     async (consent: 'granted' | 'declined') => {
       await setReceiptConsent(getToken, consent)
@@ -213,9 +192,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = async () => {
-    // Before dropping credentials: a shared or handed-down phone must not keep
-    // receiving the previous user's lists. Best-effort — a failure here must
-    // never block signing out.
     await disablePush(getToken).catch(() => undefined)
     await firebaseSignOut(getFirebaseAuth())
   }

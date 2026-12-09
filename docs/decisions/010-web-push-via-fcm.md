@@ -120,7 +120,68 @@ shows it is needed; it composes on top of this design without rework.
   home-screen-installed PWA, and permission is per-origin, granted once, denied
   permanently. Activation is therefore gated on demonstrated sharing intent rather
   than shown to every user — a denial forecloses every list the user will ever join.
+- **Watch:** The sharing-intent flag (`push-sharing-intent` in `localStorage`) is one
+  global key, not one per list. Sharing list A makes the priming card show on a solo
+  list B too. This is accepted: permission is per-origin anyway, and the card goes
+  away for good after any grant or dismissal. A per-list key is not worth the storage.
+- **Watch:** Safari shows the permission prompt only inside the user's gesture.
+  `enablePush` must call `Notification.requestPermission()` before any `await`;
+  an await first drops the transient activation, and the prompt never appears.
+  The same holds for its callers: nothing may `await` before `enablePush` runs.
+- **Watch:** OS permission cannot say whether a device is on. An in-app
+  disable deletes the token but leaves permission `granted`. So
+  `lib/push.ts` keeps its own per-device flag (`push-device-subscribed`),
+  and a toggle reads on only when both hold. The flag is set only after the
+  backend accepted the token, and cleared before the token delete, so a
+  failed delete never leaves the device looking subscribed.
+  `syncPushToken` refreshes the token on start only while the flag is set.
+  When permission was revoked in the OS settings it clears the flag, but it
+  cannot delete the backend row (`getToken` rejects once permission is
+  denied); the send path's typed-verdict pruning removes it on the first
+  failed delivery.
 - **Watch:** This does not supersede [ADR-001](001-short-polling-for-list-sync.md).
   Polling remains the mechanism for an open app; push reaches a closed one. If push
   were ever treated as a sync mechanism, users on iOS Safari without an installed PWA
   would silently receive nothing.
+- **Details of the count:** the watermark falls back to the join time, so a
+  member who never opened the list is not told about items older than them.
+  Only the two notified events count, so a receipt scan that stamps many
+  `updated_at` values does not inflate it. The purchase side compares
+  `purchased_by` with `IS DISTINCT FROM`, because rows from before the column
+  hold NULL and `NULL != x` is NULL in SQL.
+- **The actor is excluded by user, not by token,** so their other devices stay
+  quiet about a change they just made.
+- **Messages are data-only.** FCM shows a `notification` block by itself,
+  which skips the service worker and its composed copy. The worker always
+  calls `showNotification`, which also meets Safari's ban on silent push.
+- **A malformed push shows nothing.** The worker returns without a
+  notification when the message has no data, its data is not JSON, or it
+  has no `list_id`. Every message we send has a `list_id`. A message
+  without one is not ours, and there is nothing true to show. The risk is
+  that Safari may drop a subscription that keeps receiving pushes it does
+  not display. **Watch:** if device testing ever shows that, show a
+  generic notification there; do not remove the guards.
+- **Signing out turns push off first.** A shared or handed-down phone must
+  not keep receiving the previous user's lists. It is best-effort: a failure
+  never blocks the sign-out.
+- **The send budget is 2.5 s for all recipients together.** The write has
+  already committed and each send ends on its own thread, so the budget only
+  limits how long the request holds its Cloud Run slot. A batch that misses
+  it skips dead-token pruning; its dead tokens are pruned on a later send. FCM
+  takes at most 500 tokens per multicast, so a user's tokens go in batches.
+- **Threads do network only.** All database work stays on the request thread,
+  because a SQLModel `Session` is not thread-safe. The pool is not a `with`
+  block: its exit waits for every future, which would make the budget
+  meaningless. The pool is per call today, so hung sends are not capped across
+  the process (JAV-277).
+- **A push failure never fails the write.** The send catches everything, logs
+  it, and rolls the session back, so the handler never gets a session left
+  mid-transaction.
+- **An ownership transfer reads as a change, not a departure.** The new owner
+  gets `ownership_transferred`, the others `owner_changed`, so the copy stays
+  true whether or not the old owner then leaves.
+- **A tap routes inside the open app.** The worker posts
+  `{type: 'NAVIGATE', url}` to the client instead of calling
+  `client.navigate()`, which would reload the page and lose its state.
+  `usePushNavigation` listens app-wide, not on the list screen, because a tap
+  can arrive on any screen.

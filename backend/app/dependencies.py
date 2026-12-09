@@ -1,8 +1,10 @@
+import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any, TypeAlias
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from firebase_admin import auth as firebase_auth
 from sqlmodel import Session, col, select
 
 from app.core.config import get_settings
@@ -12,6 +14,8 @@ from app.db.session import get_session
 from app.services.api_keys import hash_key
 from app.services.client_day import parse_timezone
 from app.services.default_list import resolve_default
+
+logger = logging.getLogger(__name__)
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -25,18 +29,11 @@ def get_current_user(
     x_api_key: Annotated[str | None, Header()] = None,
 ) -> User:
     user = _authenticate(session, credentials, x_dev_user_id, x_dev_is_admin, x_api_key)
-    # Read off the request, not declared as a Header parameter: declared, it
-    # would add itself to every authenticated operation in the API schema.
     _remember_timezone(session, user, request.headers.get("x-client-timezone"))
     return user
 
 
 def _remember_timezone(session: Session, user: User, header: str | None) -> None:
-    """Keep the zone the user's browser declares, for jobs that have no request.
-
-    Writes only when the zone changes, so a normal request costs no write.
-    A missing or unknown zone never overwrites a good one.
-    """
     zone = parse_timezone(header)
     if zone is None or user.timezone == zone.key:
         return
@@ -65,6 +62,12 @@ def _authenticate(
     if credentials is not None:
         try:
             decoded: dict[str, Any] = verify_id_token(credentials.credentials)
+        except firebase_auth.CertificateFetchError:
+            logger.warning("Firebase certificate fetch failed", exc_info=True)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication service unavailable",
+            ) from None
         except Exception:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
@@ -72,9 +75,7 @@ def _authenticate(
 
         user = session.exec(select(User).where(User.firebase_uid == decoded["uid"])).first()
         if user is None:
-            # First login — create the user record
             if get_settings().waitlist_enabled and not decoded.get("is_admin", False):
-                # Check if their email has a waitlist signup that was allowed access
                 email_clean = decoded.get("email", "").strip().lower()
                 is_waitlist_approved = False
                 if email_clean:
@@ -121,10 +122,6 @@ def _authenticate(
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
 
 
-# ---------------------------------------------------------------------------
-# Annotated dependency aliases (recommended FastAPI pattern)
-# Import these in routers instead of repeating Depends(...) at every endpoint.
-# ---------------------------------------------------------------------------
 CurrentUser: TypeAlias = Annotated[User, Depends(get_current_user)]
 CurrentSession: TypeAlias = Annotated[Session, Depends(get_session)]
 
@@ -165,18 +162,6 @@ def require_member_or_default(
     current_user: CurrentUser,
     session: CurrentSession,
 ) -> tuple[List, User]:
-    """Resolve list_id="default" to the caller's explicit default list, for the
-    static Siri Shortcut that can't know a real list ID ahead of time. Kept separate
-    from require_member/MemberDep rather than folded in, since that would silently
-    widen "default" support to every list-scoped router (members, invites, etc.),
-    which isn't needed and isn't reviewed for that use.
-
-    The default is the caller's membership flagged is_default (see
-    app/services/default_list.py) — explicit and user-controlled, with no
-    most-recently-updated fallback. A 404 here means the caller has no default
-    set (usually because they belong to no lists, or just deleted the one they'd
-    flagged), and should create/join a list or mark one as default.
-    """
     if list_id != "default":
         return require_member(list_id, current_user, session)
     lst = resolve_default(session, current_user.id)

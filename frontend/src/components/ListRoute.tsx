@@ -29,8 +29,6 @@ export function ListRoute() {
         if (err instanceof ApiError && err.status === 404) setError('not_found')
         else if (err instanceof ApiError && err.status === 403)
           setError('forbidden')
-        // A fetch that never reached the server is this device's coverage,
-        // not the list's fault — blame the connection, not the load.
         else if (isNetworkError(err)) setError('offline')
         else setError('unknown')
       })
@@ -51,7 +49,7 @@ export function ListRoute() {
           gap: 12,
         }}
       >
-        <p style={{ color: 'var(--color-text-secondary)' }}>
+        <p style={{ color: 'var(--ink-2)' }}>
           {error === 'not_found'
             ? 'Lista no encontrada.'
             : error === 'forbidden'
@@ -63,7 +61,7 @@ export function ListRoute() {
         <button
           onClick={() => navigate('/')}
           style={{
-            color: 'var(--color-primary)',
+            color: 'var(--accent)',
             background: 'none',
             border: 'none',
             cursor: 'pointer',
@@ -93,8 +91,8 @@ export function ListRoute() {
             width: 32,
             height: 32,
             borderRadius: '50%',
-            border: '3px solid var(--color-border)',
-            borderTopColor: 'var(--color-primary)',
+            border: '3px solid var(--border)',
+            borderTopColor: 'var(--accent)',
             animation: 'spin 0.8s linear infinite',
             display: 'block',
           }}
@@ -118,9 +116,6 @@ export function ListRoute() {
         setList((prev) => (prev ? { ...prev, is_default: isDefault } : null))
       }
       onBack={() => navigate('/')}
-      // The list can stop being the reader's after mount — deleted elsewhere,
-      // or membership revoked. The screen confirms it before reporting, so
-      // this is the same terminal answer the mount-time check gives.
       onListGone={setError}
     />
   )

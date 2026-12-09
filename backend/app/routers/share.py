@@ -12,11 +12,6 @@ router = APIRouter(tags=["share"])
 
 
 def invite_share_page(invite_id: str, session: CurrentSession):
-    """
-    Returns an HTML page with Open Graph meta tags for social sharing previews
-    (WhatsApp, Telegram, etc.). Crawlers read the OG tags; real browsers are
-    immediately redirected to the SPA invite page via meta refresh.
-    """
     invite = session.get(ListInvite, invite_id)
     if invite is not None:
         lst = session.get(List, invite.list_id)
@@ -36,10 +31,7 @@ def invite_share_page(invite_id: str, session: CurrentSession):
         if inviter_name
         else f"Te invitaron a unirse a '{list_name}' en CarroQueSí"
     )
-    # HTML-escaped for use in attributes / meta tags
     redirect_url_html = _html.escape(f"/invite/{invite_id}")
-    # JS-escaped for use inside a <script> string literal — html.escape() is
-    # NOT appropriate here because HTML entities are not decoded inside <script>.
     redirect_url_js = (
         _json.dumps(f"/invite/{invite_id}").replace("<", "\\u003c").replace(">", "\\u003e")
     )

@@ -1,9 +1,3 @@
-"""The owner's monthly-report switch: the in-app side of the opt-out row.
-
-The email's unsubscribe link and this switch write the same row, so turning
-the report back on here undoes an unsubscribe.
-"""
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
@@ -14,7 +8,6 @@ from app.services.report_opt_out import is_opted_out, opt_out
 
 @pytest.fixture(autouse=True)
 def enable_report_flag(session: Session, user: User):
-    """The tests below exercise the switch, not the flag gate in front of it."""
     session.add(
         UserFeature(user_id=user.id, feature="monthly_report", enabled=True, granted_by="admin")
     )

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLabel } from '../lib/api'
 import { reportRequestOutcome } from '../lib/connectivity'
 import type { ItemRef } from '../lib/receiptReview'
-import type { LabelRead, ReceiptScanResult } from '../types'
+import type { LabelRead, ReceiptScanResult, Suggestion } from '../types'
 import ReceiptScanSheet from './ReceiptScanSheet'
 import { ADD_STORE } from './StoreSelect'
 
@@ -12,7 +12,6 @@ vi.mock('../lib/api', async (importOriginal) => ({
   getLabel: vi.fn(),
 }))
 
-// The camera is LabelScanner's to test; here a read is a button.
 vi.mock('./LabelScanner', () => ({
   LabelScanner: ({
     onDetect,
@@ -30,7 +29,6 @@ vi.mock('./LabelScanner', () => ({
   ),
 }))
 
-// The PDF thumb opens ReceiptFileViewer, which loads pdf.js lazily.
 vi.mock('../lib/pdfjs', () => ({
   getPdfjs: vi.fn(async () => ({
     getDocument: () => ({
@@ -46,7 +44,6 @@ vi.mock('../lib/pdfjs', () => ({
   })),
 }))
 
-// matched line_totals 1.15 + 2.30 + 2.85 = 6.30; unmatched 3.15 → all-lines 9.45.
 function makeResult(
   overrides: Partial<ReceiptScanResult> = {},
 ): ReceiptScanResult {
@@ -202,11 +199,9 @@ describe('ReceiptScanSheet — review list (13a)', () => {
 
   it('shows matched lines solid (item name) and unmatched as the dashed CTA', () => {
     renderSheet()
-    // matched → confirmed name
     expect(
       screen.getByText('Bebida de almendra 0% azúcares'),
     ).toBeInTheDocument()
-    // unmatched → dashed "Asignar producto"
     expect(screen.getByText('Asignar producto')).toBeInTheDocument()
   })
 
@@ -236,7 +231,7 @@ describe('ReceiptScanSheet — review list (13a)', () => {
 
 describe('ReceiptScanSheet — cuadre', () => {
   it('shows the green Total when the line-sum matches the paper', () => {
-    renderSheet() // all lines 9.45 === receipt_total 9.45
+    renderSheet()
     expect(screen.getByText('Total')).toBeInTheDocument()
     expect(screen.queryByText(/para cuadrar/)).not.toBeInTheDocument()
   })
@@ -265,12 +260,9 @@ describe('ReceiptScanSheet — cuadre', () => {
   })
 
   it('keeps the cuadre green from all lines while the button saves only checked', () => {
-    renderSheet() // 9.45 total
-    // Uncheck the unmatched bag (3.15) — it still counts toward the cuadre.
+    renderSheet()
     fireEvent.click(screen.getByRole('checkbox', { name: /MANI DULCE/ }))
-    // Disc stays on the matched total; no mismatch card.
     expect(screen.queryByText(/para cuadrar/)).not.toBeInTheDocument()
-    // Button now saves the smaller checked sum 6.30.
     expect(saveButton()).toHaveTextContent('6,30')
   })
 })
@@ -278,7 +270,6 @@ describe('ReceiptScanSheet — cuadre', () => {
 describe('ReceiptScanSheet — save gating', () => {
   it('blocks save while a checked line is still unnamed', () => {
     renderSheet()
-    // MANI DULCE is checked but unassigned → disabled, and the warning says so.
     expect(saveButton()).toBeDisabled()
     expect(screen.getByText(/para guardar esta compra/)).toHaveTextContent(
       'Asigna un producto a 1 línea para guardar esta compra',
@@ -352,7 +343,6 @@ describe('ReceiptScanSheet — save gating', () => {
     fireEvent.change(pill, { target: { value: 'Lidl' } })
     expect(pill).toHaveValue('Lidl')
 
-    // «+ otra» swaps in the «Nueva tienda» step, in the same sheet.
     fireEvent.change(pill, { target: { value: ADD_STORE } })
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     fireEvent.change(screen.getByPlaceholderText('Nombre de la tienda'), {
@@ -452,7 +442,6 @@ describe('ReceiptScanSheet — thumbnail', () => {
   it('tapping the PDF thumb opens the pager on the file', async () => {
     renderSheet({ imageUrl: 'blob:fake-pdf', isPdf: true, pdfPages: 3 })
     fireEvent.click(screen.getByRole('button', { name: 'Ampliar el ticket' }))
-    // The shared viewer opens as a dialog and lays the pages on the track.
     const dialog = await screen.findByRole('dialog', { name: 'Ticket' })
     await waitFor(() =>
       expect(dialog.querySelectorAll('.rfv__page')).toHaveLength(3),
@@ -461,9 +450,6 @@ describe('ReceiptScanSheet — thumbnail', () => {
   })
 })
 
-// The named purchase's own lines, prices included: item-1 unpriced (fill),
-// item-2 already at the paper's price (no-op), item-3 priced differently
-// (correction). MANI DULCE stays unmatched → a new line if resolved.
 const targetItems: ItemRef[] = [
   { ...candidateItems[0], price: null, price_per: null },
   {
@@ -500,7 +486,6 @@ describe('ReceiptScanSheet — targeted attach (25b)', () => {
 
   it('locks the store and date pills to the record', () => {
     renderTargeted()
-    // Locked pills are ink, not controls: neither sits inside a button.
     expect(screen.getByText('Mercadona').closest('button')).toBeNull()
     const dateEl = document.querySelectorAll('.psheet-pill--locked')[1]
     expect(dateEl?.closest('button')).toBeNull()
@@ -509,7 +494,6 @@ describe('ReceiptScanSheet — targeted attach (25b)', () => {
 
   it('keeps the store pill editable when the purchase has none', () => {
     renderTargeted({ target: { ...target, store: null }, store: 'Lidl' })
-    // Seeded from the parse/list and still a control.
     expect(screen.getByRole('combobox', { name: 'Tienda' })).toHaveValue('Lidl')
   })
 
@@ -517,8 +501,6 @@ describe('ReceiptScanSheet — targeted attach (25b)', () => {
     renderTargeted()
     expect(screen.getByText('completa el precio')).toBeInTheDocument()
     expect(screen.getByText('era 1,20 €/UD')).toBeInTheDocument()
-    // The no-op line starts unchecked, so it reads «no se guarda»; checking
-    // it back on surfaces the reason a save would change nothing.
     fireEvent.click(screen.getByRole('checkbox', { name: /BACON LONCHAS/ }))
     expect(screen.getByText('sin cambios')).toBeInTheDocument()
   })
@@ -557,8 +539,6 @@ describe('ReceiptScanSheet — targeted attach (25b)', () => {
 })
 
 describe('ReceiptScanSheet — targeted resolve (JAV-232)', () => {
-  // MANI DULCE is on the trip as «Cacahuetes garrapiñados»: the matcher
-  // pairs by name and misses it. The trip also holds another unpaired line.
   const partner: ItemRef = {
     ...candidateItems[3],
     id: 'item-4',
@@ -584,7 +564,6 @@ describe('ReceiptScanSheet — targeted resolve (JAV-232)', () => {
     expect(
       screen.getByRole('radio', { name: /Cacahuetes garrapiñados/ }),
     ).toBeChecked()
-    // The sub-label is the recorded price, which is how the partner reads.
     expect(screen.getByText('3,15 €/UD')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
     fireEvent.click(saveButton())
@@ -595,8 +574,6 @@ describe('ReceiptScanSheet — targeted resolve (JAV-232)', () => {
   })
 
   it('does not guess the only unpaired line when the price says nothing', () => {
-    // It may be a product nobody ticked: a wrong link would overwrite a
-    // correct price and lose the new spend.
     for (const price of [null, 2]) {
       const { unmount } = render(
         <ReceiptScanSheet
@@ -620,8 +597,6 @@ describe('ReceiptScanSheet — targeted resolve (JAV-232)', () => {
   })
 
   it('does not guess a line at the same unit price but another quantity', () => {
-    // The patch writes the quantity too: linking 1 × 3,15 onto a record of
-    // 4 × 3,15 would cut its amount and lose the new product's spend.
     renderTargeted({
       candidateItems: [...targetItems, { ...partner, purchased_quantity: '4' }],
     })
@@ -632,7 +607,6 @@ describe('ReceiptScanSheet — targeted resolve (JAV-232)', () => {
   })
 
   it('notes a quantity correction even when the price repeats', () => {
-    // YOGUR prints 3 × 0,95; the record holds 0,95 × 2.
     renderTargeted({
       candidateItems: [
         targetItems[0],
@@ -645,8 +619,6 @@ describe('ReceiptScanSheet — targeted resolve (JAV-232)', () => {
   })
 
   it('names the implied quantity when the record holds none', () => {
-    // Same prices as the paper, no quantity recorded: the note must not
-    // repeat the unchanged price.
     renderTargeted({
       candidateItems: [
         targetItems[0],
@@ -671,7 +643,6 @@ describe('ReceiptScanSheet — targeted resolve (JAV-232)', () => {
     for (const radio of screen.getAllByRole('radio')) {
       expect(radio).not.toBeChecked()
     }
-    // With no guess, the bar keeps the raw line as its prefill.
     expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveValue(
       'MANI DULCE',
     )
@@ -699,18 +670,15 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     renderSheet()
     fireEvent.click(openRow('MANI DULCE'))
     expect(screen.getByText('Línea del ticket')).toBeInTheDocument()
-    expect(screen.getByText('Revisar ticket')).toBeInTheDocument() // back galón
-    // The line's qty·price shown read-only.
+    expect(screen.getByText('Revisar ticket')).toBeInTheDocument()
     expect(screen.getByText('1 · 3,15 €')).toBeInTheDocument()
   })
 
   it('links a line to a pending item via the radio list', async () => {
     const { onConfirm } = renderSheet()
     fireEvent.click(openRow('MANI DULCE'))
-    // Only item-4 is free (1–3 are already matched).
     fireEvent.click(screen.getByRole('radio', { name: /Maní dulce/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
-    // Back on the list, the row is now solid with the linked name.
     expect(screen.getAllByText('Maní dulce').length).toBeGreaterThan(0)
     expect(screen.queryByText('Asignar producto')).not.toBeInTheDocument()
     fireEvent.click(saveButton())
@@ -725,7 +693,6 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     fireEvent.click(openRow('MANI DULCE'))
     const input = screen.getByPlaceholderText(/Nombre del producto/)
     fireEvent.change(input, { target: { value: 'Cacahuete dulce #Frit' } })
-    // The parse preview shows the clean name and brand chip.
     expect(screen.getByText('Cacahuete dulce')).toBeInTheDocument()
     expect(screen.getByText('Frit')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
@@ -744,7 +711,20 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     renderSheet()
     fireEvent.click(openRow('MANI DULCE'))
     fireEvent.click(screen.getByRole('button', { name: /Revisar ticket/ }))
-    // Back on the list; the line is still the dashed CTA.
+    expect(screen.getByText('Asignar producto')).toBeInTheDocument()
+    expect(screen.queryByText('Línea del ticket')).not.toBeInTheDocument()
+  })
+
+  it('a dismiss gesture on a half-typed resolve goes back without asking', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.change(screen.getByPlaceholderText(/Nombre del producto/), {
+      target: { value: 'Cacahuete dulce' },
+    })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(
+      screen.queryByRole('dialog', { name: '¿Descartar los cambios?' }),
+    ).not.toBeInTheDocument()
     expect(screen.getByText('Asignar producto')).toBeInTheDocument()
     expect(screen.queryByText('Línea del ticket')).not.toBeInTheDocument()
   })
@@ -755,7 +735,6 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     ])
     renderSheet({ onFetchSuggestions })
     fireEvent.click(openRow('MANI DULCE'))
-    // The prefilled OCR line alone never searches.
     expect(onFetchSuggestions).not.toHaveBeenCalled()
 
     const input = screen.getByPlaceholderText(/Nombre del producto/)
@@ -765,8 +744,6 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     })
     expect(onFetchSuggestions).toHaveBeenCalledWith('Cacahu')
 
-    // The pick is a prefill: the bar takes name + quoted #marca and the
-    // strip retires until the user types again.
     fireEvent.click(chip)
     expect(
       screen.getByDisplayValue('Cacahuetes fritos #"El Corte Inglés"'),
@@ -776,10 +753,47 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('a failed lookup empties the strip and a stale answer never lands', async () => {
+    let answerStale: (rows: Suggestion[]) => void = () => {}
+    const answers: Array<() => Promise<Suggestion[]>> = [
+      async () => [{ name: 'Cacahuetes fritos', brand: null, stores: [] }],
+      async () => Promise.reject(new Error('offline')),
+      () =>
+        new Promise((resolve) => {
+          answerStale = resolve
+        }),
+      async () => [],
+    ]
+    const onFetchSuggestions = vi.fn(() => answers.shift()!())
+    renderSheet({ onFetchSuggestions })
+    fireEvent.click(openRow('MANI DULCE'))
+    const input = screen.getByPlaceholderText(/Nombre del producto/)
+
+    fireEvent.change(input, { target: { value: 'Cacahu' } })
+    await screen.findByRole('button', { name: /Cacahuetes fritos/ })
+
+    fireEvent.change(input, { target: { value: 'Cacahue' } })
+    await waitFor(() => expect(onFetchSuggestions).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Cacahuetes fritos/ }),
+      ).not.toBeInTheDocument(),
+    )
+
+    fireEvent.change(input, { target: { value: 'Cacahuet' } })
+    await waitFor(() => expect(onFetchSuggestions).toHaveBeenCalledTimes(3))
+    fireEvent.change(input, { target: { value: 'Cacahuete' } })
+    await waitFor(() => expect(onFetchSuggestions).toHaveBeenCalledTimes(4))
+    answerStale([{ name: 'Cacahuetes fritos', brand: null, stores: [] }])
+    await new Promise((r) => setTimeout(r, 0))
+    expect(
+      screen.queryByRole('button', { name: /Cacahuetes fritos/ }),
+    ).not.toBeInTheDocument()
+  })
+
   it('typing filters the link list in place and a filtered item still links', () => {
     renderSheet()
     fireEvent.click(openRow('MANI DULCE'))
-    // Only item-4 is free; the prefilled raw line does not hide it.
     expect(
       screen.getByRole('radio', { name: /Maní dulce/ }),
     ).toBeInTheDocument()
@@ -788,7 +802,6 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     fireEvent.change(input, { target: { value: 'chocolate' } })
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
 
-    // Accent-insensitive: «mani» finds «Maní dulce», and the row still links.
     fireEvent.change(input, { target: { value: 'mani' } })
     fireEvent.click(screen.getByRole('radio', { name: /Maní dulce/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
@@ -798,6 +811,7 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
   it('a barcode scan fills the create bar for its row', () => {
     renderSheet({
       pendingScan: {
+        scanId: 'scan-1',
         index: 3,
         product: {
           ean: '8410000000123',
@@ -805,18 +819,37 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
           brand: 'Frit',
           stores: [],
           pack: null,
+          list_pack: null,
         },
       },
     })
-    // The resolve view opens for the scanned row with the create bar filled.
     expect(screen.getByText('Línea del ticket')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Cacahuetes #Frit')).toBeInTheDocument()
+  })
+
+  it('a barcode scan made for another receipt is ignored', () => {
+    renderSheet({
+      pendingScan: {
+        scanId: 'scan-0',
+        index: 3,
+        product: {
+          ean: '8410000000123',
+          name: 'Cacahuetes',
+          brand: 'Frit',
+          stores: [],
+          pack: null,
+          list_pack: null,
+        },
+      },
+    })
+    expect(screen.queryByText('Línea del ticket')).not.toBeInTheDocument()
+    expect(
+      screen.queryByDisplayValue('Cacahuetes #Frit'),
+    ).not.toBeInTheDocument()
   })
 })
 
 describe('ReceiptScanSheet — discount lines (JAV-184)', () => {
-  // A promo Gemini failed to fold: negative, still on the paper. The paper
-  // total already carries the discount (9.45 − 1.20).
   const withPromo = () =>
     makeResult({
       receipt_total: 8.25,
@@ -849,8 +882,6 @@ describe('ReceiptScanSheet — discount lines (JAV-184)', () => {
 
   it('select-all skips the promo and the payload never carries it', async () => {
     const { onConfirm } = renderSheet({ result: withPromo() })
-    // Every selectable line starts checked, so the locked promo alone does not
-    // keep the toggle from reading as complete.
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Deseleccionar todo' }),
     )
@@ -858,8 +889,6 @@ describe('ReceiptScanSheet — discount lines (JAV-184)', () => {
     expect(
       screen.getByRole('checkbox', { name: /PROMOCION/ }),
     ).not.toBeChecked()
-    // The promo is unnamed but locked, so it neither blocks the save nor
-    // reaches the payload.
     fireEvent.click(screen.getByRole('checkbox', { name: /MANI DULCE/ }))
     fireEvent.click(saveButton())
     await waitFor(() => expect(onConfirm).toHaveBeenCalled())
@@ -872,7 +901,6 @@ describe('ReceiptScanSheet — discount lines (JAV-184)', () => {
 describe('ReceiptScanSheet — price correction (JAV-185)', () => {
   it('a corrected line total flows into the row, the sums, and the payload', async () => {
     const { onConfirm } = renderSheet()
-    // Open the MULTI line (3 × 0,95 = 2,85) and correct its price to 0,60.
     fireEvent.click(openRow('YOGUR NATURAL'))
     const input = screen.getByLabelText('Precio')
     expect(input).toHaveValue('0,95')
@@ -880,9 +908,7 @@ describe('ReceiptScanSheet — price correction (JAV-185)', () => {
     fireEvent.blur(input)
     fireEvent.click(screen.getByRole('button', { name: /Revisar ticket/ }))
 
-    // The row prints the corrected total, 3 × 0,60.
     expect(screen.getByText('1,80 €')).toBeInTheDocument()
-    // Save: the recorded unit price re-derives from the corrected total.
     fireEvent.click(screen.getByRole('checkbox', { name: /MANI DULCE/ }))
     fireEvent.click(saveButton())
     await waitFor(() => expect(onConfirm).toHaveBeenCalled())
@@ -914,7 +940,6 @@ describe('ReceiptScanSheet — quantity correction', () => {
 
   it('saves the corrected quantity', async () => {
     const { onConfirm } = renderSheet()
-    // BEBIDA ALMENDRAS reads 1 × 1,15; it was really 346 g.
     setQuantity('BEBIDA ALMENDRAS', '346 g')
     expect(screen.getByText('346 g')).toBeInTheDocument()
     expect(screen.getByText('1,15 €')).toBeInTheDocument()
@@ -946,7 +971,6 @@ describe('ReceiptScanSheet — quantity correction', () => {
     await waitFor(() => expect(onConfirm).toHaveBeenCalled())
     const [patches] = onConfirm.mock.calls[0]
     const bebida = patches.find((p) => p.item_id === 'item-1')
-    // 3,30 × 0,346 = 1,1418 → 1,14; dividing back would give 3,2948.
     expect(bebida?.price).toBe(3.3)
   })
 
@@ -961,14 +985,11 @@ describe('ReceiptScanSheet — quantity correction', () => {
     setQuantity('BEBIDA ALMENDRAS', '2')
     const box = screen.getByRole('checkbox', { name: /BEBIDA ALMENDRAS/ })
     if (!(box as HTMLInputElement).checked) fireEvent.click(box)
-    // The total stays 1,15, so the unit price moves to 0,575: the price note
-    // wins over the quantity one.
     expect(screen.getByText('era 1,15 €/UD')).toBeInTheDocument()
   })
 })
 
 describe('ReceiptScanSheet — weighed label', () => {
-  // 346 g at 3,32 €/kg is 1,15: the BEBIDA ALMENDRAS line's own total.
   const LABEL: LabelRead = {
     format: 'mercadona-24',
     article: '01234',
@@ -1037,8 +1058,6 @@ describe('ReceiptScanSheet — weighed label', () => {
       article: '01234',
     })
     expect(patches.find((p) => p.item_id === 'item-2')?.article).toBeNull()
-    // A label read here speaks for the line; without one the patch says
-    // nothing, so a line closed with a reduced label keeps its mark.
     expect(patches.find((p) => p.item_id === 'item-1')).toMatchObject({
       reduced: false,
       price_before: null,
@@ -1068,7 +1087,6 @@ describe('ReceiptScanSheet — weighed label', () => {
   })
 
   it('a label used despite a mismatch keeps the paper amount', async () => {
-    // 400 g at 3,32 €/kg is 1,33; the paper says 1,15.
     vi.mocked(getLabel).mockResolvedValue({
       ...LABEL,
       weight_g: 400,
@@ -1090,13 +1108,10 @@ describe('ReceiptScanSheet — weighed label', () => {
       price_per: 'KILOGRAM',
       article: '01234',
     })
-    // Weight × price is the paper's 1,15, not the label's 1,33.
     expect(0.4 * patch.price!).toBeCloseTo(1.15, 2)
   })
 
   it('a label that matches a corrected total keeps that total', async () => {
-    // The paper reads 1,15; the user corrects it to 2,00, which the label
-    // agrees with: 346 g at 5,78 €/kg.
     vi.mocked(getLabel).mockResolvedValue({
       ...LABEL,
       price_per_kg_cents: 578,
@@ -1310,9 +1325,7 @@ describe('ReceiptScanSheet — a format follows its item', () => {
       screen.getByRole('textbox', { name: 'Peso de cada unidad' }),
       { target: { value: '1 L' } },
     )
-    // Only item-4 is free to link.
     fireEvent.click(screen.getByRole('radio', { name: /Maní dulce/ }))
-    // The block now shows the newly picked item's format, which is none.
     expect(
       screen.queryByRole('textbox', { name: 'Peso de cada unidad' }),
     ).not.toBeInTheDocument()
@@ -1330,8 +1343,6 @@ describe('ReceiptScanSheet — a format follows its item', () => {
   it('gives a format typed under the create bar to the item it creates', async () => {
     const { onConfirm } = renderSheet()
     fireEvent.click(openRow('BEBIDA ALMENDRAS'))
-    // Typing a name clears the pick: «Asignar» will create, so the block is
-    // about the new item, not the matched one.
     fireEvent.change(screen.getByPlaceholderText(/Nombre del producto/), {
       target: { value: 'Bebida de avena' },
     })
@@ -1353,5 +1364,62 @@ describe('ReceiptScanSheet — a format follows its item', () => {
       }),
     ])
     expect(patches.find((p) => p.item_id === 'item-1')).toBeUndefined()
+  })
+})
+
+describe('ReceiptScanSheet — unsaved review', () => {
+  it('asks before a dismiss throws the review away', () => {
+    const { onClose } = renderSheet()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+    expect(saveButton()).toBeInTheDocument()
+  })
+})
+
+describe('ReceiptScanSheet — label scan step fades', () => {
+  it('fades every label scan phase swap', async () => {
+    const label: LabelRead = {
+      format: 'mercadona-24',
+      article: '01234',
+      reduced: false,
+      weight_g: 346,
+      price_per_kg_cents: 882,
+      total_cents: 305,
+      chain: 'Mercadona',
+    }
+    let resolveLabel!: (value: LabelRead | null) => void
+    vi.mocked(getLabel).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveLabel = resolve
+        }),
+    )
+    const animate = vi.spyOn(Element.prototype, 'animate')
+    renderSheet({ store: 'Mercadona' })
+    expect(animate).not.toHaveBeenCalled()
+
+    fireEvent.click(openRow('BEBIDA ALMENDRAS'))
+    expect(animate).toHaveBeenCalled()
+
+    animate.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+    expect(animate).toHaveBeenCalled()
+
+    animate.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'leer etiqueta' }))
+    expect(animate).toHaveBeenCalled()
+
+    animate.mockClear()
+    resolveLabel(label)
+    expect(await screen.findByText('Revisa la etiqueta')).toBeInTheDocument()
+    expect(animate).toHaveBeenCalled()
+
+    animate.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a escanear' }))
+    expect(animate).toHaveBeenCalled()
   })
 })

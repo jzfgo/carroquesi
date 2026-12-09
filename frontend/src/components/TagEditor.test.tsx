@@ -61,7 +61,7 @@ test('Save button calls onSave with trimmed value', () => {
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: '  Danone  ' },
   })
-  fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+  fireEvent.click(screen.getByRole('button', { name: /hecho/i }))
   expect(onSave).toHaveBeenCalledWith('Danone')
 })
 
@@ -76,7 +76,7 @@ test('clearing input and saving calls onSave(null)', () => {
     />,
   )
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } })
-  fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+  fireEvent.click(screen.getByRole('button', { name: /hecho/i }))
   expect(onSave).toHaveBeenCalledWith(null)
 })
 
@@ -127,7 +127,6 @@ test('shows filtered suggestions for brand field', () => {
       onSave={() => {}}
     />,
   )
-  // typing 'D' should surface Danone
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'D' } })
   expect(screen.getByText('Danone')).toBeInTheDocument()
 })
@@ -155,7 +154,6 @@ test('does not show suggestions for quantity field', () => {
       onSave={() => {}}
     />,
   )
-  // suggestions row should not appear even with matching items
   expect(
     screen.queryByRole('button', { name: /Danone/i }),
   ).not.toBeInTheDocument()

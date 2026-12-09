@@ -204,8 +204,10 @@ through the paper (the seam, the die-cut), never behind content:
 
 Each hue pairs with its own `--board-ink-*`; the pair is computed per hue, not
 chosen, and every pair holds 4.5:1 in both lights (measured: min 7.19:1 in
-light, 11.81:1 in dark). In light all six inks resolve to `#15161b`; in dark
-they flip to light ink — `#e4ded3` on warm boards, `#d9dbe1` on cool ones.
+light, 11.81:1 in dark). In light all six inks resolve to `#15161b`. In dark
+they flip to a light ink tinted toward its own board: kraft and lino
+`#e9e3d6`, salvia `#dfe8d9`, niebla `#d9e0ea`, barro `#eddcd6`, pizarra
+`#dcdee4`. One shared cool ink read blue on the warm boards.
 
 **Identity is shared; orientation is personal** (_la identidad es compartida;
 la orientación es de cada uno_, rule 20). A list's emoji and name are seen by
@@ -461,7 +463,10 @@ each mode switches off what it doesn't use through the tokens.
 - The **veil** (`--veil`) is a multiply layer that dims a settled receipt
   sheet against the live one, header included: 4% in light, 20% in dark.
 - The **die-cut hole** shows `--void`: `transparent` in light (the board shows
-  through), `#0a0a0d` in dark — deeper than any board.
+  through), `#08080b` in dark — deeper than any board.
+- The **scrim** (`--scrim`) behind a modal sheet is near-black in both
+  themes: it must always darken, so it never rides a token that inverts with
+  the theme. Like the veil, it deepens in dark: 10% in light, 45% in dark.
 
 **The Ruled-Not-Raised Rule.** Separation inside a screen is a hairline
 (`--rule`, `--rule-dashed`) or a tone change, never a shadow. Shadows are
@@ -620,12 +625,19 @@ last option; where the store is optional, «Sin tienda» is the first. Decided
 - **Placeholder:** `--ink-2`. Not `--ink-3` — the shipped components still use
   `--ink-3` and that is recorded as a defect (see _Neutral_).
 - **Error:** `--danger` text beneath, never colour alone.
+- **The input pill** (`5d`) has no border: its cast is its elevation. With the
+  keyboard open it takes a 2px accent `outline`. Not a shadow ring: a ring
+  antialiases unevenly against the cast's own layers, and an outline follows
+  the radius without joining the shadow stack.
 
 ### Navigation
 
 The list header is 56px, sticky, `--paper-0`, with a 1px bottom hairline. Back
 is an accent-coloured text button on the left; the title is Bree Serif at the
 headline size, absolutely centred and truncated; the menu is on the right.
+The side clusters reserve a fixed width, not a percentage, so the title
+truncates before it reaches them: the icons are fixed-width, and on a narrow
+phone a percentage still overlaps.
 
 **Searching takes the title slot** (`21b`, placed by `5c`): the pill replaces
 the title and the action cluster inside the same 56px row — back stays as the
@@ -700,6 +712,21 @@ Every bottom sheet builds on the shared `Sheet` primitive
 focus trap, scroll lock and the open/close slide live there once. See
 AGENTS.md for the behavioural contract.
 
+**The panel's relief and its skirt** (`Sheet.css`). A modal panel carries the
+lit top edge and the cast; the theme zeroes the one it does not draw. Its
+bottom edge stays undrawn, because the panel is anchored to the screen edge.
+The spring entrance overshoots by up to about 10% of the panel's height, so
+no fixed sink covers every sheet. Instead, the skirt paints solid copies of the
+panel, stepped down by 8vh, before the cast: the bounce shows more sheet,
+never the wall behind it, and the sheet never casts onto its own skirt. The
+copies stay contiguous only while the panel is taller than the 8vh step, so a
+new sheet must not be shorter than that. They
+are offset copies, not one spread shadow, because a spread inflates the
+corner radius and paints into the notches beside the rounded top corners.
+The exit is a transition, not an animation, so a dismiss mid-entrance slides
+down from where the panel is; `Sheet.tsx` reads that transition's duration to
+time the unmount.
+
 **Set-only switch** (list options sheet, `21a`). The default-list switch has
 no off gesture — the default moves by marking *another* list (ADR-007). While
 on, it renders dimmed (opacity 0.5, `aria-disabled`); the tap still lands and
@@ -735,9 +762,8 @@ superseding the plain switch in frame `21a`.
 
 - **Don't** write a raw `font-size` in px in a component; sizes come from the
   scale.
-- **Don't** use the compatibility aliases in `index.css` (`--text`,
-  `--text-h`, `--bg2`, `--shadow`, `--sans`, `--heading`). They are marked for
-  removal once components consume canonical tokens.
+- **Don't** add a second name for a token. Components read the canonical
+  tokens in `colorsAndType.css`; an alias lets a theme change miss one name.
 - **Don't** strike through purchased items — no strikethrough anywhere.
 - **Don't** dim a row with `opacity`; secondary is said with ink and weight.
 - **Don't** show a price on a pending item unless it is a real recorded

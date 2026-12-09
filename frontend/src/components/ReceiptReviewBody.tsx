@@ -35,21 +35,14 @@ interface Props {
   lineStates: LineState[]
   store: string | null
   receiptDate: string | null
-  /** Targeted attach (25b): the review completes a settled purchase. */
   targeted?: boolean
-  /** Render the date/store pill as ink, not a control — the record's own value. */
   dateLocked?: boolean
   storeLocked?: boolean
-  /** Per-line note in a targeted review: fill / correction / no-op / new line. */
   changeNotes?: (string | null)[]
-  /** The purchase's recorded total, so a differing paper total shows as a
-   *  reviewed change rather than a silent overwrite. */
   priorTotal?: number | null
   imageUrl?: string | null
   isPdf?: boolean
-  /** Page count printed on the PDF badge; null when it could not be read. */
   pdfPages?: number | null
-  /** The stores the store pill offers. */
   storeOptions: string[]
   lineSum: number
   savedSum: number
@@ -60,12 +53,10 @@ interface Props {
   onToggleInclude: (index: number) => void
   onSetAll: (included: boolean) => void
   onOpenResolve: (index: number) => void
-  /** Per line: whether it offers the «Peso» chip. */
   weightChips?: boolean[]
   onScanLabel?: (index: number) => void
   onChangeDate: (raw: string | null) => void
   onChangeStore: (store: string | null) => void
-  /** The store pill's «+ otra»: the parent opens the «Nueva tienda» step. */
   onAddStore: () => void
   onReReadReceipt: () => void
   onConfirm: () => void
@@ -119,8 +110,6 @@ export function ReceiptReviewBody({
 }: Props) {
   const [lightbox, setLightbox] = useState(false)
 
-  // "All" means all selectable: a locked discount line can never be included,
-  // so it does not keep the select-all toggle from reading as complete.
   const selectableCount = lines.filter((l) => !isDiscountLine(l)).length
   const allIncluded = includedCount === selectableCount && includedCount > 0
   const matches = cuadreDiff != null && Math.abs(cuadreDiff) < CUADRE_TOLERANCE
@@ -197,9 +186,6 @@ export function ReceiptReviewBody({
           const ls = lineStates[i]
           const named = isNamed(ls.resolution)
           const brand = annotationBrand(ls)
-          // A negative amount is a discount the parse failed to fold into its
-          // product: it stays on the paper and in the cuadre's sum, but it is
-          // locked — never saved, never named, no door to resolve it.
           const discount = isDiscountLine(line)
           const weightChip = !!weightChips?.[i] && !!onScanLabel
           return (
@@ -234,10 +220,6 @@ export function ReceiptReviewBody({
                         className="rss-annot__elbow"
                         aria-hidden
                       />
-                      {/* The elbow and the solid/dashed stroke carry the
-                          mapping visually; say it for screen readers too.
-                          The unresolved state already says «Asignar
-                          producto» in text. */}
                       {named && (
                         <span className="sr-only">se guarda como </span>
                       )}
@@ -260,7 +242,6 @@ export function ReceiptReviewBody({
                   )}
                 </>
               }
-              // With the chip, the chip takes the quantity's place.
               qty={weightChip ? '' : effectiveQuantityDisplay(line, ls)}
               amount={<PurchaseAmount value={effectiveLineTotal(line, ls)} />}
               chip={
@@ -285,8 +266,6 @@ export function ReceiptReviewBody({
               matches && (
                 <>
                   <span className="rss-cuadre__disc rss-cuadre__disc--ok" />
-                  {/* The green disc is the only visible sign that the sum
-                      matches the paper total. */}
                   <span className="sr-only">cuadra con la suma de líneas</span>
                 </>
               )
@@ -309,9 +288,6 @@ export function ReceiptReviewBody({
               {formatAmount(receiptTotal)}
             </div>
           )}
-        {/* A total that does not match moves up to sit over the save button,
-            where it cannot be missed (18b). It only informs: the paper may
-            hold a discount, so it never blocks the save. */}
         {receiptTotal != null && !matches && (
           <PurchaseNotice
             tone="info"
@@ -345,8 +321,6 @@ export function ReceiptReviewBody({
       {lightbox && imageUrl && (
         <ReceiptFileViewer
           url={imageUrl}
-          // The in-memory capture: an image fills the screen, a PDF pages
-          // through the same viewer the stored paper uses.
           contentType={isPdf ? 'application/pdf' : 'image/jpeg'}
           pages={isPdf ? pdfPages : null}
           onClose={() => setLightbox(false)}

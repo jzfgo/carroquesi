@@ -11,8 +11,6 @@ interface Props {
 }
 
 export function CreateListCard({ isFirst, onCreate }: Props) {
-  // The chosen emoji doubles as the open flag: null = closed. Picking it here
-  // (not on every render) keeps it steady while the sheet is open.
   const [emoji, setEmoji] = useState<string | null>(null)
 
   const open = () =>
@@ -21,9 +19,6 @@ export function CreateListCard({ isFirst, onCreate }: Props) {
   return (
     <>
       {isFirst ? (
-        // 16c first-run empty: the one empty state that earns the mascot —
-        // flat surface (this is not a list yet), serif title, one sentence,
-        // one button.
         <div className="create-list-empty">
           <Mascot size={104} />
           <h2 className="create-list-empty__title">Aún no tienes listas</h2>

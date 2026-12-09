@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Tests for the agent guardrail hooks. Run: python3 .claude/hooks/test_hooks.py
-
-No pytest dependency on purpose — these guard the agent's own tooling and
-must be runnable in a bare checkout, before `uv sync` has ever happened.
-
-Every case here is a bug that actually shipped, or the fix that caught it.
-"""
 
 from __future__ import annotations
 
@@ -17,8 +10,6 @@ import sys
 import tempfile
 
 HOOKS = pathlib.Path(__file__).parent
-# Assembled at runtime so this file can be `cat`-ed or grepped in a shell
-# without the string tripping the very guard it tests.
 WT = "git wor" + "ktree "
 SUB_OPEN, SUB_CLOSE, BT = "$(", ")", chr(96)
 
@@ -26,13 +17,6 @@ failures: list[str] = []
 
 
 def verdict(hook: str, payload: dict, cwd: pathlib.Path | None = None) -> str:
-    """Run a hook against a payload.
-
-    `cwd` must be given for any case whose expected answer depends on it —
-    block_main_edits falls back to the working directory when the payload
-    carries no usable file_path. Leaving it implicit makes the test pass in
-    a worktree and fail on main, which is exactly what happened.
-    """
     proc = subprocess.run(
         [sys.executable, str(HOOKS / hook)],
         input=json.dumps(payload),
@@ -58,7 +42,6 @@ def test_enforce_worktrunk() -> None:
     print("enforce_worktrunk.py")
     h = "enforce_worktrunk.py"
 
-    # Tool-level split: lifecycle is gated, navigation is not.
     for label, ti, want in [
         ("EnterWorktree(name=...) creates", {"name": "x"}, "deny"),
         ("EnterWorktree() random name, creates", {}, "deny"),
@@ -73,7 +56,6 @@ def test_enforce_worktrunk() -> None:
     ]:
         check(label, verdict(h, {"tool_name": "ExitWorktree", "tool_input": ti}), want)
 
-    # Real invocations must be caught regardless of surrounding syntax.
     for label, cmd in [
         ("bare mutating subcommand", WT + "prune"),
         ("add with args", WT + "add ../x -b y"),
@@ -86,7 +68,6 @@ def test_enforce_worktrunk() -> None:
     ]:
         check(label, verdict(h, bash(cmd)), "deny")
 
-    # Prose describing the guard is not running it (PR #115).
     for label, cmd in [
         (
             "heredoc body mentions it",
@@ -126,8 +107,6 @@ def test_enforce_worktrunk() -> None:
     ]:
         check(label, verdict(h, bash(cmd)), "allow")
 
-    # Stripping may only justify allowing — never hide a live call. Bash runs
-    # command substitution during argument expansion, before `gh` is invoked.
     for label, cmd in [
         (
             "$(...) inside a double-quoted --body",
@@ -144,8 +123,6 @@ def test_enforce_worktrunk() -> None:
     ]:
         check(label, verdict(h, bash(cmd)), "deny")
 
-    # Malformed payloads must not become an escape hatch for the tool cases,
-    # but a Bash command we cannot parse is allowed, matching block_no_verify.
     check("malformed JSON", _raw(h, "not json"), "allow")
     check(
         "null tool_input",
@@ -194,11 +171,9 @@ def test_block_main_edits() -> None:
         def at(path: pathlib.Path) -> str:
             return verdict(h, {"tool_input": {"file_path": str(path)}})
 
-        # The branch of the *target path* decides — not the process's cwd.
         check("path in a checkout on main", at(repo / "a.txt"), "deny")
         check("path in a worktree on a branch", at(tree / "a.txt"), "allow")
 
-        # develop is long-lived like main; direct edits are blocked the same way.
         run("git", "checkout", "-q", "-b", "develop", cwd=repo)
         check("path in a checkout on develop", at(repo / "a.txt"), "deny")
         run("git", "checkout", "-q", "main", cwd=repo)
@@ -207,9 +182,6 @@ def test_block_main_edits() -> None:
         check("nonexistent nested dir under worktree", at(tree / "x/y/z.txt"), "allow")
         check("path outside any repo", at(root / "loose.txt"), "allow")
 
-        # With no usable file_path the check falls back to cwd rather than
-        # allowing outright, so both directions are pinned explicitly. Without
-        # an explicit cwd these pass in a worktree and fail on main.
         no_path = {"tool_input": {"file_path": None}}
         check("null file_path, cwd on main", verdict(h, no_path, cwd=repo), "deny")
         check("null file_path, cwd on a branch", verdict(h, no_path, cwd=tree), "allow")
@@ -220,7 +192,6 @@ def test_block_main_edits() -> None:
 
 
 FAKE_TOOL = """#!{python}
-# Stands in for a real tool: logs the call, and fails when FAIL names it.
 import os, sys
 argv = [os.path.basename(sys.argv[0]), *sys.argv[1:]]
 call = os.path.basename(os.getcwd()) + " " + " ".join(argv)
@@ -260,7 +231,6 @@ def test_stop_checks() -> None:
         def stop(
             changed: list[str], fail: str = "", looping: bool = False
         ) -> tuple[int, list[str]]:
-            """Run the hook with `changed` as this turn's edits; return (exit, calls)."""
             for rel in changed:
                 (repo / rel).write_text("x = 1\n")
             log.write_text("")

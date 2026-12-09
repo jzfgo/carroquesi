@@ -12,47 +12,31 @@ import {
 import './PackFormatField.css'
 
 interface Props {
-  /** The stored format the fields start from. */
   initial: PackFormat | null
-  /** The price of one unit bought, for the shelf-label preview. */
   price: number | null
-  /** How many packs the line bought, for the total. */
   units: number | null
-  /**
-   * The format the fields give: null removes it, undefined means a field
-   * cannot be read yet, and the caller keeps «Hecho» disabled.
-   */
   onChange: (pack: PackFormat | null | undefined) => void
-  /** With no format, start folded into one «Añadir formato» row (10d). */
   foldWhenEmpty?: boolean
 }
 
 const BASIS_CAPTION = { kg: 'kg', l: 'L', ud: 'ud', unit: 'ud' } as const
 
-/** All the content the line bought: «18 L», «108 g», «12 ud». */
 function totalText(pack: PackFormat, units: number): string {
   const count = pack.count * units
   if (pack.content == null || pack.unit == null) {
     return `${formatFigure(count).replace(/,00$/, '')} ud`
   }
   const total = count * pack.content
-  // A small total reads better in its own unit than as «0,108 kg».
-  const big = { g: 'kg', ml: 'l', cl: 'l', dl: 'l' } as const
-  const toBig = { g: 0.001, ml: 0.001, cl: 0.01, dl: 0.1 } as const
-  if (pack.unit in big) {
-    const unit = pack.unit as keyof typeof big
-    const inBig = total * toBig[unit]
-    if (inBig >= 1) return formatContent(inBig, big[unit])
+  const largerUnit = { g: 'kg', ml: 'l', cl: 'l', dl: 'l' } as const
+  const toLargerUnit = { g: 0.001, ml: 0.001, cl: 0.01, dl: 0.1 } as const
+  if (pack.unit in largerUnit) {
+    const unit = pack.unit as keyof typeof largerUnit
+    const inLargerUnit = total * toLargerUnit[unit]
+    if (inLargerUnit >= 1) return formatContent(inLargerUnit, largerUnit[unit])
   }
   return formatContent(total, pack.unit)
 }
 
-/**
- * The «Formato» block (10d, 13b, 22a): «Unidades» × «Peso». The weight is
- * typed with its unit and read as typed, like «Cantidad y precio»; a figure
- * with no unit is refused. Under the fields, the shelf-label price and the
- * total show at once, so a typo is easy to spot.
- */
 export function PackFormatField({
   initial,
   price,

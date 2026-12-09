@@ -77,12 +77,24 @@ into synthetic trips, because those rows predate any client declaration and
 every existing user is in Spain. Backfilled trips keep `closed_at = NULL`
 (nobody wrote those shops down) and `total = NULL` (a confirmed total that
 was never confirmed is exactly what the column exists not to be).
+The backfill groups by the Madrid local day, not the UTC day: two purchases
+an hour apart around midnight are two trips, and a wrong merge could never
+be undone, since the backfill runs once. A trip whose lines name two
+different stores gets `store = NULL` rather than a guess. The migration
+keeps its own copy of the tear-off arithmetic instead of importing
+`app.services.trips`, so it keeps meaning what it meant the day it ran;
+`tests/test_migrations.py` pins the copy to `tears_off_at_for`.
 
 **Supporting choices:** `list_items.purchase_id` stays nullable permanently,
 with *purchased ⇒ `purchase_id` set* enforced in-app the way
 `list_members.is_default` is ([ADR-007](007-per-user-default-list.md));
 "at most one open trip per list and boundary" is a partial unique index
-(`uq_purchases_open_per_list`) rather than application discipline; and
+(`uq_purchases_open_per_list`) rather than application discipline, because
+two members tapping at the same instant can both miss a SELECT and both
+INSERT. The index declares `sqlite_where` beside `postgresql_where`: tests
+build the schema with `create_all`, and without it SQLite would enforce a
+plain unique `(list_id, tears_off_at)`, which forbids a closed trip and a
+fresh one sharing a boundary; and
 `receipt_scans.purchase_id` links a scan to the one trip it reconciled, NULL
 when it reconciled none or several. Reconciling is either the close the
 scan's apply performed, or — since the targeted attach (JAV-180) — the
@@ -118,9 +130,14 @@ header.
   six copies (including the SQL one in the dashboard counts) were replaced
   by the trip-open rule in JAV-125. `ItemRead.purchase_ends_at` carries the
   boundary to clients; the frontend mirror (`lib/isTripOpen.ts`) treats a
-  missing value as open, while the backend treats a purchased item with no
-  live trip row as closed — the write-grace window still rescues fresh
-  writes either way.
+  missing value as open (for optimistic writes), while the backend treats a
+  purchased item with no live trip row as closed and emits the Unix epoch
+  (`1970-01-01T00:00:00Z`) in `purchase_ends_at` so clients read it as closed
+  too — the write-grace window still rescues fresh writes either way.
+- A repeat purchase (Siri, a retried request) of a purchased line never
+  stamps `updated_at`, or it would reopen the grace window on a closed trip.
+  The request stays a repeat when every other field it sends is a product
+  correction or equals the current value.
 - A scan spanning several trips reconciles none of them — ergonomics traded
   for truth. Closing that cart by hand is recoverable; a total attached to
   lines it does not describe is not.
@@ -138,3 +155,72 @@ header.
 - Per-member trips stay reachable later without a schema change, since
   `list_items.purchased_by` is already populated and trips could be
   re-derived.
+- A declared shop is dated the same way on every path. A close with a
+  `date`, a receipt apply with a receipt date, and a manual purchase map
+  the day in the client zone: its local midnight opens the trip and
+  `trips.tears_off_at_for` ends it. All three refuse a future day. No shop
+  happened there, and the stack sorts by `coalesce(closed_at,
+  tears_off_at)`, so a future boundary would sort above the live cart.
+- A dated close and a receipt apply set `closed_at` to `min(tears_off_at,
+  now)`. A same-day close's tear-off is tonight, and with `closed_at` there
+  `is_open` would read the closed trip as open until midnight. A manual
+  purchase keeps `closed_at = tears_off_at`, even for today: it holds no
+  lines, the stack tells it from the cart by its non-NULL `closed_at`, and
+  that non-NULL value keeps it out of `uq_purchases_open_per_list`. Setting
+  either to `now` would file a back-dated shop under the day it was typed.
+- Correcting a purchase's store, date or total (`PATCH
+  /lists/{id}/purchases/{purchase_id}`) refuses only the open cart: a trip
+  with no `closed_at` whose `tears_off_at` is still ahead. It does not use
+  `is_open`. A manual purchase of today keeps `closed_at` at tonight's
+  midnight, so `is_open` reads it as open, yet it is a record on the stack
+  and must be correctable at once.
+- A close needs a store; a manual purchase does not. Whoever closes a trip
+  was in the shop, and a ticket belongs to one shop, so the store is stated
+  once on the close and its lines carry none. Someone writing a shop down
+  days later may not recall where, and a bare date is still a record. A
+  close may name a `purchase_id`: a trip that tore off with nobody closing
+  it, written down later. Without one it closes the open cart.
+- `PurchaseSummary.has_receipt` derives from `receipt_scans.purchase_id`.
+  Scans made before that link existed have none, so their trips read False.
+- The stack's first page asks for its trips' lines in the same read
+  (`include_items`), because it shows them expanded: one batched read, not
+  one request per card. `items` is null when not asked for, and an empty
+  list when the trip has no lines. The first page asks for 12 trips: the
+  stack expands ten, and the open cart, which the client filters out, may
+  take a slot. Later pages ask for 20, without lines.
+- A close checks every amount it carries before it writes anything, and so
+  does a receipt apply. A bad figure cannot leave half a sheet applied, and
+  a stored NaN would break the feed for every member.
+- A line closed with a dash is bought with no confirmed price. The close
+  clears `price`, `price_per`, `price_store`, `price_reduced` and
+  `price_before`: any figure the item still held came from an earlier shop.
+  Pricing a line on a manual close never stamps `updated_at`, so filing a
+  purchase does not reopen its un-purchase grace window. An impulse buy
+  created on a close gets no `stores`: that column says where to buy a
+  product, and this one is already bought.
+- A trip summary carries two figures. `total` is the confirmed one.
+  `PurchaseSummary.items_total` is provisional: the sum of each priced
+  line's amount (`quantity.line_amount`, the figure the row draws), NULL
+  when no line contributes. It is summed in Python, because the amount
+  needs the quantity string parsed.
+- An open trip goes away with its last item (`trips.prune_if_empty`):
+  left alone it would take later taps, then tear off into a purchase with no
+  lines. A trip a receipt scan points at stays, like a closed one: that paper
+  is a record.
+- More than one open trip can exist for a list when a fast clock or a
+  timezone change between taps stamped a later boundary. `find_open_trip`
+  takes the one with the earliest `tears_off_at`, so the choice is stable and
+  a stale future boundary never hides the trip that tears off first.
+- A close may name its trip (`purchase_id`). That is how a trip that tore off
+  at midnight with nobody closing it gets written down the next morning. A
+  named trip that is already closed is refused (`NothingToClose`): it holds a
+  total someone confirmed for the lines it had then.
+- A close refuses an item that is not in the trip's cart (`NotInTheCart`)
+  instead of skipping it, so the ticket filed is the sheet the caller sent.
+  A close settles cart items: lines added by hand ride along, but alone they
+  close nothing, and the close sheet does not save until it holds a cart
+  item.
+- A ticket's `opened_at` is its earliest claimed tap. After a split, the trip
+  left open takes the earliest tap that stayed on it.
+- Races between members closing or opening trips are settled as
+  [ADR-022](022-concurrent-writes-meet-at-a-constraint.md) describes.

@@ -1,7 +1,5 @@
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-// Read by the inline pre-paint script in index.html too — the two must agree
-// on the key and on treating anything but 'light'/'dark' as 'system'.
 const KEY = 'cqs_theme'
 
 type Listener = (pref: ThemePreference) => void
@@ -18,19 +16,19 @@ export function getPreference(): ThemePreference {
 }
 
 export function setPreference(pref: ThemePreference): void {
-  try {
-    // 'system' is the absent-key default, not a stored value: an explicit
-    // marker would say nothing the absence doesn't already say.
-    if (pref === 'system') localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, pref)
-  } catch {
-    // Storage can be unavailable (private mode, quota). The preference still
-    // applies for this session through the listeners below.
-  }
+  storePreference(pref)
   listeners.forEach((listener) => listener(pref))
 }
 
-/** Notifies on every setPreference call. Returns the unsubscribe. */
+function storePreference(pref: ThemePreference): void {
+  try {
+    if (pref === 'system') localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, pref)
+  } catch {
+    return
+  }
+}
+
 export function subscribe(listener: Listener): () => void {
   listeners.add(listener)
   return () => {

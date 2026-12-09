@@ -122,3 +122,21 @@ Implementation is tracked in JAV-223; the first decoder user is JAV-222.
 - Barcode scans of in-store labels need the network, like every other write.
 - A chain the registry does not know gets the generic profile: no own brands,
   no in-store decoders. Ordinary EAN lookups are unaffected.
+- `list_items.price_reduced` stays internal. Only one chain's label says a
+  price was reduced, and no screen may depend on one chain. A reduced price
+  stays out of every comparison and suggestion: it is what was paid, once.
+  `price_before` is the old price, in the basis of `price`, only when someone
+  copied it from the old label. It is never inferred from an earlier
+  purchase, because list prices move.
+- A label's code is not unique to one article: two articles that weigh and
+  cost the same print the same code. So a label that does not match its
+  line, or whose code is already on another line, warns once and the user
+  decides; it never blocks. `LabelScanFlow` records a weight, so a label
+  that gives none (a price-only label) fails like a refusal.
+- Mercadona's «Bajada de precio» sticker carries only a QR: a GS1 Digital
+  Link on `qrtrack.mercadona.es`. Its GTIN (`01`) stands in for the article
+  code. The query holds the weight in kg with 3 decimals (`3103`), the total
+  in cents (`3922`) and the €/kg in cents (`8005`). `99=1` marks the price as
+  reduced: every reduced sticker seen carries it. It is validated like the
+  24-digit label, by the GTIN's check digit and the arithmetic. In a Digital
+  Link the path wins over the query.

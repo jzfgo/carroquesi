@@ -8,14 +8,10 @@ from sqlmodel import Session, col, select
 
 from app.db.models import ChainArticleMapping, List, ListItem, ListStore, Purchase
 
-# The date helpers below declare Europe/Madrid, so "today" must be read in that
-# same zone — not from the machine clock. Reading the machine's local date makes
-# the suite flip on runners whose zone differs from Madrid, in the hours when the
-# two calendars disagree.
 _MADRID = ZoneInfo("Europe/Madrid")
 
 
-def _client_today() -> date:
+def _today_in_madrid() -> date:
     return datetime.now(_MADRID).date()
 
 
@@ -45,21 +41,12 @@ def _lines(*items) -> list[dict]:
 
 
 def _pid(session: Session, item: dict) -> str | None:
-    """The trip an item is filed under, read fresh from the row. ItemRead
-    carries purchase_id too, but the dicts these tests hold were captured
-    before the writes under test."""
     row = session.get_one(ListItem, item["id"])
     session.refresh(row)
     return row.purchase_id
 
 
 def _tear_off(session: Session, item: dict, days_ago: int) -> str:
-    """Backdate an item's tap and its trip, so the trip has already torn off.
-
-    The item PATCH cannot backdate a purchase, so the shape is built
-    directly: the same rows the app would hold the morning after a shop
-    nobody wrote down. Returns the trip's id.
-    """
     now = datetime.now(UTC)
     row = session.get_one(ListItem, item["id"])
     trip = session.get_one(Purchase, row.purchase_id)
@@ -90,10 +77,8 @@ def test_closing_the_whole_cart_closes_the_trip_in_place(client: TestClient, ses
 
 
 def test_a_close_line_corrects_the_products_name_and_brand(client: TestClient, session: Session):
-    """The adjust-product editor (10d) can fix a line at close time; the
-    correction rides in the close payload and lands on the claimed item."""
     lst = _create_list(client)
-    milk = _tap(client, lst["id"], "Lehce")  # a typo to fix on the sheet
+    milk = _tap(client, lst["id"], "Lehce")
 
     response = _close(
         client,
@@ -118,26 +103,22 @@ def _close_dated(client: TestClient, list_id: str, day, **body):
 
 
 def test_a_back_dated_close_files_the_ticket_under_its_day(client: TestClient, session: Session):
-    """«Hoy ▾» back-dated: the ticket's boundaries derive from the stated day,
-    and closed_at is that day's tear-off (not now), so it sorts under it."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
-    day = _client_today() - timedelta(days=7)
+    day = _today_in_madrid() - timedelta(days=7)
 
     response = _close_dated(client, lst["id"], day, store="Lidl", lines=_lines(milk))
 
     assert response.status_code == 200
     body = response.json()
-    assert body["closed_at"] == body["tears_off_at"]  # the day's tear-off, not now
+    assert body["closed_at"] == body["tears_off_at"]
     opened = datetime.fromisoformat(body["opened_at"])
     closed = datetime.fromisoformat(body["closed_at"])
-    assert opened < closed  # the day's start precedes its tear-off
-    assert closed < datetime.now(UTC)  # a week ago, not today
+    assert opened < closed
+    assert closed < datetime.now(UTC)
 
 
 def test_a_same_day_close_is_unchanged_by_the_date_extension(client: TestClient):
-    """No date given → the old behaviour: closed at now, the tear-off still
-    ahead (today's boundary)."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
 
@@ -148,26 +129,24 @@ def test_a_same_day_close_is_unchanged_by_the_date_extension(client: TestClient)
 
 
 def test_a_close_dated_today_lands_closed_at_now_not_the_future_tearoff(client: TestClient):
-    """The «Hoy ▾» control sends today's date on an ordinary close. closed_at
-    must be the close instant, never tonight's tear-off: a future closed_at
-    leaves the just-closed trip reading «still open» (is_open compares
-    closed_at ?? tears_off_at to now), and the next close then finds nothing."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
 
-    body = _close_dated(client, lst["id"], _client_today(), store="Lidl", lines=_lines(milk)).json()
+    body = _close_dated(
+        client, lst["id"], _today_in_madrid(), store="Lidl", lines=_lines(milk)
+    ).json()
 
     closed = datetime.fromisoformat(body["closed_at"])
     tears = datetime.fromisoformat(body["tears_off_at"])
     now = datetime.now(UTC)
-    assert closed < tears  # not stamped at the future tear-off
-    assert closed <= now  # the reconciliation instant, not ahead of now
+    assert closed < tears
+    assert closed <= now
 
 
 def test_a_future_dated_close_is_rejected(client: TestClient):
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
-    day = _client_today() + timedelta(days=1)
+    day = _today_in_madrid() + timedelta(days=1)
 
     assert _close_dated(client, lst["id"], day, store="Lidl", lines=_lines(milk)).status_code == 422
 
@@ -206,7 +185,6 @@ def test_the_two_shop_evening_ends_with_two_tickets_and_no_open_trip(
     assert lidl["id"] != mercadona["id"]
     assert _pid(session, milk) == _pid(session, bread) == lidl["id"]
     assert _pid(session, oil) == _pid(session, rice) == mercadona["id"]
-    # No close ever leaves an empty open trip behind.
     open_trips = session.exec(
         select(Purchase).where(Purchase.list_id == lst["id"], col(Purchase.closed_at).is_(None))
     ).all()
@@ -230,7 +208,6 @@ def test_closing_a_torn_off_trip_by_name(client: TestClient, session: Session):
     body = response.json()
     assert body["id"] == trip_id
     assert body["store"] == "Mercadona"
-    # The test only means anything if the trip really had torn off.
     tears_off_at = datetime.fromisoformat(body["tears_off_at"])
     assert tears_off_at < datetime.now(UTC)
 
@@ -259,11 +236,6 @@ def test_closing_with_no_open_trip_returns_409(client: TestClient):
 def test_a_concurrent_close_is_refused_not_overwritten(
     client: TestClient, session: Session, monkeypatch
 ):
-    """The second member's close resolved its trip before the first's commit
-    landed. The stale read is simulated by pinning the resolving SELECT to
-    the already-closed trip; the conditional UPDATE then matches zero rows,
-    and the winner's confirmed figures survive.
-    """
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
     winner = _close(client, lst["id"], store="Lidl", total=14.60, lines=_lines(milk))
@@ -321,7 +293,6 @@ def test_naming_an_unknown_item_returns_400_and_files_nothing(client: TestClient
 def test_naming_another_lists_item_returns_400_and_does_not_touch_it(
     client: TestClient, other_client: TestClient, session: Session
 ):
-    """An item id is not proof of access to the item it names."""
     mine = _create_list(client)
     milk = _tap(client, mine["id"], "Leche")
     theirs = other_client.post("/lists", json={"name": "Vecinos"}).json()
@@ -348,7 +319,6 @@ def test_an_item_already_on_another_ticket_returns_400(client: TestClient):
     bread = _tap(client, lst["id"], "Pan")
     _close(client, lst["id"], store="Lidl", lines=_lines(milk))
 
-    # The milk is on Lidl's ticket now. It cannot also be on Mercadona's.
     response = _close(client, lst["id"], store="Mercadona", lines=_lines(milk, bread))
 
     assert response.status_code == 400
@@ -382,8 +352,6 @@ def test_a_confirmed_price_is_written_with_the_closes_store(client: TestClient):
 
 
 def test_an_unconfirmed_price_clears_the_items_old_figures(client: TestClient):
-    """A dash on the sheet is an answer: bought, price unconfirmed. Whatever
-    figure the item carried described some earlier shop, not this one."""
     lst = _create_list(client)
     milk = _tap(
         client,
@@ -440,7 +408,6 @@ def test_new_items_are_born_purchased_on_the_ticket(client: TestClient, session:
     assert choc["purchased_quantity"] == "2"
     assert choc["quantity"] is None
     assert _pid(session, choc) == trip_id
-    # Without a confirmed price there is nothing to file a store under.
     pilas = fetched["Pilas"]
     assert pilas["purchased"] is True
     assert pilas["price"] is None
@@ -485,9 +452,6 @@ def test_closing_makes_purchase_ends_at_the_close_time_not_the_tear_off(client: 
 
 
 def test_closing_sends_no_push(client: TestClient):
-    """A close records a shop that already happened. Like the receipt apply,
-    it must not buzz the household — even for the impulse buys it creates,
-    which are born purchased rather than added-then-bought."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
 
@@ -505,12 +469,6 @@ def test_closing_sends_no_push(client: TestClient):
 
 
 def _post_raw_json(client: TestClient, url: str, body: str):
-    # httpx's `json=` kwarg serialises with allow_nan=False and refuses to
-    # build a request containing inf/nan at all — which is exactly why the
-    # *server* needs its own rejection: a client not built on httpx (or on
-    # Python's stdlib json, which emits Infinity/NaN by default) can still
-    # send one. Raw bytes let this test reach the server instead of failing
-    # client-side before the request is built.
     return client.post(url, content=body.encode(), headers={"content-type": "application/json"})
 
 
@@ -525,8 +483,6 @@ def test_a_nan_or_infinite_total_is_rejected(client: TestClient):
 
 
 def test_a_line_with_a_nan_price_is_rejected(client: TestClient):
-    """Not merely an untidy error: Postgres stores NaN, and the items feed
-    then fails to serialize for everyone on the list."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
 
@@ -548,7 +504,6 @@ def test_a_negative_price_or_total_is_rejected(client: TestClient):
     ):
         response = client.post(f"/lists/{lst['id']}/purchases/close", json=body)
         assert response.status_code == 422, body
-    # Refused before anything was written: no half-applied sheet.
     fetched = _items_by_name(client, lst["id"])
     assert fetched["Leche"]["price"] is None
     assert "Choc" not in fetched
@@ -598,9 +553,6 @@ def test_a_close_with_too_many_lines_is_rejected(client: TestClient):
     assert response.status_code == 422
 
 
-# --- The read side: the history page and one ticket's lines ---
-
-
 def _page(client: TestClient, list_id: str, **params):
     return client.get(f"/lists/{list_id}/purchases", params=params)
 
@@ -612,30 +564,27 @@ def _backdate_close(session: Session, trip_id: str, days_ago: int) -> None:
     session.commit()
 
 
-def test_the_page_puts_the_open_cart_first_then_newest_shop(client: TestClient, session: Session):
+def test_the_page_lists_settled_trips_newest_first_and_leaves_the_open_cart_out(
+    client: TestClient, session: Session
+):
     lst = _create_list(client)
-    # A shop nobody wrote down, five days back: its key is its tear-off.
     forgotten = _tap(client, lst["id"], "Aceitunas")
     torn_id = _tear_off(session, forgotten, days_ago=5)
-    # Two written-down shops, two and one days back.
     milk = _tap(client, lst["id"], "Leche")
     older = _close(client, lst["id"], store="Lidl", total=14.60, lines=_lines(milk)).json()
     _backdate_close(session, older["id"], days_ago=2)
     bread = _tap(client, lst["id"], "Pan")
     newer = _close(client, lst["id"], store="Mercadona", lines=_lines(bread)).json()
     _backdate_close(session, newer["id"], days_ago=1)
-    # Today's open cart.
-    oil = _tap(client, lst["id"], "Aceite")
-    cart_id = _pid(session, oil)
+    _tap(client, lst["id"], "Aceite")
 
     response = _page(client, lst["id"])
 
     assert response.status_code == 200
     body = response.json()
-    assert body["total"] == 4
-    assert [p["id"] for p in body["purchases"]] == [cart_id, newer["id"], older["id"], torn_id]
-    # The torn-off proto-trip is honest about what nobody recorded.
-    proto = body["purchases"][3]
+    assert body["total"] == 3
+    assert [p["id"] for p in body["purchases"]] == [newer["id"], older["id"], torn_id]
+    proto = body["purchases"][2]
     assert proto["closed_at"] is None
     assert proto["store"] is None
     assert proto["total"] is None
@@ -645,9 +594,6 @@ def test_the_page_puts_the_open_cart_first_then_newest_shop(client: TestClient, 
 def test_the_page_sums_a_provisional_items_total_from_priced_proto_lines(
     client: TestClient, session: Session
 ):
-    """A proto-ticket has no confirmed total, but its priced lines give a
-    provisional one — summed as `price * factor` (the line's real amount), not
-    the raw price, so «≈ total» matches the rows below it."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche", quantity="12 ud")
     coffee = _tap(client, lst["id"], "Cafe", quantity="1 ud")
@@ -664,14 +610,10 @@ def test_the_page_sums_a_provisional_items_total_from_priced_proto_lines(
     (proto,) = [p for p in body["purchases"] if p["id"] == torn_id]
     assert proto["closed_at"] is None
     assert proto["total"] is None
-    # 1,90 × 12 (multi-unit, not 1,90) + 3,29 × 1 = 26,09
     assert proto["items_total"] == 26.09
 
 
 def test_items_total_uses_the_purchased_quantity_when_set(client: TestClient, session: Session):
-    """A weighed tray asked for as «1 kg» but bought at 0,636 kg costs what
-    was bought. The row the app draws uses the purchased quantity, so the
-    provisional total must too, or «≈ total» disagrees with the rows."""
     lst = _create_list(client)
     tray = _tap(client, lst["id"], "Solomillo", quantity="1 kg")
     torn_id = _tear_off(session, tray, days_ago=2)
@@ -702,21 +644,14 @@ def test_the_page_leaves_items_total_null_when_no_line_is_priced(
 
 
 def test_the_page_carries_each_trips_lines_only_when_asked(client: TestClient, session: Session):
-    """include_items batches the lines the stack's expanded cards render.
-
-    The batched lines must be the same answer the per-trip items endpoint
-    gives — same rows, same order, same stamped trip facts (boundary and
-    receipt) — so the client can treat either source alike. Without the
-    flag, items is null: «not asked», never «no lines»."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
     bread = _tap(client, lst["id"], "Pan")
     ticket = _close(client, lst["id"], store="Lidl", lines=_lines(milk, bread)).json()
     _backdate_close(session, ticket["id"], days_ago=1)
-    # A lineless manual record: its items must read as the empty list, not null.
     manual = client.post(
         f"/lists/{lst['id']}/purchases/manual",
-        json={"date": (_client_today() - timedelta(days=3)).isoformat(), "store": "Bar"},
+        json={"date": (_today_in_madrid() - timedelta(days=3)).isoformat(), "store": "Bar"},
     ).json()
 
     plain = _page(client, lst["id"]).json()
@@ -781,8 +716,6 @@ def test_a_ticket_emptied_by_an_unpurchase_counts_zero_lines(client: TestClient,
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
     ticket = _close(client, lst["id"], store="Lidl", total=3.20, lines=_lines(milk)).json()
-    # The write-grace window lets the fresh tap be reverted even though its
-    # ticket is closed; the closed ticket itself stays, a historical record.
     undo = client.patch(f"/lists/{lst['id']}/items/{milk['id']}", json={"purchased": False})
     assert undo.status_code == 200
 
@@ -800,8 +733,6 @@ def test_has_receipt_reflects_a_linked_scan(client: TestClient, session: Session
     scanned = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()
     bread = _tap(client, lst["id"], "Pan")
     unscanned = _close(client, lst["id"], store="Dia", lines=_lines(bread)).json()
-    # Two scans reconciled the same trip, and a third — the historic shape,
-    # from before scans carried the link — reconciled none.
     session.add(ReceiptScan(list_id=lst["id"], scanned_by=user.id, purchase_id=scanned["id"]))
     session.add(ReceiptScan(list_id=lst["id"], scanned_by=user.id, purchase_id=scanned["id"]))
     session.add(ReceiptScan(list_id=lst["id"], scanned_by=user.id, purchase_id=None))
@@ -825,8 +756,6 @@ def test_a_tickets_lines_come_in_tap_order_with_the_boundary_stamped(
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
     bread = _tap(client, lst["id"], "Pan")
-    # Taps land microseconds apart; set the order beyond doubt. The bread
-    # went into the cart first, so created_at alone would order it wrong.
     now = datetime.now(UTC)
     session.get_one(ListItem, bread["id"]).purchased_at = now - timedelta(hours=2)
     session.get_one(ListItem, milk["id"]).purchased_at = now - timedelta(hours=1)
@@ -852,7 +781,6 @@ def test_an_open_carts_lines_are_readable_too(client: TestClient, session: Sessi
     lines = client.get(f"/lists/{lst['id']}/purchases/{cart_id}/items").json()
 
     assert [line["name"] for line in lines] == ["Leche"]
-    # An open cart's boundary is its tear-off, still ahead.
     ends_at = datetime.fromisoformat(lines[0]["purchase_ends_at"])
     assert ends_at > datetime.now(UTC)
 
@@ -860,7 +788,6 @@ def test_an_open_carts_lines_are_readable_too(client: TestClient, session: Sessi
 def test_another_lists_ticket_reads_as_not_found(
     client: TestClient, other_client: TestClient, session: Session
 ):
-    """A purchase id is not proof of access to the trip it names."""
     mine = _create_list(client)
     theirs = other_client.post("/lists", json={"name": "Vecinos"}).json()
     their_bread = _tap(other_client, theirs["id"], "Pan")
@@ -880,9 +807,6 @@ def test_a_non_member_cannot_read_a_tickets_lines(
     response = other_client.get(f"/lists/{lst['id']}/purchases/{cart_id}/items")
 
     assert response.status_code == 403
-
-
-# --- Re-buy: a settled line back onto the pending list ---
 
 
 def _rebuy(client: TestClient, list_id: str, purchase_id: str, item_id: str):
@@ -914,12 +838,21 @@ def test_rebuy_from_a_closed_trip_creates_a_fresh_pending_line(
     assert fresh["purchased"] is False
     assert fresh["purchased_at"] is None
     assert fresh["purchase_id"] is None
-    # The bought quantity becomes the new pending row's planned quantity.
     assert fresh["quantity"] == "2 L"
-    # Bought at Lidl, so it goes back on the list tagged for Lidl.
     assert fresh["stores"] == ["Lidl"]
-    # The source line stays filed on its ticket, untouched.
     assert _pid(session, milk) == ticket["id"]
+
+
+def test_rebuy_of_a_weighed_line_says_it_was_bought_by_weight(client: TestClient):
+    lst = _create_list(client)
+    chicken = _tap(client, lst["id"], "Pollo")
+    line = {"item_id": chicken["id"], "price": 7.5, "price_per": "KILOGRAM"}
+    ticket = _close(client, lst["id"], store="Lidl", lines=[line]).json()
+
+    response = _rebuy(client, lst["id"], ticket["id"], chicken["id"])
+
+    assert response.status_code == 201
+    assert response.json()["bought_by_weight"] is True
 
 
 def test_rebuy_from_the_open_cart_is_refused(client: TestClient, session: Session):
@@ -931,7 +864,6 @@ def test_rebuy_from_the_open_cart_is_refused(client: TestClient, session: Sessio
     response = _rebuy(client, lst["id"], cart_id, milk["id"])
 
     assert response.status_code == 409
-    # Nothing new landed on the list.
     assert len(_pending(client, lst["id"])) == 0
 
 
@@ -942,10 +874,8 @@ def test_rebuy_of_an_item_not_on_that_purchase_is_not_found(client: TestClient, 
     milk_ticket = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()
     bread_ticket = _close(client, lst["id"], store="Dia", lines=_lines(bread)).json()
 
-    # Bread is a real line, but not of the milk's ticket.
     response = _rebuy(client, lst["id"], milk_ticket["id"], bread["id"])
     assert response.status_code == 404
-    # And the bread ticket really does hold it — the 404 is about the pairing.
     assert _rebuy(client, lst["id"], bread_ticket["id"], bread["id"]).status_code == 201
 
 
@@ -967,7 +897,6 @@ def test_rebuy_is_idempotent_against_the_pending_list(client: TestClient, sessio
     assert first.status_code == 201
     second = _rebuy(client, lst["id"], ticket["id"], milk["id"])
 
-    # The product is already pending, so the second re-buy returns that row.
     assert second.status_code == 200
     assert second.json()["id"] == first.json()["id"]
     pending = _pending(client, lst["id"])
@@ -988,7 +917,6 @@ def test_rebuy_matches_a_pending_accent_variant(client: TestClient, session: Ses
 
 def test_rebuy_prefers_the_lines_own_store_over_the_trips(client: TestClient, session: Session):
     lst = _create_list(client)
-    # The line was priced at Dia; the trip as a whole is a Lidl shop.
     milk = _tap(client, lst["id"], "Leche")
     ticket = _close(
         client,
@@ -996,8 +924,6 @@ def test_rebuy_prefers_the_lines_own_store_over_the_trips(client: TestClient, se
         store="Lidl",
         lines=[{"item_id": milk["id"], "price": 1.19}],
     ).json()
-    # close() writes price_store from the close's store, so force a line store
-    # that differs from the trip store to prove the precedence.
     row = session.get_one(ListItem, milk["id"])
     row.price_store = "Dia"
     session.add(row)
@@ -1011,8 +937,6 @@ def test_rebuy_prefers_the_lines_own_store_over_the_trips(client: TestClient, se
 def test_rebuy_falls_back_to_the_trip_store(client: TestClient, session: Session):
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
-    # No confirmed price, so the line carries no price_store; only the trip
-    # knows where the shop was.
     ticket = _close(client, lst["id"], store="Mercadona", lines=_lines(milk)).json()
     assert session.get_one(ListItem, milk["id"]).price_store is None
 
@@ -1022,8 +946,6 @@ def test_rebuy_falls_back_to_the_trip_store(client: TestClient, session: Session
 
 
 def test_rebuy_notifies_on_create_but_not_on_the_idempotent_hit(client: TestClient):
-    """A re-buy is an item creation, so it pushes like add_item — but only the
-    genuine 201; the idempotent 200 changed nothing and must stay silent."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
     ticket = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()
@@ -1039,16 +961,9 @@ def test_rebuy_notifies_on_create_but_not_on_the_idempotent_hit(client: TestClie
         notify.assert_not_called()
 
 
-# --- Manual purchases: a trip written down by hand, born closed, no lines ---
-
-
 def _manual(client: TestClient, list_id: str, **body):
     if isinstance(body.get("date"), date):
         body["date"] = body["date"].isoformat()
-    # Declare a timezone, as the real client and the sibling _close_dated helper
-    # both do. Without it the endpoint judges the date in UTC, while these tests
-    # build it from the machine's local `_client_today()` — so in the hours when the
-    # local day is already ahead of UTC, today reads as the future and is refused.
     return client.post(
         f"/lists/{list_id}/purchases/manual",
         json=body,
@@ -1059,7 +974,7 @@ def _manual(client: TestClient, list_id: str, **body):
 def test_a_manual_purchase_is_born_closed_with_no_lines(client: TestClient, session: Session):
     lst = _create_list(client)
 
-    response = _manual(client, lst["id"], store="Lidl", date=_client_today(), total=23.40)
+    response = _manual(client, lst["id"], store="Lidl", date=_today_in_madrid(), total=23.40)
 
     assert response.status_code == 200
     body = response.json()
@@ -1079,25 +994,21 @@ def test_a_back_dated_manual_purchase_files_under_its_day_not_now(
     client: TestClient, session: Session
 ):
     lst = _create_list(client)
-    # A shop written down by hand a week after it happened.
-    week_ago = _client_today() - timedelta(days=7)
+    week_ago = _today_in_madrid() - timedelta(days=7)
     old = _manual(client, lst["id"], store="Lidl", date=week_ago, total=10.0).json()
-    # A genuine, more recent trip closed just now.
     milk = _tap(client, lst["id"], "Leche")
     recent = _close(client, lst["id"], store="Mercadona", lines=_lines(milk)).json()
 
     body = _page(client, lst["id"]).json()
 
     ids = [p["id"] for p in body["purchases"]]
-    # The back-dated entry did NOT jump to the top on "now": it sits under the
-    # recent trip, filed by the boundary of the day it covered.
     assert ids.index(recent["id"]) < ids.index(old["id"])
 
 
 def test_a_total_only_manual_save_works_with_no_store(client: TestClient, session: Session):
     lst = _create_list(client)
 
-    response = _manual(client, lst["id"], date=_client_today(), total=8.75)
+    response = _manual(client, lst["id"], date=_today_in_madrid(), total=8.75)
 
     assert response.status_code == 200
     body = response.json()
@@ -1111,7 +1022,7 @@ def test_a_manual_purchase_with_no_store_and_no_total_is_a_bare_record(
 ):
     lst = _create_list(client)
 
-    body = _manual(client, lst["id"], date=_client_today()).json()
+    body = _manual(client, lst["id"], date=_today_in_madrid()).json()
 
     assert body["store"] is None
     assert body["total"] is None
@@ -1121,7 +1032,7 @@ def test_a_manual_purchase_with_no_store_and_no_total_is_a_bare_record(
 def test_a_manual_purchases_store_registers_in_the_registry(client: TestClient, session: Session):
     lst = _create_list(client)
 
-    _manual(client, lst["id"], store="Carrefour", date=_client_today()).json()
+    _manual(client, lst["id"], store="Carrefour", date=_today_in_madrid()).json()
 
     registered = session.exec(select(ListStore).where(ListStore.list_id == lst["id"])).all()
     assert [s.display_name for s in registered] == ["Carrefour"]
@@ -1138,23 +1049,20 @@ def test_a_manual_purchase_without_a_date_is_422(client: TestClient):
 def test_a_negative_manual_total_is_rejected(client: TestClient):
     lst = _create_list(client)
 
-    response = _manual(client, lst["id"], date=_client_today(), total=-5.0)
+    response = _manual(client, lst["id"], date=_today_in_madrid(), total=-5.0)
 
     assert response.status_code == 422
 
 
 def test_a_future_dated_manual_purchase_is_rejected(client: TestClient):
-    """Back-dating only: a future date would sort above the live cart."""
     lst = _create_list(client)
 
-    response = _manual(client, lst["id"], date=_client_today() + timedelta(days=1), total=5.0)
+    response = _manual(client, lst["id"], date=_today_in_madrid() + timedelta(days=1), total=5.0)
 
     assert response.status_code == 422
 
 
 def test_a_manual_save_with_a_scan_id_links_the_scan(client: TestClient, session: Session, user):
-    """The 18c rescue: an unreadable ticket's lineless scan hangs its stored
-    capture on the record the user saves, so it shows paper from day one."""
     from app.db.models import ReceiptScan
 
     lst = _create_list(client)
@@ -1163,7 +1071,7 @@ def test_a_manual_save_with_a_scan_id_links_the_scan(client: TestClient, session
     session.commit()
 
     response = _manual(
-        client, lst["id"], store="Lidl", date=_client_today(), total=23.40, scan_id=scan.id
+        client, lst["id"], store="Lidl", date=_today_in_madrid(), total=23.40, scan_id=scan.id
     )
 
     assert response.status_code == 200
@@ -1176,16 +1084,32 @@ def test_a_manual_save_with_a_scan_id_links_the_scan(client: TestClient, session
 def test_a_manual_save_with_an_unknown_scan_id_is_404(client: TestClient, session: Session):
     lst = _create_list(client)
 
-    response = _manual(client, lst["id"], date=_client_today(), scan_id="no-such-scan")
+    response = _manual(client, lst["id"], date=_today_in_madrid(), scan_id="no-such-scan")
 
     assert response.status_code == 404
-    # Nothing half-saved: the purchase was refused along with the link.
     assert session.exec(select(Purchase).where(Purchase.list_id == lst["id"])).all() == []
 
 
+def test_a_manual_save_cannot_move_a_scan_off_its_purchase(
+    client: TestClient, session: Session, user
+):
+    from app.db.models import ReceiptScan
+
+    lst = _create_list(client)
+    scan = ReceiptScan(list_id=lst["id"], scanned_by=user.id, parsed_lines=[])
+    session.add(scan)
+    session.commit()
+    first = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0, scan_id=scan.id).json()
+
+    response = _manual(client, lst["id"], date=_today_in_madrid(), total=20.0, scan_id=scan.id)
+
+    assert response.status_code == 409
+    session.expire_all()
+    assert session.get_one(ReceiptScan, scan.id).purchase_id == first["id"]
+    assert len(session.exec(select(Purchase).where(Purchase.list_id == lst["id"])).all()) == 1
+
+
 def test_a_manual_save_cannot_link_another_lists_scan(client: TestClient, session: Session, user):
-    """A cross-list link would surface another household's paper through the
-    per-trip scan read, which trusts purchase_id alone."""
     from app.db.models import ReceiptScan
 
     lst = _create_list(client)
@@ -1194,7 +1118,7 @@ def test_a_manual_save_cannot_link_another_lists_scan(client: TestClient, sessio
     session.add(scan)
     session.commit()
 
-    response = _manual(client, lst["id"], date=_client_today(), scan_id=scan.id)
+    response = _manual(client, lst["id"], date=_today_in_madrid(), scan_id=scan.id)
 
     assert response.status_code == 404
     session.expire_all()
@@ -1202,14 +1126,21 @@ def test_a_manual_save_cannot_link_another_lists_scan(client: TestClient, sessio
 
 
 def test_a_blank_manual_store_reads_back_as_none(client: TestClient, session: Session):
-    """An empty-string store is a bare record, not a store named ""."""
     lst = _create_list(client)
 
-    body = _manual(client, lst["id"], store="   ", date=_client_today()).json()
+    body = _manual(client, lst["id"], store="   ", date=_today_in_madrid()).json()
 
     assert body["store"] is None
     registered = session.exec(select(ListStore).where(ListStore.list_id == lst["id"])).all()
     assert registered == []
+
+
+def test_a_manual_store_is_saved_trimmed(client: TestClient):
+    lst = _create_list(client)
+
+    body = _manual(client, lst["id"], store="  Lidl ", date=_today_in_madrid()).json()
+
+    assert body["store"] == "Lidl"
 
 
 def test_a_manual_purchases_boundary_lands_on_the_clients_day(client: TestClient, session: Session):
@@ -1227,14 +1158,10 @@ def test_a_manual_purchases_boundary_lands_on_the_clients_day(client: TestClient
 
     assert response.status_code == 200
     trip = session.get_one(Purchase, response.json()["id"])
-    # opened_at is the local midnight that STARTS the day, in UTC.
     expected_open = datetime.combine(day, datetime.min.time(), tzinfo=tz).astimezone(UTC)
     assert trip.opened_at == expected_open
     assert trip.tears_off_at == tears_off_at_for(expected_open, tz)
     assert trip.closed_at == trip.tears_off_at
-
-
-# --- Stack search (21b) --------------------------------------------------
 
 
 def _search(client: TestClient, list_id: str, q: str):
@@ -1244,13 +1171,10 @@ def _search(client: TestClient, list_id: str, q: str):
 def test_search_returns_only_matching_lines_with_the_trips_line_count(
     client: TestClient, session: Session
 ):
-    """Each matched trip carries just its matching lines; line_count is M."""
     lst = _create_list(client)
-    # A Mercadona trip with two lines, one of them a milk.
     milk = _tap(client, lst["id"], "Leche entera")
     bread = _tap(client, lst["id"], "Pan de molde")
     _close(client, lst["id"], store="Mercadona", total=8.13, lines=_lines(milk, bread))
-    # A later Lidl trip with a single milk line.
     milk2 = _tap(client, lst["id"], "Leche sin lactosa")
     _close(client, lst["id"], store="Lidl", total=2.0, lines=_lines(milk2))
 
@@ -1260,7 +1184,6 @@ def test_search_returns_only_matching_lines_with_the_trips_line_count(
     by_store = {r["trip"]["store"]: r for r in results}
     merc = by_store["Mercadona"]
     assert [line["name"] for line in merc["lines"]] == ["Leche entera"]
-    # M is the trip's whole line count, not the number matched.
     assert merc["trip"]["line_count"] == 2
     lidl = by_store["Lidl"]
     assert [line["name"] for line in lidl["lines"]] == ["Leche sin lactosa"]
@@ -1278,7 +1201,6 @@ def test_search_ignores_accents(client: TestClient, session: Session):
 
 
 def test_search_of_only_accent_marks_answers_empty(client: TestClient, session: Session):
-    """A term that folds to nothing names nothing, so it must not dump the history."""
     lst = _create_list(client)
     paprika = _tap(client, lst["id"], "Pimentón")
     _close(client, lst["id"], store="Mercadona", total=1.5, lines=_lines(paprika))
@@ -1300,14 +1222,12 @@ def test_search_is_newest_first(client: TestClient, session: Session):
 
 
 def test_search_store_sigil_matches_by_key_and_is_strict(client: TestClient, session: Session):
-    """@store keeps only that shop's trips, compared by key; others drop."""
     lst = _create_list(client)
     a = _tap(client, lst["id"], "Leche")
     _close(client, lst["id"], store="Mercadona", total=1.0, lines=_lines(a))
     b = _tap(client, lst["id"], "Leche")
     _close(client, lst["id"], store="Lidl", total=1.0, lines=_lines(b))
 
-    # Lower-case, accent-insensitive: the key folds it onto "Mercadona".
     results = _search(client, lst["id"], "leche @mercadona").json()["results"]
 
     assert len(results) == 1
@@ -1315,11 +1235,8 @@ def test_search_store_sigil_matches_by_key_and_is_strict(client: TestClient, ses
 
 
 def test_search_store_sigil_drops_a_store_less_proto(client: TestClient, session: Session):
-    """A torn-off proto with no shop cannot match an @store query."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
-    # Backdate its trip so it has torn off but stayed unclosed — a proto, store
-    # None. Searching by name alone finds it; searching @mercadona must not.
     _tear_off(session, milk, days_ago=2)
 
     assert len(_search(client, lst["id"], "leche").json()["results"]) == 1
@@ -1327,19 +1244,15 @@ def test_search_store_sigil_drops_a_store_less_proto(client: TestClient, session
 
 
 def test_search_excludes_the_open_cart_and_unmatched_trips(client: TestClient, session: Session):
-    """The live cart is not history, and a trip with no match does not appear."""
     lst = _create_list(client)
-    # Leche stays in the open cart; Pan is split off into its own closed trip.
     _tap(client, lst["id"], "Leche fresca")
     pan = _tap(client, lst["id"], "Pan")
     _close(client, lst["id"], store="Lidl", total=1.0, lines=_lines(pan))
 
-    # The open cart's leche is not history, and the Lidl trip has no leche.
     assert _search(client, lst["id"], "leche").json()["results"] == []
 
 
 def test_search_lines_carry_the_purchase_boundary(client: TestClient, session: Session):
-    """Matched lines expose purchase_ends_at, so the client mirrors the guard."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
     _close(client, lst["id"], store="Mercadona", total=1.0, lines=_lines(milk))
@@ -1389,25 +1302,20 @@ def test_parse_search_splits_name_brand_stores_and_skips_qty_ean():
         "Puleva Eco",
         ["elcorteingles"],
     )
-    # Only the first #brand opens the brand run; subsequent # sigils are ignored.
     assert _parse_search("leche #Puleva extra #Hacendado") == ("leche", "Puleva extra", [])
-    # Stores are keyed and deduplicated while preserving order.
     assert _parse_search("@Ahorra Más @Ahorramás @Lidl @Mercadona") == (
         "",
         None,
         ["ahorramas", "lidl", "mercadona"],
     )
-    # +qty consumes following non-sigil words; |ean does not capture following words.
     assert _parse_search("|8412345678901 leche entera +2 litros @Lidl") == (
         "leche entera",
         None,
         ["lidl"],
     )
     assert _parse_search("+2 bolsas") == ("", None, [])
-    # Empty or whitespace-only sigils are ignored, without stopping later stores.
     assert _parse_search('leche # @ @"   " #"   "') == ("leche", None, [])
     assert _parse_search("@ @Lidl") == ("", None, ["lidl"])
-    # Quoted values preserve internal sigils, support single & double quotes, trim, and restore multiple placeholders.
     assert _parse_search('"Leche @ 100%" #"Marca + Bio " @\'Tienda #1\'') == (
         "Leche @ 100%",
         "Marca + Bio",
@@ -1424,8 +1332,6 @@ SIX_BY_ONE_AND_A_HALF = {"count": 6, "content": 1.5, "unit": "l"}
 
 
 def test_a_close_line_sets_the_format_and_clears_the_old_ean(client: TestClient, session: Session):
-    """A format corrected in 10d lands on the item. The EAN named the old
-    format, so it goes."""
     lst = _create_list(client)
     water = _tap(client, lst["id"], "Agua", ean="8410188011111")
 
@@ -1478,11 +1384,7 @@ def test_a_new_close_item_carries_its_format_and_ean(client: TestClient, session
     assert water["ean"] == "8410188011128"
 
 
-# --- Gaps found by mutation testing (JAV-249) ---
-
-
 def _frozen_clock(monkeypatch, instant: datetime) -> None:
-    """Freeze the clock the purchases router reads, at one instant."""
 
     class _FrozenDatetime(datetime):
         @classmethod
@@ -1523,12 +1425,6 @@ def _filed_line(session: Session, trip: Purchase, user, name: str, **fields) -> 
 
 
 def _scrambled_trip(session: Session, list_id: str, user) -> Purchase:
-    """A trip whose lines were stored out of cart order.
-
-    The cart order is by tap, then by creation: Aceite, Berenjena, Calabaza.
-    The rows go in as Calabaza, Aceite, Berenjena. Ordering by creation alone
-    puts Berenjena first, and ordering by tap alone leaves the tie between
-    Berenjena and Calabaza in storage order."""
     closed = datetime.now(UTC) - timedelta(days=1)
     trip = _settled_trip(session, list_id, "trip-scrambled", closed)
     early, late = closed - timedelta(minutes=50), closed - timedelta(minutes=10)
@@ -1588,7 +1484,6 @@ def test_batched_and_per_trip_lines_say_whether_the_trip_has_paper(
         lines = client.get(f"/lists/{lst['id']}/purchases/{trip_id}/items").json()
         return [line["purchase_has_receipt"] for line in lines]
 
-    # Another trip's scan must not mark this one.
     assert per_trip(scanned.id) == [True]
     assert per_trip(bare.id) == [False]
     body = _page(client, lst["id"], include_items=True).json()
@@ -1596,13 +1491,24 @@ def test_batched_and_per_trip_lines_say_whether_the_trip_has_paper(
     assert batched == {scanned.id: [True], bare.id: [False]}
 
 
+def test_search_lines_say_whether_the_trip_has_paper(client: TestClient, session: Session, user):
+    from app.db.models import ReceiptScan
+
+    lst = _create_list(client)
+    closed = datetime.now(UTC) - timedelta(days=1)
+    scanned = _settled_trip(session, lst["id"], "trip-scanned", closed)
+    _filed_line(session, scanned, user, "Leche")
+    session.add(ReceiptScan(list_id=lst["id"], scanned_by=user.id, purchase_id=scanned.id))
+    session.commit()
+
+    [result] = _search(client, lst["id"], "leche").json()["results"]
+
+    assert [line["purchase_has_receipt"] for line in result["lines"]] == [True]
+
+
 def test_items_total_skips_a_line_whose_price_cannot_apply(
     client: TestClient, session: Session, user
 ):
-    """A per-kilo price on a line counted in units has no amount. It adds
-    nothing, and the other lines still count. The query sets no order, but
-    SQLite gives insertion order or its reverse. A skipped line sits on each
-    side of the counted one, so either way one comes before it."""
     lst = _create_list(client)
     trip = _settled_trip(session, lst["id"], "trip-weighed", datetime.now(UTC) - timedelta(days=1))
     _filed_line(session, trip, user, "Pollo", quantity="2 ud", price=7.5, price_per="KILOGRAM")
@@ -1611,14 +1517,12 @@ def test_items_total_skips_a_line_whose_price_cannot_apply(
 
     [summary] = _page(client, lst["id"]).json()["purchases"]
 
-    # Rounded to cents.
     assert summary["items_total"] == 1.23
 
 
 def test_search_by_brand_keeps_only_that_brands_lines(client: TestClient, session: Session, user):
     lst = _create_list(client)
     trip = _settled_trip(session, lst["id"], "trip-brands", datetime.now(UTC) - timedelta(days=1))
-    # The misses go first, so a search that stops at the first miss is caught.
     _filed_line(session, trip, user, "Leche", brand="Pascual")
     _filed_line(session, trip, user, "Pan")
     _filed_line(session, trip, user, "Yogur", brand="Hacendado")
@@ -1643,13 +1547,10 @@ def test_search_skips_a_newer_trip_with_no_match(client: TestClient, session: Se
     results = _search(client, lst["id"], "leche").json()["results"]
 
     assert [r["trip"]["id"] for r in results] == [older.id]
-    # The search view prints no receipt mark, even for a scanned trip.
     assert results[0]["trip"]["has_receipt"] is False
 
 
 def test_search_orders_trips_by_boundary_then_id(client: TestClient, session: Session, user):
-    """Ids run against the boundaries, and two trips share one, so only the
-    real ordering gives this answer."""
     lst = _create_list(client)
     now = datetime.now(UTC)
     trips = [
@@ -1753,8 +1654,6 @@ def _noon_today() -> datetime:
 
 
 def test_a_close_reads_the_future_in_the_clients_zone(client: TestClient, monkeypatch):
-    """At noon UTC it is already tomorrow at UTC+14, so tomorrow's date is
-    that client's today."""
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
     noon = _noon_today()
@@ -1787,7 +1686,7 @@ def test_a_manual_purchase_reads_the_future_in_the_clients_zone(client: TestClie
 def test_a_back_dated_close_opens_at_the_clients_midnight(client: TestClient):
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")
-    day = _client_today() - timedelta(days=3)
+    day = _today_in_madrid() - timedelta(days=3)
 
     ticket = _close_dated(client, lst["id"], day, store="Lidl", lines=_lines(milk)).json()
 
@@ -1846,3 +1745,359 @@ def test_a_new_close_item_refuses_an_old_price_no_higher_than_the_price(client: 
     response = _close(client, lst["id"], store="Lidl", lines=_lines(milk), new_items=[new])
 
     assert response.status_code == 422
+
+
+def _correct(client: TestClient, list_id: str, purchase_id: str, **body):
+    if isinstance(body.get("date"), date):
+        body["date"] = body["date"].isoformat()
+    return client.patch(
+        f"/lists/{list_id}/purchases/{purchase_id}",
+        json=body,
+        headers={"X-Client-Timezone": str(_MADRID)},
+    )
+
+
+def _row(session: Session, item: dict) -> ListItem:
+    row = session.get_one(ListItem, item["id"])
+    session.refresh(row)
+    return row
+
+
+def _aware(instant: datetime | None) -> datetime:
+    assert instant is not None
+    return instant if instant.tzinfo else instant.replace(tzinfo=UTC)
+
+
+def _local(instant: datetime | None) -> datetime:
+    return _aware(instant).astimezone(_MADRID)
+
+
+def _local_midnight(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, tzinfo=_MADRID)
+
+
+def test_correcting_the_total_changes_only_the_total(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], store="Lidl", date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"], total=12.5)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 12.5
+    assert body["store"] == "Lidl"
+    assert body["opened_at"] == made["opened_at"]
+
+
+def test_correcting_the_store_registers_it_and_moves_matching_line_prices(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    bread = _tap(client, lst["id"], "Pan")
+    trip = _close(
+        client,
+        lst["id"],
+        store="Lidl",
+        lines=[{"item_id": milk["id"], "price": 1.0}, {"item_id": bread["id"], "price": 2.0}],
+    ).json()
+    bread_row = _row(session, bread)
+    bread_row.price_store = "Aldi"
+    session.add(bread_row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip["id"], store="Mercadona")
+
+    assert response.status_code == 200
+    assert response.json()["store"] == "Mercadona"
+    assert _row(session, milk).price_store == "Mercadona"
+    assert _row(session, bread).price_store == "Aldi"
+    keys = session.exec(select(ListStore.store_key).where(ListStore.list_id == lst["id"])).all()
+    assert "mercadona" in keys
+
+
+def test_a_store_differing_only_in_spelling_drags_the_lines(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip = _close(
+        client, lst["id"], store="lidl", lines=[{"item_id": milk["id"], "price": 1.0}]
+    ).json()
+
+    corrected = _correct(client, lst["id"], trip["id"], store="LIDL ").json()
+
+    assert _row(session, milk).price_store == "LIDL"
+    assert corrected["store"] == "LIDL"
+
+
+def test_clearing_the_store_leaves_line_prices_alone(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip = _close(
+        client, lst["id"], store="Lidl", lines=[{"item_id": milk["id"], "price": 1.0}]
+    ).json()
+
+    response = _correct(client, lst["id"], trip["id"], store="  ")
+
+    assert response.json()["store"] is None
+    assert _row(session, milk).price_store == "Lidl"
+
+
+def test_a_total_cannot_be_cleared_once_set(client: TestClient, session: Session):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"], total=None)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "A purchase total cannot be cleared"
+    row = session.get_one(Purchase, made["id"])
+    session.refresh(row)
+    assert row.total == 10.0
+
+
+def test_a_purchase_without_a_total_may_gain_one(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid()).json()
+
+    response = _correct(client, lst["id"], made["id"], total=4.0)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 4.0
+
+
+def test_a_bad_total_is_rejected(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+
+    assert _correct(client, lst["id"], made["id"], total=-1).status_code == 422
+
+
+def test_moving_the_date_shifts_the_trip_and_its_lines_by_whole_days(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    old_day = _today_in_madrid() - timedelta(days=40)
+    trip = _close_dated(client, lst["id"], old_day, store="Lidl", lines=_lines(milk)).json()
+    before = _row(session, milk)
+    old_bought = _local(before.purchased_at)
+    old_updated = before.updated_at
+    row = session.get_one(Purchase, trip["id"])
+    old_closed = _local(row.closed_at)
+    new_day = old_day - timedelta(days=5)
+
+    response = _correct(client, lst["id"], trip["id"], date=new_day)
+
+    assert response.status_code == 200
+    session.refresh(row)
+    assert _local(row.opened_at) == _local_midnight(new_day)
+    assert _local(row.tears_off_at) == _local_midnight(new_day + timedelta(days=1))
+    closed = _local(row.closed_at)
+    assert closed.date() == old_closed.date() - timedelta(days=5)
+    assert closed.time() == old_closed.time()
+    after = _row(session, milk)
+    bought = _local(after.purchased_at)
+    assert bought.date() == old_bought.date() - timedelta(days=5)
+    assert bought.time() == old_bought.time()
+    assert after.updated_at == old_updated
+
+
+def test_moving_the_date_across_dst_keeps_the_local_hour(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    year = _today_in_madrid().year - 1
+    trip = _close_dated(
+        client, lst["id"], date(year, 3, 20), store="Lidl", lines=_lines(milk)
+    ).json()
+    row = _row(session, milk)
+    row.purchased_at = datetime(year, 3, 20, 18, 30, tzinfo=_MADRID).astimezone(UTC)
+    session.add(row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip["id"], date=date(year, 4, 2))
+
+    assert response.status_code == 200
+    bought = _local(_row(session, milk).purchased_at)
+    assert (bought.date(), bought.hour, bought.minute) == (date(year, 4, 2), 18, 30)
+    purchase = session.get_one(Purchase, trip["id"])
+    session.refresh(purchase)
+    assert _local(purchase.opened_at) == _local_midnight(date(year, 4, 2))
+
+
+def test_moving_a_purchase_to_today_never_lands_in_the_future(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    yesterday = _today_in_madrid() - timedelta(days=1)
+    trip = _close_dated(client, lst["id"], yesterday, store="Lidl", lines=_lines(milk)).json()
+    row = _row(session, milk)
+    row.purchased_at = datetime(
+        yesterday.year, yesterday.month, yesterday.day, 23, 50, tzinfo=_MADRID
+    ).astimezone(UTC)
+    session.add(row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip["id"], date=_today_in_madrid())
+
+    now = datetime.now(UTC)
+    assert response.status_code == 200
+    purchase = session.get_one(Purchase, trip["id"])
+    session.refresh(purchase)
+    assert purchase.closed_at is not None
+    assert _aware(purchase.closed_at) <= now
+    assert _aware(_row(session, milk).purchased_at) <= now
+    assert _local(purchase.opened_at) == _local_midnight(_today_in_madrid())
+
+
+def test_an_undated_close_moved_to_today_never_opens_in_the_future(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip_id = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()["id"]
+    yesterday = _today_in_madrid() - timedelta(days=1)
+    late = datetime(yesterday.year, yesterday.month, yesterday.day, 23, 58, tzinfo=_MADRID)
+    purchase = session.get_one(Purchase, trip_id)
+    purchase.opened_at = late.astimezone(UTC)
+    purchase.closed_at = (late + timedelta(minutes=1)).astimezone(UTC)
+    purchase.tears_off_at = _local_midnight(_today_in_madrid()).astimezone(UTC)
+    session.add(purchase)
+    row = _row(session, milk)
+    row.purchased_at = late.astimezone(UTC)
+    session.add(row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip_id, date=_today_in_madrid())
+
+    assert response.status_code == 200
+    session.refresh(purchase)
+    assert _aware(purchase.opened_at) <= datetime.now(UTC)
+    assert _aware(purchase.opened_at) <= _aware(purchase.closed_at)
+
+
+def test_a_date_move_follows_the_clients_zone_not_the_servers(client: TestClient, session: Session):
+    auckland = ZoneInfo("Pacific/Auckland")
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip_id = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()["id"]
+    day = datetime.now(auckland).date() - timedelta(days=10)
+    morning = datetime(day.year, day.month, day.day, 9, 0, tzinfo=auckland)
+    purchase = session.get_one(Purchase, trip_id)
+    purchase.opened_at = morning.astimezone(UTC)
+    purchase.closed_at = (morning + timedelta(hours=1)).astimezone(UTC)
+    purchase.tears_off_at = (
+        datetime(day.year, day.month, day.day, tzinfo=auckland) + timedelta(days=1)
+    ).astimezone(UTC)
+    session.add(purchase)
+    row = _row(session, milk)
+    row.purchased_at = (morning + timedelta(minutes=30)).astimezone(UTC)
+    session.add(row)
+    session.commit()
+    new_day = day - timedelta(days=3)
+
+    response = client.patch(
+        f"/lists/{lst['id']}/purchases/{trip_id}",
+        json={"date": new_day.isoformat()},
+        headers={"X-Client-Timezone": "Pacific/Auckland"},
+    )
+
+    assert response.status_code == 200
+    session.refresh(purchase)
+
+    def there(instant: datetime | None) -> tuple[int, ...]:
+        return tuple(_aware(instant).astimezone(auckland).timetuple()[:5])
+
+    ymd = (new_day.year, new_day.month, new_day.day)
+    assert there(purchase.opened_at) == (*ymd, 9, 0)
+    assert there(purchase.closed_at) == (*ymd, 10, 0)
+    next_day = new_day + timedelta(days=1)
+    assert there(purchase.tears_off_at) == (next_day.year, next_day.month, next_day.day, 0, 0)
+    assert there(_row(session, milk).purchased_at) == (*ymd, 9, 30)
+
+
+def test_a_null_date_changes_nothing(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"], date=None)
+
+    assert response.status_code == 200
+    assert response.json()["opened_at"] == made["opened_at"]
+
+
+def test_a_future_date_is_rejected(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid()).json()
+
+    tomorrow = _today_in_madrid() + timedelta(days=1)
+    response = _correct(client, lst["id"], made["id"], date=tomorrow)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "A purchase cannot be dated in the future"
+
+
+def test_an_open_trip_cannot_be_corrected(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    cart = _pid(session, milk)
+    assert cart is not None
+
+    response = _correct(client, lst["id"], cart, total=3)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Purchase is still open"
+
+
+def test_a_manual_purchase_of_today_can_be_corrected_before_its_midnight(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    assert _aware(datetime.fromisoformat(made["closed_at"])) > datetime.now(UTC)
+
+    response = _correct(client, lst["id"], made["id"], total=11)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 11
+
+
+def test_a_purchase_of_another_list_is_not_found(client: TestClient):
+    mine = _create_list(client)
+    other = _create_list(client)
+    made = _manual(client, mine["id"], date=_today_in_madrid()).json()
+
+    response = _correct(client, other["id"], made["id"], total=3)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Purchase not found"
+
+
+def test_a_non_member_cannot_correct(client: TestClient, other_client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid()).json()
+
+    assert _correct(other_client, lst["id"], made["id"], total=3).status_code == 403
+
+
+def test_correcting_bumps_the_lists_updated_at_and_sends_no_push(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    row = session.get_one(List, lst["id"])
+    session.refresh(row)
+    before = row.updated_at
+
+    with patch("app.routers.purchases.notify_list_change") as notify:
+        response = _correct(client, lst["id"], made["id"], total=11.0)
+
+    assert response.status_code == 200
+    session.refresh(row)
+    assert row.updated_at > before
+    notify.assert_not_called()
+
+
+def test_an_empty_body_changes_nothing(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], store="Lidl", date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"])
+
+    assert response.status_code == 200
+    body = response.json()
+    for key in ("store", "total", "opened_at", "tears_off_at", "closed_at"):
+        assert body[key] == made[key]

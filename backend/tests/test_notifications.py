@@ -22,7 +22,6 @@ def test_register_same_token_twice_is_idempotent(client, session: Session):
 def test_register_reassigns_token_to_new_owner(
     client, other_client, session: Session, other_user: User
 ):
-    """A shared device: the token must follow whoever is signed in now."""
     client.post("/notifications/tokens", json={"token": "tok-shared"})
     other_client.post("/notifications/tokens", json={"token": "tok-shared"})
     row = session.exec(select(PushToken).where(PushToken.token == "tok-shared")).one()
@@ -67,8 +66,6 @@ def test_reregistering_moves_the_registration_timestamp(client, session: Session
 
 
 def test_delete_cannot_remove_another_users_token(client, other_client, session: Session):
-    """Deletion is scoped to the caller. Without the user_id filter this returns
-    204 and silently unsubscribes someone else's device."""
     client.post("/notifications/tokens", json={"token": "tok-mine"})
 
     resp = other_client.request("DELETE", "/notifications/tokens", json={"token": "tok-mine"})
@@ -105,9 +102,6 @@ def test_seen_requires_membership(other_client, client):
     assert resp.status_code == 403
 
 
-# --- Gaps found by mutation testing ---
-
-
 def _add_token(session: Session, id_: str, user_id: str, token: str) -> None:
     session.add(PushToken(id=id_, user_id=user_id, token=token))
     session.commit()
@@ -116,7 +110,6 @@ def _add_token(session: Session, id_: str, user_id: str, token: str) -> None:
 def test_register_claims_only_the_token_it_names(
     client, session: Session, user: User, other_user: User
 ):
-    # The token that is not named comes first, where a looser lookup finds it.
     _add_token(session, "tok-1", other_user.id, "tok-other")
     _add_token(session, "tok-2", other_user.id, "tok-shared")
 
@@ -130,7 +123,6 @@ def test_register_adopts_the_row_a_concurrent_registration_wrote(
     client, session: Session, lose_commit_race, user: User, other_user: User
 ):
     _add_token(session, "tok-1", other_user.id, "tok-other")
-    # Another request registers the same token between our lookup and our commit.
     lose_commit_race(PushToken(id="tok-2", user_id=other_user.id, token="tok-race"))
 
     assert client.post("/notifications/tokens", json={"token": "tok-race"}).status_code == 204

@@ -97,33 +97,25 @@ function renderBody(overrides: {
 test('an in-cart candidate reads bare "en el carro"; a pending one names its store', () => {
   renderBody({ candidateItems: [inCart, pendingWithStore, pendingNoStore] })
 
-  // The cart item's store isn't settled until the receipt closes the trip, so it
-  // shows without one — never "en el carro · Mercadona".
   expect(screen.getByText('en el carro')).toBeInTheDocument()
   expect(screen.queryByText('en el carro · Mercadona')).not.toBeInTheDocument()
 
-  // A pending item still names the store it's tagged for (or nothing, if none).
   expect(screen.getByText('pendiente · Mercadona')).toBeInTheDocument()
   expect(screen.getByText('pendiente')).toBeInTheDocument()
 })
 
 test('the create preview stays hidden for a plain, prefilled-style name', () => {
-  // No sigil: the cleaned name equals the raw input, so there is nothing
-  // structured to preview.
   renderBody({ createText: 'Chocolate negro 70%' })
   expect(screen.queryByText('Chocolate negro 70%')).not.toBeInTheDocument()
 })
 
 test('the create preview appears once a #marca sigil is recognised', () => {
-  // The parser extracts a brand → the preview shows the cleaned name and chip.
   renderBody({ createText: 'Chocolate negro #Valor' })
   expect(screen.getByText('Chocolate negro')).toBeInTheDocument()
   expect(screen.getByText('Valor')).toBeInTheDocument()
 })
 
 test('a prefill never filters the link list; typed text does', () => {
-  // Prefilled OCR text matches nothing on the list, but the pool stays whole
-  // until the user actually types.
   const { rerender } = renderBody({
     candidateItems: [inCart, pendingWithStore, pendingNoStore],
     createText: 'ZZZZ',
@@ -131,7 +123,6 @@ test('a prefill never filters the link list; typed text does', () => {
   })
   expect(screen.getAllByRole('radio')).toHaveLength(3)
 
-  // Typed text narrows in place, accents folded («leche» finds «Leche»).
   rerender(
     <ReceiptLineResolveBody
       line={line}
@@ -178,27 +169,22 @@ test('the helper link toggles the sigil legend in place', async () => {
   const user = userEvent.setup()
   renderBody({})
 
-  // Collapsed by default: the link is there, the legend is not.
   const link = screen.getByRole('button', {
     name: '¿Cómo escribir más rápido?',
   })
   expect(link).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByText('#marca')).not.toBeInTheDocument()
 
-  // One tap reveals the three sigils this bar understands.
   await user.click(link)
   expect(link).toHaveAttribute('aria-expanded', 'true')
   expect(screen.getByText('#marca')).toBeInTheDocument()
   expect(screen.getByText('+cantidad')).toBeInTheDocument()
   expect(screen.getByText('"comillas"')).toBeInTheDocument()
 
-  // A second tap folds it back.
   await user.click(link)
   expect(link).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByText('#marca')).not.toBeInTheDocument()
 })
-
-// ── «Cantidad y precio» ────────────────────────────────────────────────────
 
 const chicken: ReceiptLine = {
   receipt_name: 'CONTRAMUSLO DESHUES',
@@ -209,7 +195,6 @@ const chicken: ReceiptLine = {
   pack: null,
 }
 
-/** Holds the line's state the way the review does, so edits round-trip. */
 function renderDetail(initial?: LineState) {
   const onChangeQuantity = vi.fn()
   const onChangePrice = vi.fn()
@@ -338,7 +323,6 @@ test('reopens with overrides', () => {
 test('a typed price stays as typed on a weight', async () => {
   const d = renderDetail()
   await retype(d.qty(), '0,346 kg')
-  // 8,80 × 0,346 = 3,0448: the total rounds to 3,04, the price does not.
   await retype(d.price(), '8,80')
   expect(d.price()).toHaveValue('8,80')
   expect(d.state()?.unitPrice).toBe(8.8)

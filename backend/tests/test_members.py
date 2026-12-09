@@ -12,22 +12,20 @@ def test_get_members(client: TestClient):
     lst = _create_list(client)
     response = client.get(f"/lists/{lst['id']}/members")
     assert response.status_code == 200
-    assert len(response.json()) == 1  # owner is a member
+    assert len(response.json()) == 1
 
 
 def test_add_member_creates_invite(client: TestClient, other_user, session: Session):
     from app.db.models import ListInvite
 
     lst = _create_list(client)
-    # Even when the email matches an existing user, an invite is created (not direct membership)
     response = client.post(f"/lists/{lst['id']}/members", json={"email": other_user.email})
     assert response.status_code == 202
     invite = session.exec(select(ListInvite).where(ListInvite.list_id == lst["id"])).first()
     assert invite is not None
     assert invite.invited_email == other_user.email
-    # No direct membership created
     members = session.exec(select(ListMember).where(ListMember.list_id == lst["id"])).all()
-    assert len(members) == 1  # only the owner
+    assert len(members) == 1
 
 
 def test_add_member_unknown_email_creates_invite(client: TestClient, session: Session):
@@ -49,7 +47,6 @@ def test_non_owner_cannot_add_member(client: TestClient, other_client: TestClien
 
 def test_remove_member(client: TestClient, other_user, session: Session, user):
     lst = _create_list(client)
-    # Add other_user as member directly (bypasses invite flow — test setup only)
     member = ListMember(list_id=lst["id"], user_id=other_user.id)
     session.add(member)
     session.commit()
@@ -67,7 +64,6 @@ def test_member_can_remove_themselves(
     client: TestClient, other_client: TestClient, other_user, session: Session
 ):
     lst = _create_list(client)
-    # Add other_user as member directly (bypasses invite flow — test setup only)
     member = ListMember(list_id=lst["id"], user_id=other_user.id)
     session.add(member)
     session.commit()
@@ -94,7 +90,6 @@ def test_member_cannot_remove_owner(
 
 def test_invite_existing_member_returns_409(client: TestClient, other_user, session: Session):
     lst = _create_list(client)
-    # Add other_user as member directly
     member = ListMember(list_id=lst["id"], user_id=other_user.id)
     session.add(member)
     session.commit()
@@ -116,7 +111,6 @@ def test_get_members_includes_user_fields(client: TestClient, user):
 def test_get_members_display_name_falls_back_to_email_prefix(
     client: TestClient, user, session: Session
 ):
-    """When a user has no display_name, the endpoint returns the email prefix."""
     from sqlmodel import select as sql_select
 
     from app.db.models import User as UserModel
@@ -133,7 +127,6 @@ def test_get_members_display_name_falls_back_to_email_prefix(
 
 
 def _add_member(session: Session, list_id: str, user_id: str) -> None:
-    """Test setup only — bypasses the invite flow."""
     session.add(ListMember(list_id=list_id, user_id=user_id))
     session.commit()
 
@@ -151,7 +144,6 @@ def test_transfer_ownership(client: TestClient, other_user, user, session: Sessi
     session.expire_all()
     row = session.get_one(List, lst["id"])
     assert row.owner_id == other_user.id
-    # Co-members poll updated_at, so the transfer must bump it.
     assert row.updated_at > before
 
 
@@ -307,8 +299,6 @@ def test_leaving_a_list_keeps_the_board_on_other_lists(
     other = _create_list(client, "Otra")
     _add_member(session, lst["id"], other_user.id)
     _add_member(session, other["id"], other_user.id)
-    # The other list's pref comes first by insertion and by id, where a looser
-    # lookup finds it.
     session.add(
         UserListPref(id="pref-a", user_id=other_user.id, list_id=other["id"], board="kraft")
     )

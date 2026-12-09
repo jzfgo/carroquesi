@@ -10,7 +10,6 @@ function touchEvent(clientY: number, target?: EventTarget) {
   } as unknown as React.TouchEvent
 }
 
-/** A sheet panel with a scrollable body and a touch target inside it. */
 function sheetWithScrollableBody(scrollTop: number) {
   const panel = document.createElement('div')
   const body = document.createElement('div')
@@ -36,26 +35,20 @@ test('useSwipeToDismiss updates transform and transition styles on swipe', () =>
 
   const handlers = result.current
 
-  // 1. TouchStart, then TouchMove dragging down by 50px
   handlers.onTouchStart(touchEvent(100))
   handlers.onTouchMove(touchEvent(150))
 
-  // The transition is disabled when the drag begins, so the panel tracks
-  // the finger.
   expect(mockElement.style.transition).toBe('none')
   expect(mockElement.style.transform).toBe('translateY(50px)')
 
-  // 2. TouchEnd (released at 150px, dy = 50 < threshold 80) -> rides back up
   handlers.onTouchEnd(touchEvent(150))
 
-  // A cleared transform, restored under the entrance spring so it animates back.
   expect(mockElement.style.transition).toBe(
     'transform var(--dur-slow) var(--ease-spring)',
   )
   expect(mockElement.style.transform).toBe('')
   expect(onClose).not.toHaveBeenCalled()
 
-  // 3. Drag again, past the threshold this time -> triggers onClose
   handlers.onTouchStart(touchEvent(100))
   handlers.onTouchMove(touchEvent(200))
   expect(mockElement.style.transform).toBe('translateY(100px)')
@@ -133,12 +126,9 @@ test('a drag captures the sheet once the content reaches its top mid-gesture', (
   const handlers = result.current
 
   handlers.onTouchStart(touchEvent(100, target))
-  // Still scrolled: the move re-anchors instead of translating.
   handlers.onTouchMove(touchEvent(140, target))
   expect(panel.style.transform).toBe('')
 
-  // The content hits its top; from here the drag owns the sheet, measured
-  // from the re-anchored point (140), not the original touch (100).
   body.scrollTop = 0
   handlers.onTouchMove(touchEvent(200, target))
   expect(panel.style.transform).toBe('translateY(60px)')

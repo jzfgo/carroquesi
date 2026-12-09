@@ -18,6 +18,16 @@ Receipt scanning requires a multimodal model that can read a photo of a receipt 
 
 Use **Gemini** as the model, called **client-side via the Firebase AI SDK** (`firebase/ai`). Firebase App Check (reCAPTCHA v3 in production) authorizes the request without exposing an API key in the bundle. The backend is not in the critical path for the AI call — it only receives the parsed result for fuzzy matching and price application.
 
+**Scanning needs the user's consent.** `users.receipt_consent` is NULL when the
+user was never asked, else `granted` or `declined`. `receipt_consent_at`
+records when the current answer was given: a consent record needs a date to
+be accountable. Declining after granting does not delete earlier scans.
+Consent gates future processing, not history.
+
+`receipt_scans.inference_source` keeps what the SDK reported: `on_device` or
+`in_cloud`, NULL when it did not say. It is audit only, so the API takes any
+string: a value a later SDK adds is recorded, not refused with a 422.
+
 ## Rationale
 
 **No backend proxy needed.** Routing the image through the backend would add latency, bandwidth cost (receipt images are large), and a surface area for rate-limit errors. The Firebase AI SDK lets the client call Gemini directly with App Check as the auth gate.
@@ -35,4 +45,11 @@ Use **Gemini** as the model, called **client-side via the Firebase AI SDK** (`fi
 - **Accepted:** In local dev, App Check enforcement is relaxed; the full security posture only applies in production.
 - **Gained:** Backend stays out of the image transfer path; no bandwidth or latency overhead for large receipt photos.
 - **Gained:** No API key rotation risk on the frontend — App Check tokens are short-lived and issued by Firebase.
+- **A photo goes to the model at most 1000 px wide** (`MAX_RECEIPT_WIDTH`). That width was measured to still parse correctly, and it cuts a 0.5 MB photo to about 300 KB. The limit is on the width, not the long side: a receipt is portrait, and each printed character needs pixels across. Scaling the long side would make a longer receipt narrower and harder to read. The resize falls back to the original file when the photo is already narrow enough, when the browser cannot decode or encode it, when the decode takes more than 10 s, or when the JPEG comes out larger than the original.
+- **A failed parse is retried only on a typed signal**, twice, with backoff (`isRetryable`). It never matches on an error message: the wording is not a contract, the same rule ADR-010 follows for pruning tokens. A config error is thrown before the retry loop.
+  - Retried: HTTP 429 and 5xx, a malformed-response finish reason, text that is not JSON (a response cut off at the token limit), and `AIErrorCode.ERROR`, the SDK's catch-all for a call that failed before any response (a dropped connection, Safari's «Load failed», or a token refresh that rejected).
+  - Not retried: a SAFETY, PROHIBITED_CONTENT or RECITATION finish, which is a verdict on the input; and anything unrecognised, above all the SDK's 180 s fetch timeout, a plain `DOMException` that would otherwise keep the user waiting nine minutes.
+  - **Watch:** `AIErrorCode.ERROR` is broad; narrow it if a deterministic failure starts costing three attempts.
+- **Every generation logs its inference source** (`console.info`), before the JSON parse. `PREFER_IN_CLOUD` falls back to the on-device model silently, so the log is the only way to tell which model misread a field, and a garbled response is the one most worth attributing.
+- **The printed time degrades, the printed date does not** (`toReceiptInstant`). A malformed time becomes midnight, the same as no time: it only loses the order within one day. A malformed date, or one the `Date` constructor rolls over («2026-01-32»), becomes null, because a garbled date could point anywhere.
 - **Watch:** If the Firebase AI SDK drops Gemini support or pricing changes significantly, the fallback is a backend proxy to Gemini or OpenAI — `receiptAi.ts` is the only file that would need to change.

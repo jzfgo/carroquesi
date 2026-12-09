@@ -24,9 +24,7 @@ import './SettingsSheet.css'
 import { Sheet, type SheetHandle } from './Sheet'
 
 interface Props {
-  /** Name of the user's default list — where Siri-added items land. */
   defaultListName: string | null
-  /** The feedback row: the parent closes this sheet and opens FeedbackSheet. */
   onFeedback: () => void
   onToast: (message: string) => void
   onClose: () => void
@@ -34,19 +32,12 @@ interface Props {
 
 const MASK = '••••••••••••••••'
 
-// The 34a segment. Three options and not a switch, because «like the system»
-// is what most people want and a two-state switch cannot say it.
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'Claro' },
   { value: 'dark', label: 'Oscuro' },
   { value: 'system', label: 'Sistema' },
 ]
 
-/**
- * The 23a settings sheet: identity header, then the blocks — Aspecto first
- * (the 34a switcher, leading as on the artboard), Avisos, Atajo de Siri,
- * La app, and the sign-out footer.
- */
 export function SettingsSheet({
   defaultListName,
   onFeedback,
@@ -62,8 +53,6 @@ export function SettingsSheet({
   const [themePref, setThemePref] = useState<ThemePreference>(() =>
     getPreference(),
   )
-  // Roving focus for the radiogroup: arrow keys select AND move focus, so the
-  // focused segment must be reachable imperatively.
   const themeRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   const selectTheme = (index: number) => {
@@ -84,35 +73,19 @@ export function SettingsSheet({
   }
 
   const [pushOn, setPushOn] = useState(() => isPushEnabled())
-  // Permission is held in state rather than read inline in JSX. A denial does
-  // not change isPushEnabled() -- it is false before and after -- so
-  // setPushOn alone is a same-value update, and React may skip the re-render
-  // that would reveal the blocked message. This value genuinely changes
-  // ('default' -> 'denied'), so it cannot hit that bailout.
   const [permission, setPermission] = useState(() => permissionState())
   const [howOpen, setHowOpen] = useState(false)
-  // Points at the install row so the Avisos row on an uninstalled iPhone can
-  // lead there instead of repeating its instructions.
   const installRowRef = useRef<HTMLElement | null>(null)
   const setInstallRowRef = (el: HTMLElement | null) => {
     installRowRef.current = el
   }
 
-  // The key row is lazy: the sheet opens instantly and the (idempotent) key
-  // issuance resolves into it. A returning user gets no plaintext back — the
-  // stored hash cannot be re-displayed — so shownKey stays null and only
-  // Regenerar can produce a copyable key again.
   const hasSiriTarget = defaultListName !== null
   const [shownKey, setShownKey] = useState<string | null>(null)
-  // Starts true exactly when the effect below will fetch, so the loading row
-  // shows from the first paint without a setState inside the effect body.
   const [keyLoading, setKeyLoading] = useState(isApplePlatform && hasSiriTarget)
   const [confirming, setConfirming] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
 
-  // Enabling from settings routes through the same disclosure as the first
-  // scan — a plain switch must not grant AI processing without saying what it
-  // does. Turning it off is immediate. See handleConsentToggle.
   const [consentPrompt, setConsentPrompt] = useState(false)
   const receiptConsent = user?.receiptConsent ?? null
 
@@ -123,7 +96,6 @@ export function SettingsSheet({
   }
 
   const handleConsentToggle = () => {
-    // Turning off is immediate; turning on shows the disclosure first.
     if (receiptConsent === 'granted') writeConsent('declined')
     else setConsentPrompt(true)
   }
@@ -134,9 +106,6 @@ export function SettingsSheet({
   }
 
   useEffect(() => {
-    // Without a default list the shortcut's list_id="default" would only 404
-    // (mirrors the backend guard on POST /account/api-key), so the block shows
-    // the nudge row instead and no key is issued.
     if (!isApplePlatform || !hasSiriTarget) return
     let cancelled = false
     issueApiKey(getToken)
@@ -177,22 +146,17 @@ export function SettingsSheet({
     onToast(ok ? 'Clave copiada' : 'No se pudo copiar la clave')
   }
 
-  // An uninstalled iPhone cannot receive push, but hiding the block there
-  // would silently drop the one platform that needs an explanation. Only a
-  // browser with no Notification API on a non-Apple device truly has nothing
-  // to say.
   const showAvisos =
     isEnabled(FLAGS.PUSH_NOTIFICATIONS) &&
     (canReceivePush({ isIOS, isInstalled }) || (isIOS && !isInstalled))
   const showInstallRow = (isInstallable || isIOS) && !isInstalled
-  // The consent toggle only makes sense where scanning is actually available;
-  // the backend gate checks the same flag before consent.
   const showReceiptScanning = isEnabled(FLAGS.AI_RECEIPT_SCANNING)
 
   return (
     <Sheet
       ref={sheetRef}
       className="settings-sheet"
+      step={confirming ? 'confirm' : consentPrompt ? 'consent' : 'main'}
       label={
         confirming
           ? 'Regenerar clave'
@@ -201,9 +165,6 @@ export function SettingsSheet({
             : 'Ajustes'
       }
       onClose={onClose}
-      // In a sub-state (confirm regenerate, consent disclosure), dismissing
-      // (swipe / scrim / Escape) goes back to the settings view rather than
-      // closing the whole sheet.
       onDismiss={
         confirming
           ? cancelConfirm
@@ -285,9 +246,6 @@ export function SettingsSheet({
             <section className="settings-sheet__block">
               <h3 className="settings-sheet__eyebrow">Avisos</h3>
               {isIOS && !isInstalled ? (
-                // No switch: there is nothing to activate until the app is
-                // installed. The chevron leads to the install row below
-                // instead of repeating its instructions here.
                 <button
                   type="button"
                   className="settings-sheet__row settings-sheet__row--action"
@@ -313,11 +271,6 @@ export function SettingsSheet({
                   />
                 </button>
               ) : permission === 'denied' ? (
-                // Once permission is denied the browser will not re-prompt, so
-                // a switch here would call requestPermission(), return
-                // immediately and change nothing — a control that looks
-                // broken. The system holds the lock, and «Cómo» explains the
-                // way out instead of offering a dead action.
                 <>
                   <div className="settings-sheet__row">
                     <span className="settings-sheet__row-text">
@@ -351,11 +304,6 @@ export function SettingsSheet({
                   aria-checked={pushOn}
                   className="settings-sheet__row settings-sheet__row--action"
                   onClick={async () => {
-                    // Reads back the real state rather than assuming success:
-                    // the OS prompt can be denied, and on iOS that denial is
-                    // permanent. enablePush must stay the first await — the
-                    // permission request is its first statement, straight off
-                    // this gesture, or WebKit drops the transient activation.
                     if (pushOn)
                       await disablePush(getToken).catch(() => undefined)
                     else await enablePush(getToken).catch(() => undefined)
@@ -368,10 +316,6 @@ export function SettingsSheet({
                     <span className="settings-sheet__row-title">
                       Avisos en este dispositivo
                     </span>
-                    {/* The subtitle names what flipping the switch will do:
-                        granted-but-off can re-enable without the system
-                        asking again, and saying so removes the fear of
-                        touching it. */}
                     <span className="settings-sheet__row-subtitle">
                       {pushOn
                         ? 'Cuando alguien añada o compre en tus listas'
@@ -494,8 +438,6 @@ export function SettingsSheet({
                   />
                 </button>
               ) : (
-                // iOS has no install prompt to trigger — the row carries the
-                // manual instruction instead of a dead action.
                 <div ref={setInstallRowRef} className="settings-sheet__row">
                   <span className="settings-sheet__row-text">
                     <span className="settings-sheet__row-title">

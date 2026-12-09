@@ -1,13 +1,3 @@
-"""
-Generates a valid Firebase ID token for DEV_USER_UID.
-
-Usage:
-    TOKEN=$(python scripts/dev/get_token.py)
-    curl -H "Authorization: Bearer $TOKEN" $API_BASE_URL/endpoint
-
-Requires: .env.dev-scripts at the repo root
-"""
-
 import os
 import sys
 from pathlib import Path

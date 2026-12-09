@@ -46,12 +46,18 @@ sends. Statuses are `running`, `sent` and `failed`.
   pending when email is set up is still sent.
 
 **The owner's zone is the one their browser last declared.** Authentication
-stores `X-Client-Timezone` in `users.timezone` when it changes. An owner never
-seen with a valid zone falls back to `REPORT_DEFAULT_TIMEZONE`, then UTC.
+stores `X-Client-Timezone` in `users.timezone` when it changes, so a normal
+request costs no write. A missing or unknown zone never overwrites a good one.
+`get_current_user` reads the header off the request instead of declaring it
+as a `Header` parameter: declared, it would appear on every authenticated
+operation in the API schema. An owner never seen with a valid zone falls back
+to `REPORT_DEFAULT_TIMEZONE`, then UTC.
 
 **Who gets a report is a feature flag on the owner** (`monthly_report`, off by
 default), until the email's final design ships. An owner who followed the
-unsubscribe link for a list is skipped before anything is claimed.
+unsubscribe link for a list is skipped before anything is claimed. The
+opt-out is keyed by user and list, not by list alone: the report goes to the
+owner, and a new owner after a transfer has not opted out of anything.
 
 ## Alternatives considered
 
@@ -77,3 +83,9 @@ unsubscribe link for a list is skipped before anything is claimed.
   live), just not the email already sent.
 - The next scheduled job can reuse the same router and the same ledger
   pattern.
+- "Can send email" also needs `FRONTEND_URL` on https. The opt-out link is
+  built on it, its default points at a dev server, and mail clients offer
+  one-click unsubscribe only over https.
+- A list created after the month ended is skipped: it has nothing to report.
+- One list that fails does not stop the others. Its row is set to `failed`
+  and the next trigger retries it.

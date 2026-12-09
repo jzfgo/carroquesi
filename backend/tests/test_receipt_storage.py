@@ -1,6 +1,3 @@
-"""Tests for the receipt storage service. GCS is always mocked — the suite
-never talks to GCP."""
-
 import io
 from datetime import timedelta
 from unittest.mock import MagicMock
@@ -123,7 +120,6 @@ def _jpeg(size: tuple[int, int], exif_orientation: int | None = None) -> bytes:
 
 @pytest.fixture(name="blobs")
 def blobs_fixture(mock_client) -> dict[str, MagicMock]:
-    """One mock blob per object path, so original and miniature stay apart."""
     blobs: dict[str, MagicMock] = {}
 
     def blob(path: str) -> MagicMock:
@@ -152,8 +148,6 @@ def test_render_thumbnail_fits_the_box_as_a_jpeg():
 
 
 def test_render_thumbnail_keeps_a_long_receipt_wide_enough():
-    """The box is cropped from the top, so a tall receipt is bounded by
-    width, not squeezed to fit a square."""
     rendered = receipt_storage.render_thumbnail(_jpeg((1000, 4000)))
     assert rendered is not None
 
@@ -162,7 +156,6 @@ def test_render_thumbnail_keeps_a_long_receipt_wide_enough():
 
 
 def test_render_thumbnail_applies_the_exif_rotation():
-    # Orientation 6: stored landscape, shown portrait.
     rendered = receipt_storage.render_thumbnail(_jpeg((4000, 3000), exif_orientation=6))
     assert rendered is not None
 
@@ -274,7 +267,6 @@ def test_thumbnail_url_stores_nothing_when_the_original_changes_mid_render(blobs
 def test_thumbnail_url_answers_none_while_the_upload_is_in_flight(blobs):
     original = _original(blobs)
     original.reload.side_effect = NotFound("gone")
-    # A miniature of a file at another path must not be served instead.
     thumb = _thumb(blobs, source_generation=3)
 
     assert receipt_storage.thumbnail_download_url("list-1", "scan-1", ORIGINAL) is None
@@ -305,7 +297,6 @@ def test_delete_list_receipts_deletes_the_list_prefix(mock_client):
 
 
 def test_delete_list_receipts_unconfigured_is_a_noop(unconfigured):
-    # No client is mocked: touching GCS here would blow up on missing credentials.
     assert receipt_storage.delete_list_receipts("list-1") == 0
 
 

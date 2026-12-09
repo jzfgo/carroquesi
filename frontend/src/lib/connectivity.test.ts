@@ -23,8 +23,6 @@ describe('connectivity', () => {
   })
 
   it('a successful request overrides a stale offline event', () => {
-    // One bar of signal in reverse: the browser says offline but a request
-    // got through. The request is the better evidence.
     window.dispatchEvent(new Event('offline'))
     reportRequestOutcome(true)
     expect(isOnline()).toBe(true)
@@ -34,15 +32,15 @@ describe('connectivity', () => {
     const listener = vi.fn()
     const unsubscribe = subscribe(listener)
 
-    reportRequestOutcome(true) // no change
+    reportRequestOutcome(true)
     expect(listener).not.toHaveBeenCalled()
 
-    reportRequestOutcome(false) // change
-    reportRequestOutcome(false) // no change
+    reportRequestOutcome(false)
+    reportRequestOutcome(false)
     expect(listener).toHaveBeenCalledTimes(1)
 
     unsubscribe()
-    reportRequestOutcome(true) // change, but unsubscribed
+    reportRequestOutcome(true)
     expect(listener).toHaveBeenCalledTimes(1)
   })
 })

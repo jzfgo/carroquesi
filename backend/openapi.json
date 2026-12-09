@@ -45,9 +45,26 @@
             "title": "Ean",
             "type": "string"
           },
+          "list_pack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "pack": {
             "anyOf": [
@@ -68,10 +85,7 @@
           }
         },
         "required": [
-          "ean",
-          "name",
-          "brand",
-          "stores"
+          "ean"
         ],
         "title": "BarcodeRead",
         "type": "object"
@@ -197,7 +211,6 @@
         "type": "object"
       },
       "ElsewhereMatchRead": {
-        "description": "The searched name found on another list the caller belongs to.",
         "properties": {
           "last_purchased_at": {
             "anyOf": [
@@ -454,6 +467,7 @@
             "title": "Ean"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "title": "Name",
             "type": "string"
@@ -661,6 +675,7 @@
                 "type": "null"
               }
             ],
+            "description": "When the item's trip stops taking changes; null while pending; the Unix epoch (1970-01-01T00:00:00Z) for a purchased item with no live trip.",
             "title": "Purchase Ends At"
           },
           "purchase_has_receipt": {
@@ -791,6 +806,7 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "minLength": 1,
                 "type": "string"
               },
@@ -965,7 +981,6 @@
         "type": "object"
       },
       "ListMemberBrief": {
-        "description": "A member as shown on list overviews: id and display name, nothing else.\n\nDeliberately carries no email and no photo — the overview payload must not\nleak contact details of co-members.",
         "properties": {
           "display_name": {
             "title": "Display Name",
@@ -1292,6 +1307,7 @@
             "title": "Ean"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "title": "Name",
             "type": "string"
@@ -1392,7 +1408,6 @@
         "type": "object"
       },
       "PackFormat": {
-        "description": "A line's pack format: 6 × 1,5 L, 108 g, or a pack of 12.\n\nThe content is sent as a figure and a unit; the client reads what was\ntyped («1,5 L», «108 gramos»). A format with count 1 and no content says\nnothing, so it is refused: send null to remove a format.",
         "properties": {
           "content": {
             "anyOf": [
@@ -1807,7 +1822,6 @@
         "type": "object"
       },
       "PurchaseLine": {
-        "description": "One claimed line of the close sheet.\n\nUnlike a receipt's PricePatch, `price` is optional: a line without an\namount is a legitimate outcome — bought, nobody kept the figure — and no\namount is invented for it. No store either: a ticket belongs to one shop,\nstated once on the close.",
         "properties": {
           "article": {
             "anyOf": [
@@ -1917,7 +1931,6 @@
         "type": "object"
       },
       "PurchaseManualBody": {
-        "description": "A shop entered by hand — a trip born closed, holding no lines.\n\nUnlike a close, this names no items: it records that a shop happened on a\ngiven calendar day, optionally where and for how much, without touching the\ncart. `date` is the day the household lived through; the handler maps it to\nthe trip's boundaries in the request's client timezone (ADR-012).",
         "properties": {
           "date": {
             "format": "date",
@@ -1966,7 +1979,6 @@
         "type": "object"
       },
       "PurchaseNewItem": {
-        "description": "Something bought that was never on the list. Born already purchased.",
         "properties": {
           "article": {
             "anyOf": [
@@ -2096,6 +2108,47 @@
         "title": "PurchasePage",
         "type": "object"
       },
+      "PurchasePatchBody": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "title": "PurchasePatchBody",
+        "type": "object"
+      },
       "PurchaseRead": {
         "properties": {
           "closed_at": {
@@ -2164,7 +2217,6 @@
         "type": "object"
       },
       "PurchaseSearchResults": {
-        "description": "Every settled trip that matched a stack search, newest shop first.",
         "properties": {
           "results": {
             "items": {
@@ -2181,7 +2233,6 @@
         "type": "object"
       },
       "PurchaseSearchTrip": {
-        "description": "One trip in a stack search (21b).\n\nCarries the trip's summary and only the lines whose name, brand or store\nmatched the query. How many lines the trip holds in all rides in the\nsummary's line_count, so the client can print «N de M» — N being the\nnumber of matched lines here, M the trip's whole line count.",
         "properties": {
           "lines": {
             "items": {
@@ -2202,7 +2253,6 @@
         "type": "object"
       },
       "PurchaseSummary": {
-        "description": "One row of the purchase history page.\n\nCarries what the page renders per ticket without fetching its lines:\nhow many lines it holds, and whether a receipt scan reconciled it.",
         "properties": {
           "closed_at": {
             "anyOf": [
@@ -2616,12 +2666,22 @@
         "type": "object"
       },
       "ReceiptScanSummary": {
-        "description": "One scan of a trip, as the purchase page's thumbnails need it.",
         "properties": {
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "file_content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Content Type"
           },
           "file_pages": {
             "anyOf": [
@@ -2683,6 +2743,7 @@
           "receipt_at",
           "receipt_total",
           "has_file",
+          "file_content_type",
           "file_pages",
           "created_at"
         ],
@@ -2690,7 +2751,6 @@
         "type": "object"
       },
       "ReceiptScanTargetPurchase": {
-        "description": "The settled purchase a past-dated scan was matched against.",
         "properties": {
           "id": {
             "title": "Id",
@@ -2788,7 +2848,6 @@
         "type": "object"
       },
       "ReportPref": {
-        "description": "Whether the list's owner gets the monthly report for it.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -2935,18 +2994,6 @@
       },
       "UserRead": {
         "properties": {
-          "api_key_last_used_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Api Key Last Used At"
-          },
           "display_name": {
             "anyOf": [
               {
@@ -2969,11 +3016,6 @@
             },
             "title": "Features",
             "type": "array"
-          },
-          "has_api_key": {
-            "default": false,
-            "title": "Has Api Key",
-            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -3143,7 +3185,7 @@
   "paths": {
     "/account/api-key": {
       "post": {
-        "description": "Issue an API key only if the user doesn't already have one — never rotates.\n\nFirst-time issuance and regeneration are deliberately separate: this endpoint is\nidempotent so the \"Añadir atajo a Siri\" flow can't silently invalidate a key the\nuser already pasted into their Shortcut (which would happen if the client's\nhas_api_key state were stale or its /users/me load had failed). Rotation is only\never triggered by the explicit /account/api-key/regenerate call. When a key\nalready exists we return key=None, since the stored hash can't be reversed to\nre-display the plaintext.\n\nGated on the user having a default list: the shortcut sends list_id=\"default\",\nwhich only resolves for a user with an explicit default. Setting Siri up without\none would just produce a shortcut that 404s, so we block the flow here (detail\n\"no_default_list\") and the client nudges the user to mark a list as default first.",
+        "description": "Issues a key only when the user has none, and never rotates one. When a key already exists it answers key=null, because the stored hash cannot be shown again. Rotation goes through /account/api-key/regenerate. Answers 409 no_default_list when the user has no default list.",
         "operationId": "issue_api_key_account_api_key_post",
         "parameters": [
           {
@@ -3425,7 +3467,6 @@
     },
     "/auth/sync": {
       "post": {
-        "description": "Called by the frontend immediately after Firebase login.",
         "operationId": "sync_user_auth_sync_post",
         "parameters": [
           {
@@ -3512,6 +3553,7 @@
     },
     "/barcode/{ean}": {
       "get": {
+        "description": "Look up an EAN in Open Food Facts. When list_id is given, also returns list_pack from the latest line in that list with the same EAN, and answers 200 with name=null if only the list has a format.",
         "operationId": "get_barcode_barcode__ean__get",
         "parameters": [
           {
@@ -3522,6 +3564,22 @@
               "pattern": "^\\d{8}$|^\\d{13}$",
               "title": "Ean",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "list_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "List Id"
             }
           },
           {
@@ -3698,7 +3756,6 @@
     },
     "/chains/labels": {
       "get": {
-        "description": "Decode an in-store label's code, as the camera read it: a barcode's\ndigits or a QR's text. `store` is the one store the scan is tied to, if\nany; with it, only that chain's decoders run.",
         "operationId": "get_label_chains_labels_get",
         "parameters": [
           {
@@ -3816,7 +3873,6 @@
     },
     "/chains/labels/{digits}": {
       "get": {
-        "description": "The digits-only form, for clients from before QR labels.",
         "operationId": "get_label_by_digits_chains_labels__digits__get",
         "parameters": [
           {
@@ -4242,7 +4298,6 @@
         ]
       },
       "get": {
-        "description": "Public endpoint — no auth required. Used to show invite details before login.",
         "operationId": "get_invite_preview_invites__invite_id__get",
         "parameters": [
           {
@@ -4468,7 +4523,6 @@
         ]
       },
       "post": {
-        "description": "Create a list. A repeat of the same Idempotency-Key answers 200 with\nthe list the first request made.\n\nThe response can be lost after the commit. The client then sees a failure\nfor a list that exists, and a retry must not make a second one.",
         "operationId": "create_list_lists_post",
         "parameters": [
           {
@@ -4866,7 +4920,6 @@
     },
     "/lists/{list_id}/default": {
       "put": {
-        "description": "Mark this list as the caller's default (for Siri), clearing any prior one.\n\nPer-user membership state — deliberately does NOT bump lists.updated_at, since\nthe flag is invisible to co-members and shouldn't trigger their polls.",
         "operationId": "set_default_list_lists__list_id__default_put",
         "parameters": [
           {
@@ -5351,7 +5404,6 @@
     },
     "/lists/{list_id}/items/elsewhere": {
       "get": {
-        "description": "Find the searched name on another of the caller's lists.\n\nAnswers the empty-search line (\"you have this on <list>\") with the single\nmost relevant match, or null when the name appears nowhere else.",
         "operationId": "get_elsewhere_match_lists__list_id__items_elsewhere_get",
         "parameters": [
           {
@@ -6521,7 +6573,6 @@
     },
     "/lists/{list_id}/prefs/board": {
       "put": {
-        "description": "Pick the board this list sits on, for the caller only.\n\nPersonal presentation state — deliberately does NOT bump lists.updated_at,\nthe same rule as set_default_list: the board is invisible to co-members\nand must not trigger their polls.",
         "operationId": "set_board_pref_lists__list_id__prefs_board_put",
         "parameters": [
           {
@@ -6620,7 +6671,6 @@
     },
     "/lists/{list_id}/prefs/report": {
       "get": {
-        "description": "Whether the monthly report for this list is on. Owner only: the\nreport goes to the owner, so nobody else has a setting to see.",
         "operationId": "get_report_pref_lists__list_id__prefs_report_get",
         "parameters": [
           {
@@ -6714,7 +6764,6 @@
         ]
       },
       "put": {
-        "description": "Turn the monthly report on or off: the same opt-out row the email's\nunsubscribe link writes. Personal, so it does not bump lists.updated_at.",
         "operationId": "set_report_pref_lists__list_id__prefs_report_put",
         "parameters": [
           {
@@ -6813,7 +6862,6 @@
     },
     "/lists/{list_id}/purchases": {
       "get": {
-        "description": "The list's trips, newest shop first.\n\nThe sort key is when each trip stopped (or will stop) taking items —\nthe same instant the trip-open rule compares against. An open cart's\nboundary is in the future, so it naturally sorts first; a trip that\ntore off with nobody writing it down sorts by the day it covered, not\nby whenever someone later looks at it. The id tie-break keeps pages\nstable when two trips share a boundary.\n\n`include_items` carries each trip's lines in the same answer: the stack\nrenders its first page's trips expanded, so one batched read here beats\none lines request per card.",
         "operationId": "list_purchases_lists__list_id__purchases_get",
         "parameters": [
           {
@@ -6942,7 +6990,6 @@
     },
     "/lists/{list_id}/purchases/close": {
       "post": {
-        "description": "Declare what a shop was — claim lines out of a trip and file them.\n\nClaiming every item in the cart closes the trip in place; claiming fewer\nsplits the selection onto its own ticket and leaves the rest in the\ncart. Absent a `date`, the ticket's dates derive from the claimed lines'\npurchased_at and the close instant. A `date` back-dates it to a stated\nday — its boundaries are mapped in the client timezone (ADR-012), the same\nmapping a manual purchase uses, so it sorts under the day it covered.\n\nA line may also carry a corrected name/brand (the adjust-product editor):\napplied to the claimed item alongside its price and quantity.\n\nNo push fires here. Like the receipt apply, a close records a shop that\nalready happened — nothing joins the list unpurchased, and the impulse\nbuys it creates are born bought, the same shape that path creates\nsilently.",
         "operationId": "close_purchase_lists__list_id__purchases_close_post",
         "parameters": [
           {
@@ -7064,7 +7111,6 @@
     },
     "/lists/{list_id}/purchases/manual": {
       "post": {
-        "description": "Write down a shop by hand — a trip born closed, holding no lines.\n\nUnlike a close, this claims nothing from the cart: it records that a shop\nhappened on a stated calendar day, optionally where and for how much. The\nday is mapped to the trip's boundaries in the request's client timezone\n(ADR-012), so a back-dated entry files under the day it covered rather than\nunder now.",
         "operationId": "create_manual_purchase_lists__list_id__purchases_manual_post",
         "parameters": [
           {
@@ -7186,7 +7232,6 @@
     },
     "/lists/{list_id}/purchases/search": {
       "get": {
-        "description": "Search the list's whole purchase history (21b).\n\nEvery settled trip holding at least one line that matches the query, newest\nshop first, each carrying only its matching lines and — through the summary's\nline_count — how many it holds in all. The open cart is left out: its lines\nlive in the pending sheet, not the history, so showing them here would double\nthem. The query speaks the same sigils as the in-list search.",
         "operationId": "search_purchases_lists__list_id__purchases_search_get",
         "parameters": [
           {
@@ -7290,9 +7335,138 @@
         ]
       }
     },
+    "/lists/{list_id}/purchases/{purchase_id}": {
+      "patch": {
+        "operationId": "correct_purchase_lists__list_id__purchases__purchase_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "title": "Purchase Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-dev-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-dev-is-admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Is-Admin"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-client-timezone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Timezone"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchasePatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Correct Purchase",
+        "tags": [
+          "purchases"
+        ]
+      }
+    },
     "/lists/{list_id}/purchases/{purchase_id}/items": {
       "get": {
-        "description": "The lines of one ticket, in the order they went into the cart.",
         "operationId": "get_purchase_items_lists__list_id__purchases__purchase_id__items_get",
         "parameters": [
           {
@@ -7401,7 +7575,6 @@
     },
     "/lists/{list_id}/purchases/{purchase_id}/items/{item_id}/rebuy": {
       "post": {
-        "description": "Put a settled purchase's line back onto the pending list.\n\nRe-buy takes one line of a past trip — a ListItem filed under it — and\ncreates a fresh pending row carrying the product's identity, the quantity\nlast bought, and the store it was bought at. The source line stays where\nit is: this reorders the product, it does not un-file the shop.\n\nAn open cart is off limits. Its lines wear the green undo disc, and taking\none back onto the list is undo territory, not re-buy — so a line still in\nthe open trip is refused with a nudge to undo instead. A trip that closed\nearlier today is already closed, so is_open is False and the re-buy goes\nthrough; that is the same-day ficha exception, falling out of the open\nrule rather than needing a rule of its own.\n\nIdempotent against the add-item duplicate guard: if the product is already\non the pending list (same trimmed-lower name, or same ean), that existing\nrow is returned with 200 rather than a second copy created. A genuine\ncreate answers 201.",
         "operationId": "rebuy_item_lists__list_id__purchases__purchase_id__items__item_id__rebuy_post",
         "parameters": [
           {
@@ -7515,7 +7688,6 @@
     },
     "/lists/{list_id}/purchases/{purchase_id}/receipt-scans": {
       "get": {
-        "description": "The scans that reconciled one trip, oldest first. Membership only.",
         "operationId": "list_purchase_receipt_scans_lists__list_id__purchases__purchase_id__receipt_scans_get",
         "parameters": [
           {
@@ -7637,6 +7809,22 @@
           },
           {
             "in": "header",
+            "name": "x-client-timezone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Timezone"
+            }
+          },
+          {
+            "in": "header",
             "name": "x-dev-user-id",
             "required": false,
             "schema": {
@@ -7742,6 +7930,22 @@
           },
           {
             "in": "header",
+            "name": "x-client-timezone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Timezone"
+            }
+          },
+          {
+            "in": "header",
             "name": "x-dev-user-id",
             "required": false,
             "schema": {
@@ -7834,7 +8038,6 @@
     },
     "/lists/{list_id}/receipts/{scan_id}/file-url": {
       "get": {
-        "description": "Mint a signed GET URL for a stored receipt file.\n\nMembership only — no flag, no consent. Consent gates the act of\nprocessing a receipt; viewing what the household already stored is not\nthat act, and a member who declined consent may still need to check a\nprice against the paper someone else scanned.",
         "operationId": "get_receipt_file_url_lists__list_id__receipts__scan_id__file_url_get",
         "parameters": [
           {
@@ -7939,7 +8142,6 @@
     },
     "/lists/{list_id}/receipts/{scan_id}/thumb-url": {
       "get": {
-        "description": "Mint a signed GET URL for a small JPEG of a stored receipt image.\n\nGated like file-url: membership only. The original stays the one the\nviewer opens; this is for the small box in the trip header. 404 when no\nminiature can be made — no file recorded, the upload has not landed, or\nthe file is not an image (a PDF shows its page count instead).",
         "operationId": "get_receipt_thumb_url_lists__list_id__receipts__scan_id__thumb_url_get",
         "parameters": [
           {
@@ -8044,7 +8246,6 @@
     },
     "/lists/{list_id}/receipts/{scan_id}/upload-url": {
       "post": {
-        "description": "Mint a signed PUT URL so the client can store the original receipt.\n\nStoring the file is part of processing the receipt, so the same flag and\nconsent gates as the scan apply. The file's path is recorded now, at mint\ntime: the bytes go straight to GCS, so the backend never learns whether\nthe PUT finished. There is no confirm step — re-minting overwrites the\nsame deterministic path, which both heals a failed upload and replaces a\nstored file idempotently.",
         "operationId": "create_receipt_upload_url_lists__list_id__receipts__scan_id__upload_url_post",
         "parameters": [
           {
@@ -8159,7 +8360,6 @@
     },
     "/lists/{list_id}/seen": {
       "post": {
-        "description": "Reset the caller's unseen watermark for this list.\n\nDeliberately an explicit endpoint rather than a side effect of GET\n/lists/{id}/items: hanging it off the GET would make notification\ncorrectness depend on the visibilityState guard in useListItems.ts, an\nimplicit cross-module invariant a refactor could remove silently. It also\nkeeps a write out of a GET, which must stay safe to retry. See ADR-010.",
         "operationId": "mark_list_seen_lists__list_id__seen_post",
         "parameters": [
           {
@@ -8851,7 +9051,6 @@
     },
     "/users/me": {
       "get": {
-        "description": "Polled by the frontend every 60 s to pick up flag changes mid-session.",
         "operationId": "get_me_users_me_get",
         "parameters": [
           {
@@ -8938,7 +9137,7 @@
     },
     "/users/me/receipt-consent": {
       "put": {
-        "description": "Record the user's receipt-scanning consent decision.\n\nRe-sending the same decision is fine; the timestamp always reflects the\nmost recent time the user stated it.",
+        "description": "Records the user's receipt-scanning decision. Sending the same decision again is fine: the timestamp moves to the latest one.",
         "operationId": "set_receipt_consent_users_me_receipt_consent_put",
         "parameters": [
           {

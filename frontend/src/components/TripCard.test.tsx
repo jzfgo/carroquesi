@@ -54,10 +54,8 @@ test('folded closed trip shows store · date, the total and a down-chevron', () 
   )
   expect(label).toBeInTheDocument()
   expect(screen.getByText('8,13 €')).toBeInTheDocument()
-  // The line count is not shown — the total is the glance that matters.
   expect(screen.queryByText(/líneas?/)).not.toBeInTheDocument()
   expect(container.querySelector('.trip-card__chevron')).toBeInTheDocument()
-  // Folded: no lines yet.
   expect(container.querySelector('.item-card')).not.toBeInTheDocument()
 })
 
@@ -68,7 +66,6 @@ test('an empty closed record (no lines) shows the total but no chevron — nothi
     <TripCard trip={trip} defaultExpanded loadItems={loadItems} />,
   )
   expect(screen.getByText('41,60 €')).toBeInTheDocument()
-  // Total-only: no expand affordance and no fetch, even opened as the latest.
   expect(container.querySelector('.trip-card__chevron')).not.toBeInTheDocument()
   expect(container.querySelector('.trip-card__toggle')).not.toBeInTheDocument()
   expect(loadItems).not.toHaveBeenCalled()
@@ -87,10 +84,7 @@ test('a proto-ticket (closed_at null) shows «Sin tienda», the date, and the se
 test('a folded proto shows the compact seal badge, not the full «Cerrar compra»', () => {
   const trip = makeTrip({ closed_at: null, store: null, total: null })
   render(<TripCard trip={trip} loadItems={noItems} />)
-  // The at-a-glance seal marker is present…
   expect(screen.getByLabelText('Sin cerrar')).toBeInTheDocument()
-  // …but the full seal pill only appears once the card is expanded, so the
-  // store · date beside it never has to truncate.
   expect(screen.queryByText('Cerrar compra')).not.toBeInTheDocument()
 })
 
@@ -98,7 +92,6 @@ test('a folded proto with priced lines shows both the provisional «≈ total» 
   const trip = makeTrip({ closed_at: null, total: null, items_total: 12.4 })
   render(<TripCard trip={trip} loadItems={noItems} />)
   expect(screen.getByText(/≈\s*12,40\s*€/)).toBeInTheDocument()
-  // The seal marks every open purchase, priced or not — it sits beside the total.
   expect(screen.getByLabelText('Sin cerrar')).toBeInTheDocument()
 })
 
@@ -154,11 +147,8 @@ test('search mode is force-expanded, shows only the matching lines and «N de M�
       matchingLines={[makeLine({ id: 'm', name: 'Leche entera' })]}
     />,
   )
-  // The matched line renders without any tap-to-expand — no fetch either.
   expect(screen.getByText('Leche entera')).toBeInTheDocument()
-  // «N de M»: 1 matched of the trip's 9 lines.
   expect(screen.getByText('1 de 9')).toBeInTheDocument()
-  // The total, seal and toggle chevron all yield the slot.
   expect(screen.queryByText('8,13 €')).not.toBeInTheDocument()
   expect(container.querySelector('.trip-card__chevron')).not.toBeInTheDocument()
 })
@@ -185,14 +175,13 @@ test('search mode keeps the re-buy disc on a matched line', async () => {
   expect(onRebuy).toHaveBeenCalledWith('p1', 'milk')
 })
 
-// ————— 25b: the header thumbnail —————
-
 const scan = (over = {}) => ({
   id: 's1',
   store: 'Mercadona',
   receipt_at: '2026-07-21',
   receipt_total: 8.13,
   has_file: true,
+  file_content_type: 'image/jpeg',
   file_pages: null,
   created_at: '2026-07-21T20:00:00',
   ...over,
@@ -240,8 +229,6 @@ test('a file-less scan settles to no hole without the scan capability', async ()
       loadReceiptScans={loadScans}
     />,
   )
-  // The loading box shows while the lookup answers; the file-less settle
-  // then removes the affordance entirely instead of leaving a dashed hole.
   await waitFor(() =>
     expect(container.querySelector('.trip-thumb')).not.toBeInTheDocument(),
   )
@@ -294,8 +281,6 @@ test('a fresh trip object for the same card drops the cached lines and re-reads'
     <TripCard trip={makeTrip()} defaultExpanded loadItems={loadItems} />,
   )
   await screen.findByText('Yogur natural')
-  // The stack refetch after a targeted receipt apply hands down a new object
-  // for the same purchase; the expanded card must show the filled/added lines.
   rerender(<TripCard trip={makeTrip()} defaultExpanded loadItems={loadItems} />)
   await screen.findByText('Chicles')
   expect(loadItems).toHaveBeenCalledTimes(2)
@@ -328,8 +313,26 @@ test('a stored image renders the server-made miniature, never the original', asy
   )
   expect(screen.getByText('Ticket guardado')).toBeInTheDocument()
   expect(loadThumbUrl).toHaveBeenCalledWith('s1')
-  // The original can weigh megabytes; only the viewer may load it.
   expect(loadFileUrl).not.toHaveBeenCalled()
+})
+
+test('a stored receipt that cannot open says so', async () => {
+  const onReceiptError = vi.fn()
+  render(
+    <TripCard
+      trip={makeTrip({ has_receipt: true })}
+      loadItems={noItems}
+      receiptScan
+      loadReceiptScans={vi.fn(async () => [scan()])}
+      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+      loadReceiptFileUrl={vi.fn(async () => {
+        throw new Error('offline')
+      })}
+      onReceiptError={onReceiptError}
+    />,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver el ticket' }))
+  await waitFor(() => expect(onReceiptError).toHaveBeenCalledOnce())
 })
 
 test('several scans with files: the latest wins', async () => {
@@ -351,7 +354,9 @@ test('several scans with files: the latest wins', async () => {
 })
 
 test('a PDF renders the icon box with its page count, no URL fetch', async () => {
-  const loadScans = vi.fn(async () => [scan({ file_pages: 3 })])
+  const loadScans = vi.fn(async () => [
+    scan({ file_content_type: 'application/pdf', file_pages: 3 }),
+  ])
   const loadThumbUrl = vi.fn(async () => thumbUrl())
   const { container } = render(
     <TripCard
@@ -368,6 +373,26 @@ test('a PDF renders the icon box with its page count, no URL fetch', async () =>
     ),
   )
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
+  expect(loadThumbUrl).not.toHaveBeenCalled()
+})
+
+test('a PDF whose page count was never read is still a PDF', async () => {
+  const loadScans = vi.fn(async () => [
+    scan({ file_content_type: 'application/pdf', file_pages: null }),
+  ])
+  const loadThumbUrl = vi.fn(async () => thumbUrl())
+  const { container } = render(
+    <TripCard
+      trip={makeTrip({ has_receipt: true })}
+      loadItems={noItems}
+      receiptScan
+      loadReceiptScans={loadScans}
+      loadReceiptThumbUrl={loadThumbUrl}
+    />,
+  )
+  await waitFor(() =>
+    expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument(),
+  )
   expect(loadThumbUrl).not.toHaveBeenCalled()
 })
 
@@ -415,4 +440,65 @@ test('a broken miniature falls back to the icon box', async () => {
   fireEvent.error(container.querySelector('.trip-thumb__img')!)
   expect(container.querySelector('.trip-thumb__img')).not.toBeInTheDocument()
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
+})
+
+const pencil = () =>
+  screen.queryByRole('button', { name: 'Corregir la compra' })
+
+test('shows no pencil while a closed trip is collapsed', () => {
+  render(<TripCard trip={makeTrip()} loadItems={noItems} onCorrect={vi.fn()} />)
+  expect(pencil()).not.toBeInTheDocument()
+})
+
+test('shows the pencil in place of the chevron once expanded, and passes the trip', async () => {
+  const onCorrect = vi.fn()
+  const trip = makeTrip()
+  const { container } = render(
+    <TripCard trip={trip} loadItems={noItems} onCorrect={onCorrect} />,
+  )
+  fireEvent.click(screen.getByRole('button', { expanded: false }))
+  await waitFor(() => expect(pencil()).toBeInTheDocument())
+  expect(container.querySelector('.trip-card__chevron')).not.toBeInTheDocument()
+  fireEvent.click(pencil()!)
+  expect(onCorrect).toHaveBeenCalledWith(trip)
+})
+
+test('always shows the pencil on a closed trip with no lines', () => {
+  render(
+    <TripCard
+      trip={makeTrip({ line_count: 0 })}
+      loadItems={noItems}
+      onCorrect={vi.fn()}
+    />,
+  )
+  expect(pencil()).toBeInTheDocument()
+})
+
+test('never shows the pencil on an open trip', () => {
+  render(
+    <TripCard
+      trip={makeTrip({ closed_at: null })}
+      defaultExpanded
+      loadItems={noItems}
+      onCorrect={vi.fn()}
+    />,
+  )
+  expect(pencil()).not.toBeInTheDocument()
+})
+
+test('never shows the pencil on a search result', () => {
+  render(
+    <TripCard
+      trip={makeTrip()}
+      loadItems={noItems}
+      matchingLines={[makeLine()]}
+      onCorrect={vi.fn()}
+    />,
+  )
+  expect(pencil()).not.toBeInTheDocument()
+})
+
+test('shows no pencil without onCorrect', () => {
+  render(<TripCard trip={makeTrip()} defaultExpanded loadItems={noItems} />)
+  expect(pencil()).not.toBeInTheDocument()
 })

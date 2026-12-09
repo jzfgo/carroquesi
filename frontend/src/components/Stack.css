@@ -1,9 +1,3 @@
-/* The stack's footer doors are chrome drawn ON the board (rule 14), never
-   paper: transparent ground, a dashed board-ink hairline on top, board ink for
-   the text. --board-ink is set per-list on .list-screen and inherits here. A
-   navigation door (versalitas + count + right-chevron) leads to the older
-   trips; an action door (label over a quiet subtitle) saves one by hand. */
-
 .stack {
   box-sizing: border-box;
 }
@@ -26,8 +20,6 @@
   color: var(--board-ink);
 }
 
-/* «Compras anteriores» — a way out to the older trips: small-caps sans, wide
-   tracked, the versalita voice of a navigation label. */
 .stack__door-label--nav {
   font-family: var(--font-sans);
   font-size: var(--fs-12);
@@ -53,8 +45,6 @@
   color: var(--board-ink);
 }
 
-/* The action door leads with a ticket glyph, then stacks a title over a
-   quieter reason to its right. */
 .stack__door--action {
   justify-content: flex-start;
   gap: 12px;
@@ -90,7 +80,6 @@
   color: color-mix(in srgb, var(--board-ink) 70%, transparent);
 }
 
-/* The infinite-scroll trip wire: a zero-height tail the observer watches. */
 .stack__sentinel {
   height: 1px;
 }

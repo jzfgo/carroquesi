@@ -1,12 +1,12 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.items import PackFormat
 
 
 class BarcodeRead(BaseModel):
     ean: str
-    name: str
-    brand: str | None
-    stores: list[str]  # parsed from comma-separated DB field; [] if None
-    # The package size, when Open Food Facts gives a plain one.
+    name: str | None = None
+    brand: str | None = None
+    stores: list[str] = Field(default_factory=list)
     pack: PackFormat | None = None
+    list_pack: PackFormat | None = None

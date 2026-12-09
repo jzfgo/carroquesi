@@ -1,10 +1,23 @@
 import { act, fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { useSwipeToDismissRow } from './useSwipeToDismissRow'
 
-// A tiny harness component: the hook wants a real element to receive the
-// pointer events (it reads currentTarget), so renderHook alone won't do.
+let rowWidth = 320
+
+beforeEach(() => {
+  rowWidth = 320
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    () => DOMRect.fromRect({ width: rowWidth, height: 56 }),
+  )
+  HTMLElement.prototype.setPointerCapture = vi.fn()
+  return () => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture')
+  }
+})
+
 function Row({ onDismiss }: { onDismiss: () => void }) {
   const { handlers, style, dismissing } = useSwipeToDismissRow(onDismiss)
   return createElement('div', {
@@ -34,14 +47,13 @@ test('a past-threshold horizontal swipe commits and calls onDismiss', () => {
 
   act(() => {
     pointer(row, 'pointerdown', 200, 100)
-    pointer(row, 'pointermove', 90, 102) // dx -110, dominantly horizontal
+    pointer(row, 'pointermove', 90, 102)
     pointer(row, 'pointerup', 90, 102)
   })
 
-  // Committed: row is marked dismissing and slides fully off-screen. onDismiss
-  // fires once the slide-out transition ends.
   expect(row.dataset.dismissing).toBe('true')
   expect(row.style.transform).toBe('translateX(-100%)')
+  expect(row.setPointerCapture).toHaveBeenCalledWith(1)
   expect(onDismiss).not.toHaveBeenCalled()
 
   fireEvent.transitionEnd(row)
@@ -55,7 +67,7 @@ test('a short horizontal swipe snaps back without dismissing', () => {
 
   act(() => {
     pointer(row, 'pointerdown', 200, 100)
-    pointer(row, 'pointermove', 170, 100) // dx -30, below the 96px fallback
+    pointer(row, 'pointermove', 170, 100)
     pointer(row, 'pointerup', 170, 100)
   })
 
@@ -71,12 +83,11 @@ test('a dominantly vertical move never dismisses (list keeps scrolling)', () => 
 
   act(() => {
     pointer(row, 'pointerdown', 200, 100)
-    pointer(row, 'pointermove', 210, 200) // dy 100 >> dx 10 -> vertical lock
+    pointer(row, 'pointermove', 210, 200)
     pointer(row, 'pointerup', 210, 260)
   })
 
   expect(row.dataset.dismissing).toBe('false')
-  // Never entered the drag phase, so no inline transform was written.
   expect(row.style.transform).toBe('')
   expect(onDismiss).not.toHaveBeenCalled()
 })
@@ -104,4 +115,70 @@ test('a completed swipe suppresses the trailing click (no accidental accept)', (
   fireEvent.click(row)
 
   expect(onClick).not.toHaveBeenCalled()
+})
+
+test('a narrow row dismisses at 40% of its width', () => {
+  rowWidth = 200
+  const onDismiss = vi.fn()
+  const { getByTestId } = render(createElement(Row, { onDismiss }))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 120, 100)
+    pointer(row, 'pointerup', 120, 100)
+  })
+
+  expect(row.dataset.dismissing).toBe('true')
+})
+
+test('a narrow row snaps back just short of 40% of its width', () => {
+  rowWidth = 200
+  const onDismiss = vi.fn()
+  const { getByTestId } = render(createElement(Row, { onDismiss }))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 121, 100)
+    pointer(row, 'pointerup', 121, 100)
+  })
+
+  expect(row.dataset.dismissing).toBe('false')
+})
+
+test('a wide row never needs more than 96px', () => {
+  rowWidth = 1000
+  const onDismiss = vi.fn()
+  const { getByTestId } = render(createElement(Row, { onDismiss }))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 104, 100)
+    pointer(row, 'pointerup', 104, 100)
+  })
+
+  expect(row.dataset.dismissing).toBe('true')
+})
+
+test('under reduced motion a past-threshold swipe dismisses with no slide to wait for', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+    })),
+  )
+  const onDismiss = vi.fn()
+  const { getByTestId } = render(createElement(Row, { onDismiss }))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 90, 102)
+    pointer(row, 'pointerup', 90, 102)
+  })
+
+  expect(onDismiss).toHaveBeenCalledTimes(1)
 })

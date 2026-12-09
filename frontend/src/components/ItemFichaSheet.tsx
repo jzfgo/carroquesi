@@ -7,7 +7,7 @@ import {
   Tag,
   X,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, getBarcode, getPriceHistory } from '../lib/api'
 import {
   type Catalogue,
@@ -22,24 +22,19 @@ import {
   parseQuantityFactor,
   unitPrice,
 } from '../lib/itemCost'
+import { withOwnBrandStore } from '../lib/ownBrands'
 import { formatPack, samePack } from '../lib/packFormat'
 import { formatChartDate, PriceBand } from '../lib/priceChart'
 import { normalizeEntries } from '../lib/priceNormalization'
 import { buildRastroSegments } from '../lib/rastro'
 import { compareServerInstants } from '../lib/serverInstant'
-import type {
-  ListItem,
-  Member,
-  PackSource,
-  PriceEntry,
-  TagField,
-} from '../types'
+import type { ListItem, Member, PackSource, PriceEntry } from '../types'
 import { CameraScanner } from './CameraScanner'
 import './ItemFichaSheet.css'
 import LogPurchaseForm from './LogPurchaseForm'
 import { PackFormatField } from './PackFormatField'
 import { PriceHistoryBlock } from './PriceHistoryBlock'
-import { Sheet } from './Sheet'
+import { Sheet, type SheetHandle } from './Sheet'
 import { StoreEditor } from './StoreEditor'
 import { TagEditor } from './TagEditor'
 
@@ -55,12 +50,14 @@ type SubState =
   | 'price'
   | 'confirm-delete'
 
-/** A correction the item sheet sends as it is, in one request. */
-interface ItemCorrection {
-  ean?: string
-  brand?: string
+export interface ItemDraft {
+  name?: string
+  brand?: string | null
+  quantity?: string | null
+  stores?: string[]
   pack?: PackFormat | null
   pack_source?: PackSource
+  ean?: string | null
 }
 
 export interface FichaToast {
@@ -74,23 +71,11 @@ interface Props {
   displayStore: (raw: string) => string
   getToken: () => Promise<string>
   listId: string
-  /** Every line of the list: the editors suggest from them. */
   listItems: ListItem[]
   purchased?: boolean
-  /** A brand comes along when a suggestion names another product. */
-  onRename: (newName: string, brand?: string | null) => void
-  onSetTag: (field: TagField, value: string | null) => void
-  onSetStores: (stores: string[]) => void
-  /** Saves a format typed by hand; null removes it. */
-  onSetPack: (pack: PackFormat | null) => void
-  /** A code and what it fills; answers the line as saved, or null. */
-  onCorrect: (patch: ItemCorrection) => Promise<ListItem | null>
+  onSave: (patch: ItemDraft) => Promise<ListItem | null>
   onDelete: () => void
   onClone: () => void
-  /**
-   * Saves a price; present only for a closed-trip record. Answers whether it
-   * was saved.
-   */
   onSavePrice?: (
     amount: number,
     pricePer: 'KILOGRAM' | null,
@@ -103,6 +88,7 @@ interface Props {
 
 const EAN = /^(\d{8}|\d{13})$/
 const FROM_OFF = 'de Open Food Facts'
+const FROM_LIST = 'de tu lista'
 
 const FIELD_LABEL: Record<CatalogueField, string> = {
   name: 'Nombre',
@@ -110,13 +96,11 @@ const FIELD_LABEL: Record<CatalogueField, string> = {
   pack: 'Formato',
 }
 
-/** What a field held before a catalogue value replaced it. */
 interface Undo {
   before: string | PackFormat
   source: PackSource | null
 }
 
-/** «Mercadona, Alcampo» → «Mercadona y Alcampo»; three or more use a comma. */
 function joinStores(names: string[]): string {
   if (names.length <= 1) return names.join('')
   if (names.length === 2) return `${names[0]} y ${names[1]}`
@@ -129,7 +113,6 @@ interface LatestPrice {
   store: string | null
   purchasedAt: string | null
   quantity: string | null
-  /** From a reduced label: what it cost before, in the same basis. */
   before: number | null
   pack: PackFormat | null
 }
@@ -186,10 +169,6 @@ function LastPriceBlock({
   const latest = latestPrice(entries, item)
   if (!latest) return null
 
-  // The headline is the unit price the household pays — per kilo for weighed
-  // goods, per unit otherwise — not the line total of the last trip. With a
-  // format it is the shelf-label price, and the price per unit bought and
-  // the format move beneath it.
   const unitSuffix = latest.pricePer === 'KILOGRAM' ? '/kg' : '/ud'
   const pack = latest.pricePer === 'KILOGRAM' ? null : latest.pack
   const shelf = pack ? unitPrice(latest.amount, null, null, pack) : null
@@ -204,8 +183,6 @@ function LastPriceBlock({
     .filter(Boolean)
     .join(' · ')
 
-  // The glance is an average line with a min–max band across stores — never one
-  // line threaded through several shops, whose slope would mean nothing.
   const curve = normalizeEntries(entries).entries
 
   return (
@@ -217,8 +194,6 @@ function LastPriceBlock({
           <span className="ficha__last-unit">{headlineSuffix}</span>
         </span>
         {sub && <span className="ficha__last-sub">{sub}</span>}
-        {/* Only a known old price shows: a reduced price without one reads
-            like any other. */}
         {latest.before != null && latest.before > latest.amount && (
           <span className="ficha__before">
             <Tag size={13} strokeWidth={2.2} aria-hidden />
@@ -245,11 +220,6 @@ function LastPriceBlock({
   )
 }
 
-/**
- * One row of «Producto». An empty value reads «Sin …» in the quiet voice. A
- * row with an action (the scanner, a catalogue bulb) keeps the action just
- * before its chevron, over the row, and its tooltip beneath.
- */
 function ProductField({
   label,
   value,
@@ -311,11 +281,6 @@ interface Product {
 const productKey = (p: Product) =>
   `${foldText(p.name.trim())}\u0000${foldText((p.brand ?? '').trim())}`
 
-/**
- * The products the list already names whose name holds the typed text, one
- * per name + brand, never the line's own. A rename that lands on one of them
- * joins its price history instead of starting a third spelling.
- */
 function renameSuggestions(
   lines: ListItem[],
   self: ListItem,
@@ -346,7 +311,33 @@ function showValue(value: string | PackFormat): string {
   return typeof value === 'string' ? value : formatPack(value)
 }
 
-/** Where the format a saved code filled came from, if it filled one. */
+const sameStores = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((s, i) => s === b[i])
+
+function changes(item: ListItem, draft: ItemDraft): ItemDraft {
+  const patch: ItemDraft = {}
+  if (draft.name !== undefined && draft.name !== item.name) {
+    patch.name = draft.name
+  }
+  if (draft.brand !== undefined && draft.brand !== item.brand) {
+    patch.brand = draft.brand
+  }
+  if (draft.quantity !== undefined && draft.quantity !== item.quantity) {
+    patch.quantity = draft.quantity
+  }
+  if (draft.stores && !sameStores(draft.stores, item.stores)) {
+    patch.stores = draft.stores
+  }
+  if (draft.pack !== undefined && !samePack(draft.pack, item.pack ?? null)) {
+    patch.pack = draft.pack
+    if (draft.pack_source) patch.pack_source = draft.pack_source
+  }
+  if (draft.ean !== undefined && draft.ean !== item.ean) {
+    patch.ean = draft.ean
+  }
+  return patch
+}
+
 type FilledPack = 'off' | 'copied' | null
 
 function filledPack(before: ListItem, saved: ListItem): FilledPack {
@@ -357,7 +348,6 @@ function filledPack(before: ListItem, saved: ListItem): FilledPack {
   return source
 }
 
-/** The toast a saved code earns: what it filled, and from where. */
 function codeToast(
   known: boolean | null,
   brand: boolean,
@@ -388,13 +378,6 @@ function codeToast(
   return { lead, message: '' }
 }
 
-/**
- * The product ficha: one sheet, four blocks — what it costs, where and at what
- * price, what it is, and where it came from — plus a footer to buy it again or
- * remove it. Every editor is a sub-state inside the one sheet: a dismiss steps
- * back to the main view rather than closing, and each change of sub-state
- * slides.
- */
 export function ItemFichaSheet({
   item,
   members,
@@ -403,31 +386,46 @@ export function ItemFichaSheet({
   listId,
   listItems,
   purchased,
-  onRename,
-  onSetTag,
-  onSetStores,
-  onSetPack,
-  onCorrect,
+  onSave,
   onDelete,
   onClone,
   onSavePrice,
   onToast,
   onClose,
 }: Props) {
+  const sheetRef = useRef<SheetHandle>(null)
   const [subState, setSubState] = useState<SubState>('main')
-  // Whether the last change went back to the main view: the slide's direction.
-  const [back, setBack] = useState(false)
+  const [draft, setDraft] = useState<ItemDraft>({})
+  const shown: ListItem = useMemo(() => {
+    const line = { ...item, ...draft }
+    if (!draft.brand || draft.brand === item.brand) return line
+    return { ...line, stores: withOwnBrandStore(draft.brand, line.stores) }
+  }, [item, draft])
+  const shownRef = useRef(shown)
+  useEffect(() => {
+    shownRef.current = shown
+  }, [shown])
+  const patch = changes(item, draft)
+  const dirty = Object.keys(patch).length > 0
+  const [saving, setSaving] = useState(false)
+  const [looking, setLooking] = useState(false)
+  const lookupRef = useRef(0)
+  const [scan, setScan] = useState<{
+    ean: string
+    known: boolean | null
+    brand: string | null
+    pack: { value: PackFormat; source: 'off' | 'copied' } | null
+  } | null>(null)
   const [renameValue, setRenameValue] = useState(item.name)
   const [entries, setEntries] = useState<PriceEntry[]>([])
   const trimmed = renameValue.trim()
   const suggestions = useMemo(
     () =>
       subState === 'rename'
-        ? renameSuggestions(listItems, item, renameValue)
+        ? renameSuggestions(listItems, shown, renameValue)
         : [],
-    [subState, listItems, item, renameValue],
+    [subState, listItems, shown, renameValue],
   )
-  // undefined while a field of the format block cannot be read.
   const [draftPack, setDraftPack] = useState<PackFormat | null | undefined>(
     item.pack ?? null,
   )
@@ -437,15 +435,11 @@ export function ItemFichaSheet({
     ean: string
     scanned: boolean
   } | null>(null)
-  // What the catalogue said on the last scan. Suggestions live only while
-  // the sheet is open: nothing about them is stored.
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
   const [ignored, setIgnored] = useState<Set<CatalogueField>>(new Set())
   const [undo, setUndo] = useState<Partial<Record<CatalogueField, Undo>>>({})
   const [openTip, setOpenTip] = useState<CatalogueField | null>(null)
-  // Bulbs that just appeared: they ripple once, then rest.
   const [fresh, setFresh] = useState<Set<CatalogueField>>(new Set())
-  // A weighed line is priced per kg whatever its package: no «Formato».
   const hasFormat = item.price_per !== 'KILOGRAM'
   const boughtQty =
     item.purchased && item.purchased_quantity != null
@@ -464,10 +458,6 @@ export function ItemFichaSheet({
     }
   }, [getToken, listId, item.id])
 
-  // A tap outside an open tip only folds it: the click stops here, so the
-  // row beneath never opens its editor. A drag fires no click, so the sheet
-  // still scrolls. A layer over the sheet would catch the drag too. Keyboard
-  // clicks (detail 0) pass, so focus can still reach every control.
   useEffect(() => {
     if (!openTip) return
     function onClick(e: MouseEvent) {
@@ -483,40 +473,106 @@ export function ItemFichaSheet({
   }, [openTip])
 
   function go(next: SubState) {
-    setBack(next === 'main')
     setSubState(next)
     setOpenTip(null)
     setFresh(new Set())
   }
 
-  const differing = catalogue ? differingFields(item, catalogue) : []
+  const differing = catalogue ? differingFields(shown, catalogue) : []
 
-  async function saveCode(ean: string) {
+  function edit(change: ItemDraft) {
+    setDraft((d) => ({ ...d, ...change }))
+  }
+
+  async function save() {
+    if (!dirty || saving || looking) return
+    setSaving(true)
+    const saved = await onSave(patch)
+    if (!saved) {
+      setSaving(false)
+      return
+    }
+    if (scan && patch.ean === scan.ean) {
+      const brand = !!scan.brand && patch.brand === scan.brand
+      const pack: FilledPack =
+        patch.pack === undefined ||
+        (scan.pack && patch.pack && samePack(patch.pack, scan.pack.value))
+          ? filledPack(item, saved)
+          : null
+      onToast(codeToast(scan.known, brand, pack))
+    }
+    sheetRef.current?.close()
+  }
+
+  async function readCode(ean: string) {
     go('main')
+    edit({ ean })
+    const id = ++lookupRef.current
     let product: Awaited<ReturnType<typeof getBarcode>> | null = null
-    // null: the lookup failed, so nobody knows whether the code is known.
     let known: boolean | null = true
+    setLooking(true)
     try {
-      product = await getBarcode(getToken, ean)
+      product = await getBarcode(getToken, ean, listId)
+      if (product.name === null) known = false
     } catch (err) {
       known = err instanceof ApiError && err.status === 404 ? false : null
+    } finally {
+      if (id === lookupRef.current) setLooking(false)
     }
-    const brand = product?.brand && !item.brand ? product.brand : null
-    const saved = await onCorrect(brand ? { ean, brand } : { ean })
-    if (!saved) return
-    // The server decides the format: the list's own line first, then Open
-    // Food Facts, and none on a line sold by weight.
-    onToast(codeToast(known, !!brand, filledPack(item, saved)))
-    if (!product) return
+    if (id !== lookupRef.current) return
+    const now = shownRef.current
+    const brand = product?.brand && !now.brand ? product.brand : null
+    const canFillPack =
+      hasFormat &&
+      (!now.pack || now.pack_source === 'off' || now.pack_source === 'copied')
+    const candidate =
+      canFillPack && product?.list_pack
+        ? { value: product.list_pack, source: 'copied' as const }
+        : canFillPack && product?.pack
+          ? { value: product.pack, source: 'off' as const }
+          : null
+    const ownCode = ean === item.ean
+    const restored =
+      ownCode &&
+      !!candidate &&
+      !!item.pack &&
+      samePack(item.pack, candidate.value)
+    const filled = candidate && !restored ? candidate : null
+    const next: ItemDraft = {}
+    if (brand) next.brand = brand
+    if (restored) {
+      next.pack = item.pack
+      if (item.pack_source) next.pack_source = item.pack_source
+    }
+    if (filled) {
+      next.pack = filled.value
+      next.pack_source = filled.source
+    }
+    if (Object.keys(next).length > 0) edit(next)
+    setScan({ ean, known, brand, pack: filled })
+    if (!product || product.name === null) {
+      setCatalogue(null)
+      setIgnored(new Set())
+      setUndo({})
+      setFresh(new Set())
+      setOpenTip(null)
+      return
+    }
     const found: Catalogue = {
       ean,
       name: product.name,
       brand: product.brand,
       pack: product.pack,
     }
-    // The line as the save leaves it: what was filled is no suggestion.
-    const after = { ...item, brand: saved.brand, pack: saved.pack ?? null }
-    const fields = differingFields(after, found)
+    const fields = differingFields(
+      {
+        ...now,
+        brand: brand ?? now.brand,
+        pack: filled ? filled.value : now.pack,
+        pack_source: filled ? filled.source : now.pack_source,
+      },
+      found,
+    )
     setCatalogue(found)
     setIgnored(new Set())
     setUndo({})
@@ -525,18 +581,18 @@ export function ItemFichaSheet({
   }
 
   function takeCode(ean: string, scanned: boolean) {
-    if (item.ean && item.ean !== ean) {
+    if (shown.ean && shown.ean !== ean) {
       setPendingCode({ ean, scanned })
       go('confirm-code')
       return
     }
-    void saveCode(ean)
+    void readCode(ean)
   }
 
   function current(field: CatalogueField): string | PackFormat | null {
-    if (field === 'name') return item.name
-    if (field === 'brand') return item.brand
-    return item.pack ?? null
+    if (field === 'name') return shown.name
+    if (field === 'brand') return shown.brand
+    return shown.pack ?? null
   }
 
   function write(
@@ -544,11 +600,10 @@ export function ItemFichaSheet({
     value: string | PackFormat,
     source: PackSource,
   ) {
-    if (field === 'name') onRename(value as string)
-    else if (field === 'brand') onSetTag('brand', value as string)
+    if (field === 'name') edit({ name: value as string })
+    else if (field === 'brand') edit({ brand: value as string })
     else if (catalogue) {
-      // The code stays: it is the one that names this format.
-      void onCorrect({
+      edit({
         pack: value as PackFormat,
         pack_source: source,
         ean: catalogue.ean,
@@ -562,11 +617,9 @@ export function ItemFichaSheet({
     if (before === null || value == null) return
     setUndo((u) => ({
       ...u,
-      [field]: { before, source: item.pack_source ?? null },
+      [field]: { before, source: shown.pack_source ?? null },
     }))
     write(field, value, 'off')
-    // Left open, the tip would turn into the undo under the same finger, and
-    // a second tap on ✓ would put the old value back.
     setOpenTip(null)
   }
 
@@ -588,7 +641,6 @@ export function ItemFichaSheet({
     setOpenTip(null)
   }
 
-  /** The bulb or the undo a field carries, with its tooltip. */
   function catalogueAction(field: CatalogueField) {
     const label = FIELD_LABEL[field]
     const was = undo[field]
@@ -696,11 +748,11 @@ export function ItemFichaSheet({
                     ? 'Registrar compra'
                     : subState === 'confirm-delete'
                       ? 'Confirmar eliminación'
-                      : item.name
+                      : shown.name
 
-  const storeNames = item.stores.map(displayStore)
+  const storeNames = shown.stores.map(displayStore)
   const subtitle = [
-    item.brand,
+    shown.brand,
     storeNames.length > 0 ? `en ${joinStores(storeNames)}` : null,
   ]
     .filter(Boolean)
@@ -715,9 +767,12 @@ export function ItemFichaSheet({
 
   return (
     <Sheet
+      ref={sheetRef}
       className="item-ficha-sheet"
       label={label}
+      step={subState}
       onClose={onClose}
+      guard={dirty}
       onDismiss={
         scanning
           ? () => setScanning(false)
@@ -726,25 +781,20 @@ export function ItemFichaSheet({
             : () => go('main')
       }
     >
-      <div
-        key={subState}
-        className={`ficha-pane${back ? ' ficha-pane--back' : ''}`}
-      >
+      <div key={subState}>
         {subState === 'main' && (
           <div className="ficha">
             <div className="ficha__header">
-              <div className="ficha__title">{item.name}</div>
+              <div className="ficha__title">{shown.name}</div>
               {subtitle && <div className="ficha__subtitle">{subtitle}</div>}
             </div>
 
             <LastPriceBlock
               entries={entries}
-              item={item}
+              item={shown}
               displayStore={displayStore}
             />
 
-            {/* The entry row lives in the history block, so a record with no
-                price yet still gets the block, holding only that row. */}
             {(entries.length > 0 || onSavePrice) && (
               <PriceHistoryBlock
                 entries={entries}
@@ -759,36 +809,42 @@ export function ItemFichaSheet({
               </div>
               <ProductField
                 label="Nombre"
-                value={item.name}
+                value={shown.name}
                 empty="Sin nombre"
                 onEdit={() => {
-                  setRenameValue(item.name)
+                  setRenameValue(shown.name)
                   go('rename')
                 }}
                 {...catalogueAction('name')}
               />
               <ProductField
                 label="Marca"
-                value={item.brand}
+                value={shown.brand}
                 empty="Sin marca"
                 onEdit={() => go('brand')}
                 {...catalogueAction('brand')}
               />
               <ProductField
                 label="Cantidad"
-                value={item.quantity}
+                value={shown.quantity}
                 empty="Sin cantidad"
                 onEdit={() => go('quantity')}
               />
               {hasFormat && (
                 <ProductField
                   label="Formato"
-                  value={item.pack ? formatPack(item.pack) : null}
+                  value={shown.pack ? formatPack(shown.pack) : null}
                   empty="Sin formato"
                   mono
-                  source={item.pack_source === 'off' ? FROM_OFF : undefined}
+                  source={
+                    shown.pack_source === 'off'
+                      ? FROM_OFF
+                      : shown.pack_source === 'copied'
+                        ? FROM_LIST
+                        : undefined
+                  }
                   onEdit={() => {
-                    setDraftPack(item.pack ?? null)
+                    setDraftPack(shown.pack ?? null)
                     go('format')
                   }}
                   {...catalogueAction('pack')}
@@ -802,11 +858,11 @@ export function ItemFichaSheet({
               />
               <ProductField
                 label="Código"
-                value={item.ean}
+                value={shown.ean}
                 empty="Sin código"
                 mono
                 onEdit={() => {
-                  setCodeDraft(item.ean ?? '')
+                  setCodeDraft(shown.ean ?? '')
                   go('code')
                 }}
                 action={
@@ -836,13 +892,20 @@ export function ItemFichaSheet({
             )}
 
             <div className="ficha__footer">
-              {/* «Volver a comprar» clones the line onto the pending list —
-                  only meaningful for something already bought. On a pending
-                  item it would just add a duplicate, so it is hidden there. */}
-              {purchased && (
-                <button className="ficha__rebuy" onClick={onClone}>
-                  <RotateCcw size={16} /> Volver a comprar
+              {dirty ? (
+                <button
+                  className="ficha__rebuy"
+                  disabled={saving || looking}
+                  onClick={() => void save()}
+                >
+                  <Check size={16} /> Guardar
                 </button>
+              ) : (
+                purchased && (
+                  <button className="ficha__rebuy" onClick={onClone}>
+                    <RotateCcw size={16} /> Volver a comprar
+                  </button>
+                )
               )}
               <button
                 className="ficha__delete"
@@ -864,7 +927,7 @@ export function ItemFichaSheet({
                 onChange={(e) => setRenameValue(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && trimmed) {
-                    onRename(trimmed)
+                    edit({ name: trimmed })
                     go('main')
                   }
                 }}
@@ -874,17 +937,15 @@ export function ItemFichaSheet({
               <button
                 className="ficha__save-btn"
                 onClick={() => {
-                  onRename(trimmed)
+                  edit({ name: trimmed })
                   go('main')
                 }}
                 disabled={!trimmed}
-                aria-label="Guardar"
+                aria-label="Hecho"
               >
-                Guardar
+                Hecho
               </button>
             </div>
-            {/* Name + brand is the product key: a bought line takes its
-                prices along to whatever product it is renamed to. */}
             {purchased && (
               <p className="ficha__rename-note">
                 Sus precios pasan al historial de precios del nuevo nombre.
@@ -900,7 +961,7 @@ export function ItemFichaSheet({
                     <button
                       className="ficha__suggestion"
                       onClick={() => {
-                        onRename(s.name, s.brand)
+                        edit({ name: s.name, brand: s.brand })
                         go('main')
                       }}
                     >
@@ -922,11 +983,11 @@ export function ItemFichaSheet({
         {(subState === 'brand' || subState === 'quantity') && (
           <div className="ficha ficha--sub">
             <TagEditor
-              item={item}
+              item={shown}
               field={subState}
               items={listItems}
               onSave={(value) => {
-                onSetTag(subState, value)
+                edit({ [subState]: value })
                 go('main')
               }}
             />
@@ -937,10 +998,10 @@ export function ItemFichaSheet({
         {subState === 'stores' && (
           <div className="ficha ficha--sub">
             <StoreEditor
-              item={item}
+              item={shown}
               items={listItems}
               onSave={(stores) => {
-                onSetStores(stores)
+                edit({ stores })
                 go('main')
               }}
             />
@@ -951,8 +1012,8 @@ export function ItemFichaSheet({
         {subState === 'format' && (
           <div className="ficha ficha--sub ficha--format">
             <PackFormatField
-              initial={item.pack ?? null}
-              price={item.price}
+              initial={shown.pack ?? null}
+              price={shown.price}
               units={parseQuantityFactor(boughtQty, null)}
               onChange={setDraftPack}
             />
@@ -961,7 +1022,20 @@ export function ItemFichaSheet({
               disabled={draftPack === undefined}
               onClick={() => {
                 if (draftPack === undefined) return
-                onSetPack(draftPack)
+                if (
+                  draft.pack !== undefined &&
+                  samePack(draftPack, item.pack ?? null)
+                ) {
+                  setDraft((d) => {
+                    const next = { ...d }
+                    delete next.pack
+                    delete next.pack_source
+                    if (next.ean === null) delete next.ean
+                    return next
+                  })
+                } else if (!samePack(draftPack, shown.pack ?? null)) {
+                  edit({ pack: draftPack, pack_source: 'manual', ean: null })
+                }
                 go('main')
               }}
             >
@@ -976,7 +1050,7 @@ export function ItemFichaSheet({
         {subState === 'code' && (
           <div className="ficha ficha--sub">
             <div className="ficha__header">
-              <div className="ficha__title">{item.name}</div>
+              <div className="ficha__title">{shown.name}</div>
               <div className="ficha__subtitle">Código de barras</div>
             </div>
             <div className="ficha__code">
@@ -1004,7 +1078,7 @@ export function ItemFichaSheet({
                   disabled={!EAN.test(typedCode)}
                   onClick={() => takeCode(typedCode, false)}
                 >
-                  Guardar
+                  Hecho
                 </button>
               </div>
               <p className="ficha__help">
@@ -1021,14 +1095,14 @@ export function ItemFichaSheet({
             <div className="ficha__header ficha__header--plain">
               <div className="ficha__title">¿Cambiar el código?</div>
               <p className="ficha__lede">
-                {item.name} ya tiene otro código. Si has escaneado otro formato,
-                quizá sea mejor añadirlo como otro producto.
+                {shown.name} ya tiene otro código. Si has escaneado otro
+                formato, quizá sea mejor añadirlo como otro producto.
               </p>
             </div>
             <div className="ficha__code">
               <dl className="ficha__compare">
                 <dt>Tiene</dt>
-                <dd className="ficha__compare-old">{item.ean}</dd>
+                <dd className="ficha__compare-old">{shown.ean}</dd>
                 <dt>{pendingCode.scanned ? 'Escaneado' : 'Escrito'}</dt>
                 <dd className="ficha__compare-new">{pendingCode.ean}</dd>
               </dl>
@@ -1052,7 +1126,7 @@ export function ItemFichaSheet({
                 onClick={() => {
                   const { ean } = pendingCode
                   setPendingCode(null)
-                  void saveCode(ean)
+                  void readCode(ean)
                 }}
               >
                 Cambiar el código
@@ -1064,11 +1138,11 @@ export function ItemFichaSheet({
         {subState === 'price' && onSavePrice && (
           <div className="ficha ficha--sub">
             <LogPurchaseForm
-              item={item}
+              item={shown}
               displayStore={displayStore}
-              initialAmount={item.price}
+              initialAmount={shown.price}
               initialStore={defaultPriceStore(item)}
-              initialPurchasedQuantity={item.purchased_quantity ?? null}
+              initialPurchasedQuantity={shown.purchased_quantity ?? null}
               onSave={(amount, pricePer, store, qty) => {
                 void onSavePrice(amount, pricePer, store, qty).then((ok) => {
                   if (ok) go('main')
@@ -1081,7 +1155,7 @@ export function ItemFichaSheet({
 
         {subState === 'confirm-delete' && (
           <div className="ficha ficha--sub">
-            <p className="ficha__confirm-name">{item.name}</p>
+            <p className="ficha__confirm-name">{shown.name}</p>
             <p className="ficha__warning">Esta acción no se puede deshacer.</p>
             <button
               className="ficha__confirm-btn"
@@ -1108,7 +1182,7 @@ export function ItemFichaSheet({
               </span>
               <span className="barcode-scanner__target-line">
                 <span className="barcode-scanner__target-name">
-                  {item.name}
+                  {shown.name}
                 </span>
               </span>
             </span>

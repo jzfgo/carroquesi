@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.core.config import get_settings
@@ -49,9 +50,6 @@ def client_fixture(session: Session):
         yield client
 
 
-# --- the token ------------------------------------------------------------
-
-
 def test_a_token_names_the_user_and_the_list():
     assert read_token(make_token("user-1", "list-1")) == ("user-1", "list-1")
 
@@ -93,15 +91,11 @@ def test_without_a_secret_no_token_is_made_or_accepted(monkeypatch):
         make_token("user-1", "list-1")
 
 
-# --- the page -------------------------------------------------------------
-
-
 def test_opening_the_link_only_asks(client, session, user, lst):
     resp = client.get(f"/u/{make_token(user.id, lst.id)}")
 
     assert resp.status_code == 200
     assert '<form method="post">' in resp.text
-    # The list name is user input, shown on a page.
     assert "Casa &lt;b&gt;" in resp.text
     assert not is_opted_out(session, user.id, lst.id)
 
@@ -114,7 +108,6 @@ def test_posting_opts_out_and_a_second_post_changes_nothing(client, session, use
 
     assert first.status_code == second.status_code == 200
     assert "Ya no recibirás el informe mensual de Casa &lt;b&gt;" in first.text
-    # The done page leads back into the app, with no form left to post.
     assert 'href="https://app.example.com/"' in first.text
     assert "<form" not in first.text
     rows = session.exec(select(ReportOptOut)).all()
@@ -134,9 +127,6 @@ def test_a_link_for_a_deleted_list_records_nothing(client, session, user):
 
     assert resp.status_code == 200
     assert session.exec(select(ReportOptOut)).all() == []
-
-
-# --- the trigger ----------------------------------------------------------
 
 
 @pytest.fixture(name="sent")
@@ -192,3 +182,30 @@ def test_the_page_links_the_app_with_one_trailing_slash(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "frontend_url", "https://app.example.com/")
     resp = client.get("/u/not-a-token")
     assert 'href="https://app.example.com/"' in resp.text
+
+
+@pytest.mark.usefixtures("foreign_keys_enforced")
+def test_an_opt_out_for_a_missing_list_raises_instead_of_passing_silently(session, user):
+    with pytest.raises(IntegrityError):
+        opt_out(session, user.id, "no-such-list")
+
+
+def test_losing_the_opt_out_race_keeps_the_winners_row(session, user, lst, monkeypatch):
+    from app.services import report_opt_out
+
+    real = report_opt_out.is_opted_out
+    lost = []
+
+    def lose_the_race_once(session, user_id, list_id):
+        if lost:
+            return real(session, user_id, list_id)
+        lost.append(True)
+        session.add(ReportOptOut(user_id=user_id, list_id=list_id))
+        session.commit()
+        return False
+
+    monkeypatch.setattr(report_opt_out, "is_opted_out", lose_the_race_once)
+    opt_out(session, user.id, lst.id)
+
+    rows = session.exec(select(ReportOptOut).where(ReportOptOut.list_id == lst.id)).all()
+    assert len(rows) == 1

@@ -176,7 +176,6 @@
   color: var(--ink-1);
 }
 
-/* Success layout states */
 .waitlist__hand {
   font-family: var(--font-hand);
   font-size: 32px;

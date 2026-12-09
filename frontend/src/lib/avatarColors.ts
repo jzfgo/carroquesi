@@ -1,4 +1,3 @@
-// Deterministic color palette for avatars
 export const AVATAR_COLORS = [
   '#7c3aed',
   '#0891b2',

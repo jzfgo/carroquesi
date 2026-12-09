@@ -1,11 +1,13 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi.testclient import TestClient
 from pytest_httpx import HTTPXMock
 from sqlmodel import Session, select
 
-from app.db.models import BarcodeCache
+from app.db.models import BarcodeCache, ListItem, User
 
 OFF_MAHOU = {
-    "status": "success",  # OFF v2/v3 API returns string status
+    "status": "success",
     "product": {
         "product_name_es": "Cerveza especial",
         "product_name": "Mahou 5 Estrellas",
@@ -25,7 +27,7 @@ OFF_NO_ES_NAME = {
     },
 }
 
-OFF_NOT_FOUND = {"status": "failure"}  # OFF not-found response
+OFF_NOT_FOUND = {"status": "failure"}
 
 _EAN13 = "8411327122016"
 _EAN8 = "12345678"
@@ -37,7 +39,7 @@ _OPF_URL_EAN13 = f"https://es.openproductsfacts.org/api/v2/product/{_EAN13}.json
 _OPFF_URL_EAN13 = f"https://es.openpetfoodfacts.org/api/v2/product/{_EAN13}.json"
 
 
-def test_invalid_ean_returns_422(client: TestClient):
+def test_invalid_ean_returns_422(client: TestClient, httpx_mock: HTTPXMock):
     assert client.get("/barcode/123").status_code == 422
     assert client.get("/barcode/ABCDEFGHIJKLM").status_code == 422
     assert client.get("/barcode/123456789012345").status_code == 422
@@ -102,11 +104,9 @@ def test_returns_404_when_all_sites_unreachable(client: TestClient, httpx_mock: 
 
 
 def test_cache_hit_skips_off_call(client: TestClient, httpx_mock: HTTPXMock):
-    # First request populates the barcode cache
     httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_MAHOU)
     client.get(f"/barcode/{_EAN13}")
 
-    # Second request: the barcode cache is hit — no external calls
     data = client.get(f"/barcode/{_EAN13}").json()
     assert data["name"] == "Cerveza especial"
 
@@ -139,13 +139,12 @@ def test_sends_the_package_size_as_a_format(client: TestClient, httpx_mock: HTTP
     assert data["pack"] == {"count": 6, "content": 33, "unit": "cl"}
 
 
-def test_a_size_that_is_not_plain_sends_no_format(client: TestClient, session: Session):
+def test_a_size_that_is_not_plain_sends_no_format(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session
+):
     session.add(BarcodeCache(ean=_EAN13, name="Agua", quantity="500 g (2 x 250 g)"))
     session.commit()
     assert client.get(f"/barcode/{_EAN13}").json()["pack"] is None
-
-
-# --- Gaps found by mutation testing ---
 
 
 def _product(**fields) -> dict:
@@ -222,3 +221,155 @@ def test_a_failed_cache_write_with_no_row_to_return_is_a_503(
     lose_commit_race()
 
     assert client.get(f"/barcode/{_EAN13}").status_code == 503
+
+
+def test_list_id_returns_latest_list_format_alongside_off_data(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session, user: User
+):
+    list_id = client.post("/lists", json={"name": "Casa"}).json()["id"]
+    other_list_id = client.post("/lists", json={"name": "Trabajo"}).json()["id"]
+    now = datetime.now(UTC)
+    session.add_all(
+        [
+            ListItem(
+                list_id=list_id,
+                added_by=user.id,
+                name="Cerveza vieja",
+                ean=_EAN13,
+                pack_count=12,
+                pack_content=33,
+                pack_content_unit="cl",
+                updated_at=now - timedelta(days=2),
+            ),
+            ListItem(
+                list_id=list_id,
+                added_by=user.id,
+                name="Cerveza reciente",
+                ean=_EAN13,
+                pack_count=24,
+                pack_content=33,
+                pack_content_unit="cl",
+                updated_at=now - timedelta(days=1),
+            ),
+            ListItem(
+                list_id=list_id,
+                added_by=user.id,
+                name="Cerveza sin formato",
+                ean=_EAN13,
+                updated_at=now,
+            ),
+            ListItem(
+                list_id=other_list_id,
+                added_by=user.id,
+                name="Cerveza otra lista",
+                ean=_EAN13,
+                pack_count=4,
+                pack_content=50,
+                pack_content_unit="cl",
+                updated_at=now + timedelta(days=1),
+            ),
+        ]
+    )
+    session.commit()
+    httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_MAHOU)
+
+    data = client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).json()
+    assert data["pack"] == {"count": 6, "content": 33, "unit": "cl"}
+    assert data["list_pack"] == {"count": 24, "content": 33, "unit": "cl"}
+
+
+def test_list_id_returns_list_format_on_cache_hit(client: TestClient, session: Session, user: User):
+    list_id = client.post("/lists", json={"name": "Casa"}).json()["id"]
+    session.add(BarcodeCache(ean=_EAN13, name="Mahou", quantity="6 x 33 cl"))
+    session.add(
+        ListItem(
+            list_id=list_id,
+            added_by=user.id,
+            name="Mahou",
+            ean=_EAN13,
+            pack_count=12,
+            pack_content=33,
+            pack_content_unit="cl",
+        )
+    )
+    session.commit()
+
+    data = client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).json()
+    assert data["name"] == "Mahou"
+    assert data["pack"] == {"count": 6, "content": 33, "unit": "cl"}
+    assert data["list_pack"] == {"count": 12, "content": 33, "unit": "cl"}
+
+
+def test_list_id_returns_list_format_even_when_off_does_not_know_the_code(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session, user: User
+):
+    list_id = client.post("/lists", json={"name": "Casa"}).json()["id"]
+    session.add(
+        ListItem(
+            list_id=list_id,
+            added_by=user.id,
+            name="Leche",
+            ean=_EAN13,
+            pack_count=6,
+            pack_content=1,
+            pack_content_unit="l",
+        )
+    )
+    session.commit()
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, json=OFF_NOT_FOUND)
+
+    resp = client.get(f"/barcode/{_EAN13}", params={"list_id": list_id})
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "ean": _EAN13,
+        "name": None,
+        "brand": None,
+        "stores": [],
+        "pack": None,
+        "list_pack": {"count": 6, "content": 1, "unit": "l"},
+    }
+
+
+def test_list_id_returns_404_when_neither_off_nor_list_knows_the_code(
+    client: TestClient, httpx_mock: HTTPXMock
+):
+    list_id = client.post("/lists", json={"name": "Casa"}).json()["id"]
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, json=OFF_NOT_FOUND)
+
+    assert client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).status_code == 404
+
+
+def test_list_id_checks_membership_before_lookup(
+    client: TestClient, other_client: TestClient, httpx_mock: HTTPXMock
+):
+    list_id = client.post("/lists", json={"name": "Casa"}).json()["id"]
+
+    assert other_client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).status_code == 403
+    assert client.get(f"/barcode/{_EAN13}", params={"list_id": "missing"}).status_code == 404
+    assert httpx_mock.get_requests() == []
+
+
+def test_list_id_preserves_list_pack_on_concurrent_cache_race(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session, user: User, lose_commit_race
+):
+    list_id = client.post("/lists", json={"name": "Casa"}).json()["id"]
+    session.add(
+        ListItem(
+            list_id=list_id,
+            added_by=user.id,
+            name="Mahou",
+            ean=_EAN13,
+            pack_count=12,
+            pack_content=33,
+            pack_content_unit="cl",
+        )
+    )
+    session.commit()
+    httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_MAHOU)
+    lose_commit_race(BarcodeCache(ean=_EAN13, name="Suyo"))
+
+    data = client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).json()
+    assert data["name"] == "Suyo"
+    assert data["list_pack"] == {"count": 12, "content": 33, "unit": "cl"}

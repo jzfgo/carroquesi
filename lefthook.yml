@@ -10,6 +10,8 @@
 # version behaves differently, run `lefthook run pre-commit -v` once and
 # check the paths it actually passes.
 
+min_version: 1.10.10
+
 pre-commit:
   parallel: true
   jobs:
@@ -89,6 +91,12 @@ pre-commit:
           echo "  Re-run 'just frontend install' on a clean checkout before committing, per AGENTS.md."
           exit 1
         fi
+
+    - name: comment-ratchet
+      glob:
+        - "*.{py,css}"
+        - "scripts/comment-baseline.json"
+      run: uv run --project backend --no-sync python scripts/comment_ratchet.py --staged
 
     - name: secrets
       run: |

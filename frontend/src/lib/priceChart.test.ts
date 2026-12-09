@@ -2,9 +2,6 @@ import { expect, test } from 'vitest'
 import { bandGeometry, priceStats } from './priceChart'
 import type { ChartEntry } from './priceNormalization'
 
-// A priced point for one store on one day. ISO strings carry an explicit Z so
-// getTime() is the same instant in every timezone — the suite runs at the
-// machine's zone, and these assertions must not move with it.
 function point(
   v: number | null,
   store: string | null,
@@ -64,8 +61,6 @@ test('two stores overlapping in time draw an average line with a min–max band'
 })
 
 test('two stores that never share a moment break the line instead of bridging', () => {
-  // Mercadona in early July, Carrefour later, no overlap. Joining them would
-  // redraw the very cross-store slope this chart exists to avoid.
   const g = bandGeometry(
     [
       point(1.0, 'Mercadona', '01'),
@@ -135,10 +130,8 @@ test('a reduced price is a hollow point, off the line and out of the band', () =
     PAD,
   )
   expect(g.hollow).toHaveLength(1)
-  // The two full prices still form one line, joined across the hollow one.
   expect(countMoves(g.avgPathD)).toBe(1)
   expect(g.dots).toHaveLength(0)
-  // The scale spans the hollow point, so it sits below the line, in frame.
   expect(g.hollow[0].y).toBeGreaterThan(H / 2)
   expect(g.hollow[0].y).toBeLessThanOrEqual(H - PAD)
 })
@@ -156,8 +149,6 @@ test('the minimum and maximum skip a reduced price; the latest does not', () => 
 })
 
 test('spelling variants of one store stay a single line, not two', () => {
-  // The store key collapses «Mercadona» and «MERCADONA» to one series, so this
-  // is one store with two points — a line — not two single-point dots.
   const g = bandGeometry(
     [point(1.0, 'Mercadona', '01'), point(1.2, 'MERCADONA', '10')],
     W,
@@ -167,3 +158,59 @@ test('spelling variants of one store stay a single line, not two', () => {
   expect(g.dots).toHaveLength(0)
   expect(countMoves(g.avgPathD)).toBe(1)
 })
+
+test('the band pinches where two stores cross between their points', () => {
+  const g = bandGeometry(
+    [
+      point(1.0, 'Mercadona', '01'),
+      point(2.0, 'Mercadona', '11'),
+      point(2.0, 'Carrefour', '01'),
+      point(1.0, 'Carrefour', '11'),
+    ],
+    W,
+    H,
+    PAD,
+  )
+  const [band] = g.bandPaths
+  expect(band.match(/60\.0,21\.0/g)).toHaveLength(2)
+  expect(band.startsWith('M6.0,6.0 L60.0,21.0 L114.0,6.0')).toBe(true)
+})
+
+test('the crossing is found between the right points of a longer line', () => {
+  const g = bandGeometry(
+    [
+      point(1.0, 'Mercadona', '01'),
+      point(2.0, 'Mercadona', '11'),
+      point(2.0, 'Carrefour', '01'),
+      point(1.8, 'Carrefour', '06'),
+      point(1.0, 'Carrefour', '11'),
+    ],
+    W,
+    H,
+    PAD,
+  )
+  const [band] = g.bandPaths
+  expect(band.match(/72\.5,17\.5/g)).toHaveLength(2)
+  expect(band.split(' ')).toHaveLength(9)
+})
+
+test.each([
+  ['starts late', '06', '11', 2.0, 1.0],
+  ['ends early', '01', '06', 0.8, 2.0],
+])(
+  'a store that %s adds no crossing where it is absent',
+  (_, from, to, vFrom, vTo) => {
+    const g = bandGeometry(
+      [
+        point(1.0, 'Mercadona', '01'),
+        point(2.0, 'Mercadona', '11'),
+        point(vFrom, 'Carrefour', from),
+        point(vTo, 'Carrefour', to),
+      ],
+      W,
+      H,
+      PAD,
+    )
+    expect(g.avgPathD.split(' ')).toHaveLength(4)
+  },
+)

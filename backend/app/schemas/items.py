@@ -3,25 +3,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field, model_validator
 
-# The units a pack's content is stored in; the client maps long spellings
-# («gramos», «litros») onto these.
 ContentUnit = Literal["g", "kg", "ml", "cl", "dl", "l"]
 
-# Where a line's format came from. A typed one ("manual") is never replaced;
-# the others are guesses. See ADR-019.
+ITEM_NAME_MAX_LENGTH = 200
+
 PackSource = Literal["manual", "name", "receipt", "off", "copied"]
 
 
 class PackFormat(BaseModel):
-    """A line's pack format: 6 × 1,5 L, 108 g, or a pack of 12.
-
-    The content is sent as a figure and a unit; the client reads what was
-    typed («1,5 L», «108 gramos»). A format with count 1 and no content says
-    nothing, so it is refused: send null to remove a format.
-    """
-
-    # Bounded so a normalised price stays a finite figure: a near-zero content
-    # would divide into infinity, which no JSON response can carry.
     count: int = Field(default=1, ge=1, le=1000)
     content: float | None = Field(default=None, ge=0.001, le=100_000, allow_inf_nan=False)
     unit: ContentUnit | None = None
@@ -36,7 +25,7 @@ class PackFormat(BaseModel):
 
 
 class ItemCreate(BaseModel):
-    name: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     quantity: str | None = None
     brand: str | None = None
     stores: list[str] = Field(default_factory=list)
@@ -44,7 +33,6 @@ class ItemCreate(BaseModel):
     price: float | None = Field(default=None, ge=0)
     price_per: Literal["KILOGRAM"] | None = None
     price_store: str | None = None
-    # A format typed with the line. No guess replaces it.
     pack: PackFormat | None = None
 
     @model_validator(mode="after")
@@ -55,18 +43,13 @@ class ItemCreate(BaseModel):
 
 
 class ItemUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1)
+    name: str | None = Field(default=None, min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     quantity: str | None = None
     brand: str | None = None
-    stores: list[str] | None = None  # None = don't touch; [] = remove all
+    stores: list[str] | None = None
     purchased: bool | None = None
-    purchased_quantity: str | None = None  # None = don't touch
-    # Absent = don't touch; null = remove the format. Changing it clears the
-    # EAN unless this request sets one: that EAN named the old format.
+    purchased_quantity: str | None = None
     pack: PackFormat | None = None
-    # Where the format in this request came from, when it was not typed: a
-    # catalogue value taken from a suggestion, or the value an undo puts
-    # back. Read only with `pack`.
     pack_source: PackSource | None = None
     ean: str | None = Field(default=None, pattern=r"^[0-9]{8}$|^[0-9]{13}$")
 
@@ -83,29 +66,20 @@ class ItemRead(BaseModel):
     price: float | None
     price_per: Literal["KILOGRAM"] | None
     price_store: str | None
-    # What a reduced price cost before, in the basis of `price`, when known.
-    # Whether a price was reduced is not sent here: only a known old price
-    # shows on a row.
     price_before: float | None = None
     pack: PackFormat | None = None
     pack_source: PackSource | None = None
     purchased_at: datetime | None
-    # The trip this item was bought on. None while unpurchased.
     purchase_id: str | None = None
-    # When this item's trip stops taking items — closed by hand, or torn off
-    # at its stamped local midnight. None while unpurchased. Clients read it
-    # to mirror the trip-open guards without re-deriving the boundary.
-    purchase_ends_at: datetime | None = None
-    # Whether a receipt scan is attached to this item's trip. A ticketed trip
-    # is settled paper, so its lines leave the receipt-linking pool even if
-    # the boundary is still ahead. False while unpurchased.
+    purchase_ends_at: datetime | None = Field(
+        default=None,
+        description=(
+            "When the item's trip stops taking changes; null while pending; "
+            "the Unix epoch (1970-01-01T00:00:00Z) for a purchased item with no live trip."
+        ),
+    )
     purchase_has_receipt: bool = False
-    # The store of this item's trip. A price entered on a bought line belongs
-    # to that shop, so clients use it as the price form's default store.
-    # None while unpurchased, or when the trip names no store.
     purchase_store: str | None = None
-    # Whether this list has priced the same product per kg before. Only the
-    # list's items feed computes it; other responses keep the default.
     bought_by_weight: bool = False
     added_by: str
     created_at: datetime

@@ -38,6 +38,12 @@ membership — and the consent model when it lands — before minting any URL.
   constrained to this shape.
 - **Object layout:** `receipts/{list_id}/{scan_id}.<ext>`. Keyed by list, not
   by user, so access and retention follow the list the receipt belongs to.
+- **The scan row records the path when the upload URL is minted.** The
+  backend never sees the bytes, so a `file_path` proves a URL was issued,
+  not that the upload finished. Minting again signs the same deterministic
+  path, which is how a failed upload heals. `file_pages` is the page count
+  the client reports, NULL for images: display metadata the server cannot
+  check.
 - **Limits:** 10 MB per file; `image/jpeg`, `image/png`, `image/webp`, or
   `application/pdf`. Both are enforced inside the signature — the signed URL
   binds the exact `Content-Type` and an `X-Goog-Content-Length-Range`
@@ -47,6 +53,9 @@ membership — and the consent model when it lands — before minting any URL.
   export multi-page receipts as PDF, and a page count carried as scan
   metadata covers the multi-page display need. Same 10 MB cap; a PDF receipt
   is no heavier than a photo.)*
+  The request's `content_type` is a plain string, not a list of the allowed
+  types. The allowed set lives in `receipt_storage`, and an unknown type
+  answers 415, which says what is wrong, not a 422.
 - **Thumbnails are made by the backend, on first view.** *(Amended
   2026-10-12.)* The trip header shows a small box per stored receipt. Pointing
   that box at the original made every list view download multi-megabyte
@@ -124,6 +133,18 @@ knob with no behavior attached.
 - **Watch:** URL expiry vs. slow uploads. The PUT expiry must comfortably
   cover a multi-megabyte photo on a bad mobile connection; if uploads start
   failing at the margin, widen the expiry rather than retrying blind.
+- **Thumbnail details.** The miniature is keyed by scan, not by the
+  original's extension, so a re-upload in another format still finds it. The
+  original is downloaded pinned to the generation just read, so bytes
+  replaced in between are never stored under the old generation. Phone
+  photos are turned upright from their EXIF rotation first. Any Pillow error
+  (a PDF, a corrupt file, broken EXIF) means no miniature; it is logged, so a
+  bug that breaks every render still shows. The box is 160 px wide, enough
+  for the trip header's small portrait box on a 3x screen, and up to 640 px
+  tall so a long receipt is not squeezed to a sliver.
+- **The GCS client is built from the key file,** not from application-default
+  credentials, because only the key file carries the private key that V4
+  signing needs.
 
 ## Cost
 

@@ -1,5 +1,3 @@
-/* The scrim fades while the panel springs: opacity has no momentum to
-   overshoot, so it gets a plain ease-out over the same duration. */
 .modal-sheet-scrim {
   position: fixed;
   inset: 0;
@@ -21,10 +19,6 @@
   pointer-events: none;
 }
 
-/* A modal sheet carries border-top (edge-lit) and box-shadow (sheet-cast);
-   the theme zeroes the one it does not draw. The bottom edge stays undrawn
-   on purpose: the panel is anchored to the screen edge, so a cut edge there
-   would only ever show mid-bounce, contradicting the skirt below. */
 .modal-sheet {
   position: fixed;
   left: 0;
@@ -37,21 +31,6 @@
   border-top: 1px solid var(--edge-lit-1);
   border-bottom: 1px solid transparent;
   border-radius: 16px 16px 0 0;
-
-  /* The spring entrance overshoots past the resting point, briefly lifting
-     the panel above the screen's edge. The overshoot grows with the travel
-     (the panel's own height), so no fixed sink can cover every sheet: the
-     skirt layers paint solid copies of the panel stepped downward, jointly
-     covering far more than any possible bounce (~10% of the travel), so the
-     gap shows the sheet's own back and never the wall behind it. The copies
-     stay contiguous while the panel is taller than the 8vh gap between
-     steps, which even the shortest sheet is. A shadow
-     neither scrolls nor adds scrollable overflow, which matters for panels
-     that scroll themselves; offset copies rather than one spread shadow,
-     because spread would inflate the corner radius and paint into the
-     notches beside the rounded top corners. Skirt layers come first so they
-     paint over the cast: the sheet must not cast onto what pretends to be
-     more of the same sheet. */
   box-shadow:
     0 4vh 0 0 var(--paper-lift),
     0 12vh 0 0 var(--paper-lift),
@@ -69,9 +48,6 @@
   }
 }
 
-/* Exit is a transition, not an animation, so a dismiss mid-entrance slides
-   down from wherever the sheet currently is. The component reads this
-   transition's duration to schedule the unmount. */
 .modal-sheet--closing {
   animation: none;
   transform: translateY(100%);
@@ -79,9 +55,6 @@
   pointer-events: none;
 }
 
-/* The whole panel is the drag target; the grip is the visual affordance.
-   touch-action stays here so a drag from the grabber never fights native
-   scrolling — elsewhere the hook arbitrates against inner scroll position. */
 .modal-sheet__grip {
   flex-shrink: 0;
   display: flex;
@@ -113,4 +86,52 @@
   .modal-sheet-scrim--closing {
     transition: none;
   }
+}
+
+.modal-sheet__discard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 20px 8px;
+}
+
+.modal-sheet__discard-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink-0);
+}
+
+.modal-sheet__discard-body {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--ink-1);
+}
+
+.modal-sheet__discard-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  font-family: var(--font-sans);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modal-sheet__discard-btn--keep {
+  min-height: 48px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.modal-sheet__discard-btn--drop {
+  min-height: 44px;
+  color: var(--ink-1);
+  font-size: 13.5px;
+  font-weight: 500;
 }

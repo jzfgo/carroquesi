@@ -8,7 +8,6 @@ def test_the_saving_is_the_difference_of_the_rounded_figures():
 
     m = markdowns(w, "2026-10")
 
-    # 3,01 − 2,01 reads as 1,00 €, not the 1,01 € the raw sums would round to.
     assert (m.paid, m.before, m.saved) == (2.01, 3.01, 1.0)
 
 

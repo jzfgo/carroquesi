@@ -33,7 +33,6 @@ describe('parseServerInstant', () => {
 
 describe('compareServerInstants', () => {
   it('orders a whole second before a fraction of it', () => {
-    // As strings, '.' sorts before 'Z', which would put 10:00:00.5 first.
     const sorted = ['2026-11-04T10:00:00.500Z', '2026-11-04T10:00:00Z'].sort(
       compareServerInstants,
     )

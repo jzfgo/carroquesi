@@ -8,8 +8,6 @@ interface Props {
   onMenuOpen: () => void
   onBack?: () => void
   onSearch?: () => void
-  /** While searching, the pill occupies the title slot (21b, closed by 5c):
-      the title and the action cluster give way; back stays as the way out. */
   searchSlot?: ReactNode
 }
 

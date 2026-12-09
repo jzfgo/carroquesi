@@ -14,11 +14,6 @@ import { formatReceiptDate } from '../lib/receiptReview'
 import './PurchaseSheetParts.css'
 import { StoreSelect } from './StoreSelect'
 
-// Closing a trip (10b) and reviewing a receipt (13a) do one job: they turn a
-// cart into a closed purchase. So both sheets are built from these parts, and
-// differ only where the job differs.
-
-/** The sheet head: an optional leading thumb, the title, then the pills. */
 export function PurchaseSheetHead({
   title,
   leading,
@@ -39,8 +34,6 @@ export function PurchaseSheetHead({
   )
 }
 
-/** The store pill: the store dropdown, or plain ink when the record's own
- *  store is locked. Solid with a store, dashed accent without one. */
 export function StorePill({
   options,
   value,
@@ -49,7 +42,6 @@ export function StorePill({
   locked = false,
 }: {
   options: string[]
-  /** The chosen store, '' for none. */
   value: string
   onSelect: (store: string) => void
   onAddNew: () => void
@@ -75,16 +67,20 @@ export function StorePill({
   )
 }
 
-/** The date pill. The native date input lies over the whole pill, so a tap
- *  opens the phone's own picker. */
+function openPickerOnDesktop(input: HTMLInputElement) {
+  try {
+    input.showPicker()
+  } catch {
+    return
+  }
+}
+
 export function DatePill({
   value,
   onChange,
   locked = false,
 }: {
-  /** The chosen day as YYYY-MM-DD, '' for none. */
   value: string
-  /** The picked day, or '' when the picker was cleared. */
   onChange: (day: string) => void
   locked?: boolean
 }) {
@@ -114,23 +110,13 @@ export function DatePill({
         aria-label="Fecha"
         value={value}
         max={today}
-        onClick={(e) => {
-          // A desktop browser opens the picker only from its own icon,
-          // which is hidden here. Some browsers lack showPicker.
-          try {
-            e.currentTarget.showPicker()
-          } catch {
-            // The phone's picker opens on tap anyway.
-          }
-        }}
+        onClick={(e) => openPickerOnDesktop(e.currentTarget)}
         onChange={(e) => onChange(e.target.value)}
       />
     </label>
   )
 }
 
-/** The table: its rows share one set of columns. `checks` adds the leading
- *  checkbox column the receipt review needs. */
 export function PurchaseTable({
   checks = false,
   className,
@@ -149,7 +135,6 @@ export function PurchaseTable({
   )
 }
 
-/** «Producto · N / Cant. / Importe». The money column is the line total. */
 export function PurchaseTableHead({
   count,
   leading,
@@ -168,9 +153,6 @@ export function PurchaseTableHead({
   )
 }
 
-/** One line. The whole row is the button, and the chevron says so. A chip
- *  is a sibling of the button, never inside it (a button cannot hold a
- *  button), laid over the quantity cell. */
 export function PurchaseRow({
   leading,
   product,
@@ -187,11 +169,8 @@ export function PurchaseRow({
   qty: ReactNode
   amount: ReactNode
   onOpen: () => void
-  /** Said before the row's content, for screen readers only. The content
-   *  stays the button's name, so quantity and amount are still read. */
   openVerb?: string
   disabled?: boolean
-  /** A line that will not be saved: its ink dims. */
   off?: boolean
   chip?: ReactNode
 }) {
@@ -204,8 +183,6 @@ export function PurchaseRow({
         onClick={onOpen}
         disabled={disabled}
       >
-        {/* The content is the button's name. A whitespace node in a grid
-            makes no cell, but keeps the words apart when it is read out. */}
         {openVerb && <span className="sr-only">{openVerb}</span>}{' '}
         <span className="psheet-row__product">{product}</span>{' '}
         <span className="psheet-qty">{qty}</span>{' '}
@@ -221,8 +198,6 @@ export function PurchaseRow({
   )
 }
 
-/** A line's amount: solid when confirmed, dashed accent when only suggested,
- *  «sin precio» when there is none. */
 export function PurchaseAmount({
   value,
   suggested = false,
@@ -237,8 +212,6 @@ export function PurchaseAmount({
     return (
       <span className="psheet-amount psheet-amount--suggested">
         {formatAmount(value)}
-        {/* The dashed border says "suggested, not yet real"; say it for
-            screen readers too. */}
         <span className="sr-only"> (precio sugerido)</span>
       </span>
     )
@@ -246,8 +219,6 @@ export function PurchaseAmount({
   return <span className="psheet-amount">{formatAmount(value)}</span>
 }
 
-/** «Total» in caps and the amount in mono. `mark` sits before
- *  the figure (the receipt's cuadre disc). */
 export function PurchaseTotal({
   label = 'Total',
   value,
@@ -270,12 +241,10 @@ export function PurchaseTotal({
   )
 }
 
-/** The short line under the total, starting «Toca una línea para…». */
 export function PurchaseHelp({ children }: { children: ReactNode }) {
   return <p className="psheet-help">{children}</p>
 }
 
-/** The sheet's primary action. */
 export function PrimaryButton({
   disabled,
   onClick,
@@ -297,7 +266,6 @@ export function PrimaryButton({
   )
 }
 
-/** «Guardar compra · N €»: the sum of what will be saved. */
 export function SavePurchaseButton({
   sum,
   disabled,
@@ -316,9 +284,6 @@ export function SavePurchaseButton({
   )
 }
 
-/** A card over the save button: a title, an optional detail, and a circled
- *  symbol at its top right. `info` only tells (the receipt's cuadre);
- *  `warning` says what keeps the purchase from saving. */
 export function PurchaseNotice({
   tone,
   title,
@@ -329,12 +294,7 @@ export function PurchaseNotice({
   children?: ReactNode
 }) {
   return (
-    <div
-      className={`psheet-notice psheet-notice--${tone}`}
-      // Polite for both: the notice stays while the sheet is open, and an
-      // alert would interrupt as the sheet appears.
-      role="status"
-    >
+    <div className={`psheet-notice psheet-notice--${tone}`} role="status">
       <div className="psheet-notice__text">
         <p className="psheet-notice__title">{title}</p>
         {children && <p className="psheet-notice__detail">{children}</p>}
@@ -361,13 +321,11 @@ export function PurchaseNotice({
   )
 }
 
-/** The warning over a disabled save button, when something is missing. */
 export function MissingToSaveNotice(missing: MissingToSave) {
   const text = missingToSaveText(missing)
   return text ? <PurchaseNotice tone="warning" title={text} /> : null
 }
 
-/** The outlined second action under the save button. */
 export function SecondaryButton({
   onClick,
   children,
@@ -382,7 +340,6 @@ export function SecondaryButton({
   )
 }
 
-/** A line detail's back button. It names the sheet it returns to. */
 export function SheetBackButton({
   label,
   onClick,

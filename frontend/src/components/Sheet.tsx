@@ -1,47 +1,39 @@
-import { useCallback, useEffect, useImperativeHandle, useRef } from 'react'
+import {
+  Activity,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss'
 import './Sheet.css'
 
 export interface SheetHandle {
-  /** Plays the exit animation, then calls onClose. */
   close: () => void
 }
 
 interface Props {
-  /** Called once the exit finishes; the parent unmounts the sheet here. */
   onClose: () => void
-  /**
-   * Overrides what a dismiss gesture (Escape, scrim tap, swipe) does. The
-   * sheet stays open and this runs instead of closing — a sub-state sheet
-   * passes its "go back" here. Omit to close the sheet.
-   */
   onDismiss?: () => void
-  /** Accessible name for the dialog. */
   label?: string
-  /** id of the element that labels the dialog, as an alternative to label. */
   labelledBy?: string
-  /** Extra class for the panel, e.g. the sheet's root class name. */
   className?: string
+  step?: string
+  guard?: boolean
+  stepGuard?: boolean
   ref?: React.Ref<SheetHandle>
   children: React.ReactNode
 }
 
-/**
- * Margin added to the measured exit duration before force-closing: a missed
- * transitionend must never wedge a sheet open.
- */
 const EXIT_MARGIN_MS = 80
+const STEP_FADE_MS = 140
+const DISCARD_STEP = 'discard'
+const DISCARD_TITLE = '¿Descartar los cambios?'
 
-/**
- * Body scroll lock, counted across sheets. Sheets overlap: the exit animation
- * makes closing asynchronous, so a replacement sheet mounts while the old one
- * is still leaving. A per-sheet save-and-restore would capture 'hidden' as the
- * value to put back and leave the body locked after every such handoff. The
- * counter touches the body only on the 0→1 and 1→0 transitions, so unmount
- * order cannot matter.
- */
 let scrollLocks = 0
 let overflowBeforeLock = ''
 
@@ -60,12 +52,6 @@ function releaseScrollLock() {
   }
 }
 
-/**
- * The exit duration comes from the computed style of the closing panel, so
- * one mechanism serves every environment: normal browsers report --dur-slow,
- * reduced-motion users (whose media query zeroes the transition) and
- * stylesheet-less test DOMs both measure zero and close instantly.
- */
 function exitDurationMs(el: HTMLElement): number {
   return getComputedStyle(el)
     .transitionDuration.split(',')
@@ -76,20 +62,15 @@ function exitDurationMs(el: HTMLElement): number {
     }, 0)
 }
 
-/**
- * Bottom sheet primitive: portal, scrim, grabber handle, swipe/Escape/scrim
- * dismissal, focus trap, body scroll lock, and the open/close slide.
- *
- * The parent controls presence by mounting and unmounting. The sheet owns
- * the exit: a dismiss plays the slide-down first and only then calls
- * onClose, which is where the parent unmounts it.
- */
 export function Sheet({
   onClose,
   onDismiss,
   label,
   labelledBy,
   className,
+  step,
+  guard = false,
+  stepGuard = false,
   ref,
   children,
 }: Props) {
@@ -98,9 +79,24 @@ export function Sheet({
   const closingRef = useRef(false)
   const closedRef = useRef(false)
   const exitTimerRef = useRef<number | null>(null)
-  const callbacksRef = useRef({ onClose, onDismiss })
+  const [confirming, setConfirming] = useState(false)
+  const lastFocusRef = useRef<HTMLElement | null>(null)
+  const resumeFocusRef = useRef<HTMLElement | null>(null)
+  const callbacksRef = useRef({
+    onClose,
+    onDismiss,
+    guard,
+    stepGuard,
+    confirming,
+  })
   useEffect(() => {
-    callbacksRef.current = { onClose, onDismiss }
+    callbacksRef.current = {
+      onClose,
+      onDismiss,
+      guard,
+      stepGuard,
+      confirming,
+    }
   })
 
   const finishClose = useCallback(() => {
@@ -117,7 +113,6 @@ export function Sheet({
       finishClose()
       return
     }
-    // Clear swipe-drag leftovers so the exit class drives the transform.
     el.style.transform = ''
     el.style.transition = ''
     el.classList.add('modal-sheet--closing')
@@ -138,12 +133,66 @@ export function Sheet({
 
   const dismiss = useCallback(() => {
     if (closingRef.current) return
-    const { onDismiss: override } = callbacksRef.current
-    if (override) override()
-    else beginClose()
+    const {
+      onDismiss: override,
+      guard,
+      stepGuard,
+      confirming,
+    } = callbacksRef.current
+    const asks = override ? stepGuard : guard
+    if (!confirming && !override && !asks) {
+      beginClose()
+      return
+    }
+    const el = panelRef.current
+    if (el?.style.transform) {
+      el.style.transition = 'transform var(--dur-slow) var(--ease-spring)'
+      el.style.transform = ''
+    }
+    if (confirming) setConfirming(false)
+    else if (asks) {
+      const target = lastFocusRef.current
+      resumeFocusRef.current = target && el?.contains(target) ? target : null
+      setConfirming(true)
+    } else override?.()
   }, [beginClose])
 
+  const discard = useCallback(() => {
+    const { onDismiss: override } = callbacksRef.current
+    if (!override) {
+      beginClose()
+      return
+    }
+    resumeFocusRef.current = null
+    lastFocusRef.current = null
+    setConfirming(false)
+    override()
+  }, [beginClose])
+
+  useLayoutEffect(() => {
+    if (confirming) return
+    resumeFocusRef.current?.focus()
+    resumeFocusRef.current = null
+  }, [confirming])
+
   useImperativeHandle(ref, () => ({ close: beginClose }), [beginClose])
+
+  const fadeStep = confirming ? DISCARD_STEP : step
+  const shownStep = useRef(fadeStep)
+  useLayoutEffect(() => {
+    if (shownStep.current === fadeStep) return
+    shownStep.current = fadeStep
+    const panel = panelRef.current
+    if (!panel) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const el of panel.children) {
+      if (el.classList.contains('modal-sheet__grip')) continue
+      el.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: STEP_FADE_MS,
+        easing: 'ease',
+      })
+    }
+  }, [fadeStep])
 
   const swipe = useSwipeToDismiss(panelRef, dismiss)
   useFocusTrap(panelRef)
@@ -177,16 +226,44 @@ export function Sheet({
         className={`modal-sheet${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label={label}
-        aria-labelledby={labelledBy}
+        aria-label={confirming ? DISCARD_TITLE : label}
+        aria-labelledby={confirming ? undefined : labelledBy}
         tabIndex={-1}
         ref={panelRef}
+        onFocus={(e) => {
+          if (!confirming && e.target instanceof HTMLElement) {
+            lastFocusRef.current = e.target
+          }
+        }}
         {...swipe}
       >
         <div className="modal-sheet__grip">
           <div className="modal-sheet__handle" />
         </div>
-        {children}
+        <Activity mode={confirming ? 'hidden' : 'visible'}>{children}</Activity>
+        {confirming && (
+          <div className="modal-sheet__discard">
+            <h2 className="modal-sheet__discard-title">{DISCARD_TITLE}</h2>
+            <p className="modal-sheet__discard-body">
+              Lo que no has guardado se pierde.
+            </p>
+            <button
+              type="button"
+              className="modal-sheet__discard-btn modal-sheet__discard-btn--keep"
+              autoFocus
+              onClick={() => setConfirming(false)}
+            >
+              Seguir editando
+            </button>
+            <button
+              type="button"
+              className="modal-sheet__discard-btn modal-sheet__discard-btn--drop"
+              onClick={discard}
+            >
+              Descartar
+            </button>
+          </div>
+        )}
       </div>
     </>,
     document.body,

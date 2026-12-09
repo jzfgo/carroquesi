@@ -47,6 +47,14 @@ disconnects still arrive through the browser event. The store is module state
   `reconcileItems` stay — they guard online read-write races, which exist
   regardless of the queue.
 - Reconnect needs no special handling: polling re-syncs within one tick.
+- An offline cold start cannot ask the backend who the user is, though
+  Firebase still knows they are signed in. `lib/cachedUser.ts` keeps the
+  last profile the backend confirmed (`cqs_user`), guarded by the Firebase
+  uid, so the app paints the dashboard instead of the waitlist. When
+  storage is unavailable, that start waits for the network. Only a 401 or
+  403 from the server can say the user has no access. Any other failed sync
+  (no network, 5xx, 404, 429) keeps the cached profile, or keeps loading,
+  and tries again every 5 s; it never shows the waitlist.
 - The band can never appear in an E2E run: the fixtures fulfil unmocked
   routes with a 404, which is a response and therefore reachability
   evidence.

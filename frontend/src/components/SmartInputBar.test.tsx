@@ -27,8 +27,6 @@ function renderBar(props: Partial<React.ComponentProps<typeof SmartInputBar>>) {
 const field = () => screen.getByRole('textbox', { name: /añadir producto/i })
 
 test('send button is disabled when the text carries no product name', () => {
-  // A store sigil alone: there is text (so the send button shows, keyboard
-  // down) but nothing to add, so it stays disabled.
   renderBar({ value: '@Mercadona', parsed: parseInput('@Mercadona') })
   expect(screen.getByRole('button', { name: /^añadir$/i })).toBeDisabled()
 })
@@ -317,8 +315,6 @@ test('parse preview shows multiple store chips', () => {
   expect(screen.getByTestId('parse-preview')).toHaveTextContent('Carrefour')
 })
 
-// ── EAN mode ──────────────────────────────────────────────────────────────────
-
 test('EAN preview shown when valid EAN parsed', () => {
   render(
     <SmartInputBar
@@ -473,13 +469,10 @@ test('regular parse preview not shown when in EAN mode', () => {
   expect(screen.queryByTestId('parse-preview')).not.toBeInTheDocument()
 })
 
-// ── Clear button ───────────────────────────────────────────────────────────────
-
 test('clear button shown while typing (keyboard open) with text', () => {
   renderBar({ value: 'Leche', parsed: parseInput('Leche') })
   fireEvent.focus(field())
   expect(screen.getByRole('button', { name: /borrar/i })).toBeInTheDocument()
-  // ...and the send button is not there while the keyboard is up.
   expect(
     screen.queryByRole('button', { name: /^añadir$/i }),
   ).not.toBeInTheDocument()
@@ -529,8 +522,6 @@ test('clear button calls onClear', async () => {
   expect(onClear).toHaveBeenCalled()
 })
 
-// ── Three-state pill: what you can't do another way right now (5d) ───────────
-
 test('the scanner retires while the keyboard is open', () => {
   renderBar({ value: '', parsed: parseInput('') })
   expect(screen.getByRole('button', { name: /escanear/i })).toBeInTheDocument()
@@ -553,15 +544,12 @@ test('keyboard open hides the send button; Enter still submits', () => {
 
 test('keyboard down with text shows the accent send button, which submits', async () => {
   const onSubmit = vi.fn()
-  // Blurred is the default in jsdom — the keyboard-down state.
   renderBar({ value: 'Leche', parsed: parseInput('Leche'), onSubmit })
   const send = screen.getByRole('button', { name: /^añadir$/i })
   expect(send).toBeEnabled()
   await userEvent.click(send)
   expect(onSubmit).toHaveBeenCalledTimes(1)
 })
-
-// ── Own-brand inferred store chip ────────────────────────────────────────────
 
 test('inferredStoreChip renders with --inferred class', () => {
   render(
@@ -586,7 +574,6 @@ test('inferredStoreChip renders with --inferred class', () => {
 })
 
 test('inferredStoreChip renders before regular suggestions', () => {
-  // value has no active sigil so the suggestions prop is used as-is
   render(
     <SmartInputBar
       value="Le"
@@ -671,8 +658,6 @@ test('inferredStoreChip=null — no extra chip rendered', () => {
   )
   expect(screen.queryByTestId('inferred-store-chip')).not.toBeInTheDocument()
 })
-
-// ── Sigil suggestions ─────────────────────────────────────────────────────────
 
 function itemWith(brand: string | null, stores: string[]): ListItem {
   return {

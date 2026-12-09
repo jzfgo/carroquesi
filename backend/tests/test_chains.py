@@ -11,8 +11,6 @@ from app.chains.registry import GENERIC, PROFILES, decode_label, profile_for
 
 CHAINS_DIR = Path(__file__).parent.parent / "app" / "chains"
 
-# (chain folder, vector) for every chain that ships decoders. A chain gains
-# vectors by dropping a vectors.json into its folder.
 VECTORS = [
     (path.parent.name, vector)
     for path in sorted(CHAINS_DIR.glob("*/vectors.json"))
@@ -40,9 +38,6 @@ _REAL = [(chain, v) for chain, v in VECTORS if v["expected"] is not None]
 
 @pytest.mark.parametrize(("chain", "vector"), _REAL, ids=[f"{c}:{v['input']}" for c, v in _REAL])
 def test_without_a_hint_a_real_label_is_read_by_its_chain_only(chain, vector):
-    """Every real label is claimed by exactly one chain, so the no-hint path
-    accepts it and names the right chain. Negative vectors are per chain: one
-    chain's refusal may be another chain's label."""
     decoded = decode_label(vector["input"])
     assert decoded is not None
     assert decoded.chain == _profile(chain).name
@@ -55,7 +50,6 @@ def test_hint_runs_only_that_chain_and_its_refusal_is_final():
 
 
 def test_a_store_no_chain_claims_counts_as_no_hint():
-    """«Mercadona Plaza» has its own key; it must not block every scan."""
     decoded = decode_label("230035050320600155004972", "Mercadona Plaza")
     assert decoded is not None
     assert decoded.chain == "Mercadona"
@@ -91,7 +85,6 @@ def test_no_own_brand_belongs_to_two_chains():
 
 
 def test_own_brands_are_stored_in_lookup_form():
-    """The frontend compares a typed brand lowercased and trimmed."""
     for p in PROFILES:
         for brand in p.own_brands:
             assert brand == brand.lower().strip()
@@ -109,7 +102,6 @@ def test_get_chains_serves_the_table(client: TestClient):
 def test_get_chains_says_which_chains_read_a_weight_from_labels(client: TestClient):
     chains = {c["name"]: c for c in client.get("/chains").json()}
     assert chains["Mercadona"]["reads_label_weight"] is True
-    # Ahorramas decodes price labels, but they carry no weight.
     assert chains["Ahorramas"]["reads_label_weight"] is False
     assert chains["Carrefour"]["reads_label_weight"] is False
 
@@ -119,9 +111,6 @@ _FOLDERS = sorted(p.parent.name for p in CHAINS_DIR.glob("*/profile.py"))
 
 @pytest.mark.parametrize("folder", _FOLDERS)
 def test_reads_label_weight_matches_the_vectors(folder: str):
-    """The flag is set by hand, so the vectors keep it honest: a chain that
-    claims to read a weight has a weighed vector, and one that does not
-    has none."""
     weighed = any(
         v["expected"] is not None and v["expected"].get("weight_g") is not None
         for chain, v in VECTORS
@@ -146,7 +135,6 @@ def test_get_label_refusal_is_404(client: TestClient):
 
 
 def test_get_label_passes_the_store_hint_on(client: TestClient):
-    # Mercadona reads this label, but a hint of another chain makes the refusal final.
     label = "230035050320600155004972"
     assert client.get(f"/chains/labels/{label}", params={"store": "Ahorramas"}).status_code == 404
     res = client.get("/chains/labels", params={"code": label, "store": "Ahorramas"})
@@ -157,7 +145,6 @@ def test_get_label_rejects_non_digits(client: TestClient):
     assert client.get("/chains/labels/23abc").status_code == 422
 
 
-# A "Bajada de precio" sticker's QR: 0,356 kg at 24,75 €/kg is 8,81.
 REDUCED_QR = (
     "https://qrtrack.mercadona.es/01/08436574550801/10/E1016B"
     "?17=261023&16=261021&3103=000356&3922=00881&8005=002475&99=1"

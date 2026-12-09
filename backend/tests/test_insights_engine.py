@@ -106,5 +106,4 @@ def test_a_report_carries_its_coverage(session: Session, user: User):
 
     c = report.coverage
     assert (c.lines_priced, c.lines_total, c.trips_confirmed, c.trips) == (2, 2, 0, 2)
-    # No trip has a confirmed total, so nothing measures the lines.
     assert c.unattributed is None
