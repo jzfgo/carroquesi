@@ -68,3 +68,29 @@ def test_backfill_name_folded_fills_stale_rows_and_is_idempotent(session: Sessio
     backfill_name_folded(session)
     session.commit()
     assert session.get_one(ListItem, first.id).name_folded == "pimenton"
+
+
+def test_backfill_name_folded_touches_only_rows_never_folded(session: Session, user):
+    lst = List(name="Casa", owner_id=user.id)
+    session.add(lst)
+    session.commit()
+
+    item = ListItem(list_id=lst.id, name="Pan", added_by=user.id)
+    session.add(item)
+    session.commit()
+
+    session.exec(
+        sa.update(ListItem).where(col(ListItem.id) == item.id).values(name_folded="sentinel")
+    )
+    session.commit()
+
+    backfill_name_folded(session)
+    session.commit()
+    session.expire_all()
+
+    assert session.get_one(ListItem, item.id).name_folded == "sentinel"
+
+
+def test_backfill_name_folded_with_nothing_to_do(session: Session):
+    backfill_name_folded(session)
+    session.commit()

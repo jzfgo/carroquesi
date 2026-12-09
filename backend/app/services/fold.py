@@ -8,8 +8,11 @@ __all__ = ["backfill_name_folded", "fold_name"]
 
 
 def backfill_name_folded(session: Session) -> None:
-    rows = session.exec(select(col(ListItem.id), col(ListItem.name))).all()
-    for item_id, name in rows:
+    rows = session.exec(
+        select(col(ListItem.id), col(ListItem.name)).where(col(ListItem.name_folded) == "")
+    ).all()
+    if rows:
         session.exec(
-            update(ListItem).where(col(ListItem.id) == item_id).values(name_folded=fold_name(name))
+            update(ListItem),
+            params=[{"id": item_id, "name_folded": fold_name(name)} for item_id, name in rows],
         )
