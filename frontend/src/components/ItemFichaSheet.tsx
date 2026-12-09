@@ -532,7 +532,8 @@ export function ItemFichaSheet({
           ? { value: product.pack, source: 'off' as const }
           : null
     const filled =
-      candidate && !(now.pack && samePack(now.pack, candidate.value))
+      candidate &&
+      !(ean === item.ean && now.pack && samePack(now.pack, candidate.value))
         ? candidate
         : null
     const next: ItemDraft = {}

@@ -847,6 +847,32 @@ test('a code Open Food Facts does not know still shows and saves the list format
   )
 })
 
+test('a new code whose list format matches the current one still relabels it', async () => {
+  vi.mocked(getBarcode).mockResolvedValue({
+    ...leche,
+    brand: null,
+    list_pack: leche.pack,
+  })
+  const { onSave } = renderSheet({
+    ...blank,
+    ean: '8480000118318',
+    pack: leche.pack,
+    pack_source: 'off',
+  })
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Escanear el código de barras' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar el código' }))
+
+  expect(await screen.findByText('de tu lista')).toBeInTheDocument()
+
+  await saveDraft()
+
+  expect(onSave).toHaveBeenCalledWith({ ean: leche.ean })
+})
+
 test('rescanning the line own code keeps the format source it had', async () => {
   vi.mocked(getBarcode).mockResolvedValue({ ...leche, list_pack: leche.pack })
   renderSheet({
