@@ -1,6 +1,7 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from firebase_admin import auth as firebase_auth
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
@@ -110,8 +111,9 @@ def test_api_key_with_orphaned_user_id_returns_401(auth_session):
     assert resp.status_code == 401
 
 
-def test_firebase_bearer_takes_precedence_over_api_key(auth_session, keyed_user):
+def test_firebase_bearer_takes_precedence_over_api_key(auth_session, keyed_user, monkeypatch):
     _, plaintext = keyed_user
+    monkeypatch.setattr("app.dependencies.verify_id_token", _reject_token)
     app = _make_app(auth_session)
     with TestClient(app, raise_server_exceptions=False) as client:
         resp = client.get(
@@ -119,3 +121,7 @@ def test_firebase_bearer_takes_precedence_over_api_key(auth_session, keyed_user)
             headers={"Authorization": "Bearer not-a-real-firebase-token", "X-Api-Key": plaintext},
         )
     assert resp.status_code == 401
+
+
+def _reject_token(_token: str):
+    raise firebase_auth.InvalidIdTokenError("Bad token")

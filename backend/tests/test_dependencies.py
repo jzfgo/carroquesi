@@ -1,8 +1,11 @@
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from firebase_admin import auth as firebase_auth
+from firebase_admin import credentials
 from sqlmodel import Session, select
 
+from app.core import firebase
 from app.db.models import ListMember, User
 from app.db.session import get_session
 
@@ -149,9 +152,35 @@ def test_certificate_fetch_error_returns_503(session: Session, monkeypatch, capl
     assert "Firebase certificate fetch failed" in caplog.text
 
 
-def test_invalid_token_still_returns_401(session: Session, monkeypatch):
+def test_broken_firebase_credentials_return_503_not_401(session: Session, monkeypatch, caplog):
+    def _broken_certificate(_path):
+        raise FileNotFoundError("credentials.json")
+
+    monkeypatch.setattr(firebase, "_app", None)
+    monkeypatch.setattr(credentials, "Certificate", _broken_certificate)
+
+    with (
+        caplog.at_level("ERROR", logger="app.dependencies"),
+        TestClient(_make_auth_app(session), raise_server_exceptions=False) as auth_client,
+    ):
+        response = auth_client.get("/whoami", headers={"Authorization": "Bearer some-token"})
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Authentication service unavailable"
+    assert "Firebase app initialisation failed" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        firebase_auth.InvalidIdTokenError("Bad token"),
+        firebase_auth.ExpiredIdTokenError("Expired", cause=None),
+        firebase_auth.RevokedIdTokenError("Revoked"),
+    ],
+)
+def test_invalid_token_still_returns_401(session: Session, monkeypatch, error):
     def _raise_invalid(_token: str):
-        raise firebase_auth.InvalidIdTokenError("Bad token")
+        raise error
 
     monkeypatch.setattr("app.dependencies.verify_id_token", _raise_invalid)
 

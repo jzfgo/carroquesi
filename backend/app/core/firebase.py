@@ -10,11 +10,22 @@ HTTP_TIMEOUT_SECONDS = 10
 _app: firebase_admin.App | None = None
 
 
+class FirebaseUnavailableError(RuntimeError):
+    pass
+
+
 def get_firebase_app() -> firebase_admin.App:
     global _app
     if _app is None:
-        cred = credentials.Certificate(Path(get_settings().firebase_credentials_path).expanduser())
-        _app = firebase_admin.initialize_app(cred, options={"httpTimeout": HTTP_TIMEOUT_SECONDS})
+        try:
+            cred = credentials.Certificate(
+                Path(get_settings().firebase_credentials_path).expanduser()
+            )
+            _app = firebase_admin.initialize_app(
+                cred, options={"httpTimeout": HTTP_TIMEOUT_SECONDS}
+            )
+        except Exception as error:
+            raise FirebaseUnavailableError("Firebase app could not be initialised") from error
     return _app
 
 

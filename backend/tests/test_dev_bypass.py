@@ -1,6 +1,7 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from firebase_admin import auth as firebase_auth
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
@@ -76,6 +77,7 @@ def test_dev_bypass_unknown_uid_returns_401(bypass_session, seed_user, monkeypat
 
 def test_dev_bypass_disabled_header_is_ignored(bypass_session, seed_user, monkeypatch):
     monkeypatch.setattr(get_settings(), "dev_auth_bypass", False)
+    monkeypatch.setattr("app.dependencies.verify_id_token", _reject_token)
     app = _make_bypass_app(bypass_session)
     with TestClient(app, raise_server_exceptions=False) as client:
         resp = client.get(
@@ -119,3 +121,7 @@ def test_auth_keeps_a_known_zone_over_a_missing_or_bad_one(bypass_session, seed_
     _whoami(bypass_session, monkeypatch, "Mars/Olympus")
     bypass_session.refresh(seed_user)
     assert seed_user.timezone == "Europe/Madrid"
+
+
+def _reject_token(_token: str):
+    raise firebase_auth.InvalidIdTokenError("Bad token")

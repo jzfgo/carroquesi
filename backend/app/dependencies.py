@@ -8,7 +8,7 @@ from firebase_admin import auth as firebase_auth
 from sqlmodel import Session, col, select
 
 from app.core.config import get_settings
-from app.core.firebase import verify_id_token
+from app.core.firebase import FirebaseUnavailableError, verify_id_token
 from app.db.models import ApiKey, List, ListMember, User
 from app.db.session import get_session
 from app.services.api_keys import hash_key
@@ -62,6 +62,12 @@ def _authenticate(
     if credentials is not None:
         try:
             decoded: dict[str, Any] = verify_id_token(credentials.credentials)
+        except FirebaseUnavailableError:
+            logger.error("Firebase app initialisation failed", exc_info=True)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication service unavailable",
+            ) from None
         except firebase_auth.CertificateFetchError:
             logger.warning("Firebase certificate fetch failed", exc_info=True)
             raise HTTPException(
