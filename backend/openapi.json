@@ -45,9 +45,26 @@
             "title": "Ean",
             "type": "string"
           },
+          "list_pack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "pack": {
             "anyOf": [
@@ -68,10 +85,7 @@
           }
         },
         "required": [
-          "ean",
-          "name",
-          "brand",
-          "stores"
+          "ean"
         ],
         "title": "BarcodeRead",
         "type": "object"
@@ -3498,6 +3512,7 @@
     },
     "/barcode/{ean}": {
       "get": {
+        "description": "Look up an EAN in Open Food Facts. When list_id is given, also returns list_pack from the latest line in that list with the same EAN, and answers 200 with name=null if only the list has a format.",
         "operationId": "get_barcode_barcode__ean__get",
         "parameters": [
           {
@@ -3508,6 +3523,22 @@
               "pattern": "^\\d{8}$|^\\d{13}$",
               "title": "Ean",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "list_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "List Id"
             }
           },
           {

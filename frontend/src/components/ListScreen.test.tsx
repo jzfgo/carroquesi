@@ -57,6 +57,7 @@ const { mockNewItem, mockScannedProduct } = vi.hoisted(() => ({
     brand: 'Hacendado',
     stores: [],
     pack: null,
+    list_pack: null,
   },
 }))
 
@@ -615,6 +616,7 @@ describe('ListScreen', () => {
       brand: 'Orlando',
       stores: ['Carrefour'],
       pack: null,
+      list_pack: null,
     })
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
@@ -656,6 +658,7 @@ describe('ListScreen', () => {
       brand: 'Carrefour',
       stores: ['Carrefour'],
       pack: null,
+      list_pack: null,
     })
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
@@ -692,6 +695,7 @@ describe('ListScreen', () => {
       brand: 'Carrefour',
       stores: ['Carrefour'],
       pack: null,
+      list_pack: null,
     })
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
@@ -728,6 +732,7 @@ describe('ListScreen', () => {
       brand: 'Bosque Verde',
       stores: [],
       pack: null,
+      list_pack: null,
     })
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)

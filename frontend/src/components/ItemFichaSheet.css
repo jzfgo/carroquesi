@@ -376,6 +376,11 @@
   cursor: pointer;
 }
 
+.ficha__rebuy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .ficha__delete {
   display: flex;
   align-items: center;

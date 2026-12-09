@@ -22,6 +22,7 @@ from app.services.pack_from_name import (
     drop_format_when_weighed,
     fill_from_name,
     fill_from_off,
+    format_in_list,
 )
 from app.services.pending_duplicate import find_pending_duplicate
 from app.services.push import notify_list_change
@@ -73,19 +74,10 @@ router.get("", response_model=list[ItemRead])(get_items)
 def _take_format_of_ean(session: Session, item: ListItem, ean: str) -> None:
     if item.pack is not None:
         return
-    source = session.exec(
-        select(ListItem)
-        .where(
-            ListItem.list_id == item.list_id,
-            ListItem.ean == ean,
-            (col(ListItem.pack_content).is_not(None)) | (col(ListItem.pack_count) > 1),
-        )
-        .order_by(col(ListItem.updated_at).desc())
-    ).first()
-    if source is not None:
-        item.pack_count = source.pack_count
-        item.pack_content = source.pack_content
-        item.pack_content_unit = source.pack_content_unit
+    pack = format_in_list(session, item.list_id, ean)
+    if pack is not None:
+        for column, value in pack_columns(pack).items():
+            setattr(item, column, value)
         item.pack_source = "copied"
 
 

@@ -79,3 +79,35 @@ test('a weighed line has no format to suggest', () => {
     ),
   ).toEqual([])
 })
+
+test.each(['off', 'copied'] as const)(
+  'a guessed format (%s) counts as empty, never suggested',
+  (pack_source) => {
+    expect(
+      differingFields(
+        {
+          ...line,
+          pack: { count: 12, content: 1, unit: 'l' },
+          pack_source,
+        },
+        catalogue,
+      ),
+    ).toEqual([])
+  },
+)
+
+test.each(['manual', 'name', 'receipt'] as const)(
+  'a non-guessed format (%s) that differs is suggested',
+  (pack_source) => {
+    expect(
+      differingFields(
+        {
+          ...line,
+          pack: { count: 12, content: 1, unit: 'l' },
+          pack_source,
+        },
+        catalogue,
+      ),
+    ).toEqual(['pack'])
+  },
+)

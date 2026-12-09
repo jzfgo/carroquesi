@@ -1,6 +1,7 @@
 import re
 
 from pydantic import ValidationError
+from sqlmodel import Session, col, select
 
 from app.db.models import ListItem, pack_columns
 from app.schemas.items import ContentUnit, PackFormat
@@ -142,6 +143,19 @@ def fill_from_receipt(item: ListItem, pack: dict | None) -> None:
     for column, value in pack_columns(pack).items():
         setattr(item, column, value)
     item.pack_source = "receipt"
+
+
+def format_in_list(session: Session, list_id: str, ean: str) -> dict | None:
+    source = session.exec(
+        select(ListItem)
+        .where(
+            ListItem.list_id == list_id,
+            ListItem.ean == ean,
+            (col(ListItem.pack_content).is_not(None)) | (col(ListItem.pack_count) > 1),
+        )
+        .order_by(col(ListItem.updated_at).desc())
+    ).first()
+    return source.pack if source is not None else None
 
 
 def format_from_off(quantity: str | None) -> dict | None:
