@@ -2,7 +2,7 @@ import { ChevronRight, Receipt } from 'lucide-react'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { useStack } from '../hooks/useStack'
 import { searchPurchases } from '../lib/api'
-import type { PurchaseSearchTrip } from '../types'
+import type { PurchaseSearchTrip, PurchaseSummary } from '../types'
 import type { ReceiptScanTarget } from './ReceiptScanSheet'
 import './Stack.css'
 import { TripCard } from './TripCard'
@@ -25,6 +25,7 @@ interface Props {
   receiptScan?: boolean
   onScanReceipt?: (target: ReceiptScanTarget) => void
   onReceiptError?: () => void
+  onCorrect?: (trip: PurchaseSummary) => void
 }
 
 const VISIBLE = 10
@@ -43,6 +44,7 @@ export function Stack({
   receiptScan = false,
   onScanReceipt,
   onReceiptError,
+  onCorrect,
 }: Props) {
   const {
     trips,
@@ -129,6 +131,7 @@ export function Stack({
     receiptScan,
     onScanReceipt,
     onReceiptError,
+    onCorrect,
     loadReceiptScans,
     loadReceiptFileUrl,
     loadReceiptThumbUrl,

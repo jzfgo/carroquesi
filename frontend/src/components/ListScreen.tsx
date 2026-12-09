@@ -45,6 +45,7 @@ import type {
   NewPurchasedItem,
   ParsedInput,
   PricePatch,
+  PurchaseSummary,
   ReceiptScanRequest,
   ReceiptScanResult,
   Suggestion,
@@ -884,6 +885,9 @@ export function ListScreen({
   )
   const [saveTicketOpen, setSaveTicketOpen] = useState(false)
   const handleSaveTicket = useCallback(() => setSaveTicketOpen(true), [])
+  const [correctingTrip, setCorrectingTrip] = useState<PurchaseSummary | null>(
+    null,
+  )
 
   const { purchasedCount, totalCount } = useMemo(() => {
     let purchased = 0
@@ -1056,6 +1060,7 @@ export function ListScreen({
             }
             onScanReceipt={handleReceiptScan}
             onReceiptError={() => setToast('No se pudo abrir el ticket')}
+            onCorrect={setCorrectingTrip}
           />
         }
         displayStore={displayStore}
@@ -1232,6 +1237,23 @@ export function ListScreen({
                 }
               : undefined
           }
+        />
+      )}
+
+      {correctingTrip && (
+        <SaveTicketSheet
+          key={correctingTrip.id}
+          trip={correctingTrip}
+          listId={listId}
+          getToken={getToken}
+          storeOptions={items.flatMap((i) => i.stores)}
+          displayStore={displayStore}
+          onClose={() => setCorrectingTrip(null)}
+          showToast={setToast}
+          onDone={() => {
+            setCorrectingTrip(null)
+            invalidateAfterTripChange()
+          }}
         />
       )}
 

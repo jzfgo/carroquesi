@@ -225,6 +225,39 @@ test('search mode renders all matching trips and hides both doors', async () => 
   expect(searchPurchases).toHaveBeenCalledWith(getToken, 'l1', 'leche')
 })
 
+test('passes onCorrect to stacked cards but not to search results', async () => {
+  const onCorrect = vi.fn()
+  const a = trip('a')
+  vi.mocked(getPurchases).mockResolvedValue(page([a], 1))
+  const { rerender } = render(
+    <Stack listId="l1" getToken={getToken} onCorrect={onCorrect} />,
+  )
+  const pencil = await screen.findByRole('button', {
+    name: 'Corregir la compra',
+  })
+  act(() => pencil.click())
+  expect(onCorrect).toHaveBeenCalledWith(a)
+
+  vi.mocked(searchPurchases).mockResolvedValue({
+    results: [searchTrip('a', [line('la', 'Leche entera')])],
+  })
+  rerender(
+    <Stack
+      listId="l1"
+      getToken={getToken}
+      onCorrect={onCorrect}
+      searching
+      query="leche"
+    />,
+  )
+  await waitFor(() =>
+    expect(screen.getByText('Leche entera')).toBeInTheDocument(),
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Corregir la compra' }),
+  ).not.toBeInTheDocument()
+})
+
 test('the non-search stack is unaffected by an inactive search prop', async () => {
   vi.mocked(getPurchases).mockResolvedValue(page([trip('a')], 1))
   render(<Stack listId="l1" getToken={getToken} searching query="   " />)
