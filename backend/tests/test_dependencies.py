@@ -132,16 +132,21 @@ def _make_auth_app(session: Session) -> FastAPI:
     return auth_app
 
 
-def test_certificate_fetch_error_returns_503(session: Session, monkeypatch):
+def test_certificate_fetch_error_returns_503(session: Session, monkeypatch, caplog):
     def _raise_cert_error(_token: str):
         raise firebase_auth.CertificateFetchError("Could not fetch certs", cause=None)
 
     monkeypatch.setattr("app.dependencies.verify_id_token", _raise_cert_error)
 
-    with TestClient(_make_auth_app(session), raise_server_exceptions=False) as auth_client:
+    with (
+        caplog.at_level("WARNING", logger="app.dependencies"),
+        TestClient(_make_auth_app(session), raise_server_exceptions=False) as auth_client,
+    ):
         response = auth_client.get("/whoami", headers={"Authorization": "Bearer some-token"})
 
     assert response.status_code == 503
+    assert response.json()["detail"] == "Authentication service unavailable"
+    assert "Firebase certificate fetch failed" in caplog.text
 
 
 def test_invalid_token_still_returns_401(session: Session, monkeypatch):
