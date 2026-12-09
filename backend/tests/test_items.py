@@ -656,6 +656,43 @@ def test_item_read_carries_the_trips_end_instant(client: TestClient, session: Se
     assert datetime.fromisoformat(listed[0]["purchase_ends_at"]) == closed
 
 
+def test_bought_item_without_trip_reads_as_closed(client: TestClient, session: Session):
+    from app.db.models import ListItem
+
+    lst = _create_list(client)
+    item = client.post(f"/lists/{lst['id']}/items", json={"name": "Bread"}).json()
+    db_item = session.get_one(ListItem, item["id"])
+    db_item.purchased_at = datetime.now(UTC)
+    db_item.purchase_id = None
+    session.add(db_item)
+    session.commit()
+
+    listed = client.get(f"/lists/{lst['id']}/items").json()
+    assert datetime.fromisoformat(listed[0]["purchase_ends_at"]) == datetime(1970, 1, 1, tzinfo=UTC)
+    assert listed[0]["purchase_has_receipt"] is False
+    assert listed[0]["purchase_store"] is None
+
+    summary = next(row for row in client.get("/lists").json() if row["id"] == lst["id"])
+    assert summary["item_count"] == 0
+    assert summary["purchased_count"] == 0
+    assert summary["cart_count"] == 0
+
+
+def test_bought_item_with_dangling_trip_reads_as_closed(client: TestClient, session: Session):
+    from app.db.models import ListItem
+
+    lst = _create_list(client)
+    item = client.post(f"/lists/{lst['id']}/items", json={"name": "Milk"}).json()
+    db_item = session.get_one(ListItem, item["id"])
+    db_item.purchased_at = datetime.now(UTC)
+    db_item.purchase_id = "missing-trip-id"
+    session.add(db_item)
+    session.commit()
+
+    listed = client.get(f"/lists/{lst['id']}/items").json()
+    assert datetime.fromisoformat(listed[0]["purchase_ends_at"]) == datetime(1970, 1, 1, tzinfo=UTC)
+
+
 def test_item_read_says_whether_a_scan_claimed_the_trip(client: TestClient, session: Session):
     from app.db.models import ListItem, ReceiptScan
 
