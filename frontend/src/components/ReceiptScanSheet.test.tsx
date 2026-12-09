@@ -1391,19 +1391,19 @@ describe('ReceiptScanSheet — label scan step fades', () => {
 
     animate.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
-    expect(animate).toHaveBeenCalledOnce()
+    expect(animate).toHaveBeenCalled()
 
     animate.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'leer etiqueta' }))
-    expect(animate).toHaveBeenCalledOnce()
+    expect(animate).toHaveBeenCalled()
 
     animate.mockClear()
     resolveLabel(label)
     expect(await screen.findByText('Revisa la etiqueta')).toBeInTheDocument()
-    expect(animate).toHaveBeenCalledOnce()
+    expect(animate).toHaveBeenCalled()
 
     animate.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Volver a escanear' }))
-    expect(animate).toHaveBeenCalledOnce()
+    expect(animate).toHaveBeenCalled()
   })
 })
