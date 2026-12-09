@@ -656,6 +656,29 @@ test('a line editor back from a label scan still asks before it is dismissed', a
   ).toBeInTheDocument()
 })
 
+test('an edited line editor keeps its edits through a cancelled label scan, and still asks', () => {
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '2' })])
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Ajustar Contramuslo\b/ }),
+  )
+  fireEvent.change(screen.getByPlaceholderText('Nombre del producto'), {
+    target: { value: 'Contramuslo deshuesado' },
+  })
+  const animate = vi.spyOn(Element.prototype, 'animate')
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear etiqueta' }))
+  expect(animate).toHaveBeenCalled()
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Contramuslo deshuesado',
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  ).toBeInTheDocument()
+})
+
 test('an edited line editor asks, and «Descartar» goes back to the table', async () => {
   const { onClose } = renderSheet([
     item({ id: 'a', name: 'Contramuslo', quantity: '2' }),
