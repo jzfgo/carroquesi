@@ -1840,6 +1840,7 @@ def test_a_total_cannot_be_cleared_once_set(client: TestClient, session: Session
     response = _correct(client, lst["id"], made["id"], total=None)
 
     assert response.status_code == 422
+    assert response.json()["detail"] == "A purchase total cannot be cleared"
     row = session.get_one(Purchase, made["id"])
     session.refresh(row)
     assert row.total == 10.0
@@ -1964,12 +1965,64 @@ def test_an_undated_close_moved_to_today_never_opens_in_the_future(
     assert _aware(purchase.opened_at) <= _aware(purchase.closed_at)
 
 
+def test_a_date_move_follows_the_clients_zone_not_the_servers(client: TestClient, session: Session):
+    auckland = ZoneInfo("Pacific/Auckland")
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip_id = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()["id"]
+    day = datetime.now(auckland).date() - timedelta(days=10)
+    morning = datetime(day.year, day.month, day.day, 9, 0, tzinfo=auckland)
+    purchase = session.get_one(Purchase, trip_id)
+    purchase.opened_at = morning.astimezone(UTC)
+    purchase.closed_at = (morning + timedelta(hours=1)).astimezone(UTC)
+    purchase.tears_off_at = (
+        datetime(day.year, day.month, day.day, tzinfo=auckland) + timedelta(days=1)
+    ).astimezone(UTC)
+    session.add(purchase)
+    row = _row(session, milk)
+    row.purchased_at = (morning + timedelta(minutes=30)).astimezone(UTC)
+    session.add(row)
+    session.commit()
+    new_day = day - timedelta(days=3)
+
+    response = client.patch(
+        f"/lists/{lst['id']}/purchases/{trip_id}",
+        json={"date": new_day.isoformat()},
+        headers={"X-Client-Timezone": "Pacific/Auckland"},
+    )
+
+    assert response.status_code == 200
+    session.refresh(purchase)
+
+    def there(instant: datetime | None) -> tuple[int, ...]:
+        return tuple(_aware(instant).astimezone(auckland).timetuple()[:5])
+
+    ymd = (new_day.year, new_day.month, new_day.day)
+    assert there(purchase.opened_at) == (*ymd, 9, 0)
+    assert there(purchase.closed_at) == (*ymd, 10, 0)
+    next_day = new_day + timedelta(days=1)
+    assert there(purchase.tears_off_at) == (next_day.year, next_day.month, next_day.day, 0, 0)
+    assert there(_row(session, milk).purchased_at) == (*ymd, 9, 30)
+
+
+def test_a_null_date_changes_nothing(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"], date=None)
+
+    assert response.status_code == 200
+    assert response.json()["opened_at"] == made["opened_at"]
+
+
 def test_a_future_date_is_rejected(client: TestClient):
     lst = _create_list(client)
     made = _manual(client, lst["id"], date=_today_in_madrid()).json()
 
     tomorrow = _today_in_madrid() + timedelta(days=1)
-    assert _correct(client, lst["id"], made["id"], date=tomorrow).status_code == 422
+    response = _correct(client, lst["id"], made["id"], date=tomorrow)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "A purchase cannot be dated in the future"
 
 
 def test_an_open_trip_cannot_be_corrected(client: TestClient, session: Session):
@@ -1978,7 +2031,9 @@ def test_an_open_trip_cannot_be_corrected(client: TestClient, session: Session):
     cart = _pid(session, milk)
     assert cart is not None
 
-    assert _correct(client, lst["id"], cart, total=3).status_code == 409
+    response = _correct(client, lst["id"], cart, total=3)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Purchase is still open"
 
 
 def test_a_purchase_of_another_list_is_not_found(client: TestClient):
@@ -1986,7 +2041,9 @@ def test_a_purchase_of_another_list_is_not_found(client: TestClient):
     other = _create_list(client)
     made = _manual(client, mine["id"], date=_today_in_madrid()).json()
 
-    assert _correct(client, other["id"], made["id"], total=3).status_code == 404
+    response = _correct(client, other["id"], made["id"], total=3)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Purchase not found"
 
 
 def test_a_non_member_cannot_correct(client: TestClient, other_client: TestClient):
