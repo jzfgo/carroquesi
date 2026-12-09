@@ -573,7 +573,7 @@ def correct_purchase(
             )
         days = (body.date - _as_utc(trip.opened_at).astimezone(client_tz).date()).days
         if days:
-            trip.opened_at = _shift_local_days(trip.opened_at, days, client_tz)
+            trip.opened_at = min(_shift_local_days(trip.opened_at, days, client_tz), now)
             trip.tears_off_at = trips.tears_off_at_for(trip.opened_at, client_tz)
             shifted_close = _shift_local_days(trips.ends_at(trip), days, client_tz)
             trip.closed_at = min(shifted_close, trip.tears_off_at, now)

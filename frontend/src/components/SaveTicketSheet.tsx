@@ -76,7 +76,8 @@ export function SaveTicketSheet({
   }, [storeOptions, extraStores, displayStore])
 
   const storeChanged =
-    trip != null && storeKey(store) !== storeKey(trip.store ?? '')
+    trip != null &&
+    storeKey(store) !== storeKey(trip.store ? displayStore(trip.store) : '')
   const dateChanged = trip != null && date !== startDate
   const totalChanged = trip != null && parseAmount(totalText) !== trip.total
   const changed = storeChanged || dateChanged || totalChanged

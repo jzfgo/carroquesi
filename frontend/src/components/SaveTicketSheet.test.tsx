@@ -205,6 +205,22 @@ test('a spelling-only store change counts as no change', () => {
   expect(saveChanges()).toBeDisabled()
 })
 
+test('a store shown under a renamed display name counts as no change', async () => {
+  vi.mocked(patchPurchase).mockResolvedValue({} as never)
+  renderSheet({
+    trip: makeTrip({ store: 'Merca' }),
+    displayStore: (s) => (s === 'Merca' ? 'Mercadona' : s),
+  })
+  expect(screen.getByLabelText<HTMLSelectElement>('Tienda').value).toBe(
+    'Mercadona',
+  )
+  expect(saveChanges()).toBeDisabled()
+  typeTotal('11')
+  fireEvent.click(saveChanges())
+  await waitFor(() => expect(patchPurchase).toHaveBeenCalled())
+  expect(vi.mocked(patchPurchase).mock.calls.at(-1)![3]).toEqual({ total: 11 })
+})
+
 test('an emptied or unreadable total blocks saving when the trip has one', () => {
   renderSheet({ trip: makeTrip() })
   typeTotal('')

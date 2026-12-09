@@ -1938,6 +1938,32 @@ def test_moving_a_purchase_to_today_never_lands_in_the_future(client: TestClient
     assert _local(purchase.opened_at) == _local_midnight(_today_in_madrid())
 
 
+def test_an_undated_close_moved_to_today_never_opens_in_the_future(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip_id = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()["id"]
+    yesterday = _today_in_madrid() - timedelta(days=1)
+    late = datetime(yesterday.year, yesterday.month, yesterday.day, 23, 58, tzinfo=_MADRID)
+    purchase = session.get_one(Purchase, trip_id)
+    purchase.opened_at = late.astimezone(UTC)
+    purchase.closed_at = (late + timedelta(minutes=1)).astimezone(UTC)
+    purchase.tears_off_at = _local_midnight(_today_in_madrid()).astimezone(UTC)
+    session.add(purchase)
+    row = _row(session, milk)
+    row.purchased_at = late.astimezone(UTC)
+    session.add(row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip_id, date=_today_in_madrid())
+
+    assert response.status_code == 200
+    session.refresh(purchase)
+    assert _aware(purchase.opened_at) <= datetime.now(UTC)
+    assert _aware(purchase.opened_at) <= _aware(purchase.closed_at)
+
+
 def test_a_future_date_is_rejected(client: TestClient):
     lst = _create_list(client)
     made = _manual(client, lst["id"], date=_today_in_madrid()).json()
