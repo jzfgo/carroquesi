@@ -207,6 +207,46 @@ test('confirming the suggested price sets it; Hecho then saves that price', () =
   )
 })
 
+test('confirming a €/kg suggestion on a line with no quantity saves it €/kg', () => {
+  const { onDone } = renderSheet({
+    quantity: null,
+    suggested: { price: 2.49, price_per: 'KILOGRAM' },
+  })
+  expect(screen.getByText('/kg')).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText('Usar el precio sugerido'))
+  expect(screen.getByText('/kg')).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Hecho'))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 2.49, price_per: 'KILOGRAM' }),
+  )
+})
+
+test('confirming a per-unit suggestion on a line weighed by its quantity saves it per unit', () => {
+  const { onDone } = renderSheet({
+    quantity: '500 g',
+    suggested: { price: 3, price_per: null },
+  })
+  fireEvent.click(screen.getByLabelText('Usar el precio sugerido'))
+  fireEvent.click(screen.getByText('Hecho'))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 3, price_per: null }),
+  )
+})
+
+test('typing a price other than the suggestion takes the unit from the quantity', () => {
+  const { onDone } = renderSheet({
+    quantity: null,
+    suggested: { price: 2.49, price_per: 'KILOGRAM' },
+  })
+  fireEvent.change(screen.getByPlaceholderText('2,49'), {
+    target: { value: '1,99' },
+  })
+  fireEvent.click(screen.getByText('Hecho'))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ price: 1.99, price_per: null }),
+  )
+})
+
 test('an untouched suggestion saves without a price (bought, unpriced)', () => {
   const { onDone } = renderSheet({
     suggested: { price: 2.49, price_per: null },
