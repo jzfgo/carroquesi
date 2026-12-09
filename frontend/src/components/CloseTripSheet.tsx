@@ -397,7 +397,7 @@ export function CloseTripSheet({
       : storeSubsheet
         ? 'store'
         : 'table'
-  const sheetStep = step === 'label' ? `label-${labelScan!.phase}` : step
+  const sheetStep = labelScan ? `label-${labelScan.phase}` : step
   return (
     <Sheet
       className={`close-sheet${step !== 'table' ? ' close-sheet--editing' : ''}`}
