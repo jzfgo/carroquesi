@@ -190,5 +190,55 @@ for (const { name: themeName, colorScheme } of THEMES) {
         mantequillaFicha.getByRole('button', { name: /nombre/i }),
       ).toBeVisible()
     })
+
+    test('the pencil on an expanded trip opens the correction sheet', async ({
+      page,
+    }) => {
+      await installClosedTrip(page)
+      let patched: unknown = null
+      await page.route(/\/purchases\/trip-compra-0710$/, (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        patched = route.request().postDataJSON()
+        return route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'trip-compra-0710',
+            list_id: LIST_ID,
+            opened_at: '2026-07-10T09:00:00',
+            tears_off_at: '2026-07-11T00:00:00',
+            closed_at: '2026-07-11T00:00:00',
+            store: 'Mercadona',
+            total: 30,
+          }),
+        })
+      })
+      await gotoList(page)
+
+      const pencil = page.getByRole('button', { name: 'Corregir la compra' })
+      await expect(pencil).toBeVisible()
+      await expect(stackRecord(page, ITEM_MANTEQUILLA.name)).toBeVisible()
+      const ink3 = await page.evaluate<string>(`(() => {
+        const probe = document.createElement('span')
+        probe.style.color = 'var(--ink-3)'
+        document.querySelector('.trip-card__header').appendChild(probe)
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return color
+      })()`)
+      await expect(pencil).toHaveCSS('color', ink3)
+      await expectScreenshot(page, `trip-card-correct-${themeName}.png`)
+
+      await pencil.click()
+      const sheet = page.getByRole('dialog', { name: 'Corregir la compra' })
+      await expect(
+        sheet.getByRole('heading', { name: 'Corregir la compra' }),
+      ).toBeVisible()
+      await expectScreenshot(page, `correct-purchase-sheet-${themeName}.png`)
+
+      await sheet.getByPlaceholder('0,00').fill('30')
+      await sheet.getByRole('button', { name: 'Guardar cambios' }).click()
+      await expect(sheet).toBeHidden()
+      expect(patched).toEqual({ total: 30 })
+    })
   })
 }

@@ -1135,6 +1135,14 @@ def test_a_blank_manual_store_reads_back_as_none(client: TestClient, session: Se
     assert registered == []
 
 
+def test_a_manual_store_is_saved_trimmed(client: TestClient):
+    lst = _create_list(client)
+
+    body = _manual(client, lst["id"], store="  Lidl ", date=_today_in_madrid()).json()
+
+    assert body["store"] == "Lidl"
+
+
 def test_a_manual_purchases_boundary_lands_on_the_clients_day(client: TestClient, session: Session):
     from app.services.trips import tears_off_at_for
 
@@ -1737,3 +1745,359 @@ def test_a_new_close_item_refuses_an_old_price_no_higher_than_the_price(client: 
     response = _close(client, lst["id"], store="Lidl", lines=_lines(milk), new_items=[new])
 
     assert response.status_code == 422
+
+
+def _correct(client: TestClient, list_id: str, purchase_id: str, **body):
+    if isinstance(body.get("date"), date):
+        body["date"] = body["date"].isoformat()
+    return client.patch(
+        f"/lists/{list_id}/purchases/{purchase_id}",
+        json=body,
+        headers={"X-Client-Timezone": str(_MADRID)},
+    )
+
+
+def _row(session: Session, item: dict) -> ListItem:
+    row = session.get_one(ListItem, item["id"])
+    session.refresh(row)
+    return row
+
+
+def _aware(instant: datetime | None) -> datetime:
+    assert instant is not None
+    return instant if instant.tzinfo else instant.replace(tzinfo=UTC)
+
+
+def _local(instant: datetime | None) -> datetime:
+    return _aware(instant).astimezone(_MADRID)
+
+
+def _local_midnight(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, tzinfo=_MADRID)
+
+
+def test_correcting_the_total_changes_only_the_total(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], store="Lidl", date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"], total=12.5)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 12.5
+    assert body["store"] == "Lidl"
+    assert body["opened_at"] == made["opened_at"]
+
+
+def test_correcting_the_store_registers_it_and_moves_matching_line_prices(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    bread = _tap(client, lst["id"], "Pan")
+    trip = _close(
+        client,
+        lst["id"],
+        store="Lidl",
+        lines=[{"item_id": milk["id"], "price": 1.0}, {"item_id": bread["id"], "price": 2.0}],
+    ).json()
+    bread_row = _row(session, bread)
+    bread_row.price_store = "Aldi"
+    session.add(bread_row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip["id"], store="Mercadona")
+
+    assert response.status_code == 200
+    assert response.json()["store"] == "Mercadona"
+    assert _row(session, milk).price_store == "Mercadona"
+    assert _row(session, bread).price_store == "Aldi"
+    keys = session.exec(select(ListStore.store_key).where(ListStore.list_id == lst["id"])).all()
+    assert "mercadona" in keys
+
+
+def test_a_store_differing_only_in_spelling_drags_the_lines(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip = _close(
+        client, lst["id"], store="lidl", lines=[{"item_id": milk["id"], "price": 1.0}]
+    ).json()
+
+    corrected = _correct(client, lst["id"], trip["id"], store="LIDL ").json()
+
+    assert _row(session, milk).price_store == "LIDL"
+    assert corrected["store"] == "LIDL"
+
+
+def test_clearing_the_store_leaves_line_prices_alone(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip = _close(
+        client, lst["id"], store="Lidl", lines=[{"item_id": milk["id"], "price": 1.0}]
+    ).json()
+
+    response = _correct(client, lst["id"], trip["id"], store="  ")
+
+    assert response.json()["store"] is None
+    assert _row(session, milk).price_store == "Lidl"
+
+
+def test_a_total_cannot_be_cleared_once_set(client: TestClient, session: Session):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"], total=None)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "A purchase total cannot be cleared"
+    row = session.get_one(Purchase, made["id"])
+    session.refresh(row)
+    assert row.total == 10.0
+
+
+def test_a_purchase_without_a_total_may_gain_one(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid()).json()
+
+    response = _correct(client, lst["id"], made["id"], total=4.0)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 4.0
+
+
+def test_a_bad_total_is_rejected(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+
+    assert _correct(client, lst["id"], made["id"], total=-1).status_code == 422
+
+
+def test_moving_the_date_shifts_the_trip_and_its_lines_by_whole_days(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    old_day = _today_in_madrid() - timedelta(days=40)
+    trip = _close_dated(client, lst["id"], old_day, store="Lidl", lines=_lines(milk)).json()
+    before = _row(session, milk)
+    old_bought = _local(before.purchased_at)
+    old_updated = before.updated_at
+    row = session.get_one(Purchase, trip["id"])
+    old_closed = _local(row.closed_at)
+    new_day = old_day - timedelta(days=5)
+
+    response = _correct(client, lst["id"], trip["id"], date=new_day)
+
+    assert response.status_code == 200
+    session.refresh(row)
+    assert _local(row.opened_at) == _local_midnight(new_day)
+    assert _local(row.tears_off_at) == _local_midnight(new_day + timedelta(days=1))
+    closed = _local(row.closed_at)
+    assert closed.date() == old_closed.date() - timedelta(days=5)
+    assert closed.time() == old_closed.time()
+    after = _row(session, milk)
+    bought = _local(after.purchased_at)
+    assert bought.date() == old_bought.date() - timedelta(days=5)
+    assert bought.time() == old_bought.time()
+    assert after.updated_at == old_updated
+
+
+def test_moving_the_date_across_dst_keeps_the_local_hour(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    year = _today_in_madrid().year - 1
+    trip = _close_dated(
+        client, lst["id"], date(year, 3, 20), store="Lidl", lines=_lines(milk)
+    ).json()
+    row = _row(session, milk)
+    row.purchased_at = datetime(year, 3, 20, 18, 30, tzinfo=_MADRID).astimezone(UTC)
+    session.add(row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip["id"], date=date(year, 4, 2))
+
+    assert response.status_code == 200
+    bought = _local(_row(session, milk).purchased_at)
+    assert (bought.date(), bought.hour, bought.minute) == (date(year, 4, 2), 18, 30)
+    purchase = session.get_one(Purchase, trip["id"])
+    session.refresh(purchase)
+    assert _local(purchase.opened_at) == _local_midnight(date(year, 4, 2))
+
+
+def test_moving_a_purchase_to_today_never_lands_in_the_future(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    yesterday = _today_in_madrid() - timedelta(days=1)
+    trip = _close_dated(client, lst["id"], yesterday, store="Lidl", lines=_lines(milk)).json()
+    row = _row(session, milk)
+    row.purchased_at = datetime(
+        yesterday.year, yesterday.month, yesterday.day, 23, 50, tzinfo=_MADRID
+    ).astimezone(UTC)
+    session.add(row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip["id"], date=_today_in_madrid())
+
+    now = datetime.now(UTC)
+    assert response.status_code == 200
+    purchase = session.get_one(Purchase, trip["id"])
+    session.refresh(purchase)
+    assert purchase.closed_at is not None
+    assert _aware(purchase.closed_at) <= now
+    assert _aware(_row(session, milk).purchased_at) <= now
+    assert _local(purchase.opened_at) == _local_midnight(_today_in_madrid())
+
+
+def test_an_undated_close_moved_to_today_never_opens_in_the_future(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip_id = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()["id"]
+    yesterday = _today_in_madrid() - timedelta(days=1)
+    late = datetime(yesterday.year, yesterday.month, yesterday.day, 23, 58, tzinfo=_MADRID)
+    purchase = session.get_one(Purchase, trip_id)
+    purchase.opened_at = late.astimezone(UTC)
+    purchase.closed_at = (late + timedelta(minutes=1)).astimezone(UTC)
+    purchase.tears_off_at = _local_midnight(_today_in_madrid()).astimezone(UTC)
+    session.add(purchase)
+    row = _row(session, milk)
+    row.purchased_at = late.astimezone(UTC)
+    session.add(row)
+    session.commit()
+
+    response = _correct(client, lst["id"], trip_id, date=_today_in_madrid())
+
+    assert response.status_code == 200
+    session.refresh(purchase)
+    assert _aware(purchase.opened_at) <= datetime.now(UTC)
+    assert _aware(purchase.opened_at) <= _aware(purchase.closed_at)
+
+
+def test_a_date_move_follows_the_clients_zone_not_the_servers(client: TestClient, session: Session):
+    auckland = ZoneInfo("Pacific/Auckland")
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    trip_id = _close(client, lst["id"], store="Lidl", lines=_lines(milk)).json()["id"]
+    day = datetime.now(auckland).date() - timedelta(days=10)
+    morning = datetime(day.year, day.month, day.day, 9, 0, tzinfo=auckland)
+    purchase = session.get_one(Purchase, trip_id)
+    purchase.opened_at = morning.astimezone(UTC)
+    purchase.closed_at = (morning + timedelta(hours=1)).astimezone(UTC)
+    purchase.tears_off_at = (
+        datetime(day.year, day.month, day.day, tzinfo=auckland) + timedelta(days=1)
+    ).astimezone(UTC)
+    session.add(purchase)
+    row = _row(session, milk)
+    row.purchased_at = (morning + timedelta(minutes=30)).astimezone(UTC)
+    session.add(row)
+    session.commit()
+    new_day = day - timedelta(days=3)
+
+    response = client.patch(
+        f"/lists/{lst['id']}/purchases/{trip_id}",
+        json={"date": new_day.isoformat()},
+        headers={"X-Client-Timezone": "Pacific/Auckland"},
+    )
+
+    assert response.status_code == 200
+    session.refresh(purchase)
+
+    def there(instant: datetime | None) -> tuple[int, ...]:
+        return tuple(_aware(instant).astimezone(auckland).timetuple()[:5])
+
+    ymd = (new_day.year, new_day.month, new_day.day)
+    assert there(purchase.opened_at) == (*ymd, 9, 0)
+    assert there(purchase.closed_at) == (*ymd, 10, 0)
+    next_day = new_day + timedelta(days=1)
+    assert there(purchase.tears_off_at) == (next_day.year, next_day.month, next_day.day, 0, 0)
+    assert there(_row(session, milk).purchased_at) == (*ymd, 9, 30)
+
+
+def test_a_null_date_changes_nothing(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"], date=None)
+
+    assert response.status_code == 200
+    assert response.json()["opened_at"] == made["opened_at"]
+
+
+def test_a_future_date_is_rejected(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid()).json()
+
+    tomorrow = _today_in_madrid() + timedelta(days=1)
+    response = _correct(client, lst["id"], made["id"], date=tomorrow)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "A purchase cannot be dated in the future"
+
+
+def test_an_open_trip_cannot_be_corrected(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    cart = _pid(session, milk)
+    assert cart is not None
+
+    response = _correct(client, lst["id"], cart, total=3)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Purchase is still open"
+
+
+def test_a_manual_purchase_of_today_can_be_corrected_before_its_midnight(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    assert _aware(datetime.fromisoformat(made["closed_at"])) > datetime.now(UTC)
+
+    response = _correct(client, lst["id"], made["id"], total=11)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 11
+
+
+def test_a_purchase_of_another_list_is_not_found(client: TestClient):
+    mine = _create_list(client)
+    other = _create_list(client)
+    made = _manual(client, mine["id"], date=_today_in_madrid()).json()
+
+    response = _correct(client, other["id"], made["id"], total=3)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Purchase not found"
+
+
+def test_a_non_member_cannot_correct(client: TestClient, other_client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid()).json()
+
+    assert _correct(other_client, lst["id"], made["id"], total=3).status_code == 403
+
+
+def test_correcting_bumps_the_lists_updated_at_and_sends_no_push(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    row = session.get_one(List, lst["id"])
+    session.refresh(row)
+    before = row.updated_at
+
+    with patch("app.routers.purchases.notify_list_change") as notify:
+        response = _correct(client, lst["id"], made["id"], total=11.0)
+
+    assert response.status_code == 200
+    session.refresh(row)
+    assert row.updated_at > before
+    notify.assert_not_called()
+
+
+def test_an_empty_body_changes_nothing(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], store="Lidl", date=_today_in_madrid(), total=10.0).json()
+
+    response = _correct(client, lst["id"], made["id"])
+
+    assert response.status_code == 200
+    body = response.json()
+    for key in ("store", "total", "opened_at", "tears_off_at", "closed_at"):
+        assert body[key] == made[key]

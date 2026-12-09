@@ -1,6 +1,6 @@
 import logging
 import re
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -14,6 +14,7 @@ from app.schemas.purchases import (
     PurchaseCloseBody,
     PurchaseManualBody,
     PurchasePage,
+    PurchasePatchBody,
     PurchaseRead,
     PurchaseSearchResults,
     PurchaseSearchTrip,
@@ -499,7 +500,7 @@ def create_manual_purchase(
                 detail="scan_already_linked",
             )
 
-    store = body.store if (body.store and body.store.strip()) else None
+    store = (body.store or "").strip() or None
 
     opened_at = datetime.combine(body.date, time.min, tzinfo=client_tz).astimezone(UTC)
     tears_off_at = trips.tears_off_at_for(opened_at, client_tz)
@@ -527,3 +528,80 @@ def create_manual_purchase(
 
 
 router.post("/manual", response_model=PurchaseRead)(create_manual_purchase)
+
+
+def _as_utc(instant: datetime) -> datetime:
+    return instant.replace(tzinfo=UTC) if instant.tzinfo is None else instant
+
+
+def _shift_local_days(instant: datetime, days: int, tz: tzinfo) -> datetime:
+    local = _as_utc(instant).astimezone(tz).replace(tzinfo=None)
+    return (local + timedelta(days=days)).replace(tzinfo=tz).astimezone(UTC)
+
+
+def correct_purchase(
+    purchase_id: str,
+    body: PurchasePatchBody,
+    session: CurrentSession,
+    list_and_user: MemberDep,
+    client_tz: ClientTimezone,
+):
+    lst, _ = list_and_user
+    trip = session.get(Purchase, purchase_id)
+    if trip is None or trip.list_id != lst.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Purchase not found")
+    now = datetime.now(UTC)
+    if trip.closed_at is None and _as_utc(trip.tears_off_at) > now:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Purchase is still open")
+    sent = body.model_fields_set
+    lines = session.exec(select(ListItem).where(ListItem.purchase_id == trip.id)).all()
+
+    if "total" in sent:
+        reject_bad_amount(body.total, "total")
+        if body.total is None and trip.total is not None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A purchase total cannot be cleared",
+            )
+        trip.total = body.total
+
+    if "date" in sent and body.date is not None:
+        if body.date > now.astimezone(client_tz).date():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A purchase cannot be dated in the future",
+            )
+        days = (body.date - _as_utc(trip.opened_at).astimezone(client_tz).date()).days
+        if days:
+            trip.opened_at = min(_shift_local_days(trip.opened_at, days, client_tz), now)
+            trip.tears_off_at = trips.tears_off_at_for(trip.opened_at, client_tz)
+            shifted_close = _shift_local_days(trips.ends_at(trip), days, client_tz)
+            trip.closed_at = min(shifted_close, trip.tears_off_at, now)
+            for line in lines:
+                if line.purchased_at is not None:
+                    line.purchased_at = min(
+                        _shift_local_days(line.purchased_at, days, client_tz), now
+                    )
+                    session.add(line)
+
+    if "store" in sent:
+        store = (body.store or "").strip() or None
+        if store is not None and trip.store is not None:
+            old_key = store_key(trip.store)
+            for line in lines:
+                if line.price_store is not None and store_key(line.price_store) == old_key:
+                    line.price_store = store
+                    session.add(line)
+        if store is not None:
+            ensure_stores(session, lst.id, [store])
+        trip.store = store
+
+    session.add(trip)
+    lst.updated_at = now
+    session.add(lst)
+    session.commit()
+    session.refresh(trip)
+    return trip
+
+
+router.patch("/{purchase_id}", response_model=PurchaseRead)(correct_purchase)

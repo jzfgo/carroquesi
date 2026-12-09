@@ -548,6 +548,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lists/{list_id}/purchases/{purchase_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct Purchase */
+        patch: operations["correct_purchase_lists__list_id__purchases__purchase_id__patch"];
+        trace?: never;
+    };
     "/lists/{list_id}/purchases/{purchase_id}/items": {
         parameters: {
             query?: never;
@@ -1483,6 +1500,15 @@ export interface components {
             purchases: components["schemas"]["PurchaseSummary"][];
             /** Total */
             total: number;
+        };
+        /** PurchasePatchBody */
+        PurchasePatchBody: {
+            /** Date */
+            date?: string | null;
+            /** Store */
+            store?: string | null;
+            /** Total */
+            total?: number | null;
         };
         /** PurchaseRead */
         PurchaseRead: {
@@ -3318,6 +3344,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseSearchResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_purchase_lists__list_id__purchases__purchase_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+                "x-api-key"?: string | null;
+                "x-client-timezone"?: string | null;
+            };
+            path: {
+                purchase_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchasePatchBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseRead"];
                 };
             };
             /** @description Validation Error */

@@ -54,6 +54,7 @@ export type ReceiptUploadUrlRequest = S['ReceiptUploadUrlRequest']
 export type PurchaseLine = S['PurchaseLine']
 export type PurchaseCloseBody = S['PurchaseCloseBody']
 export type PurchaseManualBody = S['PurchaseManualBody']
+export type PurchasePatchBody = S['PurchasePatchBody']
 
 export type PriceType = ParsedLine['price_type']
 

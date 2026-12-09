@@ -12,6 +12,7 @@ import type {
   PurchaseCloseBody,
   PurchaseManualBody,
   PurchasePage,
+  PurchasePatchBody,
   PurchaseRead,
   PurchaseSearchResults,
   ReceiptFileUrlResult,
@@ -461,6 +462,18 @@ export function manualPurchase(
 ): Promise<PurchaseRead> {
   return apiFetch(getToken, `/lists/${listId}/purchases/manual`, {
     method: 'POST',
+    body: JSON.stringify(body),
+  }) as Promise<PurchaseRead>
+}
+
+export function patchPurchase(
+  getToken: () => Promise<string>,
+  listId: string,
+  purchaseId: string,
+  body: PurchasePatchBody,
+): Promise<PurchaseRead> {
+  return apiFetch(getToken, `/lists/${listId}/purchases/${purchaseId}`, {
+    method: 'PATCH',
     body: JSON.stringify(body),
   }) as Promise<PurchaseRead>
 }

@@ -102,6 +102,23 @@
   transform: translateY(-50%);
 }
 
+.trip-card__correct {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
 .trip-card__header-static {
   box-sizing: border-box;
   display: flex;
@@ -238,4 +255,9 @@
 
 .trip-card__loading {
   height: 46px;
+}
+
+.trip-card--open .trip-card__header--correctable .trip-card__toggle,
+.trip-card__header--correctable .trip-card__header-static {
+  padding-right: 44px;
 }

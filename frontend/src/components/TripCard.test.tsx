@@ -441,3 +441,64 @@ test('a broken miniature falls back to the icon box', async () => {
   expect(container.querySelector('.trip-thumb__img')).not.toBeInTheDocument()
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
 })
+
+const pencil = () =>
+  screen.queryByRole('button', { name: 'Corregir la compra' })
+
+test('shows no pencil while a closed trip is collapsed', () => {
+  render(<TripCard trip={makeTrip()} loadItems={noItems} onCorrect={vi.fn()} />)
+  expect(pencil()).not.toBeInTheDocument()
+})
+
+test('shows the pencil in place of the chevron once expanded, and passes the trip', async () => {
+  const onCorrect = vi.fn()
+  const trip = makeTrip()
+  const { container } = render(
+    <TripCard trip={trip} loadItems={noItems} onCorrect={onCorrect} />,
+  )
+  fireEvent.click(screen.getByRole('button', { expanded: false }))
+  await waitFor(() => expect(pencil()).toBeInTheDocument())
+  expect(container.querySelector('.trip-card__chevron')).not.toBeInTheDocument()
+  fireEvent.click(pencil()!)
+  expect(onCorrect).toHaveBeenCalledWith(trip)
+})
+
+test('always shows the pencil on a closed trip with no lines', () => {
+  render(
+    <TripCard
+      trip={makeTrip({ line_count: 0 })}
+      loadItems={noItems}
+      onCorrect={vi.fn()}
+    />,
+  )
+  expect(pencil()).toBeInTheDocument()
+})
+
+test('never shows the pencil on an open trip', () => {
+  render(
+    <TripCard
+      trip={makeTrip({ closed_at: null })}
+      defaultExpanded
+      loadItems={noItems}
+      onCorrect={vi.fn()}
+    />,
+  )
+  expect(pencil()).not.toBeInTheDocument()
+})
+
+test('never shows the pencil on a search result', () => {
+  render(
+    <TripCard
+      trip={makeTrip()}
+      loadItems={noItems}
+      matchingLines={[makeLine()]}
+      onCorrect={vi.fn()}
+    />,
+  )
+  expect(pencil()).not.toBeInTheDocument()
+})
+
+test('shows no pencil without onCorrect', () => {
+  render(<TripCard trip={makeTrip()} defaultExpanded loadItems={noItems} />)
+  expect(pencil()).not.toBeInTheDocument()
+})

@@ -168,6 +168,12 @@ header.
   lines, the stack tells it from the cart by its non-NULL `closed_at`, and
   that non-NULL value keeps it out of `uq_purchases_open_per_list`. Setting
   either to `now` would file a back-dated shop under the day it was typed.
+- Correcting a purchase's store, date or total (`PATCH
+  /lists/{id}/purchases/{purchase_id}`) refuses only the open cart: a trip
+  with no `closed_at` whose `tears_off_at` is still ahead. It does not use
+  `is_open`. A manual purchase of today keeps `closed_at` at tonight's
+  midnight, so `is_open` reads it as open, yet it is a record on the stack
+  and must be correctable at once.
 - A close needs a store; a manual purchase does not. Whoever closes a trip
   was in the shop, and a ticket belongs to one shop, so the store is stated
   once on the close and its lines carry none. Someone writing a shop down
