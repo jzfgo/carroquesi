@@ -1135,6 +1135,14 @@ def test_a_blank_manual_store_reads_back_as_none(client: TestClient, session: Se
     assert registered == []
 
 
+def test_a_manual_store_is_saved_trimmed(client: TestClient):
+    lst = _create_list(client)
+
+    body = _manual(client, lst["id"], store="  Lidl ", date=_today_in_madrid()).json()
+
+    assert body["store"] == "Lidl"
+
+
 def test_a_manual_purchases_boundary_lands_on_the_clients_day(client: TestClient, session: Session):
     from app.services.trips import tears_off_at_for
 
@@ -1815,9 +1823,10 @@ def test_a_store_differing_only_in_spelling_drags_the_lines(client: TestClient, 
         client, lst["id"], store="lidl", lines=[{"item_id": milk["id"], "price": 1.0}]
     ).json()
 
-    _correct(client, lst["id"], trip["id"], store="LIDL ")
+    corrected = _correct(client, lst["id"], trip["id"], store="LIDL ").json()
 
-    assert _row(session, milk).price_store == "LIDL "
+    assert _row(session, milk).price_store == "LIDL"
+    assert corrected["store"] == "LIDL"
 
 
 def test_clearing_the_store_leaves_line_prices_alone(client: TestClient, session: Session):

@@ -500,7 +500,7 @@ def create_manual_purchase(
                 detail="scan_already_linked",
             )
 
-    store = body.store if (body.store and body.store.strip()) else None
+    store = (body.store or "").strip() or None
 
     opened_at = datetime.combine(body.date, time.min, tzinfo=client_tz).astimezone(UTC)
     tears_off_at = trips.tears_off_at_for(opened_at, client_tz)
@@ -585,7 +585,7 @@ def correct_purchase(
                     session.add(line)
 
     if "store" in sent:
-        store = body.store if (body.store and body.store.strip()) else None
+        store = (body.store or "").strip() or None
         if store is not None and trip.store is not None:
             old_key = store_key(trip.store)
             for line in lines:
