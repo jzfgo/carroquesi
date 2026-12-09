@@ -7,10 +7,11 @@ import {
   ZapOff,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { ApiError, manualPurchase } from '../lib/api'
+import { manualPurchase } from '../lib/api'
 import { isOnline } from '../lib/connectivity'
 import { formatFigure, parseAmount } from '../lib/formatPrice'
 import { toDateInputValue, todayInputValue } from '../lib/receiptDate'
+import { isScanAlreadyLinked } from '../lib/scanAlreadyLinked'
 import { storeKey } from '../lib/storeKey'
 import type { PurchaseManualBody } from '../types'
 import './ReceiptIllegibleSheet.css'
@@ -97,7 +98,7 @@ export function ReceiptIllegibleSheet({
       await manualPurchase(getToken, listId, body)
       onDone()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (isScanAlreadyLinked(err)) {
         onDone(true)
         return
       }

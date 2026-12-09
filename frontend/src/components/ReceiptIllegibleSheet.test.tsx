@@ -170,6 +170,21 @@ test('a 409 treats the save as already saved and finishes without an error toast
   expect(showToast).not.toHaveBeenCalled()
 })
 
+test('a 409 with another detail keeps the sheet open and shows the error toast', async () => {
+  vi.mocked(manualPurchase).mockRejectedValueOnce(
+    new ApiError(409, JSON.stringify({ detail: 'other_conflict' })),
+  )
+  const showToast = vi.fn()
+  const { onDone } = renderSheet({ showToast })
+
+  fireEvent.click(screen.getByText('Guardar solo la tienda y el total'))
+
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith('No se pudo guardar la compra'),
+  )
+  expect(onDone).not.toHaveBeenCalled()
+})
+
 test('a non-409 ApiError still keeps the sheet open and shows the error toast', async () => {
   vi.mocked(manualPurchase).mockRejectedValueOnce(
     new ApiError(500, 'Internal Server Error'),
