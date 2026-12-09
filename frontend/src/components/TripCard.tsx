@@ -1,4 +1,4 @@
-import { ChevronDown, Stamp } from 'lucide-react'
+import { ChevronDown, Pencil, Stamp } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTripReceipt } from '../hooks/useTripReceipt'
 import { formatAmount } from '../lib/formatPrice'
@@ -30,6 +30,7 @@ interface Props {
   loadReceiptThumbUrl?: (scanId: string) => Promise<ReceiptThumbUrlResult>
   onScanReceipt?: (target: ReceiptScanTarget) => void
   onReceiptError?: () => void
+  onCorrect?: (trip: PurchaseSummary) => void
 }
 
 const noop = () => {}
@@ -48,6 +49,7 @@ export function TripCard({
   loadReceiptThumbUrl,
   onScanReceipt,
   onReceiptError,
+  onCorrect,
 }: Props) {
   const proto = trip.closed_at == null
   const search = matchingLines != null
@@ -124,6 +126,16 @@ export function TripCard({
       onView={openViewer}
     />
   )
+  const correct = onCorrect && (
+    <button
+      type="button"
+      className="trip-card__correct"
+      aria-label="Corregir la compra"
+      onClick={() => onCorrect(trip)}
+    >
+      <Pencil size={14} strokeWidth={1.8} aria-hidden />
+    </button>
+  )
   const titles = (sub: string | null) => (
     <span className="trip-card__titles">
       <span className="trip-card__label">
@@ -161,7 +173,7 @@ export function TripCard({
             showThumb
               ? ' trip-card__header--thumbed trip-card__header--thumbed-static'
               : ''
-          }`}
+          }${correct ? ' trip-card__header--correctable' : ''}`}
         >
           {thumb}
           <div className="trip-card__header-static">
@@ -172,12 +184,13 @@ export function TripCard({
               </span>
             )}
           </div>
+          {correct}
         </div>
       ) : (
         <div
           className={`trip-card__header${
             showThumb ? ' trip-card__header--thumbed' : ''
-          }`}
+          }${closedRecord && expanded && correct ? ' trip-card__header--correctable' : ''}`}
         >
           {thumb}
           <button
@@ -213,6 +226,7 @@ export function TripCard({
               )}
             </span>
           </button>
+          {closedRecord && expanded && correct}
           {proto && expanded && (
             <button
               type="button"
