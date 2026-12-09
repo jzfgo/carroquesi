@@ -54,8 +54,8 @@ function setup(overrides: Partial<Parameters<typeof LabelScanFlow>[0]> = {}) {
     onCancel: vi.fn(),
     ...overrides,
   }
-  render(<LabelScanFlow {...props} />)
-  return props
+  const rendered = render(<LabelScanFlow {...props} />)
+  return { ...props, unmount: rendered.unmount }
 }
 
 async function read() {
@@ -358,5 +358,81 @@ describe('LabelScanFlow', () => {
     expect(
       await screen.findByText('No reconozco esta etiqueta'),
     ).toBeInTheDocument()
+  })
+
+  it('reports each phase change to the parent sheet', async () => {
+    const onPhaseChange = vi.fn()
+    vi.mocked(getLabel).mockResolvedValueOnce(POLLO).mockResolvedValueOnce(null)
+    setup({ onPhaseChange })
+    expect(onPhaseChange).not.toHaveBeenCalled()
+
+    await read()
+    await screen.findByText('Etiqueta leída')
+    expect(onPhaseChange.mock.calls).toEqual([['reading'], ['read']])
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Volver a escanear' }),
+    )
+    expect(onPhaseChange.mock.calls).toEqual([
+      ['reading'],
+      ['read'],
+      ['scanning'],
+    ])
+
+    await read()
+    await screen.findByText('No reconozco esta etiqueta')
+    expect(onPhaseChange.mock.calls).toEqual([
+      ['reading'],
+      ['read'],
+      ['scanning'],
+      ['reading'],
+      ['error'],
+    ])
+  })
+
+  it('ignores a pending decode that resolves after unmount', async () => {
+    let resolveLabel!: (value: LabelRead | null) => void
+    vi.mocked(getLabel).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveLabel = resolve
+        }),
+    )
+    const onPhaseChange = vi.fn()
+    const props = setup({ onPhaseChange })
+
+    await read()
+    expect(onPhaseChange.mock.calls).toEqual([['reading']])
+
+    props.unmount()
+    resolveLabel(POLLO)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(onPhaseChange.mock.calls).toEqual([['reading']])
+    expect(props.onCancel).not.toHaveBeenCalled()
+    expect(props.showToast).not.toHaveBeenCalled()
+  })
+
+  it('ignores a pending decode that fails with a network error after unmount', async () => {
+    let rejectLabel!: (err: unknown) => void
+    vi.mocked(getLabel).mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectLabel = reject
+        }),
+    )
+    const onPhaseChange = vi.fn()
+    const props = setup({ onPhaseChange })
+
+    await read()
+    expect(onPhaseChange.mock.calls).toEqual([['reading']])
+
+    props.unmount()
+    rejectLabel(new TypeError('Failed to fetch'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(onPhaseChange.mock.calls).toEqual([['reading']])
+    expect(props.onCancel).not.toHaveBeenCalled()
+    expect(props.showToast).not.toHaveBeenCalled()
   })
 })

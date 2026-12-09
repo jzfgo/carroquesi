@@ -1,5 +1,5 @@
 import { Check, CircleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getLabel } from '../lib/api'
 import { isOnline } from '../lib/connectivity'
 import { formatAmount, savedPercent } from '../lib/formatPrice'
@@ -19,6 +19,8 @@ export interface UsedLabel {
   priceBefore: number | null
 }
 
+export type LabelScanPhase = 'scanning' | 'reading' | 'read' | 'error'
+
 interface Props {
   getToken: () => Promise<string>
   store: string | null
@@ -29,6 +31,7 @@ interface Props {
   onUse: (used: UsedLabel) => void
   onManual: () => void
   onCancel: () => void
+  onPhaseChange?: (phase: LabelScanPhase) => void
 }
 
 type Step =
@@ -49,13 +52,27 @@ export function LabelScanFlow({
   onUse,
   onManual,
   onCancel,
+  onPhaseChange,
 }: Props) {
   const [step, setStep] = useState<Step>({ kind: 'scanning' })
   const [beforeText, setBeforeText] = useState('')
+  const aliveRef = useRef(true)
+
+  useEffect(() => {
+    aliveRef.current = true
+    return () => {
+      aliveRef.current = false
+    }
+  }, [])
+
+  function go(next: Step) {
+    setStep(next)
+    onPhaseChange?.(next.kind)
+  }
 
   async function decode(code: string | null) {
     if (code == null) {
-      setStep({ kind: 'error' })
+      go({ kind: 'error' })
       return
     }
     if (!isOnline()) {
@@ -63,25 +80,27 @@ export function LabelScanFlow({
       onCancel()
       return
     }
-    setStep({ kind: 'reading' })
+    go({ kind: 'reading' })
     try {
       const label = await getLabel(getToken, code, store)
+      if (!aliveRef.current) return
       const givesWeight =
         label?.weight_g != null && label.price_per_kg_cents != null
-      setStep(givesWeight ? { kind: 'read', code, label } : { kind: 'error' })
+      go(givesWeight ? { kind: 'read', code, label } : { kind: 'error' })
     } catch (err) {
+      if (!aliveRef.current) return
       if (err instanceof TypeError) {
         showToast(OFFLINE_TOAST)
         onCancel()
       } else {
-        setStep({ kind: 'error' })
+        go({ kind: 'error' })
       }
     }
   }
 
   const rescan = () => {
     setBeforeText('')
-    setStep({ kind: 'scanning' })
+    go({ kind: 'scanning' })
   }
 
   if (step.kind === 'scanning') {

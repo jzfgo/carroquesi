@@ -627,3 +627,48 @@ test('an edited line editor asks, and «Descartar» goes back to the table', asy
   expect(body.lines[0]).toMatchObject({ item_id: 'a', name: 'Contramuslo' })
   expect(onClose).not.toHaveBeenCalled()
 })
+
+test('fades every label scan phase swap', async () => {
+  let resolveLabel!: (label: LabelRead | null) => void
+  vi.mocked(getLabel).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveLabel = resolve
+      }),
+  )
+  const animate = vi.spyOn(Element.prototype, 'animate')
+  renderSheet([item({ id: 'a', name: 'Contramuslo', quantity: '1' })])
+  expect(animate).not.toHaveBeenCalled()
+
+  fireEvent.click(chip('Contramuslo')!)
+  expect(animate).toHaveBeenCalled()
+
+  animate.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: 'leer etiqueta' }))
+  expect(animate).toHaveBeenCalled()
+
+  animate.mockClear()
+  resolveLabel(LABEL)
+  expect(await screen.findByText('Etiqueta leída')).toBeInTheDocument()
+  expect(animate).toHaveBeenCalled()
+
+  animate.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a escanear' }))
+  expect(animate).toHaveBeenCalled()
+})
+
+test('reopening the label scan after a read fades the camera only once', async () => {
+  vi.mocked(getLabel).mockResolvedValue(LABEL)
+  const animate = vi.spyOn(Element.prototype, 'animate')
+  renderSheet([
+    item({ id: 'a', name: 'Contramuslo', quantity: '1' }),
+    item({ id: 'b', name: 'Pechuga', quantity: '1' }),
+  ])
+
+  fireEvent.click(chip('Contramuslo')!)
+  await scanAndUse()
+
+  animate.mockClear()
+  fireEvent.click(chip('Pechuga')!)
+  expect(animate).toHaveBeenCalledOnce()
+})

@@ -36,7 +36,11 @@ import type {
   ReceiptScanResult,
   Suggestion,
 } from '../types'
-import { LabelScanFlow, type UsedLabel } from './LabelScanFlow'
+import {
+  LabelScanFlow,
+  type LabelScanPhase,
+  type UsedLabel,
+} from './LabelScanFlow'
 import { NewStoreStep } from './NewStoreStep'
 import { ReceiptLineResolveBody } from './ReceiptLineResolveBody'
 import { ReceiptReviewBody } from './ReceiptReviewBody'
@@ -203,6 +207,7 @@ export default function ReceiptScanSheet({
   const [labelScan, setLabelScan] = useState<{
     index: number
     from: 'review' | 'resolve'
+    phase: LabelScanPhase
   } | null>(null)
 
   const [appliedScan, setAppliedScan] = useState<PendingScan>(null)
@@ -388,7 +393,7 @@ export default function ReceiptScanSheet({
       showToast('Sin conexión')
       return
     }
-    setLabelScan({ index, from })
+    setLabelScan({ index, from, phase: 'scanning' })
   }
 
   function endLabelScan() {
@@ -593,7 +598,7 @@ export default function ReceiptScanSheet({
       className="rss"
       step={
         labelScan
-          ? 'label'
+          ? `label-${labelScan.phase}`
           : addingStore
             ? 'store'
             : resolving
@@ -644,6 +649,9 @@ export default function ReceiptScanSheet({
             if (from === 'review') openResolve(index)
           }}
           onCancel={endLabelScan}
+          onPhaseChange={(phase) =>
+            setLabelScan((s) => (s ? { ...s, phase } : s))
+          }
         />
       ) : addingStore ? (
         <NewStoreStep
