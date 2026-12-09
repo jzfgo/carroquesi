@@ -127,6 +127,8 @@ def test_schema_matches_models_after_upgrade(alembic_config: Config, file_db_url
 
     index_names = {ix["name"] for ix in inspector.get_indexes("purchases")}
     assert "uq_purchases_open_per_list" in index_names
+    list_item_indexes = {ix["name"] for ix in inspector.get_indexes("list_items")}
+    assert "ix_list_items_list_id_name_folded" in list_item_indexes
 
 
 def test_migration_helper_agrees_with_the_live_boundary_rule() -> None:
@@ -345,3 +347,54 @@ def test_unpurchased_items_get_no_purchase_id(alembic_config: Config, file_db_ur
             .one()
         )
     assert row["purchase_id"] is None
+
+
+def test_name_folded_migration_backfills_and_reverses(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "d4e8a1f05b37"
+    command.upgrade(alembic_config, pre_rev)
+    list_id = str(uuid.uuid4())
+    item_id = str(uuid.uuid4())
+    now = datetime(2026, 1, 1, 0, 0, 0)
+    engine = _engine(file_db_url)
+    with engine.begin() as conn:
+        _insert_household(conn, list_id)
+        conn.execute(
+            sa.text(
+                "INSERT INTO list_items "
+                "(id, list_id, name, added_by, created_at, updated_at, stores) "
+                "VALUES (:id, :list_id, :name, :added_by, :now, :now, '[]')"
+            ),
+            {
+                "id": item_id,
+                "list_id": list_id,
+                "name": "  Pimentón   de la Vera ",
+                "added_by": f"user-{list_id}",
+                "now": now,
+            },
+        )
+
+    command.upgrade(alembic_config, "head")
+
+    with engine.begin() as conn:
+        row = (
+            conn.execute(
+                sa.text("SELECT name_folded FROM list_items WHERE id = :id"), {"id": item_id}
+            )
+            .mappings()
+            .one()
+        )
+    assert row["name_folded"] == "pimenton de la vera"
+
+    inspector = sa.inspect(engine)
+    assert "ix_list_items_list_id_name_folded" in {
+        ix["name"] for ix in inspector.get_indexes("list_items")
+    }
+
+    command.downgrade(alembic_config, pre_rev)
+    inspector = sa.inspect(engine)
+    assert "name_folded" not in {c["name"] for c in inspector.get_columns("list_items")}
+    assert "ix_list_items_list_id_name_folded" not in {
+        ix["name"] for ix in inspector.get_indexes("list_items")
+    }

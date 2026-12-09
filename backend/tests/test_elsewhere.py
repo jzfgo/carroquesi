@@ -125,6 +125,7 @@ def test_no_fuzzy_matching(client: TestClient, session: Session, user):
 
 def test_current_list_excluded(client: TestClient, session: Session, user):
     current = client.post("/lists", json={"name": "Current"}).json()
+    client.post("/lists", json={"name": "Other"})
     _add_item(session, current["id"], user.id, "Butter", purchased_at=_now())
 
     resp = _lookup(client, current["id"], "Butter")
@@ -136,6 +137,7 @@ def test_other_users_lists_excluded(
     client: TestClient, other_client: TestClient, session: Session, other_user
 ):
     current = client.post("/lists", json={"name": "Current"}).json()
+    client.post("/lists", json={"name": "MineOther"})
     foreign = other_client.post("/lists", json={"name": "Foreign"}).json()
     _add_item(session, foreign["id"], other_user.id, "SecretItem", purchased_at=_now())
 
@@ -195,3 +197,14 @@ def test_with_no_purchase_the_line_touched_last_wins_not_the_list(
     _add_item(session, stale["id"], user.id, "Bread", updated_at=_now() - timedelta(days=5))
 
     assert _lookup(client, current["id"], "Bread").json()["list_id"] == fresh["id"]
+
+
+def test_elsewhere_follows_item_renames(client: TestClient):
+    current = client.post("/lists", json={"name": "Current"}).json()
+    other = client.post("/lists", json={"name": "Other"}).json()
+    item = client.post(f"/lists/{other['id']}/items", json={"name": "Pimentón"}).json()
+
+    client.patch(f"/lists/{other['id']}/items/{item['id']}", json={"name": "Azafrán"})
+
+    assert _lookup(client, current["id"], "pimenton").json() is None
+    assert _lookup(client, current["id"], "azafran").json()["list_id"] == other["id"]

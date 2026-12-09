@@ -1,9 +1,10 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, Column, Index, UniqueConstraint, text
+from sqlalchemy import JSON, Boolean, Column, Index, String, UniqueConstraint, event, text
 from sqlmodel import Field, SQLModel
 
+from app.core.fold import fold_name
 from app.db.waitlist_models import WaitlistSignup  # noqa: F401
 
 
@@ -75,10 +76,21 @@ def pack_columns(pack: dict | None) -> dict:
 
 class ListItem(SQLModel, table=True):
     __tablename__ = "list_items"
+    __table_args__ = (
+        Index(
+            "ix_list_items_list_id_name_folded",
+            "list_id",
+            "name_folded",
+            postgresql_ops={"name_folded": "varchar_pattern_ops"},
+        ),
+    )
 
     id: str = Field(default_factory=_uuid, primary_key=True)
     list_id: str = Field(foreign_key="lists.id")
     name: str
+    name_folded: str = Field(
+        default="", sa_column=Column(String, nullable=False, server_default=text("''"))
+    )
     quantity: str | None = None
     purchased_quantity: str | None = None
     brand: str | None = None
@@ -121,6 +133,12 @@ class ListItem(SQLModel, table=True):
             setattr(self, column, value)
         self.pack_source = "manual" if pack else None
         self.ean = None
+
+
+@event.listens_for(ListItem, "before_insert")
+@event.listens_for(ListItem, "before_update")
+def _sync_list_item_name_folded(_mapper: object, _connection: object, target: ListItem) -> None:
+    target.name_folded = fold_name(target.name)
 
 
 class Purchase(SQLModel, table=True):

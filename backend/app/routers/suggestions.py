@@ -46,14 +46,16 @@ def get_suggestions(
         return []
 
     items = session.exec(
-        select(ListItem.name, ListItem.brand, ListItem.stores)
-        .where(col(ListItem.list_id).in_(list_ids))
+        select(ListItem.name, ListItem.name_folded, ListItem.brand, ListItem.stores)
+        .where(
+            col(ListItem.list_id).in_(list_ids),
+            col(ListItem.name_folded).startswith(prefix, autoescape=True),
+        )
         .order_by(col(ListItem.created_at).desc())
     ).all()
     latest: dict[str, SuggestionRead] = {}
-    for name, brand, stores in items:
-        key = fold_name(name)
-        if key.startswith(prefix) and key not in latest:
+    for name, key, brand, stores in items:
+        if key not in latest:
             latest[key] = SuggestionRead(
                 name=name,
                 brand=brand,
@@ -79,14 +81,15 @@ def get_elsewhere_match(
     if not other_list_ids:
         return None
 
-    rows = session.exec(
+    target = fold_name(name)
+    matches = session.exec(
         select(ListItem, List)
         .join(List, col(List.id) == ListItem.list_id)
-        .where(col(ListItem.list_id).in_(other_list_ids))
+        .where(
+            col(ListItem.list_id).in_(other_list_ids),
+            ListItem.name_folded == target,
+        )
     ).all()
-
-    target = fold_name(name)
-    matches = [(item, item_list) for item, item_list in rows if fold_name(item.name) == target]
     if not matches:
         return None
 
