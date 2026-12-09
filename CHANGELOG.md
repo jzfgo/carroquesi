@@ -7,6 +7,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.30.0] — 2026-12-09
+
+### Added
+- **frontend:** The ficha saves its edits with «Guardar» (#557)
+
+- Show scanned code format in item sheet before save (JAV-264) (#617)
+
+- Correct a saved purchase's store, date and total (JAV-316) (#620)
+
+
+### Changed
+- **frontend:** Read canonical tokens and drop the legacy aliases (#598)
+
+- **backend:** Filter suggestions and elsewhere in SQL via name_folded (JAV-281) (#618)
+
+
+### Fixed
+- **backend:** Bump grpcio to 1.85 ahead of Google Cloud's PQC minimum (#582)
+
+- **deps:** Override vulnerable cross-spawn, minimatch, tar and websocket-driver (#592)
+
+- Build item responses explicitly, bound item names, count only settled trips (#595)
+
+- **backend:** Stop swallowing unrelated errors, cap hung push sends, keep a scan on its purchase (#593)
+
+- Refuse a receipt apply that links another list's scan or moves a linked one (JAV-302) (#597)
+
+- **frontend:** Settle seven small debts in the list screen and its helpers (#596)
+
+- **backend:** Mock httpx in the barcode format test so mutmut stops segfaulting on macOS (JAV-282) (#603)
+
+- **frontend:** Let Sheet fade every step swap the same way (#602)
+
+- **backend:** Enforce one default list per user in the database (JAV-268) (#605)
+
+- **backend:** Refuse a second apply of the same receipt scan (JAV-305) (#604)
+
+- **frontend:** Ask before a dismiss gesture drops a sheet's unsaved work (JAV-260) (#608)
+
+- **ci:** Set GH_REPO so review-skipped can post its comment (JAV-261) (#609)
+
+- **frontend:** Dismiss a swiped suggestion at once under reduced motion (JAV-286) (#610)
+
+- **backend:** Answer 503 when token check cannot fetch Google certs (JAV-303) (#612)
+
+- **backend:** Send epoch purchase_ends_at for bought items without a trip (JAV-306) (#614)
+
+- **frontend:** Treat 409 on illegible-receipt save as already saved (JAV-304) (#613)
+
+- **frontend:** Include label phase in Sheet step (JAV-307) (#616)
+
+- **frontend:** Polish the «¿Descartar los cambios?» prompt (JAV-312) (#611)
+
+
+---
 ## [0.29.3] — 2026-11-25
 
 ### Fixed
