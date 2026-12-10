@@ -29,13 +29,13 @@ import {
   showsWeightChip,
 } from '../lib/weighedLabel'
 import type {
-  BarcodeRead,
   NameMapping,
   NewPurchasedItem,
   PricePatch,
   ReceiptScanResult,
   Suggestion,
 } from '../types'
+import { BarcodeScanner } from './BarcodeScanner'
 import {
   LabelScanFlow,
   type LabelScanPhase,
@@ -59,12 +59,6 @@ export type ReceiptScanTarget = {
   total: number | null
 }
 
-type PendingScan = {
-  scanId: string
-  index: number
-  product: BarcodeRead
-} | null
-
 interface Props {
   getToken: () => Promise<string>
   showToast: (message: string) => void
@@ -83,8 +77,6 @@ interface Props {
   ) => Promise<boolean>
   onClose: () => void
   onReReadReceipt: () => void
-  pendingScan?: PendingScan
-  onRequestScan?: (index: number) => void
   onFetchSuggestions?: (q: string) => Promise<Suggestion[]>
   storeOptions?: string[]
   displayStore?: (raw: string) => string
@@ -176,8 +168,6 @@ export default function ReceiptScanSheet({
   onConfirm,
   onClose,
   onReReadReceipt,
-  pendingScan,
-  onRequestScan,
   onFetchSuggestions,
   storeOptions = [],
   displayStore = asTyped,
@@ -209,22 +199,7 @@ export default function ReceiptScanSheet({
     from: 'review' | 'resolve'
     phase: LabelScanPhase
   } | null>(null)
-
-  const [appliedScan, setAppliedScan] = useState<PendingScan>(null)
-  if (
-    pendingScan &&
-    pendingScan.scanId === result.scan_id &&
-    pendingScan !== appliedScan
-  ) {
-    setAppliedScan(pendingScan)
-    const { index, product } = pendingScan
-    setResolveRadioId(null)
-    setResolveText(withBrandSigil(product.name ?? '', product.brand))
-    setResolveEan(product.ean)
-    setResolveDirty(false)
-    setResolveSuggestions([])
-    setResolvingIndex(index)
-  }
+  const [barcodeScanning, setBarcodeScanning] = useState(false)
 
   useEffect(() => {
     if (resolvingIndex == null || !resolveDirty || !onFetchSuggestions) return
@@ -619,13 +594,15 @@ export default function ReceiptScanSheet({
       onClose={onClose}
       guard={!submitted}
       onDismiss={
-        labelScan
-          ? endLabelScan
-          : addingStore
-            ? () => setAddingStore(false)
-            : resolving
-              ? () => setResolvingIndex(null)
-              : undefined
+        barcodeScanning
+          ? () => setBarcodeScanning(false)
+          : labelScan
+            ? endLabelScan
+            : addingStore
+              ? () => setAddingStore(false)
+              : resolving
+                ? () => setResolvingIndex(null)
+                : undefined
       }
     >
       {labelScan ? (
@@ -682,9 +659,7 @@ export default function ReceiptScanSheet({
             setResolveText(text)
             setResolveDirty(true)
           }}
-          onRequestScan={
-            onRequestScan ? () => onRequestScan(resolvingIndex) : undefined
-          }
+          onRequestScan={() => setBarcodeScanning(true)}
           onAssign={assign}
           onBack={() => setResolvingIndex(null)}
           state={lineStates[resolvingIndex]}
@@ -741,6 +716,28 @@ export default function ReceiptScanSheet({
           onAddStore={() => setAddingStore(true)}
           onReReadReceipt={onReReadReceipt}
           onConfirm={handleConfirm}
+        />
+      )}
+      {barcodeScanning && (
+        <BarcodeScanner
+          getToken={getToken}
+          onResult={(product) => {
+            setBarcodeScanning(false)
+            setResolveRadioId(null)
+            setResolveText(withBrandSigil(product.name ?? '', product.brand))
+            setResolveEan(product.ean)
+            setResolveDirty(false)
+            setResolveSuggestions([])
+          }}
+          onNotFound={() => {
+            setBarcodeScanning(false)
+            showToast('Producto no encontrado')
+          }}
+          onError={(message) => {
+            setBarcodeScanning(false)
+            showToast(message)
+          }}
+          onClose={() => setBarcodeScanning(false)}
         />
       )}
     </Sheet>
