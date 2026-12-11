@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import type { Mock } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../lib/api'
@@ -100,6 +101,31 @@ describe('BarcodeScanner', () => {
         onError={vi.fn()}
         onClose={vi.fn()}
       />,
+    )
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(product))
+  })
+
+  it('still delivers the result under StrictMode double mounting', async () => {
+    vi.stubGlobal(
+      'BarcodeDetector',
+      class {
+        detect = vi.fn(async () => [{ rawValue: '8411327122016' }])
+      },
+    )
+    const product = { name: 'Leche', brand: 'Pascual', stores: [] }
+    ;(api.getBarcode as Mock).mockResolvedValue(product)
+
+    const onResult = vi.fn()
+    render(
+      <StrictMode>
+        <BarcodeScanner
+          getToken={mockGetToken}
+          onResult={onResult}
+          onNotFound={vi.fn()}
+          onError={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </StrictMode>,
     )
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(product))
   })
