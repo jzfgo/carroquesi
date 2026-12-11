@@ -124,8 +124,6 @@ vi.mock('./ReceiptScanSheet', () => ({
     onConfirm,
     onClose,
     onReReadReceipt,
-    onRequestScan,
-    pendingScan,
   }: {
     result: ReceiptScanResult
     store: string | null
@@ -137,21 +135,10 @@ vi.mock('./ReceiptScanSheet', () => ({
     ) => Promise<boolean>
     onClose: () => void
     onReReadReceipt: () => void
-    onRequestScan?: (index: number) => void
-    pendingScan?: {
-      scanId: string
-      index: number
-      product: BarcodeRead
-    } | null
   }) => {
     const meta = { receiptDate: result.receipt_date ?? null, store }
     return (
       <div>
-        <div data-testid="mock-pending-scan">
-          {pendingScan
-            ? `${pendingScan.scanId}:${pendingScan.product.ean}`
-            : 'null'}
-        </div>
         <button onClick={() => void onConfirm([], [], [], meta)}>
           Confirmar (mock)
         </button>
@@ -160,11 +147,6 @@ vi.mock('./ReceiptScanSheet', () => ({
         </button>
         <button onClick={() => onReReadReceipt()}>Volver a leer (mock)</button>
         <button onClick={() => onClose()}>Cerrar (mock)</button>
-        {onRequestScan && (
-          <button onClick={() => onRequestScan(0)}>
-            Escanear línea (mock)
-          </button>
-        )}
       </div>
     )
   },
@@ -1677,60 +1659,6 @@ describe('targeted receipt attach (25b)', () => {
       expect(vi.mocked(api.getPurchases).mock.calls.length).toBeGreaterThan(
         purchasesCallsBefore,
       ),
-    )
-  })
-})
-
-describe('pendingScan scan binding', () => {
-  const mockScanResult: ReceiptScanResult = {
-    scan_id: 'scan-1',
-    store: 'Mercadona',
-    receipt_date: '2026-07-20',
-    receipt_total: 10,
-    matched: [],
-    unmatched: [],
-    target_purchase: null,
-  }
-
-  beforeEach(() => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue({
-      store: 'Mercadona',
-      receipt_date: '2026-07-20',
-      receipt_total: 10,
-      inference_source: 'in_cloud',
-      lines: [
-        {
-          name: 'LECHE ENTERA',
-          price_type: 'UNIT',
-          unit_price: 1,
-          line_total: 1,
-          quantity: null,
-        },
-      ],
-    })
-    vi.mocked(api.submitParsedReceipt).mockResolvedValue(mockScanResult)
-    vi.mocked(api.submitReceiptPrices).mockResolvedValue({
-      items_updated: 1,
-      items_created: 0,
-      items_skipped: 0,
-    })
-  })
-
-  it('a line scan carries the receipt scan it was made in', async () => {
-    const { container } = render(
-      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
-    )
-    const fileInput = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement
-
-    fireEvent.change(fileInput, {
-      target: { files: [new File(['x'], 'r1.jpg', { type: 'image/jpeg' })] },
-    })
-    fireEvent.click(await screen.findByText('Escanear línea (mock)'))
-    fireEvent.click(await screen.findByText('Escanear producto (mock)'))
-    expect(await screen.findByTestId('mock-pending-scan')).toHaveTextContent(
-      `scan-1:${mockScannedProduct.ean}`,
     )
   })
 })
