@@ -1,9 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import type { Mock } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../lib/api'
 import { ApiError } from '../lib/api'
+import type { BarcodeRead } from '../types'
 import { BarcodeScanner } from './BarcodeScanner'
 
 vi.mock('@undecaf/barcode-detector-polyfill', () => ({
@@ -103,6 +105,31 @@ describe('BarcodeScanner', () => {
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(product))
   })
 
+  it('still delivers the result under StrictMode double mounting', async () => {
+    vi.stubGlobal(
+      'BarcodeDetector',
+      class {
+        detect = vi.fn(async () => [{ rawValue: '8411327122016' }])
+      },
+    )
+    const product = { name: 'Leche', brand: 'Pascual', stores: [] }
+    ;(api.getBarcode as Mock).mockResolvedValue(product)
+
+    const onResult = vi.fn()
+    render(
+      <StrictMode>
+        <BarcodeScanner
+          getToken={mockGetToken}
+          onResult={onResult}
+          onNotFound={vi.fn()}
+          onError={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </StrictMode>,
+    )
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(product))
+  })
+
   it('calls onNotFound with the read code when backend returns 404', async () => {
     vi.stubGlobal(
       'BarcodeDetector',
@@ -179,5 +206,205 @@ describe('BarcodeScanner', () => {
     await waitFor(() =>
       expect(onError).toHaveBeenCalledWith('Error al buscar el producto'),
     )
+  })
+
+  it('drops a lookup result that arrives after the scanner is closed', async () => {
+    vi.stubGlobal(
+      'BarcodeDetector',
+      class {
+        detect = vi.fn(async () => [{ rawValue: '8411327122016' }])
+      },
+    )
+    let resolveLookup!: (product: BarcodeRead) => void
+    ;(api.getBarcode as Mock).mockReturnValueOnce(
+      new Promise<BarcodeRead>((resolve) => {
+        resolveLookup = resolve
+      }),
+    )
+
+    const onResult = vi.fn()
+    const onNotFound = vi.fn()
+    const onError = vi.fn()
+    const onClose = vi.fn()
+    render(
+      <BarcodeScanner
+        getToken={mockGetToken}
+        onResult={onResult}
+        onNotFound={onNotFound}
+        onError={onError}
+        onClose={onClose}
+      />,
+    )
+
+    await waitFor(() =>
+      expect(api.getBarcode).toHaveBeenCalledWith(
+        mockGetToken,
+        '8411327122016',
+      ),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /cerrar/i }))
+    expect(onClose).toHaveBeenCalled()
+
+    await act(async () => {
+      resolveLookup({
+        ean: '8411327122016',
+        name: 'Leche',
+        brand: 'Pascual',
+        stores: [],
+        pack: null,
+        list_pack: null,
+      })
+      await Promise.resolve()
+    })
+
+    expect(onResult).not.toHaveBeenCalled()
+    expect(onNotFound).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('drops a lookup result that arrives after the scanner unmounts', async () => {
+    vi.stubGlobal(
+      'BarcodeDetector',
+      class {
+        detect = vi.fn(async () => [{ rawValue: '8411327122016' }])
+      },
+    )
+    let resolveLookup!: (product: BarcodeRead) => void
+    ;(api.getBarcode as Mock).mockReturnValueOnce(
+      new Promise<BarcodeRead>((resolve) => {
+        resolveLookup = resolve
+      }),
+    )
+
+    const onResult = vi.fn()
+    const onNotFound = vi.fn()
+    const onError = vi.fn()
+    const { unmount } = render(
+      <BarcodeScanner
+        getToken={mockGetToken}
+        onResult={onResult}
+        onNotFound={onNotFound}
+        onError={onError}
+        onClose={vi.fn()}
+      />,
+    )
+
+    await waitFor(() =>
+      expect(api.getBarcode).toHaveBeenCalledWith(
+        mockGetToken,
+        '8411327122016',
+      ),
+    )
+
+    unmount()
+
+    await act(async () => {
+      resolveLookup({
+        ean: '8411327122016',
+        name: 'Leche',
+        brand: 'Pascual',
+        stores: [],
+        pack: null,
+        list_pack: null,
+      })
+      await Promise.resolve()
+    })
+
+    expect(onResult).not.toHaveBeenCalled()
+    expect(onNotFound).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('drops a 404 or error that arrives after the scanner unmounts', async () => {
+    vi.stubGlobal(
+      'BarcodeDetector',
+      class {
+        detect = vi.fn(async () => [{ rawValue: '8411327122016' }])
+      },
+    )
+    let rejectLookup!: (err: unknown) => void
+    ;(api.getBarcode as Mock).mockReturnValueOnce(
+      new Promise<BarcodeRead>((_, reject) => {
+        rejectLookup = reject
+      }),
+    )
+
+    const onResult = vi.fn()
+    const onNotFound = vi.fn()
+    const onError = vi.fn()
+    const { unmount } = render(
+      <BarcodeScanner
+        getToken={mockGetToken}
+        onResult={onResult}
+        onNotFound={onNotFound}
+        onError={onError}
+        onClose={vi.fn()}
+      />,
+    )
+
+    await waitFor(() =>
+      expect(api.getBarcode).toHaveBeenCalledWith(
+        mockGetToken,
+        '8411327122016',
+      ),
+    )
+
+    unmount()
+
+    await act(async () => {
+      rejectLookup(new ApiError(404, 'not found'))
+      await Promise.resolve()
+    })
+
+    expect(onResult).not.toHaveBeenCalled()
+    expect(onNotFound).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('drops an error that arrives after the scanner is closed', async () => {
+    vi.stubGlobal(
+      'BarcodeDetector',
+      class {
+        detect = vi.fn(async () => [{ rawValue: '8411327122016' }])
+      },
+    )
+    let rejectLookup!: (err: unknown) => void
+    ;(api.getBarcode as Mock).mockReturnValueOnce(
+      new Promise<BarcodeRead>((_, reject) => {
+        rejectLookup = reject
+      }),
+    )
+
+    const onResult = vi.fn()
+    const onNotFound = vi.fn()
+    const onError = vi.fn()
+    render(
+      <BarcodeScanner
+        getToken={mockGetToken}
+        onResult={onResult}
+        onNotFound={onNotFound}
+        onError={onError}
+        onClose={vi.fn()}
+      />,
+    )
+
+    await waitFor(() =>
+      expect(api.getBarcode).toHaveBeenCalledWith(
+        mockGetToken,
+        '8411327122016',
+      ),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /cerrar/i }))
+
+    await act(async () => {
+      rejectLookup(new ApiError(503, 'unavailable'))
+      await Promise.resolve()
+    })
+
+    expect(onResult).not.toHaveBeenCalled()
+    expect(onNotFound).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
   })
 })
