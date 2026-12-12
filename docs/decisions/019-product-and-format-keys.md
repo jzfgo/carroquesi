@@ -46,6 +46,22 @@ new line, even when it was typed by hand on the line it came from. A typed
 format is protected only on the line it was typed on, so a format typed in
 the new line's name («Agua 6x1,5L») still replaces it.
 
+**The container is part of the format.** A format can name its container
+(brik, botella, lata…) in `pack.container`, and a format may be a container
+alone, with no size. Changing the container by hand is a format change, so
+it clears the EAN like any other. The container never changes how the
+history groups or the normalised price. A container alone gives no €/L,
+€/kg or €/ud: its price is per unit bought, as with no format.
+A container-only format counts as having no size when a size is filled.
+A receipt, Open Food Facts or a line with the same EAN adds its size and
+keeps the container, whatever the container's source, because adding a
+size replaces nothing (`fill_size` in `services/pack_from_name.py`, and the
+ficha's scan fill). A container that comes with a size fills only an empty
+container. The name parser reads a container only from its fixed word list,
+with or without a size, and never when it is the name's first word
+(«Botella de agua reutilizable» is the product). A container typed by hand
+can be any word: it is only shown.
+
 **The pending-duplicate guard stays at name level.** One product, one
 pending line, whatever the format. The pending list says what to buy, not
 which format. Names compare folded: case and accents ignored, whitespace

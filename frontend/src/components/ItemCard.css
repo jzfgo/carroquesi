@@ -173,3 +173,7 @@
   letter-spacing: var(--tracking-wide);
   color: var(--ink-2);
 }
+
+.item-card__segment {
+  white-space: nowrap;
+}

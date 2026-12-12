@@ -25,6 +25,7 @@ import {
   updateList,
 } from '../lib/api'
 import { asBoardName, type BoardName } from '../lib/boards'
+import { recentContainers } from '../lib/containers'
 import { isDismissed, writeDismissal } from '../lib/dismissedSuggestions'
 import { FLAGS } from '../lib/featureFlags'
 import { isTripOpen } from '../lib/isTripOpen'
@@ -1170,6 +1171,7 @@ export function ListScreen({
                 )
           }
           storeOptions={items.flatMap((i) => i.stores)}
+          containers={recentContainers(items)}
           displayStore={displayStore}
           onClose={() => setCloseTrip(null)}
           showToast={setToast}

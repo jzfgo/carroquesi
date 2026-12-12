@@ -51,6 +51,7 @@ interface Props {
   purchaseId?: string
   initialDate?: string
   cartItems?: ListItem[]
+  containers?: string[]
   storeOptions?: string[]
   displayStore: (raw: string) => string
   onClose: () => void
@@ -94,6 +95,7 @@ function toDraft(item: ListItem): DraftLine {
     bought_by_weight: item.bought_by_weight,
     label: null,
     pack: item.pack ?? null,
+    packSource: item.pack_source ?? null,
   }
 }
 
@@ -125,6 +127,7 @@ export function CloseTripSheet({
   purchaseId,
   initialDate,
   cartItems,
+  containers = [],
   storeOptions = [],
   displayStore,
   onClose,
@@ -502,6 +505,7 @@ export function CloseTripSheet({
           onRemove={removeEditing}
           onBack={closeEditor}
           onDirtyChange={setAdjustDirty}
+          containers={containers}
         />
       ) : step === 'store' ? (
         <NewStoreStep

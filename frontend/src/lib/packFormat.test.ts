@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatPack,
+  hasSize,
   packFromFields,
+  packSegments,
   packWeightText,
   readPackCount,
   readPackWeight,
@@ -32,6 +34,54 @@ describe('formatPack', () => {
       '33 CL',
     )
     expect(formatPack({ count: 1, content: 5, unit: 'l' })).toBe('5 L')
+  })
+})
+
+describe('the container', () => {
+  it('follows the size as its own segment', () => {
+    const pack = {
+      count: 6,
+      content: 1.5,
+      unit: 'l' as const,
+      container: 'botella',
+    }
+    expect(formatPack(pack)).toBe('6 × 1,5 L · botella')
+    expect(packSegments(pack, true)).toEqual(['6 × 1,5 L', 'BOTELLA'])
+  })
+
+  it('stands alone when the format has no size', () => {
+    const pack = { count: 1, content: null, unit: null, container: 'brik' }
+    expect(formatPack(pack)).toBe('brik')
+    expect(packSegments(pack, true)).toEqual(['BRIK'])
+    expect(hasSize(pack)).toBe(false)
+  })
+
+  it('counts a pack count or a content as a size', () => {
+    expect(hasSize({ count: 12 })).toBe(true)
+    expect(hasSize({ count: 1, content: 1, unit: 'l' })).toBe(true)
+    expect(hasSize(null)).toBe(false)
+  })
+
+  it('is read trimmed and lowercase from its field', () => {
+    expect(packFromFields('', '', '  Botella  Grande ')).toEqual({
+      count: 1,
+      content: null,
+      unit: null,
+      container: 'botella grande',
+    })
+    expect(packFromFields('', '1 L', 'brik')).toEqual({
+      count: 1,
+      content: 1,
+      unit: 'l',
+      container: 'brik',
+    })
+    expect(packFromFields('', '', '   ')).toBeNull()
+  })
+
+  it('tells two formats apart', () => {
+    const brik = { count: 1, content: 1, unit: 'l' as const, container: 'brik' }
+    expect(samePack(brik, { ...brik, container: 'botella' })).toBe(false)
+    expect(samePack({ count: 6 }, { count: 6, container: null })).toBe(true)
   })
 })
 

@@ -66,6 +66,7 @@ export interface PackFormat {
   count: number
   content?: number | null
   unit?: ContentUnit | null
+  container?: string | null
 }
 
 function measure(
