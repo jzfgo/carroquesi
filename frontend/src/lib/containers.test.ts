@@ -20,6 +20,10 @@ describe('containerSuggestions', () => {
     expect(containerSuggestions('lat', ['lata'])).toEqual(['lata'])
   })
 
+  it('ignores the spaces around what was typed', () => {
+    expect(containerSuggestions('  gar ', [])).toEqual(['garrafa'])
+  })
+
   it('answers nothing when nothing matches', () => {
     expect(containerSuggestions('xyz', [])).toEqual([])
   })
@@ -34,5 +38,14 @@ describe('recentContainers', () => {
         { updated_at: '2026-12-11T10:00:00Z', pack: null },
       ]),
     ).toEqual(['bolsa', 'lata'])
+  })
+
+  it('puts a line with no date after the dated ones', () => {
+    expect(
+      recentContainers([
+        { pack: { container: 'tarro' } },
+        { updated_at: '2026-12-01T10:00:00Z', pack: { container: 'lata' } },
+      ]),
+    ).toEqual(['lata', 'tarro'])
   })
 })

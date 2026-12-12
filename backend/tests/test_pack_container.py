@@ -8,7 +8,7 @@ from sqlmodel import Session
 from app.db.models import BarcodeCache, ListItem
 from app.db.models import List as ShoppingList
 from app.schemas.items import PackFormat
-from app.services.pack_from_name import fill_from_receipt
+from app.services.pack_from_name import fill_from_receipt, has_size
 
 EAN = "8410188011128"
 BRIK = {"count": 1, "content": None, "unit": None, "container": "brik"}
@@ -107,6 +107,23 @@ def test_a_receipt_container_fills_a_line_with_no_container(client: TestClient, 
     assert line.pack == BRIK_LITRE
 
 
+def test_a_receipt_container_alone_fills_a_line_with_no_format(
+    client: TestClient, session: Session
+):
+    lst = _list(client)
+    line = _line(session, lst["id"])
+
+    fill_from_receipt(line, BRIK)
+
+    assert line.pack == BRIK
+    assert line.pack_source == "receipt"
+
+
+def test_a_pack_of_two_has_a_size():
+    assert has_size({"count": 2, "content": None, "unit": None, "container": None})
+    assert not has_size({"count": 1, "content": None, "unit": None, "container": "brik"})
+
+
 def test_a_receipt_never_replaces_a_size(client: TestClient, session: Session):
     lst = _list(client)
     line = _line(session, lst["id"], pack_content=2, pack_content_unit="l", pack_source="manual")
@@ -156,26 +173,25 @@ def test_a_scanned_ean_fills_the_size_from_the_lists_own_line(client: TestClient
     assert patched.json()["pack"] == BRIK_LITRE
 
 
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [
+        ({"pack_content": 1, "pack_content_unit": "l"}, ONE_LITRE),
+        ({"pack_count": 2}, {"count": 2, "content": None, "unit": None, "container": None}),
+    ],
+)
 def test_the_ean_prefers_a_line_with_a_size_over_a_newer_container_alone(
-    client: TestClient, session: Session
+    client: TestClient, session: Session, size: dict, expected: dict
 ):
     lst = _list(client)
     older = datetime.now(UTC) - timedelta(hours=2)
     newer = datetime.now(UTC) - timedelta(hours=1)
-    _line(
-        session,
-        lst["id"],
-        ean=EAN,
-        pack_content=1,
-        pack_content_unit="l",
-        purchased_at=older,
-        updated_at=older,
-    )
+    _line(session, lst["id"], ean=EAN, purchased_at=older, updated_at=older, **size)
     _line(session, lst["id"], ean=EAN, pack_container="brik", purchased_at=newer, updated_at=newer)
 
     item = _item(client, lst["id"], name="Leche entera", ean=EAN)
 
-    assert item["pack"] == ONE_LITRE
+    assert item["pack"] == expected
 
 
 def test_a_weighed_line_puts_the_container_from_its_name_back(client: TestClient):

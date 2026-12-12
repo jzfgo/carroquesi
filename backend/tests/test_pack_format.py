@@ -8,6 +8,7 @@ from app.db.models import BarcodeCache, ListItem, Purchase
 from app.db.models import List as ShoppingList
 
 SIX_BY_ONE_AND_A_HALF = {"count": 6, "content": 1.5, "unit": "l", "container": None}
+BOTTLES = {**SIX_BY_ONE_AND_A_HALF, "container": "botella"}
 
 
 def _list(client: TestClient) -> dict:
@@ -188,7 +189,7 @@ def test_a_format_correction_does_not_reopen_the_unpurchase_grace(
 def test_rebuy_keeps_the_format(client: TestClient, session: Session):
     lst = _list(client)
     item = _item(client, lst["id"], ean="8410188011128")
-    _patch(client, lst["id"], item["id"], {"pack": SIX_BY_ONE_AND_A_HALF, "ean": "8410188011128"})
+    _patch(client, lst["id"], item["id"], {"pack": BOTTLES, "ean": "8410188011128"})
     _patch(client, lst["id"], item["id"], {"purchased": True})
     db_item = session.get_one(ListItem, item["id"])
     session.refresh(db_item)
@@ -200,7 +201,7 @@ def test_rebuy_keeps_the_format(client: TestClient, session: Session):
     response = client.post(f"/lists/{lst['id']}/purchases/{trip.id}/items/{item['id']}/rebuy")
 
     assert response.status_code == 201
-    assert response.json()["pack"] == SIX_BY_ONE_AND_A_HALF
+    assert response.json()["pack"] == BOTTLES
     assert response.json()["ean"] == "8410188011128"
     assert session.get_one(ListItem, response.json()["id"]).pack_source == "copied"
 

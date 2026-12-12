@@ -53,6 +53,7 @@ describe('the container', () => {
     const pack = { count: 1, content: null, unit: null, container: 'brik' }
     expect(formatPack(pack)).toBe('brik')
     expect(packSegments(pack, true)).toEqual(['BRIK'])
+    expect(packSegments(pack)).toEqual(['brik'])
     expect(hasSize(pack)).toBe(false)
   })
 
