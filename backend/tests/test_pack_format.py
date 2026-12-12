@@ -208,7 +208,7 @@ def test_rebuy_keeps_the_format(client: TestClient, session: Session):
     again = response.json()
     renamed = _patch(client, lst["id"], again["id"], {"name": "Agua 6x1L"}).json()
     assert renamed["name"] == "Agua"
-    assert renamed["pack"] == {"count": 6, "content": 1, "unit": "l", "container": None}
+    assert renamed["pack"] == {"count": 6, "content": 1, "unit": "l", "container": "botella"}
 
 
 def test_a_scanned_ean_brings_the_format_its_last_line_carried(client: TestClient):

@@ -630,6 +630,35 @@ test('the scan button reads a code with the same flow', async () => {
   })
 })
 
+test.each([
+  ['manual', 'brik'],
+  ['off', null],
+] as const)(
+  'a new code keeps the container only when it was typed (%s)',
+  async (source, container) => {
+    vi.mocked(getBarcode).mockResolvedValue(leche)
+    const { onSave } = renderSheet({
+      ...blank,
+      pack: { count: 1, content: 1, unit: 'l', container: 'brik' },
+      pack_source: 'off',
+      pack_container_source: source,
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear el código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+
+    await saveDraft()
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pack: container ? { ...leche.pack, container } : leche.pack,
+        pack_source: 'off',
+      }),
+    )
+  },
+)
+
 test('the save waits while a read code is looked up', async () => {
   let answer: (product: typeof leche) => void = () => {}
   vi.mocked(getBarcode).mockImplementation(

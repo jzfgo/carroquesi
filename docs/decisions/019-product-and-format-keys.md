@@ -57,7 +57,11 @@ A receipt, Open Food Facts or a line with the same EAN adds its size and
 keeps the container, whatever the container's source, because adding a
 size replaces nothing (`fill_size` in `services/pack_from_name.py`, and the
 ficha's scan fill). A container that comes with a size fills only an empty
-container. The name parser reads a container only from its fixed word list,
+container. The container keeps its own source (`pack_container_source`),
+apart from the size's (`pack_source`). A guessed size can join a typed
+container and still be replaced later, while the typed container stays
+through a rename, a new EAN or a switch to €/kg. A rename that reads a
+size but no container keeps the line's container. The name parser reads a container only from its fixed word list,
 with or without a size, and never when it is the name's first word
 («Botella de agua reutilizable» is the product). A container typed by hand
 can be any word: it is only shown.

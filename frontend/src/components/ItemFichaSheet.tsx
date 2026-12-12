@@ -543,7 +543,10 @@ export function ItemFichaSheet({
         : product?.pack != null
           ? { value: product.pack, source: 'off' as const }
           : null
-    const ownContainer = hasSize(now.pack) ? null : now.pack?.container
+    const ownContainer =
+      !hasSize(now.pack) || now.pack_container_source === 'manual'
+        ? now.pack?.container
+        : null
     const candidate =
       canFillPack && offered && (hasSize(offered.value) || !now.pack)
         ? {

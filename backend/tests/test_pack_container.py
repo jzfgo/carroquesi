@@ -8,7 +8,7 @@ from sqlmodel import Session
 from app.db.models import BarcodeCache, ListItem
 from app.db.models import List as ShoppingList
 from app.schemas.items import PackFormat
-from app.services.pack_from_name import fill_from_receipt, has_size
+from app.services.pack_from_name import drop_format_when_weighed, fill_from_receipt, has_size
 
 EAN = "8410188011128"
 BRIK = {"count": 1, "content": None, "unit": None, "container": "brik"}
@@ -90,12 +90,50 @@ def test_a_receipt_size_fills_a_container_alone_and_keeps_it(
     client: TestClient, session: Session, source: str
 ):
     lst = _list(client)
-    line = _line(session, lst["id"], pack_container="brik", pack_source=source)
+    line = _line(
+        session,
+        lst["id"],
+        pack_container="brik",
+        pack_source=source,
+        pack_container_source=source,
+    )
 
     fill_from_receipt(line, ONE_LITRE)
 
     assert line.pack == BRIK_LITRE
     assert line.pack_source == "receipt"
+    assert line.pack_container_source == source
+
+
+def test_a_typed_container_survives_a_rename_with_a_size(client: TestClient, session: Session):
+    lst = _list(client)
+    line = _line(
+        session,
+        lst["id"],
+        pack_container="brik",
+        pack_source="manual",
+        pack_container_source="manual",
+    )
+    fill_from_receipt(line, ONE_LITRE)
+    session.add(line)
+    session.commit()
+
+    renamed = _patch(client, lst["id"], line.id, {"name": "Leche 6x1L"}).json()
+
+    assert renamed["name"] == "Leche"
+    assert renamed["pack"] == {"count": 6, "content": 1, "unit": "l", "container": "brik"}
+    assert renamed["pack_source"] == "name"
+    assert renamed["pack_container_source"] == "manual"
+
+
+def test_a_rename_with_a_size_keeps_the_container_from_the_name(client: TestClient):
+    lst = _list(client)
+    item = _item(client, lst["id"], name="Leche Brik")
+
+    renamed = _patch(client, lst["id"], item["id"], {"name": "Leche 1L"}).json()
+
+    assert renamed["name"] == "Leche"
+    assert renamed["pack"] == BRIK_LITRE
 
 
 def test_a_receipt_container_fills_a_line_with_no_container(client: TestClient, session: Session):
@@ -203,3 +241,59 @@ def test_a_weighed_line_puts_the_container_from_its_name_back(client: TestClient
 
     assert item["name"] == "Ternera bandeja"
     assert item["pack"] is None
+
+
+def _typed_brik_with_a_guessed_litre(client: TestClient, session: Session) -> tuple[str, str]:
+    lst = _list(client)
+    item = _item(client, lst["id"], pack=BRIK)
+    session.add(BarcodeCache(ean=EAN, name="Leche", quantity="1 l"))
+    session.commit()
+    filled = _patch(client, lst["id"], item["id"], {"ean": EAN}).json()
+    assert filled["pack"] == BRIK_LITRE
+    assert (filled["pack_source"], filled["pack_container_source"]) == ("off", "manual")
+    return lst["id"], item["id"]
+
+
+def test_a_new_code_keeps_a_typed_container(client: TestClient, session: Session):
+    list_id, item_id = _typed_brik_with_a_guessed_litre(client, session)
+    session.add(BarcodeCache(ean="8480000123456", name="Leche", quantity="6 x 1 l"))
+    session.commit()
+
+    changed = _patch(client, list_id, item_id, {"ean": "8480000123456"}).json()
+
+    assert changed["pack"] == {"count": 6, "content": 1, "unit": "l", "container": "brik"}
+    assert changed["pack_container_source"] == "manual"
+
+
+@pytest.mark.parametrize(("source", "kept"), [("manual", BRIK), ("off", None)])
+def test_a_weighed_line_keeps_only_a_typed_container(
+    client: TestClient, session: Session, source: str, kept: dict | None
+):
+    lst = _list(client)
+    line = _line(
+        session,
+        lst["id"],
+        pack_content=1,
+        pack_content_unit="l",
+        pack_container="brik",
+        pack_source="off",
+        pack_container_source=source,
+        price_per="KILOGRAM",
+    )
+
+    drop_format_when_weighed(line)
+
+    assert line.pack == kept
+    assert line.name == "Leche"
+
+
+def test_a_scan_fill_keeps_the_typed_container_source(client: TestClient):
+    lst = _list(client)
+    item = _item(client, lst["id"], pack=BRIK)
+
+    filled = _patch(client, lst["id"], item["id"], {"pack": BRIK_LITRE, "pack_source": "off"})
+
+    assert (filled.json()["pack_source"], filled.json()["pack_container_source"]) == (
+        "off",
+        "manual",
+    )

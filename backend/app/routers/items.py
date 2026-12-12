@@ -19,11 +19,13 @@ from app.services import trips
 from app.services.client_day import ClientTimezone
 from app.services.item_read import read_item, read_items
 from app.services.pack_from_name import (
+    container_alone,
     drop_format_when_weighed,
     fill_from_name,
     fill_from_off,
     fill_size,
     format_in_list,
+    write_format,
 )
 from app.services.pending_duplicate import find_pending_duplicate
 from app.services.push import notify_list_change
@@ -82,16 +84,15 @@ _GUESSED_FROM_A_CODE = ("off", "copied")
 def _format_from_ean(session: Session, item: ListItem, ean: str) -> None:
     kept = None
     if item.pack_source in _GUESSED_FROM_A_CODE:
-        kept = item.pack, item.pack_source
-        for column, value in pack_columns(None).items():
-            setattr(item, column, value)
+        kept = item.pack, item.pack_source, item.pack_container_source
+        typed = item.pack_container if item.pack_container_source == "manual" else None
+        write_format(item, container_alone(typed) if typed else None, "manual", "manual")
+    cleared = item.pack
     _take_format_of_ean(session, item, ean)
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
     fill_from_off(item, cached.quantity if cached else None)
-    if kept is not None and item.pack is None:
-        for column, value in pack_columns(kept[0]).items():
-            setattr(item, column, value)
-        item.pack_source = kept[1]
+    if kept is not None and item.pack == cleared:
+        write_format(item, *kept)
 
 
 def add_item(
@@ -152,9 +153,13 @@ def update_item(
     if "pack" in data:
         data.pop("pack")
         before = item.pack
+        container_before = item.pack_container, item.pack_container_source
         item.change_pack(body.pack.model_dump() if body.pack else None)
         if pack_source is not None and item.pack is not None and item.pack != before:
             item.pack_source = pack_source
+            if pack_source != "manual" and item.pack_container:
+                same = item.pack_container == container_before[0]
+                item.pack_container_source = container_before[1] if same else pack_source
     for field, value in data.items():
         setattr(item, field, value)
     if new_ean:

@@ -325,6 +325,7 @@ def rebuy_item(
         pack_content_unit=line.pack_content_unit,
         pack_container=line.pack_container,
         pack_source="copied" if line.pack else None,
+        pack_container_source="copied" if line.pack_container else None,
     )
     session.add(pending)
     if stores:

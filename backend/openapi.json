@@ -602,6 +602,24 @@
               }
             ]
           },
+          "pack_container_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual",
+                  "name",
+                  "receipt",
+                  "off",
+                  "copied"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Container Source"
+          },
           "pack_source": {
             "anyOf": [
               {

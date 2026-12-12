@@ -72,6 +72,7 @@ def pack_columns(pack: dict | None) -> dict:
         "pack_content_unit": pack["unit"] if pack else None,
         "pack_container": pack.get("container") if pack else None,
         "pack_source": "manual" if pack else None,
+        "pack_container_source": "manual" if pack and pack.get("container") else None,
     }
 
 
@@ -116,6 +117,7 @@ class ListItem(SQLModel, table=True):
     pack_content_unit: str | None = Field(default=None)
     pack_container: str | None = Field(default=None)
     pack_source: str | None = Field(default=None)
+    pack_container_source: str | None = Field(default=None)
     purchase_id: str | None = Field(default=None, foreign_key="purchases.id", index=True)
 
     @property
@@ -138,7 +140,6 @@ class ListItem(SQLModel, table=True):
             return
         for column, value in pack_columns(pack).items():
             setattr(self, column, value)
-        self.pack_source = "manual" if pack else None
         self.ean = None
 
 

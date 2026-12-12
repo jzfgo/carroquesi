@@ -78,6 +78,7 @@ class ItemRead(BaseModel):
     price_before: float | None = None
     pack: PackFormat | None = None
     pack_source: PackSource | None = None
+    pack_container_source: PackSource | None = None
     purchased_at: datetime | None
     purchase_id: str | None = None
     purchase_ends_at: datetime | None = Field(

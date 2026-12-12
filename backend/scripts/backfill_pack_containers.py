@@ -7,10 +7,10 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from sqlmodel import Session, col, select, text
 
-from app.db.models import ChainArticleMapping, ListItem, ReceiptNameMapping, pack_columns
+from app.db.models import ChainArticleMapping, ListItem, ReceiptNameMapping
 from app.db.session import get_engine
 from app.services.fold import fold_name
-from app.services.pack_from_name import format_in_name, has_size
+from app.services.pack_from_name import format_in_name, has_size, write_format
 from app.services.pending_duplicate import find_pending_duplicate
 
 DESCRIPTION = (
@@ -106,9 +106,7 @@ def apply(session: Session, planned: Plan) -> None:
     for change in planned.items:
         item = change.item
         item.name = change.name
-        for column, value in pack_columns(change.pack).items():
-            setattr(item, column, value)
-        item.pack_source = change.source
+        write_format(item, change.pack, change.source, "name")
         session.add(item)
     for change in planned.mappings:
         change.row.item_name = change.name

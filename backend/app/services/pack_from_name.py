@@ -191,14 +191,31 @@ def has_size(pack: dict | None) -> bool:
     return pack is not None and (pack["content"] is not None or pack["count"] > 1)
 
 
+_GUESSED = ("name", "receipt", "off", "copied")
+
+
+def write_format(
+    item: ListItem, pack: dict | None, source: str | None, container_source: str | None
+) -> None:
+    for column, value in pack_columns(pack).items():
+        setattr(item, column, value)
+    item.pack_source = source if item.pack is not None else None
+    item.pack_container_source = container_source if item.pack_container else None
+
+
+def container_alone(container: str) -> dict:
+    return {"count": 1, "content": None, "unit": None, "container": container}
+
+
 def fill_size(item: ListItem, pack: dict | None, source: str) -> None:
     current = item.pack
     if pack is None or has_size(current) or (current is not None and not has_size(pack)):
         return
-    container = item.pack_container or pack.get("container")
-    for column, value in pack_columns({**pack, "container": container}).items():
-        setattr(item, column, value)
-    item.pack_source = source
+    if item.pack_container:
+        container, container_source = item.pack_container, item.pack_container_source
+    else:
+        container, container_source = pack.get("container"), source
+    write_format(item, {**pack, "container": container}, source, container_source)
 
 
 def fill_from_receipt(item: ListItem, pack: dict | None) -> None:
@@ -239,27 +256,32 @@ def _is_one_weight(pack: dict) -> bool:
 
 
 def fill_from_name(item: ListItem) -> None:
-    if item.pack is not None and item.pack_source not in ("name", "receipt", "off", "copied"):
+    if has_size(item.pack) and item.pack_source not in _GUESSED:
         return
     found = format_in_name(item.name)
     if found is None:
         return
     if item.price_per == "KILOGRAM" and item.quantity and _is_one_weight(found[1]):
         return
+    typed = item.pack_container if item.pack_container_source == "manual" else None
+    if typed and found[1]["container"] not in (None, typed):
+        return
     item.name, pack = found
-    for column, value in pack_columns(pack).items():
-        setattr(item, column, value)
-    item.pack_source = "name"
-
-
-_GUESSED = ("name", "receipt", "off", "copied")
+    if item.pack_container and (typed or not pack["container"]):
+        container, container_source = item.pack_container, item.pack_container_source
+    else:
+        container, container_source = pack["container"], "name"
+    write_format(item, {**pack, "container": container}, "name", container_source)
 
 
 def drop_format_when_weighed(item: ListItem) -> None:
-    if item.price_per != "KILOGRAM" or item.pack_source not in _GUESSED:
-        return
     pack = item.pack
-    if item.pack_source == "name" and pack and pack["container"]:
+    if item.price_per != "KILOGRAM" or pack is None:
+        return
+    if has_size(pack) and item.pack_source not in _GUESSED:
+        return
+    typed = pack["container"] if item.pack_container_source == "manual" else None
+    if typed is None and pack["container"] and item.pack_container_source == "name":
         item.name = f"{item.name} {pack['container']}"
     if item.pack_source == "name" and pack and pack["count"] == 1 and pack["unit"]:
         figure = f"{pack['content']:g}".replace(".", ",")
@@ -268,5 +290,7 @@ def drop_format_when_weighed(item: ListItem) -> None:
             item.quantity = size
         elif _is_one_weight(pack):
             item.name = f"{item.name} {size}"
-    for column, value in pack_columns(None).items():
-        setattr(item, column, value)
+    if typed:
+        write_format(item, container_alone(typed), "manual", "manual")
+        return
+    write_format(item, None, None, None)
