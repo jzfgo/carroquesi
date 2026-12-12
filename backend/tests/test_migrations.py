@@ -398,3 +398,35 @@ def test_name_folded_migration_backfills_and_reverses(
     assert "ix_list_items_list_id_name_folded" not in {
         ix["name"] for ix in inspector.get_indexes("list_items")
     }
+
+
+def test_refold_migration_fills_an_item_the_old_revision_added(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    command.upgrade(alembic_config, "13074649b3f4")
+    list_id = str(uuid.uuid4())
+    item_id = str(uuid.uuid4())
+    engine = _engine(file_db_url)
+    with engine.begin() as conn:
+        _insert_household(conn, list_id)
+        conn.execute(
+            sa.text(
+                "INSERT INTO list_items "
+                "(id, list_id, name, added_by, created_at, updated_at, stores) "
+                "VALUES (:id, :list_id, 'Pimentón', :added_by, :now, :now, '[]')"
+            ),
+            {
+                "id": item_id,
+                "list_id": list_id,
+                "added_by": f"user-{list_id}",
+                "now": datetime(2026, 1, 1, 0, 0, 0),
+            },
+        )
+
+    command.upgrade(alembic_config, "head")
+
+    with engine.begin() as conn:
+        folded = conn.execute(
+            sa.text("SELECT name_folded FROM list_items WHERE id = :id"), {"id": item_id}
+        ).scalar_one()
+    assert folded == "pimenton"

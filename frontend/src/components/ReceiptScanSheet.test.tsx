@@ -12,6 +12,49 @@ vi.mock('../lib/api', async (importOriginal) => ({
   getLabel: vi.fn(),
 }))
 
+vi.mock('./BarcodeScanner', () => ({
+  BarcodeScanner: ({
+    onResult,
+    onNotFound,
+    onError,
+    onClose,
+  }: {
+    onResult: (product: {
+      ean: string
+      name: string | null
+      brand: string | null
+      stores: string[]
+      pack: null
+      list_pack: null
+    }) => void
+    onNotFound: (ean: string) => void
+    onError: (message: string) => void
+    onClose: () => void
+  }) => (
+    <div data-testid="barcode-scanner">
+      <button
+        onClick={() =>
+          onResult({
+            ean: '8410000000123',
+            name: 'Cacahuetes',
+            brand: 'Frit',
+            stores: [],
+            pack: null,
+            list_pack: null,
+          })
+        }
+      >
+        leer código
+      </button>
+      <button onClick={() => onNotFound('8410000000999')}>no encontrado</button>
+      <button onClick={() => onError('Error al buscar el producto')}>
+        error escáner
+      </button>
+      <button onClick={onClose}>Cerrar código</button>
+    </div>
+  ),
+}))
+
 vi.mock('./LabelScanner', () => ({
   LabelScanner: ({
     onDetect,
@@ -808,44 +851,54 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     expect(screen.getAllByText('Maní dulce').length).toBeGreaterThan(0)
   })
 
-  it('a barcode scan fills the create bar for its row', () => {
-    renderSheet({
-      pendingScan: {
-        scanId: 'scan-1',
-        index: 3,
-        product: {
-          ean: '8410000000123',
-          name: 'Cacahuetes',
-          brand: 'Frit',
-          stores: [],
-          pack: null,
-          list_pack: null,
-        },
-      },
-    })
+  it('opens the barcode scanner inside the sheet dialog and fills the create bar', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+
+    const dialog = screen.getByRole('dialog')
+    const scanner = screen.getByTestId('barcode-scanner')
+    expect(dialog).toContainElement(scanner)
+
+    fireEvent.click(screen.getByRole('button', { name: 'leer código' }))
+    expect(screen.queryByTestId('barcode-scanner')).not.toBeInTheDocument()
     expect(screen.getByText('Línea del ticket')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Cacahuetes #Frit')).toBeInTheDocument()
   })
 
-  it('a barcode scan made for another receipt is ignored', () => {
-    renderSheet({
-      pendingScan: {
-        scanId: 'scan-0',
-        index: 3,
-        product: {
-          ean: '8410000000123',
-          name: 'Cacahuetes',
-          brand: 'Frit',
-          stores: [],
-          pack: null,
-          list_pack: null,
-        },
-      },
-    })
-    expect(screen.queryByText('Línea del ticket')).not.toBeInTheDocument()
-    expect(
-      screen.queryByDisplayValue('Cacahuetes #Frit'),
-    ).not.toBeInTheDocument()
+  it('Escape closes the barcode scanner without leaving the resolve step', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    expect(screen.getByTestId('barcode-scanner')).toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByTestId('barcode-scanner')).not.toBeInTheDocument()
+    expect(screen.getByText('Línea del ticket')).toBeInTheDocument()
+  })
+
+  it('toasts and closes the barcode scanner when a code is not found or fails', () => {
+    const showToast = vi.fn()
+    renderSheet({ showToast })
+    fireEvent.click(openRow('MANI DULCE'))
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'no encontrado' }))
+    expect(screen.queryByTestId('barcode-scanner')).not.toBeInTheDocument()
+    expect(showToast).toHaveBeenCalledWith('Producto no encontrado')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'error escáner' }))
+    expect(screen.queryByTestId('barcode-scanner')).not.toBeInTheDocument()
+    expect(showToast).toHaveBeenCalledWith('Error al buscar el producto')
   })
 })
 

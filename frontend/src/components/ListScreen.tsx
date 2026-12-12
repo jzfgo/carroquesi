@@ -159,13 +159,7 @@ export function ListScreen({
   )
   const [stackHits, setStackHits] = useState<number | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
-  type ScanTarget = { kind: 'add' } | { kind: 'receipt-line'; index: number }
-  const [scanTarget, setScanTarget] = useState<ScanTarget | null>(null)
-  const [pendingScan, setPendingScan] = useState<{
-    scanId: string
-    index: number
-    product: BarcodeRead
-  } | null>(null)
+  const [scanning, setScanning] = useState(false)
   const [dueSuggestions, setDueSuggestions] = useState<DueSuggestion[]>([])
 
   const confirmListGone = useCallback(async (): Promise<boolean> => {
@@ -703,7 +697,7 @@ export function ListScreen({
   )
 
   const handleScanRequest = useCallback(() => {
-    setScanTarget({ kind: 'add' })
+    setScanning(true)
   }, [])
 
   const addScanned = useCallback(
@@ -727,18 +721,7 @@ export function ListScreen({
 
   const handleScanResult = useCallback(
     (product: BarcodeRead) => {
-      const target = scanTarget
-      setScanTarget(null)
-      if (target?.kind === 'receipt-line') {
-        if (receiptScanResult) {
-          setPendingScan({
-            scanId: receiptScanResult.scan_id,
-            index: target.index,
-            product,
-          })
-        }
-        return
-      }
+      setScanning(false)
       void addScanned({
         name: product.name ?? product.ean,
         brand: product.brand,
@@ -747,33 +730,21 @@ export function ListScreen({
         ean: product.ean,
       })
     },
-    [scanTarget, addScanned, receiptScanResult],
+    [addScanned],
   )
 
-  const handleScanNotFound = useCallback(
-    (ean: string) => {
-      const target = scanTarget
-      setScanTarget(null)
-      if (target?.kind === 'receipt-line') {
-        setToast('Producto no encontrado')
-        return
-      }
-      setInputValue(`|${ean}`)
-    },
-    [scanTarget, setToast],
-  )
+  const handleScanNotFound = useCallback((ean: string) => {
+    setScanning(false)
+    setInputValue(`|${ean}`)
+  }, [])
 
   const handleScanError = useCallback(
     (message: string) => {
-      setScanTarget(null)
+      setScanning(false)
       setToast(message)
     },
     [setToast],
   )
-
-  const handleReceiptScanRequest = useCallback((index: number) => {
-    setScanTarget({ kind: 'receipt-line', index })
-  }, [])
 
   const handleReceiptSheetClose = useCallback(() => {
     setReceiptScanResult(null)
@@ -1175,13 +1146,13 @@ export function ListScreen({
           onDismiss={() => setToast(null)}
         />
       )}
-      {scanTarget && (
+      {scanning && (
         <BarcodeScanner
           getToken={getToken}
           onResult={handleScanResult}
           onNotFound={handleScanNotFound}
           onError={handleScanError}
-          onClose={() => setScanTarget(null)}
+          onClose={() => setScanning(false)}
         />
       )}
 
@@ -1362,8 +1333,6 @@ export function ListScreen({
           onConfirm={handleReceiptConfirm}
           onClose={handleReceiptSheetClose}
           onReReadReceipt={handleReReadReceipt}
-          pendingScan={pendingScan}
-          onRequestScan={handleReceiptScanRequest}
           onFetchSuggestions={fetchResolveSuggestions}
           storeOptions={items.flatMap((i) => i.stores)}
           displayStore={displayStore}

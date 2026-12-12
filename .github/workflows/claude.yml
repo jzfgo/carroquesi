@@ -155,15 +155,23 @@ jobs:
       # refusal exits green (see the note at the top of this file). Fail first,
       # loudly, so a green `claude` check always means a review actually ran.
       #
-      # The comparison mirrors the action's own: on `pull_request` the checkout is
-      # the MERGE commit, so a PR that does not touch this file compares identical
-      # to the base branch even when the base has moved. Only `pull_request` runs
-      # attach a check to the PR, so only they need the guard — comment-triggered
-      # runs read this file from `develop` and are attributed there.
+      # The comparison mirrors the action's own: it checks the copy the PR would
+      # run against the DEFAULT branch, not the PR's base. The two differ on the
+      # deploy PR (`develop` → `main`): its base `main` holds an older copy, but
+      # its merge commit carries `develop`'s, which the action accepts. Comparing
+      # against the base failed every deploy PR here while the action itself ran.
+      #
+      # On `pull_request` the checkout is the MERGE commit, so a feature PR that
+      # does not touch this file compares identical to `develop` even when
+      # `develop` has moved. Only `pull_request` runs attach a check to the PR,
+      # so only they need the guard: comment-triggered runs read this file from
+      # `develop` and are attributed there.
       - name: Refuse to no-op when this PR edits the review workflow
         if: github.event_name == 'pull_request'
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          git fetch --quiet --depth=1 origin "$GITHUB_BASE_REF"
+          git fetch --quiet --depth=1 origin "$DEFAULT_BRANCH"
           if ! git diff --quiet FETCH_HEAD -- .github/workflows/claude.yml; then
             echo "::error file=.github/workflows/claude.yml::This PR edits the review workflow, so claude-code-action would refuse to run and exit green having reviewed nothing. Failing instead: review this PR by hand. The edit takes effect on merge, and the first later PR that does not touch this file is what proves it."
             exit 1

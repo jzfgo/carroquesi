@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { ApiError, getBarcode } from '../lib/api'
 import type { BarcodeRead } from '../types'
 import { CameraScanner } from './CameraScanner'
@@ -17,10 +18,27 @@ export function BarcodeScanner({
   onError,
   onClose,
 }: Props) {
+  const activeRef = useRef(true)
+
+  useEffect(() => {
+    activeRef.current = true
+    return () => {
+      activeRef.current = false
+    }
+  }, [])
+
+  function handleClose() {
+    activeRef.current = false
+    onClose()
+  }
+
   async function lookUp(ean: string) {
     try {
-      onResult(await getBarcode(getToken, ean))
+      const product = await getBarcode(getToken, ean)
+      if (!activeRef.current) return
+      onResult(product)
     } catch (err) {
+      if (!activeRef.current) return
       if (err instanceof ApiError && err.status === 404) {
         onNotFound(ean)
       } else if (err instanceof ApiError && err.status === 503) {
@@ -36,7 +54,7 @@ export function BarcodeScanner({
       formats={['ean_8', 'ean_13']}
       hint="Apunta al código de barras"
       onDetect={(ean) => void lookUp(ean)}
-      onClose={onClose}
+      onClose={handleClose}
     />
   )
 }
