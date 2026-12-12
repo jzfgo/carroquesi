@@ -7,7 +7,7 @@ from sqlmodel import Session
 from app.db.models import BarcodeCache, ListItem, Purchase
 from app.db.models import List as ShoppingList
 
-SIX_BY_ONE_AND_A_HALF = {"count": 6, "content": 1.5, "unit": "l"}
+SIX_BY_ONE_AND_A_HALF = {"count": 6, "content": 1.5, "unit": "l", "container": None}
 
 
 def _list(client: TestClient) -> dict:
@@ -82,7 +82,12 @@ def test_a_count_only_pack_has_no_content(client: TestClient):
 
     response = _patch(client, lst["id"], item["id"], {"pack": {"count": 12}})
 
-    assert response.json()["pack"] == {"count": 12, "content": None, "unit": None}
+    assert response.json()["pack"] == {
+        "count": 12,
+        "content": None,
+        "unit": None,
+        "container": None,
+    }
 
 
 def test_null_removes_the_format(client: TestClient):
@@ -101,12 +106,12 @@ def test_null_removes_the_format(client: TestClient):
         {"count": 1},
         {"count": 0},
         {"count": 6, "content": 1.5},
-        {"count": 6, "unit": "l"},
-        {"count": 1, "content": 0, "unit": "l"},
-        {"count": 1, "content": 1e-300, "unit": "g"},
-        {"count": 1, "content": 1e9, "unit": "l"},
+        {"count": 6, "unit": "l", "container": None},
+        {"count": 1, "content": 0, "unit": "l", "container": None},
+        {"count": 1, "content": 1e-300, "unit": "g", "container": None},
+        {"count": 1, "content": 1e9, "unit": "l", "container": None},
         {"count": 100_000},
-        {"count": 1, "content": 1.5, "unit": "litros"},
+        {"count": 1, "content": 1.5, "unit": "litros", "container": None},
     ],
 )
 def test_an_invalid_format_is_refused(client: TestClient, pack: dict):
@@ -202,7 +207,7 @@ def test_rebuy_keeps_the_format(client: TestClient, session: Session):
     again = response.json()
     renamed = _patch(client, lst["id"], again["id"], {"name": "Agua 6x1L"}).json()
     assert renamed["name"] == "Agua"
-    assert renamed["pack"] == {"count": 6, "content": 1, "unit": "l"}
+    assert renamed["pack"] == {"count": 6, "content": 1, "unit": "l", "container": None}
 
 
 def test_a_scanned_ean_brings_the_format_its_last_line_carried(client: TestClient):
@@ -262,7 +267,7 @@ def test_a_line_with_the_ean_and_no_format_does_not_hide_an_older_one(
 
     again = _item(client, lst["id"], ean="8410188011128")
 
-    assert again["pack"] == {"count": 12, "content": None, "unit": None}
+    assert again["pack"] == {"count": 12, "content": None, "unit": None, "container": None}
 
 
 def test_a_count_of_one_alone_does_not_hide_an_older_format(client: TestClient, session: Session):
@@ -272,7 +277,7 @@ def test_a_count_of_one_alone_does_not_hide_an_older_format(client: TestClient, 
 
     again = _item(client, lst["id"], ean="8410188011128")
 
-    assert again["pack"] == {"count": 12, "content": None, "unit": None}
+    assert again["pack"] == {"count": 12, "content": None, "unit": None, "container": None}
 
 
 def test_a_line_with_another_ean_brings_no_format(client: TestClient, session: Session):
@@ -308,7 +313,7 @@ def _cache(session: Session, quantity: str | None, ean: str = "8410188011128") -
     ("quantity", "pack"),
     [
         ("6 x 1,5 l", SIX_BY_ONE_AND_A_HALF),
-        ("500 g ℮", {"count": 1, "content": 500, "unit": "g"}),
+        ("500 g ℮", {"count": 1, "content": 500, "unit": "g", "container": None}),
     ],
 )
 def test_a_scanned_ean_brings_the_size_open_food_facts_gives(
@@ -355,7 +360,9 @@ def test_a_format_in_the_name_wins_over_the_one_the_ean_brings(
     client: TestClient, session: Session
 ):
     lst = _list(client)
-    _bought_with_format(client, lst["id"], {"count": 6, "content": 1, "unit": "l"})
+    _bought_with_format(
+        client, lst["id"], {"count": 6, "content": 1, "unit": "l", "container": None}
+    )
 
     item = _item(client, lst["id"], name="Agua 6x1,5L", ean="8410188011128")
 
@@ -366,7 +373,9 @@ def test_a_format_in_the_name_wins_over_the_one_the_ean_brings(
 
 def test_a_name_typed_later_replaces_the_format_the_ean_brought(client: TestClient):
     lst = _list(client)
-    _bought_with_format(client, lst["id"], {"count": 6, "content": 1, "unit": "l"})
+    _bought_with_format(
+        client, lst["id"], {"count": 6, "content": 1, "unit": "l", "container": None}
+    )
     item = _item(client, lst["id"], ean="8410188011128")
 
     renamed = _patch(client, lst["id"], item["id"], {"name": "Agua 6x1,5L"}).json()
@@ -509,7 +518,7 @@ def test_a_new_code_replaces_the_format_the_old_code_guessed(client: TestClient,
 
     rescanned = _patch(client, lst["id"], item["id"], {"ean": OTHER_EAN}).json()
 
-    assert rescanned["pack"] == {"count": 1, "content": 5, "unit": "l"}
+    assert rescanned["pack"] == {"count": 1, "content": 5, "unit": "l", "container": None}
     assert rescanned["pack_source"] == "off"
 
 
@@ -549,7 +558,12 @@ def test_resending_the_same_code_reads_no_size(client: TestClient, session: Sess
 def test_a_catalogue_format_taken_from_a_suggestion_keeps_its_source(client: TestClient):
     lst = _list(client)
     item = _item(client, lst["id"], ean="8410188011128")
-    _patch(client, lst["id"], item["id"], {"pack": {"count": 1, "content": 1, "unit": "l"}})
+    _patch(
+        client,
+        lst["id"],
+        item["id"],
+        {"pack": {"count": 1, "content": 1, "unit": "l", "container": None}},
+    )
 
     body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "off", "ean": "8410188011128"}
     taken = _patch(client, lst["id"], item["id"], body).json()
@@ -673,7 +687,7 @@ def test_a_weighed_line_keeps_a_typed_format(client: TestClient):
 def test_a_price_per_kilo_moves_the_size_from_the_name_to_the_quantity(client: TestClient):
     lst = _list(client)
     item = _item(client, lst["id"], name="Ternera 1,5kg")
-    assert item["pack"] == {"count": 1, "content": 1.5, "unit": "kg"}
+    assert item["pack"] == {"count": 1, "content": 1.5, "unit": "kg", "container": None}
 
     _price_per_kilo(client, lst["id"], item["id"])
 
@@ -689,7 +703,7 @@ def test_a_packaged_line_with_a_quantity_moves_the_weight_to_the_format(client: 
     item = _item(client, lst["id"], name="Arroz 1kg", quantity="2")
 
     assert item["name"] == "Arroz"
-    assert item["pack"] == {"count": 1, "content": 1, "unit": "kg"}
+    assert item["pack"] == {"count": 1, "content": 1, "unit": "kg", "container": None}
 
 
 def test_a_price_per_kilo_puts_the_weight_back_in_the_name_when_a_quantity_was_typed(

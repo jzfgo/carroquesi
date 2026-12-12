@@ -136,7 +136,7 @@ def test_caches_the_package_size(client: TestClient, httpx_mock: HTTPXMock, sess
 def test_sends_the_package_size_as_a_format(client: TestClient, httpx_mock: HTTPXMock):
     httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_MAHOU)
     data = client.get(f"/barcode/{_EAN13}").json()
-    assert data["pack"] == {"count": 6, "content": 33, "unit": "cl"}
+    assert data["pack"] == {"count": 6, "content": 33, "unit": "cl", "container": None}
 
 
 def test_a_size_that_is_not_plain_sends_no_format(
@@ -274,8 +274,8 @@ def test_list_id_returns_latest_list_format_alongside_off_data(
     httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_MAHOU)
 
     data = client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).json()
-    assert data["pack"] == {"count": 6, "content": 33, "unit": "cl"}
-    assert data["list_pack"] == {"count": 24, "content": 33, "unit": "cl"}
+    assert data["pack"] == {"count": 6, "content": 33, "unit": "cl", "container": None}
+    assert data["list_pack"] == {"count": 24, "content": 33, "unit": "cl", "container": None}
 
 
 def test_list_id_returns_list_format_on_cache_hit(client: TestClient, session: Session, user: User):
@@ -296,8 +296,8 @@ def test_list_id_returns_list_format_on_cache_hit(client: TestClient, session: S
 
     data = client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).json()
     assert data["name"] == "Mahou"
-    assert data["pack"] == {"count": 6, "content": 33, "unit": "cl"}
-    assert data["list_pack"] == {"count": 12, "content": 33, "unit": "cl"}
+    assert data["pack"] == {"count": 6, "content": 33, "unit": "cl", "container": None}
+    assert data["list_pack"] == {"count": 12, "content": 33, "unit": "cl", "container": None}
 
 
 def test_list_id_returns_list_format_even_when_off_does_not_know_the_code(
@@ -327,7 +327,7 @@ def test_list_id_returns_list_format_even_when_off_does_not_know_the_code(
         "brand": None,
         "stores": [],
         "pack": None,
-        "list_pack": {"count": 6, "content": 1, "unit": "l"},
+        "list_pack": {"count": 6, "content": 1, "unit": "l", "container": None},
     }
 
 
@@ -372,4 +372,4 @@ def test_list_id_preserves_list_pack_on_concurrent_cache_race(
 
     data = client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).json()
     assert data["name"] == "Suyo"
-    assert data["list_pack"] == {"count": 12, "content": 33, "unit": "cl"}
+    assert data["list_pack"] == {"count": 12, "content": 33, "unit": "cl", "container": None}

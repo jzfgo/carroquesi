@@ -943,7 +943,7 @@ def test_a_scanned_code_copies_a_bare_count_format(client: TestClient):
     second = client.post(
         f"/lists/{lst['id']}/items", json={"name": "Yogur", "ean": "8400000000001"}
     ).json()
-    assert second["pack"] == {"count": 2, "content": None, "unit": None}
+    assert second["pack"] == {"count": 2, "content": None, "unit": None, "container": None}
 
 
 def test_patching_an_item_of_another_list_is_not_found(client: TestClient, second_list):
@@ -1016,7 +1016,10 @@ def test_a_format_and_code_correction_does_not_stamp_the_write(
 
     response = client.patch(
         f"/lists/{lst['id']}/items/{item['id']}",
-        json={"pack": {"count": 6, "content": 1.5, "unit": "l"}, "ean": "8400000000002"},
+        json={
+            "pack": {"count": 6, "content": 1.5, "unit": "l", "container": None},
+            "ean": "8400000000002",
+        },
     )
     assert response.status_code == 200
     assert response.json()["ean"] == "8400000000002"
@@ -1090,7 +1093,7 @@ def test_a_correction_to_a_purchased_line_does_not_stamp_the_write(
             "brand": "Pascual",
             "quantity": "2",
             "stores": ["Dia"],
-            "pack": {"count": 6, "content": 1, "unit": "l"},
+            "pack": {"count": 6, "content": 1, "unit": "l", "container": None},
             "ean": "8400000000002",
         },
     )
@@ -1121,7 +1124,7 @@ def test_renaming_a_purchased_line_keeps_a_typed_format(client: TestClient):
     lst = _create_list(client)
     item = client.post(f"/lists/{lst['id']}/items", json={"name": "Agua"}).json()
     url = f"/lists/{lst['id']}/items/{item['id']}"
-    client.patch(url, json={"pack": {"count": 6, "content": 1.5, "unit": "l"}})
+    client.patch(url, json={"pack": {"count": 6, "content": 1.5, "unit": "l", "container": None}})
     client.patch(url, json={"purchased": True})
 
     renamed = client.patch(url, json={"name": "Agua 8x1L"}).json()

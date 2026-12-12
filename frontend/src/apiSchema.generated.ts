@@ -1328,6 +1328,8 @@ export interface components {
         };
         /** PackFormat */
         PackFormat: {
+            /** Container */
+            container?: string | null;
             /** Content */
             content?: number | null;
             /**

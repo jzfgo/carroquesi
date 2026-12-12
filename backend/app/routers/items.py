@@ -22,6 +22,7 @@ from app.services.pack_from_name import (
     drop_format_when_weighed,
     fill_from_name,
     fill_from_off,
+    fill_size,
     format_in_list,
 )
 from app.services.pending_duplicate import find_pending_duplicate
@@ -72,13 +73,7 @@ router.get("", response_model=list[ItemRead])(get_items)
 
 
 def _take_format_of_ean(session: Session, item: ListItem, ean: str) -> None:
-    if item.pack is not None:
-        return
-    pack = format_in_list(session, item.list_id, ean)
-    if pack is not None:
-        for column, value in pack_columns(pack).items():
-            setattr(item, column, value)
-        item.pack_source = "copied"
+    fill_size(item, format_in_list(session, item.list_id, ean), "copied")
 
 
 _GUESSED_FROM_A_CODE = ("off", "copied")
@@ -87,14 +82,16 @@ _GUESSED_FROM_A_CODE = ("off", "copied")
 def _format_from_ean(session: Session, item: ListItem, ean: str) -> None:
     kept = None
     if item.pack_source in _GUESSED_FROM_A_CODE:
-        kept = (item.pack_count, item.pack_content, item.pack_content_unit, item.pack_source)
+        kept = item.pack, item.pack_source
         for column, value in pack_columns(None).items():
             setattr(item, column, value)
     _take_format_of_ean(session, item, ean)
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
     fill_from_off(item, cached.quantity if cached else None)
     if kept is not None and item.pack is None:
-        item.pack_count, item.pack_content, item.pack_content_unit, item.pack_source = kept
+        for column, value in pack_columns(kept[0]).items():
+            setattr(item, column, value)
+        item.pack_source = kept[1]
 
 
 def add_item(

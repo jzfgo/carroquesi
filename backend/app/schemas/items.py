@@ -1,11 +1,12 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, computed_field, model_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
 ContentUnit = Literal["g", "kg", "ml", "cl", "dl", "l"]
 
 ITEM_NAME_MAX_LENGTH = 200
+CONTAINER_MAX_LENGTH = 40
 
 PackSource = Literal["manual", "name", "receipt", "off", "copied"]
 
@@ -14,12 +15,20 @@ class PackFormat(BaseModel):
     count: int = Field(default=1, ge=1, le=1000)
     content: float | None = Field(default=None, ge=0.001, le=100_000, allow_inf_nan=False)
     unit: ContentUnit | None = None
+    container: str | None = Field(default=None, max_length=CONTAINER_MAX_LENGTH)
+
+    @field_validator("container")
+    @classmethod
+    def container_trimmed_lowercase(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return " ".join(value.split()).lower() or None
 
     @model_validator(mode="after")
     def content_and_unit_together(self) -> PackFormat:
         if (self.content is None) != (self.unit is None):
             raise ValueError("content and unit go together")
-        if self.content is None and self.count == 1:
+        if self.content is None and self.count == 1 and self.container is None:
             raise ValueError("an empty format is null, not count 1")
         return self
 

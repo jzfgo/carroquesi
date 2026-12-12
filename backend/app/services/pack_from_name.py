@@ -1,7 +1,7 @@
 import re
 
 from pydantic import ValidationError
-from sqlmodel import Session, col, select
+from sqlmodel import Session, case, col, select
 
 from app.db.models import ListItem, pack_columns
 from app.schemas.items import ContentUnit, PackFormat
@@ -40,6 +40,36 @@ _COUNT = re.compile(
     re.IGNORECASE,
 )
 
+_CONTAINERS: dict[str, str] = {
+    "brik": "brik",
+    "briks": "brik",
+    "brick": "brik",
+    "bricks": "brik",
+    "botella": "botella",
+    "botellas": "botella",
+    "botellin": "botellín",
+    "botellín": "botellín",
+    "botellines": "botellín",
+    "lata": "lata",
+    "latas": "lata",
+    "bandeja": "bandeja",
+    "bandejas": "bandeja",
+    "malla": "malla",
+    "mallas": "malla",
+    "tarro": "tarro",
+    "tarros": "tarro",
+    "bote": "bote",
+    "botes": "bote",
+    "frasco": "frasco",
+    "frascos": "frasco",
+    "garrafa": "garrafa",
+    "garrafas": "garrafa",
+}
+_CONTAINER = re.compile(
+    rf"{_START}(?:(\d+)\s*)?({'|'.join(sorted(_CONTAINERS, key=len, reverse=True))})(?!\w)",
+    re.IGNORECASE,
+)
+
 _EMPTY_BRACKETS = re.compile(r"\(\s*\)|\[\s*\]")
 _INNER_SPACE = re.compile(r"(?<=[(\[])\s+|\s+(?=[)\]])")
 _DANGLING_WORDS = ("de", "en", "x")
@@ -50,7 +80,9 @@ _MAX_NAME = 200
 _THOUSANDS = re.compile(r"^[1-9]\d{0,2}\.\d{3}$")
 
 
-def _pack(count: int, content: str | None, unit: str | None) -> dict | None:
+def _pack(
+    count: int, content: str | None, unit: str | None, container: str | None = None
+) -> dict | None:
     if content is not None and _THOUSANDS.match(content):
         return None
     try:
@@ -58,6 +90,7 @@ def _pack(count: int, content: str | None, unit: str | None) -> dict | None:
             count=count,
             content=float(content.replace(",", ".")) if content else None,
             unit=_UNITS[unit.lower()] if unit else None,
+            container=container,
         )
     except ValidationError:
         return None
@@ -88,10 +121,15 @@ def _blank(text: str, match: re.Match[str]) -> str:
     return text[: match.start()] + " " * (match.end() - match.start()) + text[match.end() :]
 
 
+def _containers(name: str, rest: str) -> list[re.Match[str]]:
+    return [m for m in _CONTAINER.finditer(rest) if re.search(r"[^\W\d_]", name[: m.start()])]
+
+
 def format_in_name(name: str) -> tuple[str, dict] | None:
     if len(name) > _MAX_NAME:
         return None
-    rest = re.sub(r"\s+", " ", name)
+    name = re.sub(r"\s+", " ", name)
+    rest = name
     both = _spans(_COUNT_AND_CONTENT, rest)
     for m in both:
         rest = _blank(rest, m)
@@ -101,18 +139,30 @@ def format_in_name(name: str) -> tuple[str, dict] | None:
     counts = _spans(_COUNT, rest)
     for m in counts:
         rest = _blank(rest, m)
+    containers = _containers(name, rest)
+    container = None
+    container_count = None
+    if len(containers) == 1:
+        rest = _blank(rest, containers[0])
+        container = _CONTAINERS[containers[0][2].lower()]
+        container_count = containers[0][1]
 
     if both:
-        if len(both) > 1 or contents or counts:
+        if len(both) > 1 or contents or counts or container_count:
             return None
         count, content, unit = int(both[0][1]), both[0][2], both[0][3]
     else:
-        if len(contents) > 1 or len(counts) > 1 or not (contents or counts):
+        if len(contents) > 1 or len(counts) > 1 or (counts and container_count):
             return None
-        count = int(next(g for g in counts[0].groups() if g)) if counts else 1
+        if not (contents or counts or container):
+            return None
+        if counts:
+            count = int(next(g for g in counts[0].groups() if g))
+        else:
+            count = int(container_count) if container_count else 1
         content, unit = (contents[0][1], contents[0][2]) if contents else (None, None)
 
-    pack = _pack(count, content, unit)
+    pack = _pack(count, content, unit, container)
     stripped = _clean(rest)
     if pack is None or not re.search(r"[^\W\d_]", stripped):
         return None
@@ -137,12 +187,22 @@ def format_in_quantity(quantity: str | None) -> dict | None:
     return None
 
 
-def fill_from_receipt(item: ListItem, pack: dict | None) -> None:
-    if pack is None or item.pack is not None:
+def has_size(pack: dict | None) -> bool:
+    return pack is not None and (pack["content"] is not None or pack["count"] > 1)
+
+
+def fill_size(item: ListItem, pack: dict | None, source: str) -> None:
+    current = item.pack
+    if pack is None or has_size(current) or (current is not None and not has_size(pack)):
         return
-    for column, value in pack_columns(pack).items():
+    container = item.pack_container or pack.get("container")
+    for column, value in pack_columns({**pack, "container": container}).items():
         setattr(item, column, value)
-    item.pack_source = "receipt"
+    item.pack_source = source
+
+
+def fill_from_receipt(item: ListItem, pack: dict | None) -> None:
+    fill_size(item, pack, "receipt")
 
 
 def format_in_list(session: Session, list_id: str, ean: str) -> dict | None:
@@ -151,9 +211,17 @@ def format_in_list(session: Session, list_id: str, ean: str) -> dict | None:
         .where(
             ListItem.list_id == list_id,
             ListItem.ean == ean,
-            (col(ListItem.pack_content).is_not(None)) | (col(ListItem.pack_count) > 1),
+            (col(ListItem.pack_content).is_not(None))
+            | (col(ListItem.pack_count) > 1)
+            | (col(ListItem.pack_container).is_not(None)),
         )
-        .order_by(col(ListItem.updated_at).desc())
+        .order_by(
+            case(
+                ((col(ListItem.pack_content).is_not(None)) | (col(ListItem.pack_count) > 1), 0),
+                else_=1,
+            ),
+            col(ListItem.updated_at).desc(),
+        )
     ).first()
     return source.pack if source is not None else None
 
@@ -163,14 +231,7 @@ def format_from_off(quantity: str | None) -> dict | None:
 
 
 def fill_from_off(item: ListItem, quantity: str | None) -> None:
-    if item.pack is not None:
-        return
-    pack = format_from_off(quantity)
-    if pack is None:
-        return
-    for column, value in pack_columns(pack).items():
-        setattr(item, column, value)
-    item.pack_source = "off"
+    fill_size(item, format_from_off(quantity), "off")
 
 
 def _is_one_weight(pack: dict) -> bool:
@@ -198,6 +259,8 @@ def drop_format_when_weighed(item: ListItem) -> None:
     if item.price_per != "KILOGRAM" or item.pack_source not in _GUESSED:
         return
     pack = item.pack
+    if item.pack_source == "name" and pack and pack["container"]:
+        item.name = f"{item.name} {pack['container']}"
     if item.pack_source == "name" and pack and pack["count"] == 1 and pack["unit"]:
         figure = f"{pack['content']:g}".replace(".", ",")
         size = f"{figure} {pack['unit']}"
