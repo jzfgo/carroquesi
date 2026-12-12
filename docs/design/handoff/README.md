@@ -43,6 +43,11 @@ disagree, the frames here win.
 - `jav-246-pending-format/` — approved frames for showing a line's pack
   format on pending (30a) and in-cart (33a) rows, with the quantity column
   unchanged (2026-11-21). Its README restates the rules the frames encode.
+- `jav-245-container/` — approved frames for the container as part of the
+  pack format («6 × 1,5 L · botella», «brik» alone): the bought row, the item
+  sheet, the price history, and the container field with its suggestion
+  popover in 10d/13b (2026-12-12). Its README restates the rules the frames
+  encode.
 - `jav-234-close-and-review/` — one set of shared parts for closing a trip
   (10b/10d) and reviewing a receipt (13a/13b) (2026-11-11). It replaces those
   frames' header, table head, rows, total, help text, save button and

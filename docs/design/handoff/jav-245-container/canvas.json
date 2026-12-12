@@ -1,0 +1,164 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-12T21:20:00Z"
+  },
+  "title": "Envase en el formato · JAV-245",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 400,
+      "title": "1 · Fila comprada (21b): el envase, su propio tramo en la meta"
+    },
+    "Ficha.dc.html": {
+      "x": 0,
+      "y": 760,
+      "w": 402,
+      "h": 760,
+      "title": "2 · Ficha (22a): envase y tamaño"
+    },
+    "FichaSoloEnvase.dc.html": {
+      "x": 482,
+      "y": 760,
+      "w": 402,
+      "h": 760,
+      "title": "3 · Ficha (22a): solo envase, sin €/L"
+    },
+    "Historial.dc.html": {
+      "x": 964,
+      "y": 760,
+      "w": 402,
+      "h": 800,
+      "title": "4 · Historial (22b): formato con envase"
+    },
+    "Ajustar.dc.html": {
+      "x": 0,
+      "y": 1980,
+      "w": 402,
+      "h": 900,
+      "title": "5 · Ajustar producto (10d): envase sacado del nombre"
+    },
+    "AjustarSoloEnvase.dc.html": {
+      "x": 482,
+      "y": 1980,
+      "w": 402,
+      "h": 960,
+      "title": "6 · Ajustar producto (10d): solo envase"
+    },
+    "AjustarEan.dc.html": {
+      "x": 964,
+      "y": 1980,
+      "w": 402,
+      "h": 900,
+      "title": "7 · Ajustar producto (10d): con EAN, aviso al cambiar"
+    },
+    "AjustarTexto.dc.html": {
+      "x": 1446,
+      "y": 1980,
+      "w": 402,
+      "h": 900,
+      "title": "8 · Ajustar producto (10d): escribiendo el envase, sugerencias de la barra"
+    },
+    "Linea13b.dc.html": {
+      "x": 2388,
+      "y": 1980,
+      "w": 402,
+      "h": 1040,
+      "title": "9 · Resolver una línea del ticket (13b): formato con envase, del ticket"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Ficha.dc.html",
+    "FichaSoloEnvase.dc.html",
+    "Historial.dc.html",
+    "Ajustar.dc.html",
+    "AjustarSoloEnvase.dc.html",
+    "AjustarEan.dc.html",
+    "AjustarTexto.dc.html",
+    "Linea13b.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "x": 0,
+      "y": -300,
+      "text": "Fila comprada",
+      "w": 240,
+      "maxW": 390
+    },
+    "t2": {
+      "kind": "title1",
+      "x": 0,
+      "y": 500,
+      "text": "Ficha e historial",
+      "w": 240,
+      "maxW": 1366
+    },
+    "t3": {
+      "kind": "title1",
+      "x": 0,
+      "y": 1720,
+      "text": "Corregir el formato",
+      "w": 240,
+      "maxW": 2790
+    },
+    "q1": {
+      "x": 470,
+      "y": 0,
+      "w": 360,
+      "fill": "orange",
+      "text": "Fila comprada (1, decidido). El envase es su propio tramo, justo después del tamaño: «2 UD · 6 × 1,5 L · BOTELLA · BEZOYA». Solo envase: «1 UD · BRIK · PASCUAL», con el precio por unidad comprada debajo (como hoy sin formato). Así el envase ocupa siempre el mismo sitio, tenga tamaño o no, y no hay plurales («6 × botellas»). La meta ya no cabe en una línea (unos 27 caracteres a 11,5 px): pasa a dos, cortando entre tramos, nunca dentro de uno. La fila crece de 54 a unos 70 px."
+    },
+    "r1": {
+      "x": 870,
+      "y": 0,
+      "w": 300,
+      "fill": "gray",
+      "text": "Lo nuevo va en contorno discontinuo, como en JAV-227. Agua: pack de 6 × 1,5 L en botella. Leche entera: brik de 1 L, 6 comprados. Leche sin lactosa: solo brik, sin tamaño. Plátano: a peso, no cambia."
+    },
+    "q2": {
+      "x": 1446,
+      "y": 760,
+      "w": 360,
+      "fill": "orange",
+      "text": "Ficha (decidido). Con envase y tamaño (2): el formato se escribe «6 × 1,5 L · botella», en minúsculas, igual en «Último precio» y en la fila «Formato», con su origen en gris. Solo envase (3): el titular es el precio por unidad comprada, 1,45 €/ud, como sin formato; la fila «Formato» dice «brik» y, debajo, «Sin tamaño: no se compara por litro». Las tiendas muestran €/ud. La pista está para que se entienda por qué falta el €/L y se pueda añadir desde ahí."
+    },
+    "q3": {
+      "x": 1846,
+      "y": 760,
+      "w": 360,
+      "fill": "orange",
+      "text": "Historial (4, decidido). Bajo la fecha va el formato completo: «6 × 1,5 L · botella», «5 L · garrafa». Una entrada con solo envase («botella») va en gris y queda fuera del mínimo y de la curva, igual que una sin formato. Nota al pie: «Sin tamaño», no «Sin formato», porque ahora cubre los dos casos: «Sin tamaño: no entra en el precio por litro, ni en el mínimo ni en la curva.»"
+    },
+    "n13": {
+      "x": 2870,
+      "y": 1980,
+      "w": 360,
+      "fill": "orange",
+      "text": "13b (9) · decidido. Es el mismo bloque «Formato» de 10d, con el campo «Envase» y su popover de sugerencias; lo único propio es el origen: «Sacado de la línea del ticket. Corrígelo si no es así.» La línea «LECHE ENT BRIK 1L» llega con 1 L y brik ya en el formato, así que la barra de crear se rellena solo con «Leche entera», sin envase ni tamaño. El aviso de EAN sigue la regla de 10d: solo si la línea ya tiene código."
+    },
+    "q4": {
+      "x": 1928,
+      "y": 1980,
+      "w": 380,
+      "fill": "orange",
+      "text": "Corregir el formato (5–8, decidido): texto libre con las sugerencias de la barra inteligente (8). Una lista cerrada dejaría fuera envases que no hemos previsto, y como el envase no cambia el agrupado del historial ni el precio normalizado, un valor fuera de la lista no estropea ningún cálculo: solo se muestra. Campo «Envase · opcional» debajo de «Unidades × Peso». Al escribir sale, como popover encima del campo, la misma lista que en SmartInputBar (smart-input__suggestions): no empuja nada, se pone sobre «Unidades × Peso», del ancho del campo y con su sombra; se cierra al elegir, al salir del campo o si nada coincide. Filas a todo lo ancho, la primera en tinta, como mucho 5, filtradas por el principio de lo escrito sin tildes (foldText). Salen las 10 de la lista más los envases que el usuario ya haya escrito, así que uno nuevo se sugiere desde entonces. Al guardar se quitan los espacios sobrantes y se pasa a minúsculas. El parser sigue con su lista: de los nombres solo saca las palabras que conoce. «Añadir formato» vacío no cambia respecto a JAV-227."
+    },
+    "q5": {
+      "x": 1928,
+      "y": 2580,
+      "w": 360,
+      "fill": "orange",
+      "text": "Aviso de EAN (7) · decidido: sí, pero solo si la línea tiene código. En cuanto se toca un campo del formato (unidades, peso o envase), sale una línea bajo el bloque: «Al cambiar el formato se quita el código de barras: ya es otro producto.» No bloquea «Hecho». Sin código, no sale nada (5, 6). Vale igual para el tamaño, que hoy también borra el EAN sin decirlo."
+    }
+  },
+  "designSystems": []
+}
