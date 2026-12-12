@@ -62,18 +62,23 @@ nothing. It is only shown.
 
 - Suggestions reuse the SmartInputBar list (`smart-input__suggestions`):
   full-width rows, the first in tinta, at most 5, prefix match ignoring
-  accents (`foldText`, as in `clientSideSuggestions`). They come from the
-  parser's word list (brik, botella, botellín, lata, bandeja, malla, tarro,
-  bote, frasco, garrafa) plus the containers the user has already typed, so a
-  new one is suggested from then on.
+  accents (`foldText`, as in `clientSideSuggestions`). They come from two
+  sources: the containers the user has already typed, so a new one is
+  suggested from then on, and a fixed word list that JAV-245 adds (brik,
+  botella, botellín, lata, bandeja, malla, tarro, bote, frasco, garrafa). No
+  such list exists in the code yet.
+- Order: the user's own containers first, most recently used first; then the
+  fixed list, in alphabetical order. A word in both shows once, in the first
+  group.
 - The list is a popover anchored above the field, as wide as the field, with
   the list's shadow. It covers «Unidades × Peso» and pushes nothing. It closes
   on a pick, on blur, or when nothing matches. In the bar the list sits in
   flow, but the bar is fixed to the bottom (`.bottom-panel`), so it grows
   upwards; in a sheet it has to be positioned.
 - On save the value is trimmed and lowercased («Botella » = «botella»).
-- The name parser keeps its fixed list: it only takes words it knows out of a
-  name. A new container only comes in by hand.
+- The name parser uses only the fixed list: it takes a container out of a
+  name only when the word is on that list. A new container only comes in by
+  hand.
 - «Añadir formato» (empty) is unchanged from JAV-227.
 
 **Barcode warning (10d, 13b).** Only when the line has a barcode: as soon as
