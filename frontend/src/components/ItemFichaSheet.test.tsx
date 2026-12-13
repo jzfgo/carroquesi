@@ -474,6 +474,24 @@ test('a container alone says why there is no price per litre', () => {
   expect(row).toHaveTextContent('Sin tamaño: no se compara por litro')
 })
 
+test.each([
+  ['name' as const, true],
+  ['manual' as const, false],
+])(
+  'with the size %s and the container from the name, the note says so: %s',
+  (pack_source, shown) => {
+    renderSheet({
+      pack: { count: 1, content: 1.5, unit: 'l', container: 'botella' },
+      pack_source,
+      pack_container_source: 'name',
+    })
+    fireEvent.click(screen.getByRole('button', { name: /formato/i }))
+    expect(screen.queryByText(/Sacado del nombre del producto/) !== null).toBe(
+      shown,
+    )
+  },
+)
+
 test('a typed format is saved as typed, and the code goes with the old one', async () => {
   const { onSave } = renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /formato/i }))
