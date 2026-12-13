@@ -35,16 +35,20 @@ the name («Medias» → «Medias de malla») and empties the format, so the
 under the full name, so its history no longer mixes with other «Medias».
 
 The «Formato» row can no longer be one button: «Deshacer» is its own button,
-and the rest of the row still opens the format editor. Padding brings the
-«Deshacer» touch target to 44 px.
+and the value and the chevron open the format editor. All three are 44 px
+tall. The row's «del nombre» source label comes from JAV-245's frames and is
+not in the code yet (today the row names only «de Open Food Facts» and «de tu
+lista»).
 
-**Ajustar producto (10d).** Here the name is not cut yet: the parser cuts it
-on save. «Deshacer» goes at the end of the note «Sacado del nombre del
-producto. Corrígelo si no es así.» A tap empties units, weight and container,
-and the note becomes «Se queda en el nombre. No se volverá a sacar de él.» The
-name does not change. On «Hecho» the line saves as it is, and the format is
-marked so the parser does not take the word out again: not on this save, and
-not when the name is edited later.
+**Ajustar producto (10d).** The note «Sacado del nombre del producto.
+Corrígelo si no es así.» shows for a line that is already saved, so its name
+is already cut («Medias»). «Deshacer» goes at the end of that note. A tap puts
+the text back in the Producto field («Medias de malla»), empties units, weight
+and container, and changes the note to: «malla» vuelve al nombre. No se volverá
+a sacar de él. With the format empty, the figures (Precio / ud, En total) and
+the «Sin peso…» line go, as with no format today. On «Hecho» the line saves as
+it is, and the format is marked so the parser does not take the word out
+again: not on this save, and not when the name is edited later.
 
 **Size too.** If the format also had a size («Leche entera Brik 1l»),
 «Deshacer» puts back the full text, size included, and empties the whole
@@ -57,6 +61,19 @@ name.
 
 **No redo.** After undoing, the format comes back only by hand, from «Añadir
 formato».
+
+**Only what came from the name.** The size and the container keep separate
+sources. «Deshacer» empties only the parts whose source is the name: a
+container typed by hand stays.
+
+**Closed trips.** Undoing renames the line, so on a purchased line it moves
+the line's prices to the full name's history, like any rename (AGENTS.md,
+«Purchased item rules»). That is the point of undoing.
+
+**Left for JAV-327.** Which text comes back if the line was renamed after the
+cut. The «do not take it again» mark also changes the rule that a format in
+the name moves out on every save; AGENTS.md and ADR-019 change with the
+implementation.
 
 ## What the frames do not change
 

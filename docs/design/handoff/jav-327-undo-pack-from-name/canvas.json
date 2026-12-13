@@ -65,14 +65,14 @@
       "y": 0,
       "w": 380,
       "fill": "orange",
-      "text": "Ficha (1, 2). «Deshacer» va justo después de la nota de origen: «del nombre · Deshacer», en azul, sin subrayado, como «Registrar un precio». Solo sale cuando el origen es el nombre. Al pulsarlo, el texto vuelve al nombre («Medias» → «Medias de malla») y el formato queda vacío («Añadir formato», como en JAV-227). El producto pasa a agruparse con el nombre completo, así que su historial deja de mezclarse con el de otras «Medias». La fila «Formato» ya no puede ser un único botón: «Deshacer» es un botón propio. El resto de la fila sigue abriendo el editor. El área táctil de «Deshacer» llega a 44 px con relleno."
+      "text": "Ficha (1, 2). «Deshacer» va justo después de la nota de origen: «del nombre · Deshacer», en azul, sin subrayado, como «Registrar un precio». Solo sale cuando el origen es el nombre. Al pulsarlo, el texto vuelve al nombre («Medias» → «Medias de malla») y el formato queda vacío («Añadir formato», como en JAV-227). El producto pasa a agruparse con el nombre completo, así que su historial deja de mezclarse con el de otras «Medias». La fila «Formato» ya no puede ser un único botón: «Deshacer» es un botón propio, y el valor y la flecha abren el editor. Los tres tienen 44 px de alto. «del nombre» como origen en esta fila viene de los frames de JAV-245 y aún no está en el código."
     },
     "q2": {
       "x": 964,
       "y": 1103,
       "w": 380,
       "fill": "orange",
-      "text": "Ajustar producto (3, 4). Aquí el nombre aún no se ha recortado: el parser lo hará al guardar. «Deshacer» va al final de la nota «Sacado del nombre del producto. Corrígelo si no es así.» Al pulsarlo se vacían unidades, peso y envase, y la nota cambia a «Se queda en el nombre. No se volverá a sacar de él.» El nombre no cambia. Al pulsar «Hecho» se guarda tal cual: el formato queda marcado para que el parser no lo vuelva a sacar, ni en este guardado ni si después se edita el nombre."
+      "text": "Ajustar producto (3, 4). La nota «Sacado del nombre del producto. Corrígelo si no es así.» sale para una línea ya guardada, así que el nombre ya está recortado («Medias»). «Deshacer» va al final de esa nota. Al pulsarlo, el texto vuelve al campo Producto («Medias de malla»), se vacían unidades, peso y envase, y la nota cambia a «\"malla\" vuelve al nombre. No se volverá a sacar de él.» Sin formato, desaparecen las cifras (Precio / ud, En total) y la nota «Sin peso…», como hoy sin formato. Al pulsar «Hecho» se guarda tal cual: el formato queda marcado para que el parser no lo vuelva a sacar, ni en este guardado ni si después se edita el nombre."
     },
     "r1": {
       "x": 1384,
