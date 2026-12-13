@@ -42,7 +42,7 @@ overrides:
   # parent allows yet. Drop once both require 7.5.24+.
   'tar@>=7.0.0 <7.5.24': ^7.5.24
   # @firebase/database pins faye-websocket 0.11.4, which resolves
-  # websocket-driver 0.8.0 (server-side memory exhaustion). Only Firebase's
-  # Node build loads faye-websocket, and the app uses Auth only. Raise to ^0.8.3
-  # once it clears minimumReleaseAge, then drop when faye-websocket requires it.
-  'websocket-driver@<0.8.2': ^0.8.2
+  # websocket-driver 0.8.0 (server-side memory exhaustion and crash). Only
+  # Firebase's Node build loads faye-websocket, and the app uses Auth only.
+  # Drop once faye-websocket requires 0.8.3+.
+  'websocket-driver@<0.8.3': ^0.8.3
