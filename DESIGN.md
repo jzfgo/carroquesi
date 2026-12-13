@@ -199,7 +199,7 @@ nowhere.
 - **BIC Pen Blue** (`--tinta-0`, `#1a3fa0`): the app's one brand accent —
   links, focus rings, primary buttons, active filter chips, the in-cart state.
   Named `tinta` after the ballpoint it came from. In dark it lifts to
-  `#91a8ff`, because the light value fails contrast on a near-black ground.
+  `#93aaff`, because the light value fails contrast on a near-black ground.
 
 ### The ground
 
@@ -306,9 +306,9 @@ one with `filter: invert()`. Two rules govern the authoring:
   and dashed strokes go up one ink step, because they have half the pixels and
   read half as well at the same colour (`--rule-dashed`, and the dashed status
   circle).
-- Relief goes the other way round from light: the ground is the darkest
-  surface and the paper sits one step up (`#0b0c0f` → `#17181c`), so the
-  sheet is seen by its lighter face and its lit edge, not by a shadow.
+- In dark, as in light, the paper sits one step above the ground
+  (`#0b0c0f` → `#17181c`). What changes is how the step is drawn: the sheet
+  is seen by its lighter face and its lit edge, not by a shadow.
 
 **The Surfaces-Keep-Their-Colour Rule.** Grayscale is a rule about _content_,
 not about the world. The ground and the paper keep their cool cast.
@@ -844,8 +844,8 @@ superseding the plain switch in frame `21a`.
   no family in this system loads an italic face, so `font-style: italic` is
   synthesized oblique, and on the written face that shears an already-slanted
   script into something that reads as broken.
-- **Don't** round paper. Sheets are `--r-sheet`; a 14px corner turns paper
-  into a card.
+- **Don't** round paper. Sheets are square at a bleed edge and `--r-sheet`
+  elsewhere; a 14px corner turns paper into a card.
 - **Don't** let the paper leave the list. Sheet, veil and handwriting
   belong to an open list; the rest of the app is flat interface on the same
   ground.
@@ -882,5 +882,6 @@ proposed and withdrawn; it and the redesign's decided-against list (aisle
 mode, the floating close-trip pill, a shared board, the board outside the
 list, ticket stitching) are on record in the design handoff (claude.ai design
 project `dfaf3276`), not restated here. The 2026-12 polish (JAV-331) then
-withdrew the per-list boards altogether, let the sheets bleed, and dropped
-dividers. On those three points this file supersedes the handoff's frames.
+withdrew the per-list boards altogether, let the sheets bleed, dropped
+dividers, and replaced the dashed «Nueva lista» card with a floating button.
+On those points this file supersedes the handoff's frames.

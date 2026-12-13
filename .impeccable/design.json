@@ -90,7 +90,7 @@
         "role": "primary",
         "displayName": "BIC Pen Blue",
         "canonical": "#1a3fa0",
-        "dark": "#91a8ff",
+        "dark": "#93aaff",
         "note": "Named after the ballpoint it came from. Resolves to an ink on either sheet under the grayscale rule; applies in full outside them.",
         "tonalRamp": [
           "#0a1a45",
@@ -584,7 +584,7 @@
       "**Don't** strike through purchased items — no strikethrough anywhere.",
       "**Don't** dim a row with `opacity`; secondary is said with ink and weight.",
       "**Don't** show a price on a pending item unless it is a real recorded figure, and then style it as a hint: the Data face at `--fs-12`, `--ink-2`, never bold, in the amount column, dashed while unconfirmed. Never italic — no family in this system loads an italic face, so `font-style: italic` is synthesized oblique, and on the written face that shears an already-slanted script into something that reads as broken.",
-      "**Don't** round paper. Sheets are `--r-sheet`; a 14px corner turns paper into a card.",
+      "**Don't** round paper. Sheets are square at a bleed edge and `--r-sheet` elsewhere; a 14px corner turns paper into a card.",
       "**Don't** let the paper leave the list. Sheet, veil and handwriting belong to an open list; the rest of the app is flat interface on the same ground.",
       "**Don't** draw a line between rows, sections, or the header and the screen. Use space, a label and the grid (_The Space-Not-Lines Rule_).",
       "**Don't** give one screen or one list a ground of its own. The ground is one colour across the app and the system bars, or the choice is not offered.",
