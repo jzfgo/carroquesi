@@ -838,3 +838,22 @@ def test_an_impulse_buy_per_kilo_takes_no_format_from_its_name(client: TestClien
     queso = _lines_of(client, lst["id"])["Queso"]
     assert queso["pack"] is None
     assert queso["quantity"] == "250 g"
+
+
+def test_a_size_typed_at_the_close_keeps_where_the_container_came_from(client: TestClient):
+    lst = _list(client)
+    item = _item(client, lst["id"], name="Leche entera Brik")
+    _patch(client, lst["id"], item["id"], {"purchased": True})
+    brik_litre = {"count": 1, "content": 1, "unit": "l", "container": "brik"}
+
+    client.post(
+        f"/lists/{lst['id']}/purchases/close",
+        json={
+            "store": "Mercadona",
+            "lines": [{"item_id": item["id"], "price": 1.1, "pack": brik_litre}],
+        },
+    )
+
+    line = _lines_of(client, lst["id"])["Leche entera"]
+    assert line["pack"] == brik_litre
+    assert (line["pack_source"], line["pack_container_source"]) == ("manual", "name")

@@ -138,8 +138,11 @@ class ListItem(SQLModel, table=True):
     def change_pack(self, pack: dict | None) -> None:
         if pack == self.pack:
             return
+        container, container_source = self.pack_container, self.pack_container_source
         for column, value in pack_columns(pack).items():
             setattr(self, column, value)
+        if container_source and self.pack_container == container:
+            self.pack_container_source = container_source
         self.ean = None
 
 

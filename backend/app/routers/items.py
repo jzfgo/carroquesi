@@ -155,13 +155,12 @@ def update_item(
     if "pack" in data:
         data.pop("pack")
         before = item.pack
-        container_before = item.pack_container, item.pack_container_source
+        container_before = item.pack_container
         item.change_pack(body.pack.model_dump() if body.pack else None)
-        if item.pack is not None and item.pack != before:
-            item.pack_source = pack_source or "manual"
-            if item.pack_container:
-                same = item.pack_container == container_before[0] and container_before[1]
-                item.pack_container_source = container_before[1] if same else item.pack_source
+        if pack_source is not None and item.pack is not None and item.pack != before:
+            item.pack_source = pack_source
+            if item.pack_container != container_before:
+                item.pack_container_source = pack_source
     for field, value in data.items():
         setattr(item, field, value)
     if new_ean:
