@@ -474,6 +474,24 @@ test('a container alone says why there is no price per litre', () => {
   expect(row).toHaveTextContent('Sin tamaño: no se compara por litro')
 })
 
+test.each([
+  ['name' as const, true],
+  ['manual' as const, false],
+])(
+  'with the size %s and the container from the name, the note says so: %s',
+  (pack_source, shown) => {
+    renderSheet({
+      pack: { count: 1, content: 1.5, unit: 'l', container: 'botella' },
+      pack_source,
+      pack_container_source: 'name',
+    })
+    fireEvent.click(screen.getByRole('button', { name: /formato/i }))
+    expect(screen.queryByText(/Sacado del nombre del producto/) !== null).toBe(
+      shown,
+    )
+  },
+)
+
 test('a typed format is saved as typed, and the code goes with the old one', async () => {
   const { onSave } = renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /formato/i }))
@@ -1187,4 +1205,60 @@ test.each([
     pack_source,
   })
   expect(screen.getByText(label)).toBeInTheDocument()
+})
+
+const cutFromName: Partial<ListItem> = {
+  name: 'Medias',
+  name_as_entered: 'Medias de malla',
+  pack: { count: 1, content: null, unit: null, container: 'malla' },
+  pack_source: 'name',
+  pack_container_source: 'name',
+}
+
+test('a format taken from the name says so and can be undone', async () => {
+  const { onSave } = renderSheet(cutFromName)
+  expect(screen.getByText('del nombre ·')).toBeInTheDocument()
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Deshacer: devolver «malla» al nombre',
+    }),
+  )
+
+  expect(screen.getAllByText('Medias de malla').length).toBeGreaterThan(0)
+  expect(screen.queryByRole('button', { name: /^Deshacer/ })).toBeNull()
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({
+    name: 'Medias de malla',
+    undo_pack_from_name: true,
+  })
+})
+
+test('an undo the server refuses keeps the sheet open with the draft', async () => {
+  const { onSave, onClose } = renderSheet(cutFromName)
+  onSave.mockResolvedValueOnce(null)
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Deshacer: devolver «malla» al nombre',
+    }),
+  )
+  await saveDraft()
+  await waitFor(() => expect(onSave).toHaveBeenCalled())
+  expect(onClose).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
+  expect(screen.getAllByText('Medias de malla').length).toBeGreaterThan(0)
+})
+
+test('a format from the name offers one way to the editor', () => {
+  renderSheet(cutFromName)
+  const edits = screen.getAllByRole('button', { name: /^Cambiar formato/ })
+  expect(edits).toHaveLength(1)
+  fireEvent.click(edits[0])
+  expect(screen.getByRole('textbox', { name: 'Envase' })).toHaveValue('malla')
+})
+
+test('a format from the name with no typed name to go back to has no undo', () => {
+  renderSheet({ ...cutFromName, name_as_entered: null })
+  expect(screen.getByText('del nombre')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Deshacer/ })).toBeNull()
 })

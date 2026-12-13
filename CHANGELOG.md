@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.32.0] — 2026-12-13
+
+### Added
+- Undo a format taken from the name (JAV-327) (#644)
+
+
+### Fixed
+- Count units only before a plural container (JAV-328) (#639)
+
+- Say «Sacado del nombre» only when the whole format came from it (JAV-330) (#640)
+
+- Say the word stays in this name after undoing a cut (#645)
+
+
+---
 ## [0.31.0] — 2026-12-13
 
 ### Added

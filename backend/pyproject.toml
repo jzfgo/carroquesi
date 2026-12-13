@@ -1,12 +1,12 @@
 [project]
 name = "carroquesi-backend"
-version = "0.31.0"
+version = "0.32.0"
 description = "CarroQueSí API – grocery list and receipt analysis service"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.18.5",
     "email-validator>=2.3.0",
-    "fastapi[standard]>=0.139.2",
+    "fastapi[standard]>=0.165.2",
     "firebase-admin>=7.5.0",
     "google-cloud-storage>=3.10.0",
     "httpx>=0.28.1",

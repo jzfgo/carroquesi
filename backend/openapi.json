@@ -592,6 +592,18 @@
             "title": "Name",
             "type": "string"
           },
+          "name_as_entered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name as typed, before the format was taken out of it; null once renamed.",
+            "title": "Name As Entered"
+          },
           "pack": {
             "anyOf": [
               {
@@ -908,6 +920,11 @@
               }
             ],
             "title": "Stores"
+          },
+          "undo_pack_from_name": {
+            "default": false,
+            "title": "Undo Pack From Name",
+            "type": "boolean"
           }
         },
         "title": "ItemUpdate",
@@ -1951,6 +1968,11 @@
           "reduced": {
             "default": false,
             "title": "Reduced",
+            "type": "boolean"
+          },
+          "undo_pack_from_name": {
+            "default": false,
+            "title": "Undo Pack From Name",
             "type": "boolean"
           }
         },

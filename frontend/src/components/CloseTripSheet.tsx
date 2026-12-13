@@ -73,7 +73,8 @@ function sameLine(a: DraftLine, b: DraftLine): boolean {
     a.bought_by_weight === b.bought_by_weight &&
     a.label === b.label &&
     samePack(a.pack, b.pack) &&
-    !!a.packEdited === !!b.packEdited
+    !!a.packEdited === !!b.packEdited &&
+    !!a.packUndone === !!b.packUndone
   )
 }
 
@@ -95,7 +96,8 @@ function toDraft(item: ListItem): DraftLine {
     bought_by_weight: item.bought_by_weight,
     label: null,
     pack: item.pack ?? null,
-    packSource: fromTheName(item) ? 'name' : (item.pack_source ?? null),
+    packFromName: fromTheName(item),
+    nameAsEntered: item.name_as_entered ?? null,
   }
 }
 
@@ -403,6 +405,7 @@ export function CloseTripSheet({
           brand: l.brand,
           article: l.label?.article ?? null,
           ...(l.packEdited ? { pack: l.pack } : {}),
+          undo_pack_from_name: !!l.packUndone,
           ...reductionOf(l),
         })),
         new_items: included

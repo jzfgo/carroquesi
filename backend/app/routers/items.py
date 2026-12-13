@@ -25,6 +25,7 @@ from app.services.pack_from_name import (
     fill_from_off,
     fill_size,
     format_in_list,
+    undo_from_name,
     write_format,
 )
 from app.services.pending_duplicate import find_pending_duplicate
@@ -37,7 +38,7 @@ router = APIRouter(prefix="/lists/{list_id}/items", tags=["items"])
 
 UNPURCHASE_GRACE = timedelta(minutes=15)
 _FORMAT_FIELDS = frozenset({"pack", "pack_source", "ean"})
-_LINE_FIELDS = _FORMAT_FIELDS | {"name", "brand", "quantity", "stores"}
+_LINE_FIELDS = _FORMAT_FIELDS | {"name", "brand", "quantity", "stores", "undo_pack_from_name"}
 
 
 def _bump(lst: List, session: Session) -> None:
@@ -151,6 +152,13 @@ def update_item(
         )
     )
     pack_source = data.pop("pack_source", None)
+    if data.pop("undo_pack_from_name", False) and not undo_from_name(item):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The format did not come from the name",
+        )
+    if data.get("name", item.name) != item.name:
+        item.name_as_entered = None
     new_ean = "ean" in data and data["ean"] is not None and data["ean"] != item.ean
     if "pack" in data:
         data.pop("pack")

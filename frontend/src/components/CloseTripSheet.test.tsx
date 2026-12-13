@@ -297,6 +297,38 @@ test('tapping a row opens the adjust-product editor (10d)', () => {
   expect(screen.getByText('Producto')).toBeInTheDocument()
 })
 
+test('the adjust editor says «Sacado del nombre» only when the whole format came from the name', () => {
+  const pack = {
+    count: 1,
+    content: 1.5,
+    unit: 'l' as const,
+    container: 'botella',
+  }
+  renderSheet([
+    item({
+      id: 'a',
+      name: 'Leche',
+      pack,
+      pack_source: 'name',
+      pack_container_source: 'name',
+    }),
+    item({
+      id: 'b',
+      name: 'Agua',
+      pack,
+      pack_source: 'manual',
+      pack_container_source: 'name',
+    }),
+  ])
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Leche\b/ }))
+  expect(screen.getByText(/Sacado del nombre del producto/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Agua\b/ }))
+  expect(
+    screen.queryByText(/Sacado del nombre del producto/),
+  ).not.toBeInTheDocument()
+})
+
 const chip = (name: string) =>
   screen.queryByRole('button', { name: `Escanear la etiqueta de «${name}»` })
 
@@ -751,4 +783,33 @@ test('reopening the label scan after a read fades the camera only once', async (
   animate.mockClear()
   fireEvent.click(chip('Pechuga')!)
   expect(animate).toHaveBeenCalledOnce()
+})
+
+test('a line whose format went back to its name closes with the undo', async () => {
+  renderSheet([
+    item({
+      id: 'a',
+      name: 'Medias',
+      name_as_entered: 'Medias de malla',
+      pack: { count: 1, content: null, unit: null, container: 'malla' },
+      pack_source: 'name',
+      pack_container_source: 'name',
+    }),
+  ])
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Medias\b/ }))
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Deshacer: dejar «malla» en el nombre',
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Guardar compra/ }))
+  await waitFor(() => expect(closePurchase).toHaveBeenCalled())
+  const body = vi.mocked(closePurchase).mock.calls.at(-1)![2]
+  expect(body.lines[0]).toMatchObject({
+    item_id: 'a',
+    name: 'Medias de malla',
+    undo_pack_from_name: true,
+  })
+  expect(body.lines[0]).not.toHaveProperty('pack')
 })

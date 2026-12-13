@@ -128,8 +128,13 @@ export function fromACode(source: string | null | undefined): boolean {
 }
 
 export function fromTheName(line: {
+  pack?: PackFormat | null
   pack_source?: string | null
   pack_container_source?: string | null
 }): boolean {
-  return line.pack_source === 'name' || line.pack_container_source === 'name'
+  if (line.pack?.container && line.pack_container_source !== 'name')
+    return false
+  return hasSize(line.pack)
+    ? line.pack_source === 'name'
+    : line.pack_container_source === 'name'
 }

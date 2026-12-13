@@ -6,7 +6,7 @@ import {
   type PackFormat,
   parseQuantityFactor,
 } from '../lib/itemCost'
-import { samePack } from '../lib/packFormat'
+import { formatPack, samePack } from '../lib/packFormat'
 import type { LineLabel } from '../lib/weighedLabel'
 import './AdjustProductSheet.css'
 import { PackFormatField } from './PackFormatField'
@@ -27,8 +27,10 @@ export interface DraftLine {
   bought_by_weight: boolean
   label: LineLabel | null
   pack: PackFormat | null
-  packSource?: string | null
+  packFromName?: boolean
   packEdited?: boolean
+  nameAsEntered?: string | null
+  packUndone?: boolean
 }
 
 interface Props {
@@ -59,6 +61,8 @@ export function AdjustProductSheet({
   const [priceText, setPriceText] = useState(startPrice)
   const [priceTouched, setPriceTouched] = useState(line.price != null)
   const [pack, setPack] = useState<PackFormat | null | undefined>(line.pack)
+  const [undone, setUndone] = useState(!!line.packUndone)
+  const startPack = undone ? null : line.pack
 
   const sameQuantity = quantity === (line.quantity ?? '')
   const samePrice = priceText === startPrice
@@ -68,7 +72,8 @@ export function AdjustProductSheet({
     !sameQuantity ||
     !samePrice ||
     pack === undefined ||
-    !samePack(pack, line.pack)
+    !samePack(pack, startPack) ||
+    undone !== !!line.packUndone
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
@@ -102,11 +107,50 @@ export function AdjustProductSheet({
       quantity: quantity.trim() || null,
       price: nextPrice,
       price_per: nextPricePer,
-      pack: pack === undefined ? line.pack : pack,
+      pack: pack === undefined ? startPack : pack,
       packEdited:
-        line.packEdited || (pack !== undefined && !samePack(pack, line.pack)),
+        line.packEdited || (pack !== undefined && !samePack(pack, startPack)),
+      packUndone: undone,
     }
   }
+
+  const canUndo =
+    !undone &&
+    !!line.packFromName &&
+    !line.packEdited &&
+    !!line.nameAsEntered &&
+    line.pack != null &&
+    samePack(pack ?? null, line.pack)
+
+  const undoFromName = () => {
+    if (!line.nameAsEntered) return
+    setName(line.nameAsEntered)
+    setPack(null)
+    setUndone(true)
+  }
+
+  const sourceNote = undone ? (
+    !line.packUndone && line.pack ? (
+      <>«{formatPack(line.pack)}» vuelve al nombre y se queda en él.</>
+    ) : undefined
+  ) : line.packFromName && !line.packEdited ? (
+    <>
+      Sacado del nombre del producto. Corrígelo si no es así.
+      {canUndo && (
+        <>
+          {' '}
+          <button
+            type="button"
+            className="adjust-sheet__undo"
+            aria-label={`Deshacer: dejar «${formatPack(line.pack!)}» en el nombre`}
+            onClick={undoFromName}
+          >
+            Deshacer
+          </button>
+        </>
+      )}
+    </>
+  ) : undefined
 
   const commit = () => onDone(draft())
 
@@ -183,18 +227,15 @@ export function AdjustProductSheet({
 
         {pricePer !== 'KILOGRAM' && (
           <PackFormatField
-            initial={line.pack}
+            key={undone ? 'undone' : 'kept'}
+            initial={startPack}
             price={price}
             units={factor}
             onChange={setPack}
-            foldWhenEmpty
+            foldWhenEmpty={!undone || !!line.packUndone}
             containers={containers}
             hasEan={line.ean != null}
-            sourceNote={
-              line.packSource === 'name' && !line.packEdited
-                ? 'Sacado del nombre del producto. Corrígelo si no es así.'
-                : undefined
-            }
+            sourceNote={sourceNote}
           />
         )}
 
