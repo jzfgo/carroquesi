@@ -160,7 +160,7 @@ def update_item(
         if pack_source is not None and item.pack is not None and item.pack != before:
             item.pack_source = pack_source
             if item.pack_container != container_before:
-                item.pack_container_source = pack_source
+                item.pack_container_source = pack_source if item.pack_container else None
     for field, value in data.items():
         setattr(item, field, value)
     if new_ean:

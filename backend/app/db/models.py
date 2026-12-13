@@ -141,7 +141,7 @@ class ListItem(SQLModel, table=True):
         container, container_source = self.pack_container, self.pack_container_source
         for column, value in pack_columns(pack).items():
             setattr(self, column, value)
-        if container_source and self.pack_container == container:
+        if container_source and container and self.pack_container == container:
             self.pack_container_source = container_source
         self.ean = None
 

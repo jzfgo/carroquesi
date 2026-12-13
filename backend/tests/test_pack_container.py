@@ -380,3 +380,16 @@ def test_a_name_with_another_container_leaves_a_typed_one_alone(
 
     assert renamed["name"] == "Agua 6x1,5L lata"
     assert renamed["pack"] == {"count": 1, "content": 1, "unit": "l", "container": "garrafa"}
+
+
+def test_removing_the_container_leaves_no_container_source(client: TestClient):
+    lst = _list(client)
+    item = _item(client, lst["id"], name="Leche entera Brik")
+
+    cleared = _patch(
+        client, lst["id"], item["id"], {"pack": ONE_LITRE, "pack_source": "manual"}
+    ).json()
+    again = _patch(client, lst["id"], item["id"], {"pack": {**ONE_LITRE, "count": 2}}).json()
+
+    assert cleared["pack_container_source"] is None
+    assert again["pack_container_source"] is None
