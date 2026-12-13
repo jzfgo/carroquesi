@@ -67,7 +67,7 @@ _CONTAINERS: dict[str, str] = {
 }
 _PLURALS = "|".join(sorted((w for w in _CONTAINERS if w.endswith("s")), key=len, reverse=True))
 _CONTAINER = re.compile(
-    rf"{_START}(?:(\d+)\s*(?=(?:{_PLURALS})(?!\w))|1\s*)?"
+    rf"{_START}(?:(\d+)\s*(?=(?:{_PLURALS})(?!\w))|(1)\s*)?"
     rf"({'|'.join(sorted(_CONTAINERS, key=len, reverse=True))})(?!\w)",
     re.IGNORECASE,
 )
@@ -146,8 +146,8 @@ def format_in_name(name: str) -> tuple[str, dict] | None:
     container_count = None
     if len(containers) == 1:
         rest = _blank(rest, containers[0])
-        container = _CONTAINERS[containers[0][2].lower()]
-        container_count = containers[0][1]
+        container = _CONTAINERS[containers[0][3].lower()]
+        container_count = containers[0][1] or containers[0][2]
 
     if both:
         if len(both) > 1 or contents or counts or container_count:
