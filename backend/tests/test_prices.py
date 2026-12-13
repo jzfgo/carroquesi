@@ -155,7 +155,7 @@ def test_price_history_does_not_group_by_ean(client: TestClient):
 def test_price_history_entry_carries_the_pack_format(client: TestClient):
     lst = _make_list(client)
     item = _make_item(client, lst["id"], name="Agua")
-    pack = {"count": 6, "content": 1.5, "unit": "l"}
+    pack = {"count": 6, "content": 1.5, "unit": "l", "container": None}
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"pack": pack})
     _set_price(client, lst["id"], item["id"], 3.48)
 

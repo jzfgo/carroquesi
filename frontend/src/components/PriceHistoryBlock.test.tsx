@@ -222,7 +222,36 @@ test('an entry with no format keeps its own price, in grey', () => {
     'phb__record-figure--left',
   )
   expect(
-    screen.getByText(/Sin formato: no entra en el precio por litro/),
+    screen.getByText(/Sin tamaño: no entra en el precio por litro/),
+  ).toBeInTheDocument()
+})
+
+test('an entry with a container alone is grey, under its container', () => {
+  render(
+    <PriceHistoryBlock
+      entries={[
+        entry({
+          amount: 3.48,
+          pack: { ...SIX, container: 'botella' },
+          purchased_at: '2026-11-10T10:00:00Z',
+        }),
+        entry({
+          amount: 0.6,
+          pack: { count: 1, content: null, unit: null, container: 'botella' },
+          purchased_at: '2026-10-13T10:00:00Z',
+        }),
+      ]}
+      displayStore={identity}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /Mercadona/ }))
+  expect(screen.getByText('6 × 1,5 L · botella')).toBeInTheDocument()
+  expect(screen.getByText('botella')).toBeInTheDocument()
+  expect(screen.getByText(/^0,60\s€\/ud$/)).toHaveClass(
+    'phb__record-figure--left',
+  )
+  expect(
+    screen.getByText(/Sin tamaño: no entra en el precio por litro/),
   ).toBeInTheDocument()
 })
 

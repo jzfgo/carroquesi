@@ -453,6 +453,27 @@ test('the Formato row shows the format and opens its editor', () => {
   ).toHaveValue('1,5 L')
 })
 
+test('the Formato row reads the container after the size', () => {
+  renderSheet({
+    pack: { count: 6, content: 1.5, unit: 'l', container: 'botella' },
+  })
+  expect(screen.getByRole('button', { name: /formato/i })).toHaveTextContent(
+    '6 × 1,5 L · botella',
+  )
+  expect(
+    screen.queryByText('Sin tamaño: no se compara por litro'),
+  ).not.toBeInTheDocument()
+})
+
+test('a container alone says why there is no price per litre', () => {
+  renderSheet({
+    pack: { count: 1, content: null, unit: null, container: 'brik' },
+  })
+  const row = screen.getByRole('button', { name: /formato/i })
+  expect(row).toHaveTextContent('brik')
+  expect(row).toHaveTextContent('Sin tamaño: no se compara por litro')
+})
+
 test('a typed format is saved as typed, and the code goes with the old one', async () => {
   const { onSave } = renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /formato/i }))
@@ -608,6 +629,37 @@ test('the scan button reads a code with the same flow', async () => {
     pack_source: 'off',
   })
 })
+
+test.each([
+  ['manual', 'brik'],
+  ['name', 'brik'],
+  ['off', null],
+  ['copied', null],
+] as const)(
+  'a new code keeps the container unless another code gave it (%s)',
+  async (source, container) => {
+    vi.mocked(getBarcode).mockResolvedValue(leche)
+    const { onSave } = renderSheet({
+      ...blank,
+      pack: { count: 1, content: 1, unit: 'l', container: 'brik' },
+      pack_source: 'off',
+      pack_container_source: source,
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear el código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Leer (mock)' }))
+
+    await saveDraft()
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pack: container ? { ...leche.pack, container } : leche.pack,
+        pack_source: 'off',
+      }),
+    )
+  },
+)
 
 test('the save waits while a read code is looked up', async () => {
   let answer: (product: typeof leche) => void = () => {}

@@ -54,7 +54,7 @@ Project commands require approval on first run:
 - If a command changes, new approval is required
 - Declining skips every hook for that operation — user hooks and already-approved project commands included — and continues without them; saved approvals are unaffected
 - Use `--yes` to bypass prompts — useful for CI and automation
-- Use `--no-hooks` to skip hooks — accepted by the commands that run them (`wt switch`, `wt merge`, `wt remove`, `wt step commit`, `wt step squash`), not by `wt hook`
+- Use `--no-hooks` to skip hooks — accepted by the commands that run them (`wt switch`, `wt merge`, `wt remove`, `wt step commit`, `wt step squash`, `wt step prune`), not by `wt hook`
 
 Manage approvals with `wt config approvals add` and `wt config approvals clear`.
 
@@ -321,7 +321,7 @@ $ wt hook pre-start --branch=feature/test    # Override a template variable
 $ wt hook pre-merge -- --extra args     # Forward tokens into {{ args }}
 ```
 
-The `user:` and `project:` prefixes filter by source. Use `user:` or `project:` alone to run all hooks from that source, or `user:name` / `project:name` to run a specific hook.
+The `user:` and `project:` prefixes filter by source. Use `user:` or `project:` alone to run all hooks from that source, or `user:name` / `project:name` to run a specific hook. A name that matches no configured hook is an error, and nothing runs, even if other filters match; a bare `user:` or `project:` with no hooks only warns, so use it for hooks that may be absent.
 
 ```console
 $ wt hook pre-merge

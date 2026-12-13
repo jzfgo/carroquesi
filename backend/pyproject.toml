@@ -1,6 +1,6 @@
 [project]
 name = "carroquesi-backend"
-version = "0.30.1"
+version = "0.31.0"
 description = "CarroQueSí API – grocery list and receipt analysis service"
 requires-python = ">=3.14"
 dependencies = [
@@ -68,7 +68,7 @@ error-on-warning = true
 [tool.mutmut]
 source_paths = ["app/services/", "app/routers/"]
 pytest_add_cli_args_test_selection = ["tests/"]
-also_copy = ["app/", "openapi.json", "alembic.ini", "alembic/"]
+also_copy = ["app/", "openapi.json", "alembic.ini", "alembic/", "scripts/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

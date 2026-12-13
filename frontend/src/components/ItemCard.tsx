@@ -1,4 +1,5 @@
 import { Check, ChevronRight, RotateCcw, ShoppingCart, Tag } from 'lucide-react'
+import { Fragment } from 'react'
 import { useOnline } from '../hooks/useOnline'
 import {
   formatAmount,
@@ -8,7 +9,7 @@ import {
 import { formatQuantity, formatQuantityColumn } from '../lib/formatQuantity'
 import { isTripOpen } from '../lib/isTripOpen'
 import { parseQuantityFactor, unitPrice } from '../lib/itemCost'
-import { formatPack } from '../lib/packFormat'
+import { hasSize, packSegments } from '../lib/packFormat'
 import { parseServerInstant } from '../lib/serverInstant'
 import type { ListItem } from '../types'
 import './ItemCard.css'
@@ -50,17 +51,11 @@ export function ItemCard({
 
   const pack = item.price_per === 'KILOGRAM' ? null : (item.pack ?? null)
 
-  const meta = (
-    bought
-      ? [
-          displayQty && formatQuantity(displayQty),
-          pack && formatPack(pack, true),
-          item.brand,
-        ]
-      : [pack && formatPack(pack, true), item.brand]
-  )
-    .filter(Boolean)
-    .join(' · ')
+  const meta = [
+    bought && displayQty ? formatQuantity(displayQty) : null,
+    ...(pack ? packSegments(pack, true) : []),
+    item.brand,
+  ].filter((segment): segment is string => !!segment)
 
   const state = inCart ? 'cart' : bought ? 'bought' : 'pending'
 
@@ -95,7 +90,18 @@ export function ItemCard({
       >
         <span className="item-card__text">
           <span className="item-card__name">{item.name}</span>
-          {meta && <span className="item-card__meta">{meta}</span>}
+          {meta.length > 0 && (
+            <span className="item-card__meta">
+              {meta.map((segment, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ' '}
+                  <span className="item-card__segment">
+                    {i < meta.length - 1 ? `${segment} ·` : segment}
+                  </span>
+                </Fragment>
+              ))}
+            </span>
+          )}
         </span>
         {!bought && displayQty && (
           <span className="item-card__qty">
@@ -108,7 +114,7 @@ export function ItemCard({
             const price = item.price
             const factor = parseQuantityFactor(displayQty, item.price_per)
             const total = factor != null ? price * factor : null
-            const shelf = pack
+            const shelf = hasSize(pack)
               ? unitPrice(price, displayQty, item.price_per, pack)
               : null
             const unit = shelf

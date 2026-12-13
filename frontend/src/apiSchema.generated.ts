@@ -1089,6 +1089,8 @@ export interface components {
             /** Name */
             name: string;
             pack?: components["schemas"]["PackFormat"] | null;
+            /** Pack Container Source */
+            pack_container_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
             /** Pack Source */
             pack_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
             /** Price */
@@ -1328,6 +1330,8 @@ export interface components {
         };
         /** PackFormat */
         PackFormat: {
+            /** Container */
+            container?: string | null;
             /** Content */
             content?: number | null;
             /**

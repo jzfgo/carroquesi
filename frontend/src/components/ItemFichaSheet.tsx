@@ -14,6 +14,7 @@ import {
   type CatalogueField,
   differingFields,
 } from '../lib/catalogueSuggestions'
+import { recentContainers } from '../lib/containers'
 import { defaultPriceStore } from '../lib/defaultPriceStore'
 import { foldText } from '../lib/foldText'
 import { formatAmount, formatUnitPrice, savedPercent } from '../lib/formatPrice'
@@ -23,7 +24,13 @@ import {
   unitPrice,
 } from '../lib/itemCost'
 import { withOwnBrandStore } from '../lib/ownBrands'
-import { formatPack, samePack } from '../lib/packFormat'
+import {
+  formatPack,
+  fromACode,
+  fromTheName,
+  hasSize,
+  samePack,
+} from '../lib/packFormat'
 import { formatChartDate, PriceBand } from '../lib/priceChart'
 import { normalizeEntries } from '../lib/priceNormalization'
 import { buildRastroSegments } from '../lib/rastro'
@@ -155,6 +162,8 @@ function latestPrice(
   return null
 }
 
+const FROM_NAME_NOTE = 'Sacado del nombre del producto. Corrígelo si no es así.'
+
 const BASIS_UNIT = { kg: 'kg', l: 'L', ud: 'ud', unit: 'ud' } as const
 
 function LastPriceBlock({
@@ -171,7 +180,9 @@ function LastPriceBlock({
 
   const unitSuffix = latest.pricePer === 'KILOGRAM' ? '/kg' : '/ud'
   const pack = latest.pricePer === 'KILOGRAM' ? null : latest.pack
-  const shelf = pack ? unitPrice(latest.amount, null, null, pack) : null
+  const shelf = hasSize(pack)
+    ? unitPrice(latest.amount, null, null, pack)
+    : null
   const headline = shelf ? shelf.value : latest.amount
   const headlineSuffix = shelf ? `/${BASIS_UNIT[shelf.basis]}` : unitSuffix
   const sub = [
@@ -226,6 +237,7 @@ function ProductField({
   empty,
   mono,
   source,
+  note,
   onEdit,
   action,
   tip,
@@ -235,6 +247,7 @@ function ProductField({
   empty: string
   mono?: boolean
   source?: string
+  note?: string
   onEdit: () => void
   action?: ReactNode
   tip?: ReactNode
@@ -258,6 +271,9 @@ function ProductField({
         <span className={valueClass}>{value ?? empty}</span>
         {value !== null && source && (
           <span className="ficha__field-source">{source}</span>
+        )}
+        {value !== null && note && (
+          <span className="ficha__field-note">{note}</span>
         )}
       </span>
       <ChevronRight size={14} className="ficha__field-chevron" />
@@ -524,13 +540,28 @@ export function ItemFichaSheet({
     const brand = product?.brand && !now.brand ? product.brand : null
     const canFillPack =
       hasFormat &&
-      (!now.pack || now.pack_source === 'off' || now.pack_source === 'copied')
-    const candidate =
-      canFillPack && product?.list_pack
+      (!hasSize(now.pack) ||
+        now.pack_source === 'off' ||
+        now.pack_source === 'copied')
+    const offered =
+      product?.list_pack != null
         ? { value: product.list_pack, source: 'copied' as const }
-        : canFillPack && product?.pack
+        : product?.pack != null
           ? { value: product.pack, source: 'off' as const }
           : null
+    const ownContainer =
+      !hasSize(now.pack) || !fromACode(now.pack_container_source)
+        ? now.pack?.container
+        : null
+    const candidate =
+      canFillPack && offered && (hasSize(offered.value) || !now.pack)
+        ? {
+            ...offered,
+            value: ownContainer
+              ? { ...offered.value, container: ownContainer }
+              : offered.value,
+          }
+        : null
     const ownCode = ean === item.ean
     const restored =
       ownCode &&
@@ -843,6 +874,11 @@ export function ItemFichaSheet({
                         ? FROM_LIST
                         : undefined
                   }
+                  note={
+                    shown.pack && !hasSize(shown.pack)
+                      ? 'Sin tamaño: no se compara por litro'
+                      : undefined
+                  }
                   onEdit={() => {
                     setDraftPack(shown.pack ?? null)
                     go('format')
@@ -1016,6 +1052,9 @@ export function ItemFichaSheet({
               price={shown.price}
               units={parseQuantityFactor(boughtQty, null)}
               onChange={setDraftPack}
+              containers={recentContainers(listItems)}
+              hasEan={shown.ean != null}
+              sourceNote={fromTheName(shown) ? FROM_NAME_NOTE : undefined}
             />
             <button
               className="ficha__done-btn"

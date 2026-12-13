@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { formatBasisPrice, formatUnitPrice } from '../lib/formatPrice'
-import { formatPack } from '../lib/packFormat'
+import { formatPack, hasSize } from '../lib/packFormat'
 import { formatChartDate, priceStats, Sparkline } from '../lib/priceChart'
 import { normalizeEntries, type ChartEntry } from '../lib/priceNormalization'
 import { compareServerInstants } from '../lib/serverInstant'
@@ -93,7 +93,7 @@ function ExpandedStore({ group }: { group: StoreGroup }) {
     group.priced,
   )
   const pricedForCurve = group.priced.filter((r) => r.displayAmount !== null)
-  const packMode = group.priced.some((r) => r.pack !== null)
+  const packMode = group.priced.some((r) => hasSize(r.pack))
   const left = group.priced.filter((r) => r.displayAmount === null)
 
   return (
@@ -197,7 +197,7 @@ function ExpandedStore({ group }: { group: StoreGroup }) {
       })}
       {packMode && left.length > 0 && (
         <p className="phb__note">
-          {left.every((r) => r.pack === null) ? 'Sin formato' : 'En gris'}: no
+          {left.every((r) => !hasSize(r.pack)) ? 'Sin tamaño' : 'En gris'}: no
           entra en el precio por {BASIS_NAME[displayBasis]}, ni en el mínimo ni
           en la curva.
         </p>

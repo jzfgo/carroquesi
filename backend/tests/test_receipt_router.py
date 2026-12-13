@@ -2294,7 +2294,7 @@ def test_an_ordinary_apply_clears_a_reduced_mark_left_from_an_undone_close(clien
     assert (row.price, row.price_reduced, row.price_before) == (2.75, False, None)
 
 
-SIX_BY_ONE_AND_A_HALF = {"count": 6, "content": 1.5, "unit": "l"}
+SIX_BY_ONE_AND_A_HALF = {"count": 6, "content": 1.5, "unit": "l", "container": None}
 
 
 def _patch_body(**patch):
@@ -2321,13 +2321,13 @@ def test_a_receipt_patch_sets_the_format_and_clears_the_old_ean(client, session)
 
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
-        json=_patch_body(pack={"count": 1, "content": 200, "unit": "g"}),
+        json=_patch_body(pack={"count": 1, "content": 200, "unit": "g", "container": None}),
     )
 
     assert response.status_code == 200
     session.expire_all()
     item = session.get_one(ListItem, "item-almendras")
-    assert item.pack == {"count": 1, "content": 200, "unit": "g"}
+    assert item.pack == {"count": 1, "content": 200, "unit": "g", "container": None}
     assert item.ean is None
 
 
@@ -2342,7 +2342,7 @@ def test_a_receipt_patch_without_pack_leaves_the_format(client, session):
 
     session.expire_all()
     item = session.get_one(ListItem, "item-almendras")
-    assert item.pack == {"count": 6, "content": None, "unit": None}
+    assert item.pack == {"count": 6, "content": None, "unit": None, "container": None}
     assert item.ean == "8410188011111"
 
 
@@ -2383,12 +2383,12 @@ def test_a_receipt_read_format_never_replaces_one_the_line_has(client, session):
 
     client.post(
         f"/lists/{LIST_ID}/receipt-prices",
-        json=_patch_body(read_pack={"count": 1, "content": 1, "unit": "l"}),
+        json=_patch_body(read_pack={"count": 1, "content": 1, "unit": "l", "container": None}),
     )
 
     session.expire_all()
     item = session.get_one(ListItem, "item-almendras")
-    assert item.pack == {"count": 6, "content": None, "unit": None}
+    assert item.pack == {"count": 6, "content": None, "unit": None, "container": None}
     assert item.pack_source == "name"
 
 
@@ -2422,7 +2422,9 @@ def test_a_receipt_per_kilo_drops_the_format_the_line_guessed(client, session):
 
 def test_a_created_weighed_receipt_item_takes_no_read_format(client, session):
     body = _new_item_body(
-        price=8.82, price_per="KILOGRAM", read_pack={"count": 1, "content": 1, "unit": "kg"}
+        price=8.82,
+        price_per="KILOGRAM",
+        read_pack={"count": 1, "content": 1, "unit": "kg", "container": None},
     )
 
     client.post(f"/lists/{LIST_ID}/receipt-prices", json=body)
@@ -2453,7 +2455,7 @@ def test_a_created_receipt_item_takes_the_read_format(client, session):
 
 
 def test_a_format_in_the_created_name_wins_over_the_read_one(client, session):
-    body = _new_item_body(read_pack={"count": 1, "content": 1, "unit": "l"})
+    body = _new_item_body(read_pack={"count": 1, "content": 1, "unit": "l", "container": None})
     body["new_items"][0]["name"] = "Agua 6x1,5L"
 
     client.post(f"/lists/{LIST_ID}/receipt-prices", json=body)
@@ -2478,7 +2480,7 @@ def test_a_name_typed_later_replaces_a_receipt_read_format(client, session):
     session.expire_all()
     item = session.get_one(ListItem, "item-almendras")
     assert (item.name, item.pack_source) == ("Almendras", "name")
-    assert item.pack == {"count": 1, "content": 200, "unit": "g"}
+    assert item.pack == {"count": 1, "content": 200, "unit": "g", "container": None}
 
 
 def _leche_line():

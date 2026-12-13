@@ -85,3 +85,7 @@ set-admin uid:
 # Manage a feature flag for a user (usage: just backend feature <firebase_uid> <flag> <on|off|reset>)
 feature uid flag action:
     uv run python scripts/manage_feature.py {{ uid }} {{ flag }} {{ action }}
+
+# Move containers still in item names to the format; a dry run unless you pass --apply (usage: just backend backfill-containers [--apply])
+backfill-containers *args:
+    uv run python scripts/backfill_pack_containers.py {{ args }}

@@ -9,7 +9,7 @@ import {
 import { isOnline } from '../lib/connectivity'
 import { formatUnitPrice } from '../lib/formatPrice'
 import { parseQuantityFactor } from '../lib/itemCost'
-import { samePack } from '../lib/packFormat'
+import { fromTheName, samePack } from '../lib/packFormat'
 import { todayInputValue } from '../lib/receiptDate'
 import { storeKey } from '../lib/storeKey'
 import { storeOffer, withExtraStore } from '../lib/storeOffer'
@@ -51,6 +51,7 @@ interface Props {
   purchaseId?: string
   initialDate?: string
   cartItems?: ListItem[]
+  containers?: string[]
   storeOptions?: string[]
   displayStore: (raw: string) => string
   onClose: () => void
@@ -94,6 +95,7 @@ function toDraft(item: ListItem): DraftLine {
     bought_by_weight: item.bought_by_weight,
     label: null,
     pack: item.pack ?? null,
+    packSource: fromTheName(item) ? 'name' : (item.pack_source ?? null),
   }
 }
 
@@ -125,6 +127,7 @@ export function CloseTripSheet({
   purchaseId,
   initialDate,
   cartItems,
+  containers = [],
   storeOptions = [],
   displayStore,
   onClose,
@@ -502,6 +505,7 @@ export function CloseTripSheet({
           onRemove={removeEditing}
           onBack={closeEditor}
           onDirtyChange={setAdjustDirty}
+          containers={containers}
         />
       ) : step === 'store' ? (
         <NewStoreStep
