@@ -44,8 +44,8 @@ lista»).
 Corrígelo si no es así.» shows for a line that is already saved, so its name
 is already cut («Medias»). «Deshacer» goes at the end of that note. A tap puts
 the text back in the Producto field («Medias de malla»), empties units, weight
-and container, and changes the note to: «malla» vuelve al nombre. No se volverá
-a sacar de él. With the format empty, the figures (Precio / ud, En total) and
+and container, and changes the note to: «malla» vuelve al nombre y se queda
+en él. With the format empty, the figures (Precio / ud, En total) and
 the «Sin peso…» line go, as with no format today. On «Hecho» the line saves as
 it is, and the format is marked so the parser does not take the word out
 again: not on this save, and not when the name is edited later.
@@ -81,3 +81,11 @@ The parser's word list, the rule that keeps a container that is the name's
 first word, and the history's grouping by name and brand stay as in JAV-245.
 How the original name is stored and how the «do not take it again» mark is
 kept are data decisions for JAV-327 and ADR-019.
+
+## Changed after approval (2026-12-13)
+
+The note after undoing in 10d read: «malla» vuelve al nombre. No se volverá
+a sacar de él. It now reads: «malla» vuelve al nombre y se queda en él. The
+mark that stops the parser is kept per line (`pack_from_name_disabled`), so a
+new line with the same name is cut again. The new copy speaks only of this
+line's name. The frame and the canvas sticky are updated to match.

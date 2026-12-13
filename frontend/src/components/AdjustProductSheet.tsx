@@ -131,9 +131,7 @@ export function AdjustProductSheet({
 
   const sourceNote = undone ? (
     !line.packUndone && line.pack ? (
-      <>
-        «{formatPack(line.pack)}» vuelve al nombre. No se volverá a sacar de él.
-      </>
+      <>«{formatPack(line.pack)}» vuelve al nombre y se queda en él.</>
     ) : undefined
   ) : line.packFromName && !line.packEdited ? (
     <>
