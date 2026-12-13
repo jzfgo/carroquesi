@@ -27,7 +27,7 @@ export interface DraftLine {
   bought_by_weight: boolean
   label: LineLabel | null
   pack: PackFormat | null
-  packSource?: string | null
+  packFromName?: boolean
   packEdited?: boolean
 }
 
@@ -191,7 +191,7 @@ export function AdjustProductSheet({
             containers={containers}
             hasEan={line.ean != null}
             sourceNote={
-              line.packSource === 'name' && !line.packEdited
+              line.packFromName && !line.packEdited
                 ? 'Sacado del nombre del producto. Corrígelo si no es así.'
                 : undefined
             }

@@ -198,13 +198,78 @@ describe('where a format came from', () => {
     expect(fromACode(null)).toBe(false)
   })
 
-  it('says the name when either the size or the container came from it', () => {
-    expect(fromTheName({ pack_source: 'name' })).toBe(true)
+  it('says the name only when the whole format came from it', () => {
+    const sized = { count: 1, content: 1.5, unit: 'l' as const }
+    const bottle = { ...sized, container: 'botella' }
+    expect(fromTheName({ pack: sized, pack_source: 'name' })).toBe(true)
     expect(
-      fromTheName({ pack_source: 'off', pack_container_source: 'name' }),
+      fromTheName({
+        pack: bottle,
+        pack_source: 'name',
+        pack_container_source: 'name',
+      }),
     ).toBe(true)
     expect(
-      fromTheName({ pack_source: 'off', pack_container_source: 'manual' }),
+      fromTheName({
+        pack: bottle,
+        pack_source: 'manual',
+        pack_container_source: 'name',
+      }),
     ).toBe(false)
+    expect(
+      fromTheName({
+        pack: bottle,
+        pack_source: 'receipt',
+        pack_container_source: 'name',
+      }),
+    ).toBe(false)
+    expect(
+      fromTheName({
+        pack: bottle,
+        pack_source: 'name',
+        pack_container_source: 'manual',
+      }),
+    ).toBe(false)
+  })
+
+  it('says the name for a container alone when the container came from it', () => {
+    const brik = { count: 1, container: 'brik' }
+    expect(
+      fromTheName({
+        pack: brik,
+        pack_source: null,
+        pack_container_source: 'name',
+      }),
+    ).toBe(true)
+    expect(
+      fromTheName({
+        pack: brik,
+        pack_source: 'name',
+        pack_container_source: 'manual',
+      }),
+    ).toBe(false)
+  })
+
+  it('says nothing for a line with no format', () => {
+    expect(fromTheName({ pack: null, pack_source: null })).toBe(false)
+  })
+
+  it('counts units as a size', () => {
+    const cans = { count: 6, container: 'lata' }
+    expect(
+      fromTheName({
+        pack: cans,
+        pack_source: 'name',
+        pack_container_source: 'name',
+      }),
+    ).toBe(true)
+    expect(
+      fromTheName({
+        pack: cans,
+        pack_source: 'manual',
+        pack_container_source: 'name',
+      }),
+    ).toBe(false)
+    expect(fromTheName({ pack: { count: 12 }, pack_source: 'name' })).toBe(true)
   })
 })
