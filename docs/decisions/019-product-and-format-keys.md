@@ -66,7 +66,8 @@ unless another code gave it. The name parser reads a container only from
 its fixed word list, with or without a size, and never when it is the
 name's first word («Botella de agua reutilizable» is the product). A
 number counts units only before a plural container: «6 latas» is 6 ×
-lata, but in «Coca-Cola 33 lata» the 33 stays in the name. A
+lata, but in «Coca-Cola 33 lata» the 33 stays in the name. «1 lata» is
+one unit. A
 container typed by hand can be any word: it is only shown.
 
 **The pending-duplicate guard stays at name level.** One product, one

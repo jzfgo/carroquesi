@@ -96,6 +96,8 @@ def _with(container, count=1, content=None, unit=None):
         ("Coca-Cola 33 lata", "Coca-Cola 33", _with("lata")),
         ("Coca-Cola 33 lata 33cl", "Coca-Cola 33", _with("lata", content=33, unit="cl")),
         ("Cerveza 6 latas", "Cerveza", _with("lata", count=6)),
+        ("Atún 1 lata", "Atún", _with("lata")),
+        ("Coca-Cola 21 lata", "Coca-Cola 21", _with("lata")),
         ("Cerveza botellín", "Cerveza", _with("botellín")),
         ("Cerveza BOTELLIN 25cl", "Cerveza", _with("botellín", content=25, unit="cl")),
         ("Aceite garrafa 5 L", "Aceite", _with("garrafa", content=5, unit="l")),

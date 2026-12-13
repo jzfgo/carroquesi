@@ -67,7 +67,7 @@ _CONTAINERS: dict[str, str] = {
 }
 _PLURALS = "|".join(sorted((w for w in _CONTAINERS if w.endswith("s")), key=len, reverse=True))
 _CONTAINER = re.compile(
-    rf"{_START}(?:(\d+)\s*(?=(?:{_PLURALS})(?!\w)))?"
+    rf"{_START}(?:(\d+)\s*(?=(?:{_PLURALS})(?!\w))|1\s*)?"
     rf"({'|'.join(sorted(_CONTAINERS, key=len, reverse=True))})(?!\w)",
     re.IGNORECASE,
 )
