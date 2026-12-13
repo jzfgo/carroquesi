@@ -332,3 +332,46 @@ test('a weighed line has no «Formato»', () => {
     screen.queryByRole('button', { name: /Añadir formato/ }),
   ).not.toBeInTheDocument()
 })
+
+const cutFromName: Partial<DraftLine> = {
+  name: 'Medias',
+  quantity: '1',
+  ean: '8410188012374',
+  pack: { count: 1, content: null, unit: null, container: 'malla' },
+  packFromName: true,
+  nameAsEntered: 'Medias de malla',
+}
+
+test('undoing a format from the name puts the text back and empties the format', () => {
+  const { onDone } = renderSheet(cutFromName)
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Deshacer: dejar «malla» en el nombre',
+    }),
+  )
+
+  expect(screen.getByPlaceholderText('Nombre del producto')).toHaveValue(
+    'Medias de malla',
+  )
+  expect(screen.getByRole('textbox', { name: 'Envase' })).toHaveValue('')
+  expect(
+    screen.getByText('«malla» vuelve al nombre. No se volverá a sacar de él.'),
+  ).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      name: 'Medias de malla',
+      pack: null,
+      packEdited: false,
+      packUndone: true,
+      ean: '8410188012374',
+    }),
+  )
+})
+
+test('a format from the name with no typed name to go back to has no undo', () => {
+  renderSheet({ ...cutFromName, nameAsEntered: null })
+  expect(screen.getByText(/Sacado del nombre del producto/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Deshacer/ })).toBeNull()
+})

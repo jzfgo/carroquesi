@@ -267,6 +267,7 @@ export function updateItem(
     stores: string[]
     pack: PackFormat | null
     pack_source: PackSource
+    undo_pack_from_name: boolean
     ean: string | null
   }>,
 ): Promise<ListItem> {

@@ -126,3 +126,14 @@ input.adjust-field__box:focus {
   font-size: var(--fs-14);
   cursor: pointer;
 }
+
+.adjust-sheet__undo {
+  padding: 14px 4px;
+  margin: -14px -4px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}

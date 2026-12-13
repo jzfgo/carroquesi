@@ -1088,6 +1088,11 @@ export interface components {
             list_id: string;
             /** Name */
             name: string;
+            /**
+             * Name As Entered
+             * @description The name as typed, before the format was taken out of it; null once renamed.
+             */
+            name_as_entered?: string | null;
             pack?: components["schemas"]["PackFormat"] | null;
             /** Pack Container Source */
             pack_container_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
@@ -1150,6 +1155,11 @@ export interface components {
             quantity?: string | null;
             /** Stores */
             stores?: string[] | null;
+            /**
+             * Undo Pack From Name
+             * @default false
+             */
+            undo_pack_from_name: boolean;
         };
         /** LabelRead */
         LabelRead: {
@@ -1458,6 +1468,11 @@ export interface components {
              * @default false
              */
             reduced: boolean;
+            /**
+             * Undo Pack From Name
+             * @default false
+             */
+            undo_pack_from_name: boolean;
         };
         /** PurchaseManualBody */
         PurchaseManualBody: {

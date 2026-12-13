@@ -26,7 +26,7 @@ from app.services.client_day import ClientTimezone
 from app.services.fold import fold_name
 from app.services.item_read import read_item, read_items
 from app.services.money import reject_bad_amount, reject_bad_price, reject_bad_reduction
-from app.services.pack_from_name import drop_format_when_weighed, fill_from_name
+from app.services.pack_from_name import drop_format_when_weighed, fill_from_name, undo_from_name
 from app.services.pending_duplicate import find_pending_duplicate
 from app.services.push import notify_list_change
 from app.services.quantity import line_amount
@@ -410,8 +410,11 @@ def close_purchase(
             item.price_before = None
         if line.quantity is not None:
             item.purchased_quantity = line.quantity
-        if line.name is not None:
+        if line.undo_pack_from_name:
+            undo_from_name(item)
+        if line.name is not None and line.name != item.name:
             item.name = line.name
+            item.name_as_entered = None
         if line.brand is not None:
             item.brand = line.brand
         if "pack" in line.model_fields_set:
