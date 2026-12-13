@@ -1,0 +1,93 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-13T13:20:00Z"
+  },
+  "title": "Deshacer formato del nombre · JAV-327",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 402,
+      "h": 760,
+      "title": "1 · Ficha (22a): formato sacado del nombre, con «Deshacer»"
+    },
+    "FichaDeshecho.dc.html": {
+      "x": 482,
+      "y": 0,
+      "w": 402,
+      "h": 760,
+      "title": "2 · Ficha (22a): tras deshacer"
+    },
+    "Ajustar.dc.html": {
+      "x": 0,
+      "y": 1103,
+      "w": 402,
+      "h": 1000,
+      "title": "3 · Ajustar producto (10d): formato sacado del nombre, con «Deshacer»"
+    },
+    "AjustarDeshecho.dc.html": {
+      "x": 482,
+      "y": 1103,
+      "w": 402,
+      "h": 1000,
+      "title": "4 · Ajustar producto (10d): tras deshacer"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "FichaDeshecho.dc.html",
+    "Ajustar.dc.html",
+    "AjustarDeshecho.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "x": 0,
+      "y": -300,
+      "text": "Ficha",
+      "maxW": 884
+    },
+    "t2": {
+      "kind": "title1",
+      "x": 0,
+      "y": 880,
+      "text": "Ajustar producto",
+      "maxW": 884
+    },
+    "q1": {
+      "x": 964,
+      "y": 0,
+      "w": 380,
+      "fill": "orange",
+      "text": "Ficha (1, 2). «Deshacer» va justo después de la nota de origen: «del nombre · Deshacer», en azul, sin subrayado, como «Registrar un precio». Solo sale cuando el origen es el nombre. Al pulsarlo, el texto vuelve al nombre («Medias» → «Medias de malla») y el formato queda vacío («Añadir formato», como en JAV-227). El producto pasa a agruparse con el nombre completo, así que su historial deja de mezclarse con el de otras «Medias». La fila «Formato» ya no puede ser un único botón: «Deshacer» es un botón propio, y el valor y la flecha abren el editor. Los tres tienen 44 px de alto. «del nombre» como origen en esta fila viene de los frames de JAV-245 y aún no está en el código."
+    },
+    "q2": {
+      "x": 964,
+      "y": 1103,
+      "w": 380,
+      "fill": "orange",
+      "text": "Ajustar producto (3, 4). La nota «Sacado del nombre del producto. Corrígelo si no es así.» sale para una línea ya guardada, así que el nombre ya está recortado («Medias»). «Deshacer» va al final de esa nota. Al pulsarlo, el texto vuelve al campo Producto («Medias de malla»), se vacían unidades, peso y envase, y la nota cambia a «\"malla\" vuelve al nombre. No se volverá a sacar de él.» Sin formato, desaparecen las cifras (Precio / ud, En total) y la nota «Sin peso…», como hoy sin formato. Al pulsar «Hecho» se guarda tal cual: el formato queda marcado para que el parser no lo vuelva a sacar, ni en este guardado ni si después se edita el nombre."
+    },
+    "r1": {
+      "x": 1384,
+      "y": 0,
+      "w": 300,
+      "fill": "gray",
+      "text": "Lo nuevo va en contorno discontinuo, como en JAV-227 y JAV-245. Ejemplo: «Medias de malla», del que el parser saca «malla» como envase. Si el formato tuviera también tamaño («Leche entera Brik 1l»), «Deshacer» devuelve el texto completo, tamaño incluido, y vacía todo el formato."
+    },
+    "r2": {
+      "x": 1384,
+      "y": 1103,
+      "w": 300,
+      "fill": "orange",
+      "text": "EAN (decidido 2026-12-13): deshacer no quita el código de barras ni muestra el aviso de JAV-245. Es la corrección de un error del parser, no un cambio de producto, y el EAN corresponde al nombre corregido. Volver a poner el formato después de deshacer se hace a mano, desde «Añadir formato»: no hay «Rehacer»."
+    }
+  },
+  "designSystems": []
+}
