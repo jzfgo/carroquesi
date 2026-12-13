@@ -1,7 +1,8 @@
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from app.db.models import ListItem
+from app.db.models import ListItem, Purchase
+from app.services.pack_from_name import drop_format_when_weighed
 
 EAN = "8410188011128"
 MALLA = {"count": 1, "content": None, "unit": None, "container": "malla"}
@@ -158,6 +159,34 @@ def test_closing_a_trip_can_undo_the_cut(client: TestClient, session: Session):
     assert row.pack_from_name_disabled is True
 
 
+def test_a_close_with_nothing_to_undo_is_refused_and_changes_nothing(
+    client: TestClient, session: Session
+):
+    lst = _list(client)
+    item = _item(client, lst["id"], "Medias de malla")
+    _patch(client, lst["id"], item["id"], {"purchased": True})
+    _patch(client, lst["id"], item["id"], {"name": "Medias negras"})
+
+    response = client.post(
+        f"/lists/{lst['id']}/purchases/close",
+        json={
+            "store": "Mercadona",
+            "lines": [
+                {"item_id": item["id"], "name": "Medias de malla", "undo_pack_from_name": True}
+            ],
+        },
+    )
+
+    assert response.status_code == 409
+    row = session.get_one(ListItem, item["id"])
+    session.refresh(row)
+    assert row.name == "Medias negras"
+    assert row.pack == MALLA
+    purchase = session.get_one(Purchase, row.purchase_id)
+    session.refresh(purchase)
+    assert purchase.closed_at is None
+
+
 def test_a_close_that_renames_forgets_the_typed_name(client: TestClient, session: Session):
     lst = _list(client)
     item = _item(client, lst["id"], "Medias de malla")
@@ -192,3 +221,19 @@ def test_undoing_keeps_a_typed_size_and_gives_back_only_the_container(client: Te
     assert body["pack"] == {"count": 1, "content": 1, "unit": "l", "container": None}
     assert body["pack_source"] == "manual"
     assert body["pack_container_source"] is None
+
+
+def test_a_weighed_line_that_takes_the_word_back_forgets_the_typed_name(
+    client: TestClient, session: Session
+):
+    lst = _list(client)
+    item = _item(client, lst["id"], "Patatas de malla")
+    row = session.get_one(ListItem, item["id"])
+    session.refresh(row)
+    row.price_per = "KILOGRAM"
+
+    drop_format_when_weighed(row)
+
+    assert row.pack is None
+    assert row.name == "Patatas malla"
+    assert row.name_as_entered is None

@@ -279,11 +279,16 @@ def fill_from_name(item: ListItem) -> None:
     write_format(item, {**pack, "container": container}, "name", container_source)
 
 
-def undo_from_name(item: ListItem) -> bool:
-    pack = item.pack
+def can_undo_from_name(item: ListItem) -> bool:
     from_name = "name" in (item.pack_source, item.pack_container_source)
-    if pack is None or item.name_as_entered is None or not from_name:
+    return item.pack is not None and item.name_as_entered is not None and from_name
+
+
+def undo_from_name(item: ListItem) -> bool:
+    if not can_undo_from_name(item):
         return False
+    pack, typed_name = item.pack, item.name_as_entered
+    assert pack is not None and typed_name is not None
     size = has_size(pack) and item.pack_source != "name"
     container_source = item.pack_container_source if item.pack_container_source != "name" else None
     container = pack["container"] if container_source else None
@@ -293,7 +298,7 @@ def undo_from_name(item: ListItem) -> bool:
         write_format(item, container_alone(container), container_source, container_source)
     else:
         write_format(item, None, None, None)
-    item.name = item.name_as_entered
+    item.name = typed_name
     item.name_as_entered = None
     item.pack_from_name_disabled = True
     return True
@@ -305,6 +310,7 @@ def drop_format_when_weighed(item: ListItem) -> None:
         return
     if has_size(pack) and item.pack_source not in _GUESSED:
         return
+    item.name_as_entered = None
     typed = pack["container"] if item.pack_container_source == "manual" else None
     if typed is None and pack["container"] and item.pack_container_source == "name":
         item.name = f"{item.name} {pack['container']}"

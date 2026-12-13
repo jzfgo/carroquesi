@@ -26,7 +26,12 @@ from app.services.client_day import ClientTimezone
 from app.services.fold import fold_name
 from app.services.item_read import read_item, read_items
 from app.services.money import reject_bad_amount, reject_bad_price, reject_bad_reduction
-from app.services.pack_from_name import drop_format_when_weighed, fill_from_name, undo_from_name
+from app.services.pack_from_name import (
+    can_undo_from_name,
+    drop_format_when_weighed,
+    fill_from_name,
+    undo_from_name,
+)
 from app.services.pending_duplicate import find_pending_duplicate
 from app.services.push import notify_list_change
 from app.services.quantity import line_amount
@@ -370,6 +375,16 @@ def close_purchase(
         tears_off_at = trips.tears_off_at_for(opened_at, client_tz)
         closed_at = min(tears_off_at, now)
         dating = (opened_at, tears_off_at, closed_at)
+
+    for line in body.lines:
+        if not line.undo_pack_from_name:
+            continue
+        item = session.get(ListItem, line.item_id)
+        if item is not None and item.list_id == lst.id and not can_undo_from_name(item):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The format did not come from the name",
+            )
 
     try:
         purchase = trips.close(

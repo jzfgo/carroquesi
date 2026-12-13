@@ -79,7 +79,11 @@ mistake, it is not a new product. It also sets `pack_from_name_disabled`, so
 the parser never cuts that line's name again, on this save or on a later
 rename. A rename that cuts nothing forgets `name_as_entered`, so a line
 renamed after its cut, or cut before the column existed, has nothing to
-undo. On a purchased line the undo is a rename, and moves the line's prices
+undo. An undo with nothing to undo answers 409, on the PATCH and on the
+close alike; the close refuses before it writes anything, since a stale draft
+would otherwise put the word back in the name and keep it in the format. A
+weighed line that drops its format forgets `name_as_entered` too. On a
+purchased line the undo is a rename, and moves the line's prices
 to the full name's history.
 
 **The pending-duplicate guard stays at name level.** One product, one

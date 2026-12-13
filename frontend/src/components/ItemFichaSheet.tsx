@@ -290,7 +290,8 @@ function ProductField({
       <button
         type="button"
         className="ficha__field-hit ficha__field-chevron"
-        aria-label={`Cambiar ${label.toLowerCase()}`}
+        tabIndex={-1}
+        aria-hidden="true"
         onClick={onEdit}
       >
         <ChevronRight size={14} />
@@ -379,7 +380,12 @@ function changes(item: ListItem, draft: ItemDraft): ItemDraft {
   if (draft.stores && !sameStores(draft.stores, item.stores)) {
     patch.stores = draft.stores
   }
-  if (draft.pack !== undefined && !samePack(draft.pack, item.pack ?? null)) {
+  const undoneOnly = draft.undo_pack_from_name && draft.pack === null
+  if (
+    draft.pack !== undefined &&
+    !undoneOnly &&
+    !samePack(draft.pack, item.pack ?? null)
+  ) {
     patch.pack = draft.pack
     if (draft.pack_source) patch.pack_source = draft.pack_source
   }

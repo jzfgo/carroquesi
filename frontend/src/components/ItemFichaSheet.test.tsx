@@ -1230,14 +1230,30 @@ test('a format taken from the name says so and can be undone', async () => {
   await saveDraft()
   expect(onSave).toHaveBeenCalledWith({
     name: 'Medias de malla',
-    pack: null,
     undo_pack_from_name: true,
   })
 })
 
-test('the value and the chevron of a format from the name open the editor', () => {
+test('an undo the server refuses keeps the sheet open with the draft', async () => {
+  const { onSave, onClose } = renderSheet(cutFromName)
+  onSave.mockResolvedValueOnce(null)
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Deshacer: devolver «malla» al nombre',
+    }),
+  )
+  await saveDraft()
+  await waitFor(() => expect(onSave).toHaveBeenCalled())
+  expect(onClose).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
+  expect(screen.getAllByText('Medias de malla').length).toBeGreaterThan(0)
+})
+
+test('a format from the name offers one way to the editor', () => {
   renderSheet(cutFromName)
-  fireEvent.click(screen.getByRole('button', { name: 'Cambiar formato' }))
+  const edits = screen.getAllByRole('button', { name: /^Cambiar formato/ })
+  expect(edits).toHaveLength(1)
+  fireEvent.click(edits[0])
   expect(screen.getByRole('textbox', { name: 'Envase' })).toHaveValue('malla')
 })
 
