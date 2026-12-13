@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from app.db.models import ChainArticleMapping, ListItem, ReceiptNameMapping, User
 from app.db.models import List as ShoppingList
-from app.db.models import ListItem, ReceiptNameMapping, User
 from scripts import backfill_pack_containers as backfill
 
 NOW = datetime(2026, 12, 12, 10, 0, tzinfo=UTC)
@@ -131,6 +131,7 @@ def test_a_weighed_line_and_a_first_word_container_stay(
     session.refresh(weighed)
     session.refresh(bottle)
     assert plan.items == []
+    assert [s.reason for s in plan.skipped] == ["se vende al peso"]
     assert weighed.name == "Ternera bandeja"
     assert bottle.name == "Botella de agua reutilizable"
 
@@ -160,3 +161,51 @@ def test_a_learned_mapping_follows_the_new_name(client: TestClient, session: Ses
 
     session.refresh(mapping)
     assert mapping.item_name == "Leche entera"
+
+
+def test_a_mapping_keeps_the_name_a_skipped_line_keeps(
+    client: TestClient, session: Session, user: User
+):
+    _line(session, user, _list_id(client), "Pechuga de pavo en malla", price_per="KILOGRAM")
+    mapping = ReceiptNameMapping(
+        store="mercadona",
+        receipt_name="pechuga pavo",
+        item_name="Pechuga de pavo en malla",
+        confirmed_by=user.id,
+    )
+    session.add(mapping)
+    session.commit()
+
+    plan = _backfill(session)
+
+    session.refresh(mapping)
+    assert plan.mappings == []
+    assert mapping.item_name == "Pechuga de pavo en malla"
+
+
+def test_an_article_mapping_keeps_the_name_only_in_the_list_that_skipped_it(
+    client: TestClient, session: Session, user: User
+):
+    weighed_list = _list_id(client)
+    other_list = client.post("/lists", json={"name": "Playa"}).json()["id"]
+    _line(session, user, weighed_list, "Pechuga de pavo en malla", price_per="KILOGRAM")
+    _line(session, user, other_list, "Pechuga de pavo en malla", purchased_at=NOW)
+    kept, renamed = (
+        ChainArticleMapping(
+            list_id=list_id,
+            chain="mercadona",
+            article="12345",
+            item_name="Pechuga de pavo en malla",
+            confirmed_by=user.id,
+        )
+        for list_id in (weighed_list, other_list)
+    )
+    session.add_all([kept, renamed])
+    session.commit()
+
+    _backfill(session)
+
+    session.refresh(kept)
+    session.refresh(renamed)
+    assert kept.item_name == "Pechuga de pavo en malla"
+    assert renamed.item_name == "Pechuga de pavo"
