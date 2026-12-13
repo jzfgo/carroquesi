@@ -1,5 +1,6 @@
-import { Plus } from 'lucide-react'
+import { Info, Plus } from 'lucide-react'
 import { useId, useState } from 'react'
+import { containerSuggestions } from '../lib/containers'
 import { formatFigure } from '../lib/formatPrice'
 import { type PackFormat, unitPrice } from '../lib/itemCost'
 import {
@@ -10,6 +11,7 @@ import {
   readPackWeight,
 } from '../lib/packFormat'
 import './PackFormatField.css'
+import './SmartInputBar.css'
 
 interface Props {
   initial: PackFormat | null
@@ -17,6 +19,9 @@ interface Props {
   units: number | null
   onChange: (pack: PackFormat | null | undefined) => void
   foldWhenEmpty?: boolean
+  containers?: string[]
+  hasEan?: boolean
+  sourceNote?: string
 }
 
 const BASIS_CAPTION = { kg: 'kg', l: 'L', ud: 'ud', unit: 'ud' } as const
@@ -43,6 +48,9 @@ export function PackFormatField({
   units,
   onChange,
   foldWhenEmpty = false,
+  containers = [],
+  hasEan = false,
+  sourceNote,
 }: Props) {
   const id = useId()
   const [open, setOpen] = useState(!foldWhenEmpty || initial != null)
@@ -50,6 +58,9 @@ export function PackFormatField({
     initial && initial.count > 1 ? String(initial.count) : '',
   )
   const [weightText, setWeightText] = useState(packWeightText(initial))
+  const [containerText, setContainerText] = useState(initial?.container ?? '')
+  const [touched, setTouched] = useState(false)
+  const [suggesting, setSuggesting] = useState(false)
 
   if (!open) {
     return (
@@ -69,16 +80,24 @@ export function PackFormatField({
     )
   }
 
-  const pack = packFromFields(countText, weightText)
+  const pack = packFromFields(countText, weightText, containerText)
   const badCount = readPackCount(countText) == null
   const badWeight = readPackWeight(weightText).kind === 'invalid'
   const shelf =
     pack && price != null ? unitPrice(price, null, null, pack) : null
 
-  function update(count: string, weight: string) {
+  const suggestions = suggesting
+    ? containerSuggestions(containerText, containers).filter(
+        (s) => s !== containerText.trim().toLowerCase(),
+      )
+    : []
+
+  function update(count: string, weight: string, container: string) {
     setCountText(count)
     setWeightText(weight)
-    onChange(packFromFields(count, weight))
+    setContainerText(container)
+    setTouched(true)
+    onChange(packFromFields(count, weight, container))
   }
 
   return (
@@ -94,7 +113,7 @@ export function PackFormatField({
             aria-label="Unidades por envase"
             aria-invalid={badCount || undefined}
             value={countText}
-            onChange={(e) => update(e.target.value, weightText)}
+            onChange={(e) => update(e.target.value, weightText, containerText)}
             placeholder="1"
             inputMode="numeric"
           />
@@ -112,7 +131,7 @@ export function PackFormatField({
             aria-invalid={badWeight || undefined}
             aria-describedby={`${id}-help`}
             value={weightText}
-            onChange={(e) => update(countText, e.target.value)}
+            onChange={(e) => update(countText, e.target.value, containerText)}
             placeholder="ej. 500 ml"
           />
         </label>
@@ -131,6 +150,51 @@ export function PackFormatField({
           , <code>33 cl</code>).
         </p>
       )}
+      <div className="pack-field__container">
+        <span className="pack-field__cap">
+          Envase <span className="pack-field__opt">· opcional</span>
+        </span>
+        <div className="pack-field__anchor">
+          {suggestions.length > 0 && (
+            <div
+              role="listbox"
+              aria-label="Sugerencias de envase"
+              className="smart-input__suggestions pack-field__suggestions"
+            >
+              {suggestions.map((suggestion, i) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  role="option"
+                  aria-selected={i === 0}
+                  className={`smart-input__suggestion${i === 0 ? ' smart-input__suggestion--top' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    update(countText, weightText, suggestion)
+                    setSuggesting(false)
+                  }}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+          <input
+            className="pack-field__box"
+            aria-label="Envase"
+            value={containerText}
+            onChange={(e) => {
+              update(countText, weightText, e.target.value)
+              setSuggesting(true)
+            }}
+            onFocus={() => setSuggesting(true)}
+            onBlur={() => setSuggesting(false)}
+            placeholder="ej. brik, botella, lata"
+            autoComplete="off"
+            maxLength={40}
+          />
+        </div>
+      </div>
       {pack && (
         <div className="pack-field__figures">
           {shelf && (
@@ -153,7 +217,21 @@ export function PackFormatField({
       )}
       {pack && pack.content == null && (
         <p className="pack-field__help">
-          Sin peso, el precio es por unidad del envase.
+          {pack.count > 1
+            ? 'Sin peso, el precio es por unidad del envase.'
+            : 'Sin peso, el precio es por envase. Añade el peso para comparar por litro.'}
+        </p>
+      )}
+      {sourceNote && !touched && (
+        <p className="pack-field__help">{sourceNote}</p>
+      )}
+      {hasEan && touched && (
+        <p className="pack-field__warning" role="status">
+          <Info size={15} aria-hidden />
+          <span>
+            Al cambiar el formato se quita el código de barras: ya es otro
+            producto.
+          </span>
         </p>
       )}
     </div>

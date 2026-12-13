@@ -1,5 +1,6 @@
 import { ScanBarcode } from 'lucide-react'
 import { useState } from 'react'
+import { recentContainers } from '../lib/containers'
 import { foldText } from '../lib/foldText'
 import {
   formatAmount,
@@ -52,6 +53,7 @@ interface Props {
   onChangeQuantity: (quantity: string | null) => void
   onChangePrice: (price: number, total: number | null) => void
   pack: PackFormat | null
+  packFromReceipt?: boolean
   onChangePack: (pack: PackFormat | null) => void
   onScanLabel?: () => void
   backLabel?: string
@@ -89,6 +91,7 @@ export function ReceiptLineResolveBody({
   onChangeQuantity,
   onChangePrice,
   pack,
+  packFromReceipt = false,
   onChangePack,
   onScanLabel,
   backLabel = 'Revisar ticket',
@@ -207,6 +210,15 @@ export function ReceiptLineResolveBody({
                 if (next !== undefined) onChangePack(next)
               }}
               foldWhenEmpty
+              containers={recentContainers(candidateItems)}
+              hasEan={
+                candidateItems.find((it) => it.id === radioId)?.ean != null
+              }
+              sourceNote={
+                packFromReceipt
+                  ? 'Sacado de la línea del ticket. Corrígelo si no es así.'
+                  : undefined
+              }
             />
           </div>
         )}

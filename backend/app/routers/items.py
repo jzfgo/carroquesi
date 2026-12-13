@@ -19,10 +19,13 @@ from app.services import trips
 from app.services.client_day import ClientTimezone
 from app.services.item_read import read_item, read_items
 from app.services.pack_from_name import (
+    container_alone,
     drop_format_when_weighed,
     fill_from_name,
     fill_from_off,
+    fill_size,
     format_in_list,
+    write_format,
 )
 from app.services.pending_duplicate import find_pending_duplicate
 from app.services.push import notify_list_change
@@ -72,13 +75,7 @@ router.get("", response_model=list[ItemRead])(get_items)
 
 
 def _take_format_of_ean(session: Session, item: ListItem, ean: str) -> None:
-    if item.pack is not None:
-        return
-    pack = format_in_list(session, item.list_id, ean)
-    if pack is not None:
-        for column, value in pack_columns(pack).items():
-            setattr(item, column, value)
-        item.pack_source = "copied"
+    fill_size(item, format_in_list(session, item.list_id, ean), "copied")
 
 
 _GUESSED_FROM_A_CODE = ("off", "copied")
@@ -87,14 +84,17 @@ _GUESSED_FROM_A_CODE = ("off", "copied")
 def _format_from_ean(session: Session, item: ListItem, ean: str) -> None:
     kept = None
     if item.pack_source in _GUESSED_FROM_A_CODE:
-        kept = (item.pack_count, item.pack_content, item.pack_content_unit, item.pack_source)
-        for column, value in pack_columns(None).items():
-            setattr(item, column, value)
+        kept = item.pack, item.pack_source, item.pack_container_source
+        own = item.pack_container_source not in _GUESSED_FROM_A_CODE
+        container = item.pack_container if own else None
+        source = item.pack_container_source
+        write_format(item, container_alone(container) if container else None, source, source)
+    cleared = item.pack
     _take_format_of_ean(session, item, ean)
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
     fill_from_off(item, cached.quantity if cached else None)
-    if kept is not None and item.pack is None:
-        item.pack_count, item.pack_content, item.pack_content_unit, item.pack_source = kept
+    if kept is not None and item.pack == cleared:
+        write_format(item, *kept)
 
 
 def add_item(
@@ -155,9 +155,12 @@ def update_item(
     if "pack" in data:
         data.pop("pack")
         before = item.pack
+        container_before = item.pack_container
         item.change_pack(body.pack.model_dump() if body.pack else None)
         if pack_source is not None and item.pack is not None and item.pack != before:
             item.pack_source = pack_source
+            if item.pack_container != container_before:
+                item.pack_container_source = pack_source if item.pack_container else None
     for field, value in data.items():
         setattr(item, field, value)
     if new_ean:

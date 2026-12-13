@@ -27,6 +27,7 @@ export interface DraftLine {
   bought_by_weight: boolean
   label: LineLabel | null
   pack: PackFormat | null
+  packSource?: string | null
   packEdited?: boolean
 }
 
@@ -38,6 +39,7 @@ interface Props {
   onBack: () => void
   onScanLabel?: (draft: DraftLine) => void
   onDirtyChange?: (dirty: boolean) => void
+  containers?: string[]
 }
 
 export function AdjustProductSheet({
@@ -48,6 +50,7 @@ export function AdjustProductSheet({
   onBack,
   onScanLabel,
   onDirtyChange,
+  containers = [],
 }: Props) {
   const [name, setName] = useState(line.name)
   const [brand, setBrand] = useState(line.brand ?? '')
@@ -185,6 +188,13 @@ export function AdjustProductSheet({
             units={factor}
             onChange={setPack}
             foldWhenEmpty
+            containers={containers}
+            hasEan={line.ean != null}
+            sourceNote={
+              line.packSource === 'name' && !line.packEdited
+                ? 'Sacado del nombre del producto. Corrígelo si no es así.'
+                : undefined
+            }
           />
         )}
 

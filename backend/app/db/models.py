@@ -70,7 +70,9 @@ def pack_columns(pack: dict | None) -> dict:
         "pack_count": pack["count"] if pack else None,
         "pack_content": pack["content"] if pack else None,
         "pack_content_unit": pack["unit"] if pack else None,
+        "pack_container": pack.get("container") if pack else None,
         "pack_source": "manual" if pack else None,
+        "pack_container_source": "manual" if pack and pack.get("container") else None,
     }
 
 
@@ -113,25 +115,34 @@ class ListItem(SQLModel, table=True):
     pack_count: int | None = Field(default=None)
     pack_content: float | None = Field(default=None)
     pack_content_unit: str | None = Field(default=None)
+    pack_container: str | None = Field(default=None)
     pack_source: str | None = Field(default=None)
+    pack_container_source: str | None = Field(default=None)
     purchase_id: str | None = Field(default=None, foreign_key="purchases.id", index=True)
 
     @property
     def pack(self) -> dict | None:
-        if self.pack_content is None and (self.pack_count or 1) == 1:
+        if (
+            self.pack_content is None
+            and (self.pack_count or 1) == 1
+            and self.pack_container is None
+        ):
             return None
         return {
             "count": self.pack_count or 1,
             "content": self.pack_content,
             "unit": self.pack_content_unit,
+            "container": self.pack_container,
         }
 
     def change_pack(self, pack: dict | None) -> None:
         if pack == self.pack:
             return
+        container, container_source = self.pack_container, self.pack_container_source
         for column, value in pack_columns(pack).items():
             setattr(self, column, value)
-        self.pack_source = "manual" if pack else None
+        if container_source and container and self.pack_container == container:
+            self.pack_container_source = container_source
         self.ean = None
 
 

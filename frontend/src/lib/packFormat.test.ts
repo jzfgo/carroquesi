@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatPack,
+  fromACode,
+  fromTheName,
+  hasSize,
   packFromFields,
+  packSegments,
   packWeightText,
   readPackCount,
   readPackWeight,
@@ -32,6 +36,55 @@ describe('formatPack', () => {
       '33 CL',
     )
     expect(formatPack({ count: 1, content: 5, unit: 'l' })).toBe('5 L')
+  })
+})
+
+describe('the container', () => {
+  it('follows the size as its own segment', () => {
+    const pack = {
+      count: 6,
+      content: 1.5,
+      unit: 'l' as const,
+      container: 'botella',
+    }
+    expect(formatPack(pack)).toBe('6 × 1,5 L · botella')
+    expect(packSegments(pack, true)).toEqual(['6 × 1,5 L', 'BOTELLA'])
+  })
+
+  it('stands alone when the format has no size', () => {
+    const pack = { count: 1, content: null, unit: null, container: 'brik' }
+    expect(formatPack(pack)).toBe('brik')
+    expect(packSegments(pack, true)).toEqual(['BRIK'])
+    expect(packSegments(pack)).toEqual(['brik'])
+    expect(hasSize(pack)).toBe(false)
+  })
+
+  it('counts a pack count or a content as a size', () => {
+    expect(hasSize({ count: 12 })).toBe(true)
+    expect(hasSize({ count: 1, content: 1, unit: 'l' })).toBe(true)
+    expect(hasSize(null)).toBe(false)
+  })
+
+  it('is read trimmed and lowercase from its field', () => {
+    expect(packFromFields('', '', '  Botella  Grande ')).toEqual({
+      count: 1,
+      content: null,
+      unit: null,
+      container: 'botella grande',
+    })
+    expect(packFromFields('', '1 L', 'brik')).toEqual({
+      count: 1,
+      content: 1,
+      unit: 'l',
+      container: 'brik',
+    })
+    expect(packFromFields('', '', '   ')).toBeNull()
+  })
+
+  it('tells two formats apart', () => {
+    const brik = { count: 1, content: 1, unit: 'l' as const, container: 'brik' }
+    expect(samePack(brik, { ...brik, container: 'botella' })).toBe(false)
+    expect(samePack({ count: 6 }, { count: 6, container: null })).toBe(true)
   })
 })
 
@@ -133,5 +186,25 @@ describe('samePack', () => {
     ).toBe(false)
     expect(samePack(null, { count: 12 })).toBe(false)
     expect(samePack(null, null)).toBe(true)
+  })
+})
+
+describe('where a format came from', () => {
+  it('counts only Open Food Facts and a copied line as a code', () => {
+    expect(fromACode('off')).toBe(true)
+    expect(fromACode('copied')).toBe(true)
+    expect(fromACode('name')).toBe(false)
+    expect(fromACode('manual')).toBe(false)
+    expect(fromACode(null)).toBe(false)
+  })
+
+  it('says the name when either the size or the container came from it', () => {
+    expect(fromTheName({ pack_source: 'name' })).toBe(true)
+    expect(
+      fromTheName({ pack_source: 'off', pack_container_source: 'name' }),
+    ).toBe(true)
+    expect(
+      fromTheName({ pack_source: 'off', pack_container_source: 'manual' }),
+    ).toBe(false)
   })
 })

@@ -26,12 +26,39 @@ export function formatContent(
   return `${FIGURE.format(content)} ${unitText(unit, caps)}`
 }
 
-export function formatPack(pack: PackFormat, caps = false): string {
-  if (pack.content == null || pack.unit == null) {
+export function hasSize(pack: PackFormat | null | undefined): boolean {
+  return pack != null && (pack.content != null || pack.count > 1)
+}
+
+function sizeText(pack: PackFormat, caps: boolean): string | null {
+  if (pack.content != null && pack.unit != null) {
+    const content = formatContent(pack.content, pack.unit, caps)
+    return pack.count > 1 ? `${pack.count} × ${content}` : content
+  }
+  if (pack.count > 1) {
     return caps ? `PACK DE ${pack.count}` : `pack de ${pack.count}`
   }
-  const content = formatContent(pack.content, pack.unit, caps)
-  return pack.count > 1 ? `${pack.count} × ${content}` : content
+  return null
+}
+
+export function packSegments(pack: PackFormat, caps = false): string[] {
+  const container = pack.container
+    ? caps
+      ? pack.container.toUpperCase()
+      : pack.container
+    : null
+  return [sizeText(pack, caps), container].filter(
+    (segment): segment is string => segment != null,
+  )
+}
+
+export function formatPack(pack: PackFormat, caps = false): string {
+  return packSegments(pack, caps).join(' · ')
+}
+
+function readContainer(text: string): string | null {
+  const container = text.trim().replace(/\s+/g, ' ').toLowerCase()
+  return container === '' ? null : container
 }
 
 export type PackWeight =
@@ -66,14 +93,19 @@ export function readPackCount(text: string): number | null {
 export function packFromFields(
   countText: string,
   weightText: string,
+  containerText = '',
 ): PackFormat | null | undefined {
   const count = readPackCount(countText)
   const weight = readPackWeight(weightText)
+  const container = readContainer(containerText)
   if (count == null || weight.kind === 'invalid') return undefined
+  const withContainer = container == null ? {} : { container }
   if (weight.kind === 'empty') {
-    return count === 1 ? null : { count, content: null, unit: null }
+    return count === 1 && container == null
+      ? null
+      : { count, content: null, unit: null, ...withContainer }
   }
-  return { count, content: weight.content, unit: weight.unit }
+  return { count, content: weight.content, unit: weight.unit, ...withContainer }
 }
 
 export function packWeightText(pack: PackFormat | null): string {
@@ -86,6 +118,18 @@ export function samePack(a: PackFormat | null, b: PackFormat | null): boolean {
   return (
     a.count === b.count &&
     (a.content ?? null) === (b.content ?? null) &&
-    (a.unit ?? null) === (b.unit ?? null)
+    (a.unit ?? null) === (b.unit ?? null) &&
+    (a.container ?? null) === (b.container ?? null)
   )
+}
+
+export function fromACode(source: string | null | undefined): boolean {
+  return source === 'off' || source === 'copied'
+}
+
+export function fromTheName(line: {
+  pack_source?: string | null
+  pack_container_source?: string | null
+}): boolean {
+  return line.pack_source === 'name' || line.pack_container_source === 'name'
 }

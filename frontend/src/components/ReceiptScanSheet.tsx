@@ -336,6 +336,19 @@ export default function ReceiptScanSheet({
     return own ?? line.pack ?? null
   }
 
+  function packIsRead(
+    ls: LineState,
+    target: string | null,
+    line: ReceiptLine,
+  ): boolean {
+    if (typedPack(ls, target) !== undefined) return false
+    const own =
+      target == null
+        ? null
+        : candidateItems.find((it) => it.id === target)?.pack
+    return own == null && line.pack != null
+  }
+
   function lineProduct(ls: LineState): {
     ean: string | null
     boughtByWeight: boolean
@@ -665,6 +678,11 @@ export default function ReceiptScanSheet({
           state={lineStates[resolvingIndex]}
           onChangeQuantity={(value) => setLineQuantity(resolvingIndex, value)}
           pack={linePack(
+            lineStates[resolvingIndex],
+            packTarget(),
+            allLines[resolvingIndex],
+          )}
+          packFromReceipt={packIsRead(
             lineStates[resolvingIndex],
             packTarget(),
             allLines[resolvingIndex],

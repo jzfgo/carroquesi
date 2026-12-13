@@ -511,3 +511,33 @@ describe('pending and in-cart rows with a pack format (30a/33a)', () => {
     expect(container.querySelector('.item-card__qty')).toHaveTextContent(/^2$/)
   })
 })
+
+test('the container is its own meta segment, after the size', () => {
+  const { container } = renderCard({
+    ...BOUGHT_ITEM,
+    purchased_quantity: null,
+    quantity: '2',
+    brand: 'Bezoya',
+    pack: { count: 6, content: 1.5, unit: 'l', container: 'botella' },
+  })
+  const segments = [
+    ...container.querySelectorAll('.item-card__meta .item-card__segment'),
+  ].map((s) => s.textContent)
+  expect(segments).toEqual(['2 UD ·', '6 × 1,5 L ·', 'BOTELLA ·', 'Bezoya'])
+})
+
+test('a container alone gives no price per litre', () => {
+  const { container } = renderCard({
+    ...BOUGHT_ITEM,
+    purchased_quantity: null,
+    quantity: '2',
+    price: 1.45,
+    pack: { count: 1, content: null, unit: null, container: 'brik' },
+  })
+  expect(container.querySelector('.item-card__meta')).toHaveTextContent(
+    '2 UD · BRIK',
+  )
+  expect(container.querySelector('.item-card__amount-unit')).toHaveTextContent(
+    '1,45 €/UD',
+  )
+})

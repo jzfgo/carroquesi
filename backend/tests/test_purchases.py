@@ -1328,7 +1328,7 @@ def test_parse_search_splits_name_brand_stores_and_skips_qty_ean():
     )
 
 
-SIX_BY_ONE_AND_A_HALF = {"count": 6, "content": 1.5, "unit": "l"}
+SIX_BY_ONE_AND_A_HALF = {"count": 6, "content": 1.5, "unit": "l", "container": None}
 
 
 def test_a_close_line_sets_the_format_and_clears_the_old_ean(client: TestClient, session: Session):

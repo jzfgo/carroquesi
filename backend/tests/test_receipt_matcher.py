@@ -55,9 +55,19 @@ def test_a_line_carries_the_format_its_name_prints(session):
         [_unit("AGUA MINERAL 6X1.5L", 3.0), _unit("CERVEZA 6X33CL", 4.0)], None, items, session
     )
     assert matched[0].pack is not None
-    assert matched[0].pack.model_dump() == {"count": 6, "content": 1.5, "unit": "l"}
+    assert matched[0].pack.model_dump() == {
+        "count": 6,
+        "content": 1.5,
+        "unit": "l",
+        "container": None,
+    }
     assert unmatched[0].pack is not None
-    assert unmatched[0].pack.model_dump() == {"count": 6, "content": 33, "unit": "cl"}
+    assert unmatched[0].pack.model_dump() == {
+        "count": 6,
+        "content": 33,
+        "unit": "cl",
+        "container": None,
+    }
 
 
 def test_a_line_without_one_plain_format_carries_none(session):

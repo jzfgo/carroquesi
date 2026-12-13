@@ -13,4 +13,5 @@ VECTORS = json.loads(VECTORS_PATH.read_text())
 
 @pytest.mark.parametrize("vector", VECTORS, ids=[v["text"] or "<empty>" for v in VECTORS])
 def test_format_in_quantity_matches_shared_vectors(vector):
-    assert format_in_quantity(vector["text"]) == vector["pack"]
+    expected = vector["pack"] and {**vector["pack"], "container": None}
+    assert format_in_quantity(vector["text"]) == expected
