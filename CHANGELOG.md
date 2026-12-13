@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.31.0] — 2026-12-13
+
+### Added
+- The container as part of the pack format (JAV-245) (#633)
+
+
+### Fixed
+- Keep the mappings of weighed lines the backfill skips (#635)
+
+
+---
 ## [0.30.1] — 2026-12-12
 
 ### Fixed
