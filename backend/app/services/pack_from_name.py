@@ -65,8 +65,10 @@ _CONTAINERS: dict[str, str] = {
     "garrafa": "garrafa",
     "garrafas": "garrafa",
 }
+_PLURALS = "|".join(sorted((w for w in _CONTAINERS if w.endswith("s")), key=len, reverse=True))
 _CONTAINER = re.compile(
-    rf"{_START}(?:(\d+)\s*)?({'|'.join(sorted(_CONTAINERS, key=len, reverse=True))})(?!\w)",
+    rf"{_START}(?:(\d+)\s*(?=(?:{_PLURALS})(?!\w)))?"
+    rf"({'|'.join(sorted(_CONTAINERS, key=len, reverse=True))})(?!\w)",
     re.IGNORECASE,
 )
 
