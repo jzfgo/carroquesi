@@ -212,4 +212,4 @@ A task is complete only when **all** of the following are true:
 
 - [ ] Siri writeup once Panopticon v1 ships — the material already exists
 
-> When you notice context in a session that relates to one of these items, surface it proactively — don't wait for the next 1:1. Mark items complete or remove them when done.
+> When you notice context in a session that relates to one of these items, surface it proactively — don't wait for the next 1:1. Remove an item once it is done; never tick it.
