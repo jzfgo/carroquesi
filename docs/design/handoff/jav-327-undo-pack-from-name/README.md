@@ -84,8 +84,8 @@ kept are data decisions for JAV-327 and ADR-019.
 
 ## Changed after approval (2026-12-13)
 
-The note after undoing in 10d read «"malla" vuelve al nombre. No se volverá a
-sacar de él.» It now reads «"malla" vuelve al nombre y se queda en él.» The
+The note after undoing in 10d read: «malla» vuelve al nombre. No se volverá
+a sacar de él. It now reads: «malla» vuelve al nombre y se queda en él. The
 mark that stops the parser is kept per line (`pack_from_name_disabled`), so a
 new line with the same name is cut again. The new copy speaks only of this
 line's name. The frame and the canvas sticky are updated to match.
