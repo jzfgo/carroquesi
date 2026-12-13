@@ -72,7 +72,7 @@
       "y": 1103,
       "w": 380,
       "fill": "orange",
-      "text": "Ajustar producto (3, 4). La nota «Sacado del nombre del producto. Corrígelo si no es así.» sale para una línea ya guardada, así que el nombre ya está recortado («Medias»). «Deshacer» va al final de esa nota. Al pulsarlo, el texto vuelve al campo Producto («Medias de malla»), se vacían unidades, peso y envase, y la nota cambia a «\"malla\" vuelve al nombre. No se volverá a sacar de él.» Sin formato, desaparecen las cifras (Precio / ud, En total) y la nota «Sin peso…», como hoy sin formato. Al pulsar «Hecho» se guarda tal cual: el formato queda marcado para que el parser no lo vuelva a sacar, ni en este guardado ni si después se edita el nombre."
+      "text": "Ajustar producto (3, 4). La nota «Sacado del nombre del producto. Corrígelo si no es así.» sale para una línea ya guardada, así que el nombre ya está recortado («Medias»). «Deshacer» va al final de esa nota. Al pulsarlo, el texto vuelve al campo Producto («Medias de malla»), se vacían unidades, peso y envase, y la nota cambia a «\"malla\" vuelve al nombre y se queda en él.» Sin formato, desaparecen las cifras (Precio / ud, En total) y la nota «Sin peso…», como hoy sin formato. Al pulsar «Hecho» se guarda tal cual: el formato queda marcado para que el parser no lo vuelva a sacar, ni en este guardado ni si después se edita el nombre."
     },
     "r1": {
       "x": 1384,
