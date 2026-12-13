@@ -131,6 +131,7 @@ def test_a_weighed_line_and_a_first_word_container_stay(
     session.refresh(weighed)
     session.refresh(bottle)
     assert plan.items == []
+    assert [s.reason for s in plan.skipped] == ["se vende al peso"]
     assert weighed.name == "Ternera bandeja"
     assert bottle.name == "Botella de agua reutilizable"
 
@@ -160,3 +161,23 @@ def test_a_learned_mapping_follows_the_new_name(client: TestClient, session: Ses
 
     session.refresh(mapping)
     assert mapping.item_name == "Leche entera"
+
+
+def test_a_mapping_keeps_the_name_a_skipped_line_keeps(
+    client: TestClient, session: Session, user: User
+):
+    _line(session, user, _list_id(client), "Pechuga de pavo en malla", price_per="KILOGRAM")
+    mapping = ReceiptNameMapping(
+        store="mercadona",
+        receipt_name="pechuga pavo",
+        item_name="Pechuga de pavo en malla",
+        confirmed_by=user.id,
+    )
+    session.add(mapping)
+    session.commit()
+
+    plan = _backfill(session)
+
+    session.refresh(mapping)
+    assert plan.mappings == []
+    assert mapping.item_name == "Pechuga de pavo en malla"
