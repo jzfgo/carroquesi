@@ -2,19 +2,13 @@
 name: CarroQueSí
 description: A shared shopping list that becomes a receipt as you shop
 colors:
-  paper-0: "#eef1f5"
+  ground: "#eef1f5"
+  paper-0: "#fbfcfd"
   paper-1: "#e3e7ed"
   paper-2: "#d5dae2"
   paper-edge: "#b4bac4"
-  paper-lift: "#eef1f5"
-  rule: "#e3e7ed"
+  paper-lift: "#fbfcfd"
   rule-dashed: "#b4bac4"
-  board-kraft: "#c2a982"
-  board-lino: "#c8c2b3"
-  board-salvia: "#a9b8a5"
-  board-niebla: "#a9b6c6"
-  board-barro: "#c59a8a"
-  board-pizarra: "#a8a8ad"
   ink-0: "#15161b"
   ink-1: "#353742"
   ink-2: "#6a6d7a"
@@ -105,6 +99,12 @@ components:
     textColor: "{colors.ink-0}"
     rounded: "{rounded.md}"
     padding: "12px 24px"
+  button-fab:
+    backgroundColor: "{colors.tinta-0}"
+    textColor: "{colors.paper-0}"
+    rounded: "{rounded.pill}"
+    padding: "0 20px 0 16px"
+    height: "48px"
   chip-filter:
     backgroundColor: "{colors.paper-1}"
     textColor: "{colors.ink-1}"
@@ -120,7 +120,7 @@ components:
     padding: "10px 12px"
   sheet-paper:
     backgroundColor: "{colors.paper-0}"
-    rounded: "{rounded.sheet}"
+    rounded: "0px"
     padding: "0 0 8px"
   row-item:
     backgroundColor: "transparent"
@@ -132,11 +132,14 @@ components:
 # Design System: CarroQueSí
 
 > **This file is the system.** It describes CarroQueSí's visual world as
-> decided in the 2026-08 redesign, and every token it names exists in
-> `frontend/src/colorsAndType.css` — build against it directly. Where this file
-> and the current UI disagree, **this file wins** and the UI is what needs to
-> change. What has been adopted and what is still pending is tracked in Linear
-> on the redesign epic (JAV-117), not here.
+> decided in the 2026-08 redesign and changed by the 2026-12 polish (JAV-331):
+> one ground instead of boards, sheets that bleed to the screen edge, and
+> separation by space instead of lines. Where this file and the current UI
+> disagree, **this file wins** and the UI is what needs to change. The polish
+> leads the code: `--ground`, the lighter `--paper-0` and the extended FAB are
+> written here before they exist in `frontend/src/colorsAndType.css`, and the
+> boards and `--rule` are still in it. That work is tracked in Linear
+> (JAV-332, JAV-333, JAV-336, JAV-337, JAV-338), not here.
 >
 > The frontmatter carries light-mode values; every colour has a hand-authored
 > dark counterpart in `colorsAndType.css`, noted in prose below. When you
@@ -153,36 +156,42 @@ six of these, that brand, that shop. After the shop, the same line is a record �
 what was actually bought, what it actually cost. Two different documents, so
 two different voices: you **write** the list; the till **prints** the receipt.
 
-The physical model is **paper on cardboard**. An open list is a sheet
-(`--paper-0`) lying on a board (`--board-*`, "el tablero") — a flat colour
-behind the paper, never behind content. Handwriting (Patrick Hand SC) is what
+The physical model is **paper on a plain ground**. An open list is a sheet
+(`--paper-0`) lying on the ground (`--ground`): one soft, neutral colour that
+the header, the space between sheets and the system bars all share, so the
+screen reads as one surface with paper on it. The sheets bleed to the screen
+edge, like the cards of the GitHub app. Handwriting (Patrick Hand SC) is what
 the household wrote; mono (JetBrains Mono) is what a machine printed; both
 sheets carry their titles in the app's serif, because on real stock the header
 is pre-printed. On either sheet, ink is **grayscale**: the two hands already
 carry the state, so colour has nothing left to do there.
 
 **The paper stays inside the list** (_el papel se queda dentro de la lista_,
-`16c`). Board, sheet, veil and handwriting are the language of an _open list_;
-everywhere else — dashboard, sign-up, settings, search — is a flat surface in
-the same palette. So entering a list means something. That confinement is the
-single most load-bearing decision in the system; several otherwise-good designs
-were rejected to keep it.
+`16c`). Sheet, veil and handwriting are the language of an _open list_;
+everywhere else — dashboard, sign-up, settings, search — is the same ground
+with flat interface on it. So entering a list means something. That
+confinement is the single most load-bearing decision in the system; several
+otherwise-good designs were rejected to keep it.
 
 **Key characteristics:**
 
-- One sheet on a board; the receipt stack below it is thinner stock
+- One full-bleed sheet on the ground; the receipt stack below it is thinner
+  stock
 - Handwriting for intent, monospace for record, serif for pre-printed
-- Grayscale ink on the paper; the board is the only material colour in frame
+- Grayscale ink on the paper; one neutral ground behind everything, fused with
+  the system bars
 - Three item states — pending, in the cart, bought — and no strikethrough,
   ever
+- Space separates, lines don't: hierarchy comes from an implicit grid,
+  margins and grouping
 - Flat by default; relief is reserved for objects that are genuinely separate,
-  and never changes rank with the light
+  is thin and quiet, and never changes rank with the light
 - Amounts sit in one right-aligned tabular column in both states; only their
   truth-value changes
 
 ## Colors
 
-Cool paper, cool ink, one material surface underneath. Hue is spent almost
+Cool paper, cool ink, one neutral ground underneath. Hue is spent almost
 nowhere.
 
 ### Primary
@@ -192,36 +201,26 @@ nowhere.
   Named `tinta` after the ballpoint it came from. In dark it lifts to
   `#91a8ff`, because the light value fails contrast on a near-black ground.
 
-### The boards
+### The ground
 
-Six board hues replace the single wooden table of the previous system. The
-board is the cardboard an open list's sheet lies on — visible around and
-through the paper (the seam, the die-cut), never behind content:
+One ground (`--ground`, `#eef1f5` / `#0b0c0f`) replaces the six per-list
+boards of the 2026-08 redesign. It sits behind every screen: the list view,
+the space between sheets, the list header and the dashboard. The theme colour
+the browser and the installed app paint into the status and navigation bars
+is the same value, so the bars and the app read as one surface. Its reference
+is the background of the GitHub and Claude apps for Android: a soft grey in
+light, close to black in dark, with the paper one step lighter on top. In dark
+it stays cool and stops short of pure black.
 
-`--board-kraft` `#c2a982` · `--board-lino` `#c8c2b3` · `--board-salvia`
-`#a9b8a5` · `--board-niebla` `#a9b6c6` · `--board-barro` `#c59a8a` ·
-`--board-pizarra` `#a8a8ad`
+**One colour, everywhere, or none** (_el color, a toda la app o a ninguna
+parte_). The ground may become a personal choice only if the choice reaches
+every surface it covers, the system bars included. A colour that stops at the
+header, or that only some screens take, breaks the one-surface reading the
+ground exists for. Until that holds, the ground is the one value above, and
+the per-list boards (`--board-*`, `UserListPref`, ADR-021) are withdrawn.
 
-Each hue pairs with its own `--board-ink-*`; the pair is computed per hue, not
-chosen, and every pair holds 4.5:1 in both lights (measured: min 7.19:1 in
-light, 11.81:1 in dark). In light all six inks resolve to `#15161b`. In dark
-they flip to a light ink tinted toward its own board: kraft and lino
-`#e9e3d6`, salvia `#dfe8d9`, niebla `#d9e0ea`, barro `#eddcd6`, pizarra
-`#dcdee4`. One shared cool ink read blue on the warm boards.
-
-**Identity is shared; orientation is personal** (_la identidad es compartida;
-la orientación es de cada uno_, rule 20). A list's emoji and name are seen by
-the whole household and are never local. The board only helps _you_ find the
-list, so it is yours: per person and per list (`UserListPref`), assigned
-automatically on first entry by rotating the six values so two of your lists
-never start alike, changeable by any member for themselves, never propagated.
-Neither is explained in the UI: they are told apart by where they live.
-
-**A tone that loses light gains colour** (_un tono que pierde luz gana color_,
-rule 18). In dark the boards keep their hue and gain saturation as they drop a
-band (`#2a1d0a`, `#232014`, `#12240f`, `#0f1e33`, `#331409`, `#1b1c24`)
-instead of turning into tinted greys. "La verde" has to stay a sayable name at
-night.
+A list's emoji and name are its identity and stay shared with the whole
+household (rule 20). Without boards, nothing about a list's look is personal.
 
 ### Semantic
 
@@ -236,8 +235,11 @@ Semantic only, never decorative. Dark counterparts in parentheses:
 
 ### Neutral
 
-- **Composition Paper** (`--paper-0`, `#eef1f5` / `#252731`): the page and the
-  sheet face.
+- **Ground** (`--ground`, `#eef1f5` / `#0b0c0f`): behind everything — see
+  _The ground_. `--bg` resolves to it.
+- **Composition Paper** (`--paper-0`, `#fbfcfd` / `#17181c`): the sheet face,
+  and any surface that sits on the ground. One step lighter than the ground in
+  both lights, as the cards of the GitHub app are.
 - **Recessed Paper** (`--paper-1`, `#e3e7ed` / `#2e313b`): inputs, list beds,
   the sunken state.
 - **Hover Paper** (`--paper-2`, `#d5dae2` / `#3c4050`): pointer feedback only.
@@ -245,13 +247,16 @@ Semantic only, never decorative. Dark counterparts in parentheses:
   equals `--paper-0`; in dark it steps **up** to `#2e313b` — see the dark
   rules below. `--series` (secondary chart series) follows the same logic from
   `--paper-2`.
-- **Paper Edge** (`--paper-edge` → `--border`, `#b4bac4` / `#4a4d57`): borders
-  and dividers outside a sheet. `--border-strong` (`#9ca3ae` / `#52555f`) is
-  the grabbable step — the status circle's stroke.
-- **Row rules**: `--rule` (`#e3e7ed` / `#33363f`) is the solid 1px divider
-  between stacked rows; `--rule-dashed` (`#b4bac4` / `#414450`) is the dashed
-  section divider, deliberately a step stronger — dashes have half the pixels
-  (rule 19). They are two strokes, not one token; do not merge them.
+- **Paper Edge** (`--paper-edge` → `--border`, `#b4bac4` / `#4a4d57`): the
+  edge of a control (an input, a quiet button), never a divider.
+  `--border-strong` (`#9ca3ae` / `#52555f`) is the grabbable step — the
+  status circle's stroke.
+- **Dashed stroke**: `--rule-dashed` (`#b4bac4` / `#414450`) draws what is not
+  real yet (_The Dashed-Means-Not-Yet Rule_): an empty slot, an unconfirmed
+  price. It is a step stronger than a solid stroke, because dashes have half
+  the pixels (rule 19). It no longer divides sections. The solid row divider
+  `--rule` is withdrawn: rows and sections separate by space (_The
+  Space-Not-Lines Rule_).
 - **Ink ramp**: `--ink-0` (`#15161b` / `#f0f1f5`) → `--ink-1` (`#353742` /
   `#c2c4cc`) → `--ink-2` (`#6a6d7a` / `#92959f`) → `--ink-3` (`#94969f` /
   `#6f727c`). Only the first three carry text; `--ink-3` is for borders and
@@ -273,11 +278,12 @@ palette applies in full.
 
 **The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que
 hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract —
-it passes _over something_. Measured against the shipped tokens: `--ink-2` is
-valid on `--paper-0` (4.54:1 in light, with only 0.04 of headroom over the AA
-floor — do not darken the paper beneath it) and **not** on the recessed rungs
-(4.15:1 on `--paper-1` in light, 4.34:1 in dark), where secondary text becomes
-`--ink-1` (9.5:1 / 7.5:1). The same duty applies to every new pairing: measure
+it passes _over something_. Measured: `--ink-2` is valid on `--paper-0`
+(5.01:1 in light, 5.93:1 in dark) and on `--ground` (4.54:1 in light, with
+only 0.04 of headroom over the AA floor — do not darken the ground beneath
+it; 6.54:1 in dark). It is **not** valid on the recessed rungs (4.15:1 on
+`--paper-1` in light, 4.34:1 in dark), where secondary text becomes `--ink-1`
+(9.5:1 / 7.5:1). The same duty applies to every new pairing: measure
 against the surface it will actually sit on, in both lights.
 
 **The Dim-By-Ink Rule** (_atenuar es cambiar de tinta, no bajar la opacidad_,
@@ -300,12 +306,13 @@ one with `filter: invert()`. Two rules govern the authoring:
   and dashed strokes go up one ink step, because they have half the pixels and
   read half as well at the same colour (`--rule-dashed`, and the dashed status
   circle).
-- _Un tono que pierde luz gana color_ (rule 18) — see _The boards_.
+- Relief goes the other way round from light: the ground is the darkest
+  surface and the paper sits one step up (`#0b0c0f` → `#17181c`), so the
+  sheet is seen by its lighter face and its lit edge, not by a shadow.
 
 **The Surfaces-Keep-Their-Colour Rule.** Grayscale is a rule about _content_,
-not about the world. The board stays material and the paper stays cool-blue on
-top of it. Desaturating the surface as well produces a monochrome mockup, not
-a photograph.
+not about the world. The ground and the paper keep their cool cast.
+Desaturating them as well produces a monochrome mockup, not a photograph.
 
 ## Typography
 
@@ -388,13 +395,40 @@ are **different roles**; see _Character_ above.
 ## Layout
 
 Mobile-first and single-column; the app is designed for one hand in a
-supermarket aisle, not a desktop. `#root` caps at 1126px and is centred with
-hairline side borders, so a wide window reads as a phone on a page rather than
-a stretched app.
+supermarket aisle, not a desktop. `#root` caps at 1126px and is centred, so a
+wide window reads as a phone on a page rather than a stretched app.
 
-Spacing follows the 4px base scale (`--space-1`…`--space-9`); the screen's
-side margin is **20px**. Sheet interiors carry no side padding of their own
-because the paper bleeds to its own edges.
+Spacing follows the 4px base scale (`--space-1`…`--space-9`).
+
+**Sheets bleed.** The «Por comprar» sheet and the tickets span the full width
+of the screen (of `#root`, on a wide window), with no side margin. Stacked
+sheets are parted by `--space-3` (12px) of ground, never by a line.
+
+**The implicit grid.** Alignment does the work hairlines used to do. Every
+screen, sheet and sheet-like surface shares one grid:
+
+- **Gutter, 20px, both sides.** Content starts 20px from the left edge and
+  ends 20px from the right edge: the header's back button, a sheet's title,
+  its rows, a ticket's header, the stack's doors. The gutter is the inset of
+  the content, not a margin around the paper.
+- **Leading column.** A row's leading element (the status circle, an icon, a
+  list's emoji, a ticket's thumbnail) sits with its left edge on the gutter.
+  Leading elements of different sizes share that edge, so a ticket's
+  thumbnail lines up with the circles of the rows below it.
+- **Text column.** Text that follows a leading element starts at one
+  x-position per surface, whatever the size of the element in a given row.
+  A heading with no leading element starts on the gutter.
+- **Trailing column.** Amounts, chevrons and the edit pencil end on the right
+  gutter. The space to the right of a chevron equals the space to the left of
+  the circle.
+- **Vertical centring.** A trailing control centres on the line it acts on
+  (the pencil on the ticket's total). Two lines beside a thumbnail centre as a
+  block on the thumbnail.
+- **Equal insets.** A box insets its content by the same amount on opposite
+  sides; a thumbnail's frame is as wide at the sides as at the top and bottom.
+- **Grouping by space.** Rows in a group touch, separated only by their own
+  height. Groups part with `--space-5` (24px) and a label in the group's own
+  ink. The space between groups is always larger than the space inside one.
 
 Measured geometry, final in the handoff:
 
@@ -402,7 +436,7 @@ Measured geometry, final in the handoff:
   settings rows 52px; item-detail rows 48px; the seal row 48px.
 - **Status circle** 24px, stroked with `--border-strong`. Emoji column in the
   panel 36px, glyph 28px.
-- **Pickers**: board swatches 52px; the appearance segment 44px.
+- **Pickers**: the appearance segment 44px.
 
 Touch targets are floor-tested, not assumed: `--hit-min: 44px` (the WCAG/iOS
 minimum), `--hit-tap: 48px` for primary affordances, `--hit-sheet: 56px` for
@@ -410,7 +444,9 @@ sheet rows and large CTAs. The `.hit` pattern (transparent padding plus
 negative margin) grows the target without moving anything, and
 `box-sizing: border-box` goes on every bordered control. The list header is
 56px and sticky; the Smart Input bar is fixed to the bottom; bottom sheets and
-toasts respect `env(safe-area-inset-bottom)`.
+toasts respect `env(safe-area-inset-bottom)`. The status and navigation bars
+take `--ground`, through the `theme-color` meta tag and the web app manifest,
+in both lights.
 
 ### Named Rules
 
@@ -422,20 +458,31 @@ copy will disagree with the first eventually.
 A row has exactly two touch targets: the circle and the row itself. Painted
 things may be small; touchable things never go below 44px (`.hit`).
 
+**The Space-Not-Lines Rule** (_separar con espacio, no con líneas_). Hierarchy
+comes from negative space, margins and the implicit grid, as in the GitHub and
+Claude apps, never from hairlines. Rows in a sheet, sections in a sheet, the
+list header and the screen below it, groups on the dashboard: none of them is
+divided by a rule. If two things need telling apart, give them more space, a
+label, or a different face. Three strokes remain, because none of them is a
+divider: the die-cut (`.perf`), which is the paper's own cut; a dashed stroke,
+which means "not real yet"; and the edge of a control (an input, the status
+circle, a quiet button).
+
 **The Aisle Wins The Tie Rule.** When the composing-at-home moment and the
 in-store moment want different layouts, design for the store. It is the harder
 scene and the one the product exists for.
 
 ## Elevation & Depth
 
-**Flat by default.** Surfaces sit flat and separate with a 1px hairline or a
-change of paper tone. Relief is reserved for objects that have genuinely left
-the page — and for the sheet on its board.
+**Flat by default.** Surfaces sit flat and separate with space or a change of
+tone (paper on ground), never with a line. Relief is reserved for objects that
+have genuinely left the page — and for the sheets on the ground, where it is
+thin and quiet.
 
 ### Named Rules
 
 **The Same-Relief Rule** (_el orden no cambia con la luz; cambia cómo se
-dibuja_, rule 17). The sheet is always above the board. In light, relief is
+dibuja_, rule 17). The sheet is always above the ground. In light, relief is
 shadow; in dark, it is the edge — because a dark shadow on a dark ground is
 taken on trust, and **if you can't see it, it isn't there**. The sheet's CSS
 is identical in both modes: it always carries `border-top` (`--edge-lit-*`),
@@ -443,9 +490,11 @@ is identical in both modes: it always carries `border-top` (`--edge-lit-*`),
 each mode switches off what it doesn't use through the tokens.
 
 - **Light**: the edges are `transparent`; the list sheet casts
-  `--sheet-cast-list` (taller, softer — thicker stock) and the receipt
-  `--sheet-cast-receipt` (shorter, finer). The receipt's cut edge carries
-  `--sheet-rim`, a **1.5px** light rim — 58% white over the first pixel, 22%
+  `--sheet-cast-list` and the receipt `--sheet-cast-receipt`. Both are
+  subtle and fine — a sheet that bleeds has no side edges to carry it, so the
+  cast only marks where the paper starts and stops. The list's is still a
+  little deeper than the receipt's (thicker stock). The receipt's cut edge
+  carries `--sheet-rim`, a **1.5px** light rim — 58% white over the first pixel, 22%
   over the remaining half, then nothing. The falloff is the point: a flat band
   reads as a drawn line, not a lit edge. Do not round it to 2px to match
   `--r-sheet`; the rim and the sheet radius are unrelated geometry. It is a
@@ -462,23 +511,25 @@ each mode switches off what it doesn't use through the tokens.
   document.
 - The **veil** (`--veil`) is a multiply layer that dims a settled receipt
   sheet against the live one, header included: 4% in light, 20% in dark.
-- The **die-cut hole** shows `--void`: `transparent` in light (the board shows
-  through), `#08080b` in dark — deeper than any board.
+- The **die-cut hole** shows `--void`: `transparent` in light (the ground
+  shows through), `#08080b` in dark — deeper than the ground.
 - The **scrim** (`--scrim`) behind a modal sheet is near-black in both
   themes: it must always darken, so it never rides a token that inverts with
   the theme. Like the veil, it deepens in dark: 10% in light, 45% in dark.
 
-**The Ruled-Not-Raised Rule.** Separation inside a screen is a hairline
-(`--rule`, `--rule-dashed`) or a tone change, never a shadow. Shadows are
-reserved for: bottom sheet, dropdown menu, toast, dragging card, and the
-sheets on the board.
+**The Spaced-Not-Raised Rule.** Separation inside a screen is space or a
+tone change, never a shadow and never a line (_The Space-Not-Lines Rule_).
+Shadows are reserved for: bottom sheet, dropdown menu, toast, dragging card,
+the «Nueva lista» floating button, and the sheets on the ground.
 
-**The Sheets-On-The-Board Exception.** The list sheet and the receipts are
+**The Sheets-On-The-Ground Exception.** The list sheet and the receipts are
 genuinely separate physical objects, so each casts real relief — onto the
-**board**, not onto each other. The thicker list stock casts deeper than the
-thin till roll; the grammage difference is carried by the casts and the veil.
-This is the **only** sanctioned in-page relief and it does not generalise to
-cards, rows, or sections.
+**ground**, not onto each other. They bleed to the screen edge, so the relief
+is only the thin cast below and the lit edge above, and the ground between
+two sheets does the rest. The thicker list stock casts deeper than the thin
+till roll; the grammage difference is carried by the casts and the veil. This
+is the **only** sanctioned in-page relief and it does not generalise to cards,
+rows, or sections.
 
 ### Shadow Vocabulary
 
@@ -486,7 +537,8 @@ For objects that leave the page (values are the light set; dark uses
 pure-black equivalents at higher opacity):
 
 - **`--shadow-sm`**: a card lifted off the stack; suggestion popovers.
-- **`--shadow-md`**: dropdown and avatar menus.
+- **`--shadow-md`**: dropdown and avatar menus, and the «Nueva lista»
+  floating button.
 - **`--shadow-lg`**: toasts and a card being dragged.
 - **`--shadow-sheet`**: bottom sheets — note it casts **upward**.
 
@@ -500,22 +552,26 @@ Two radius languages, and which one applies says what a thing is.
 
 **Interface** is gently rounded: `--r-xs` tags, `--r-sm` small buttons,
 `--r-md` inputs and menus, `--r-lg` cards and the Smart Input bar, `--r-xl`
-large surfaces, `--r-pill` filter chips and the printed seal. Bottom sheets
+large surfaces, `--r-pill` filter chips, the printed seal and the floating
+button. Bottom sheets
 round their top corners only (`16px 16px 0 0`), because they arrive from
 below.
 
-**Paper** is cut, not rounded: sheets use `--r-sheet` (2px), near-square.
-Paper does not have a border radius; a sheet with a 14px corner reads as a
-card, and the whole distinction collapses.
+**Paper** is cut, not rounded: a sheet that bleeds to the screen edge is
+square, and paper that does not bleed (an inline scrap) uses `--r-sheet`
+(2px), near-square. Paper does not have a border radius; a sheet with a 14px
+corner reads as a card, and the whole distinction collapses.
 
-Borders are hairlines (1px), or 1.5–2px where a control must feel grabbable —
-the Smart Input row, the status circle, a focused field.
+Borders belong to controls only: 1px, or 1.5–2px where a control must feel
+grabbable — the Smart Input row, the status circle, a focused field. A border
+is never a divider.
 
 ### Named Rules
 
-**The Cut-Edge Rule.** Anything representing paper gets the sheet radius
-(`--r-sheet`, `rounded.sheet`). Anything representing interface gets the
-interface scale. Never mix them on one element.
+**The Cut-Edge Rule.** Anything representing paper is square at a bleed edge
+and gets the sheet radius (`--r-sheet`, `rounded.sheet`) elsewhere. Anything
+representing interface gets the interface scale. Never mix them on one
+element.
 
 **The Dashed-Means-Not-Yet Rule** (_un hueco vacío no es un control_, rule 6,
 `11c`; _discontinuo es rellenable, macizo ya existe_, turn 28). Dashed means
@@ -557,8 +613,8 @@ it, in the place where it will be done (_todo vacío ofrece la acción que lo
 llena_). The mascot appears once per session at most, and only where there is
 nothing behind it (_la mascota, una vez por sesión como mucho_). "All bought"
 keeps the sheet: the "Por comprar" head stays at zero — over the blank-sheet
-message when the cart is empty too, or over the talón with the title's dashed
-rule folded into the die-cut (one cut, not two). No ¡listo! line, no day
+message when the cart is empty too, or straight over the die-cut and the
+talón (one cut, nothing above it). No ¡listo! line, no day
 total. This overrides the handoff's fourth-state prose (maintainer decision,
 2026-08-19), which had the sheet disappear behind the day's ticket. The full
 no-results search card is likewise reserved for when both reads are empty —
@@ -592,6 +648,16 @@ contract, since no stylesheet enforces them.
   the action is the sheet's primary confirm.
 - **Disabled:** `--border` ground or 40–50% opacity, plus
   `cursor: not-allowed` — never a dimmed row (_The Dim-By-Ink Rule_).
+- **Floating button (extended FAB):** «Nueva lista» on the dashboard, in
+  place of the «Crear lista» card at the end of the list (JAV-336), after the
+  «New project» button of the Claude app. A `+` glyph and the label, Geist
+  600 at `--fs-15`, `--tinta-0` ground, `--accent-fg` text, `--r-pill`,
+  48px tall (`--hit-tap`), 16px inset before the glyph and 20px after the
+  label. It floats bottom-right, on the right gutter, above
+  `env(safe-area-inset-bottom)`, and casts `--shadow-md`: it has genuinely
+  left the page. Press is scale 0.97 like any button. It is the dashboard's
+  one primary; there is no second way to create a list (_The One-Path
+  Rule_).
 
 ### Chips
 
@@ -609,13 +675,14 @@ last option; where the store is optional, «Sin tienda» is the first. Decided
 
 ### Cards / Containers
 
-- **Corner:** `--r-lg` for list cards; `--r-sheet` for paper sheets.
-- **Background:** `--paper-0`; `--paper-1` when recessed; `--paper-lift` for a
-  modal sheet above the page.
-- **Shadow:** `--shadow-sm` at rest, `--shadow-lg` while dragging.
-- **Border:** 1px `--border`.
-- **Row dividers:** 1px `--rule` between stacked rows; `--rule-dashed` between
-  sections.
+- **Corner:** `--r-lg` for interface cards; square for a sheet that bleeds,
+  `--r-sheet` for other paper.
+- **Background:** `--paper-0` on the `--ground`; `--paper-1` when recessed;
+  `--paper-lift` for a modal sheet above the page.
+- **Shadow:** none at rest; `--shadow-lg` while dragging.
+- **Border:** none. A container is told apart from the ground by its tone.
+- **Rows:** no dividers. Rows separate by their height and the grid; groups
+  by `--space-5` and a label (_The Space-Not-Lines Rule_).
 
 ### Inputs / Fields
 
@@ -632,7 +699,8 @@ last option; where the store is optional, «Sin tienda» is the first. Decided
 
 ### Navigation
 
-The list header is 56px, sticky, `--paper-0`, with a 1px bottom hairline. Back
+The list header is 56px, sticky, on the `--ground`, with no bottom hairline:
+it is the same surface as the screen and the status bar above it. Back
 is an accent-coloured text button on the left; the title is Bree Serif at the
 headline size, absolutely centred and truncated; the menu is on the right.
 The side clusters reserve a fixed width, not a percentage, so the title
@@ -667,9 +735,9 @@ the app exists for:
   Grayscale Ink Rule; only the tick is green).
 
 **The die-cut.** The boundary between pending and cart is a perforation
-(`.perf`), not a divider — it replaces the dashed section rule at that
-boundary rather than adding material. The holes show `--void`: the board in
-light, a hole deeper than any board in dark.
+(`.perf`), not a divider: it is the paper's own cut, the one stroke across
+a sheet that the Space-Not-Lines Rule keeps. The holes show `--void`: the
+ground in light, a hole deeper than the ground in dark.
 
 **The cart is torn off, not expired.** Crossing midnight, whatever is still
 in the cart detaches along the die-cut and falls into the previous-purchase
@@ -692,7 +760,9 @@ deleted; do not reintroduce them.
 
 ### Paper Sheet
 
-One sheet on a board, thinner receipts below. What tells them apart at a
+One sheet on the ground, thinner receipts below, each spanning the full
+width of the screen and parted by 12px of ground. The sheet's title sits on
+the gutter with no underline beneath it. What tells them apart at a
 glance — and carries the paper metaphor — is the **relief** (cast in light,
 edge in dark — _The Same-Relief Rule_), the **rim light** on the receipt's cut
 edge in light, the **veil** over a settled sheet, and the grammage those
@@ -728,7 +798,7 @@ down from where the panel is; `Sheet.tsx` reads that transition's duration to
 time the unmount.
 
 **Set-only switch** (list options sheet, `21a`). The default-list switch has
-no off gesture — the default moves by marking *another* list (ADR-007). While
+no off gesture — the default moves by marking _another_ list (ADR-007). While
 on, it renders dimmed (opacity 0.5, `aria-disabled`); the tap still lands and
 is answered with a toast naming the way out. Decided 2026-08-17 (JAV-195),
 superseding the plain switch in frame `21a`.
@@ -757,6 +827,8 @@ superseding the plain switch in frame `21a`.
 - **Do** add tracking whenever setting uppercase.
 - **Do** keep the accent rare — it marks what is interactive, not what is
   present.
+- **Do** put content on the grid: the 20px gutter on both sides, one leading
+  edge, one text column, one trailing edge.
 
 ### Don't:
 
@@ -774,14 +846,19 @@ superseding the plain switch in frame `21a`.
   script into something that reads as broken.
 - **Don't** round paper. Sheets are `--r-sheet`; a 14px corner turns paper
   into a card.
-- **Don't** let the paper leave the list. Board, sheet, veil and handwriting
-  belong to an open list; the rest of the app is flat surface in the same
-  palette.
+- **Don't** let the paper leave the list. Sheet, veil and handwriting
+  belong to an open list; the rest of the app is flat interface on the same
+  ground.
+- **Don't** draw a line between rows, sections, or the header and the screen.
+  Use space, a label and the grid (_The Space-Not-Lines Rule_).
+- **Don't** give one screen or one list a ground of its own. The ground is
+  one colour across the app and the system bars, or the choice is not
+  offered.
 - **Don't** illustrate the paper metaphor. No torn edges, no photographic
   paper texture, no curled corners, no coffee stains. The material lives in
   the palette, the geometry and the light.
 - **Don't** add a shadow between sections, rows, or cards inside a screen. The
-  sheets-on-the-board relief is an exception for genuinely separate objects,
+  sheets-on-the-ground relief is an exception for genuinely separate objects,
   not licence.
 - **Don't** desaturate surfaces when applying the grayscale ink rule.
 - **Don't** derive dark mode with `filter: invert()`, and don't take a dark
@@ -804,4 +881,6 @@ A rule 21 ("the board may leave the list as colour, never as material") was
 proposed and withdrawn; it and the redesign's decided-against list (aisle
 mode, the floating close-trip pill, a shared board, the board outside the
 list, ticket stitching) are on record in the design handoff (claude.ai design
-project `dfaf3276`), not restated here.
+project `dfaf3276`), not restated here. The 2026-12 polish (JAV-331) then
+withdrew the per-list boards altogether, let the sheets bleed, and dropped
+dividers. On those three points this file supersedes the handoff's frames.

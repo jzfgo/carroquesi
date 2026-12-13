@@ -8,7 +8,7 @@ This file provides guidance to Claude Code and developers when working with code
 
 Two documents hold the durable truth this file does not repeat. Read the relevant one before designing anything: [PRODUCT.md](PRODUCT.md) for who the product serves, what it promises, and the principles that settle a trade-off; [DESIGN.md](DESIGN.md) for the visual system.
 
-For the redesign's visuals, the **approved Claude Design handoff in [docs/design/handoff/](docs/design/handoff/) is canonical** — the frame ids cited throughout this file (13a, 21b, 30a, …) live in its `CarroQueSí - Handoff (aprobados).dc.html`. DESIGN.md is a summary derived from the handoff; when the two disagree, the handoff wins. See the directory's README for contents and provenance.
+For the redesign's visuals, the **approved Claude Design handoff in [docs/design/handoff/](docs/design/handoff/) is canonical** — the frame ids cited throughout this file (13a, 21b, 30a, …) live in its `CarroQueSí - Handoff (aprobados).dc.html`. DESIGN.md is a summary derived from the handoff; when the two disagree, the handoff wins, except on the three points the 2026-12 polish changed (JAV-331): one ground instead of per-list boards, sheets that bleed to the screen edge, and separation by space instead of lines. There DESIGN.md wins. See the directory's README for contents and provenance.
 
 ## Architecture
 

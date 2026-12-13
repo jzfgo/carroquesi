@@ -1,23 +1,41 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-07-24T14:02:22Z",
+  "generatedAt": "2026-12-13T19:45:25Z",
   "title": "Design System: CarroQueSí",
   "extensions": {
     "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#eef1f5",
+        "dark": "#0b0c0f",
+        "note": "The one background behind every screen, the list header and the space between sheets, and the colour of the status and navigation bars. Replaces the per-list boards (JAV-331). May become a personal choice only if the choice reaches every surface, system bars included.",
+        "tonalRamp": [
+          "#0b0c0f",
+          "#1d2027",
+          "#3a3e48",
+          "#5d626e",
+          "#8b919c",
+          "#b4bac4",
+          "#d5dae2",
+          "#eef1f5"
+        ]
+      },
       "paper-0": {
         "role": "neutral",
         "displayName": "Composition Paper",
-        "canonical": "#eef1f5",
-        "dark": "#252731",
+        "canonical": "#fbfcfd",
+        "dark": "#17181c",
+        "note": "The sheet face and any surface on the ground: one step lighter than the ground in both lights.",
         "tonalRamp": [
           "#15161b",
           "#2b2e36",
           "#454951",
           "#6a6d7a",
           "#94969f",
-          "#b4bac4",
-          "#d5dae2",
-          "#eef1f5"
+          "#c7ccd4",
+          "#e9ecf1",
+          "#fbfcfd"
         ]
       },
       "paper-1": {
@@ -50,23 +68,6 @@
           "#9ba1ab",
           "#b4bac4",
           "#d6dae1"
-        ]
-      },
-      "board-kraft": {
-        "role": "secondary",
-        "displayName": "Kraft Board",
-        "canonical": "#c2a982",
-        "dark": "#2a1d0a",
-        "note": "The default of the six boards (el tablero) the sheet lies on — per person and per list, confined to an open list. The full set with paired inks is in extensions.boards. The only colour exempt from the grayscale ink rule.",
-        "tonalRamp": [
-          "#241c12",
-          "#3b2f22",
-          "#584732",
-          "#7a6344",
-          "#9b8058",
-          "#c2a982",
-          "#dcc9ab",
-          "#efe4d2"
         ]
       },
       "ink-0": {
@@ -181,83 +182,16 @@
         "measuredCapHeight": "12.95px at 17.5px size — matched to Hand by cap height, not px"
       }
     },
-    "boards": {
-      "note": "Six board hues behind the sheet, personal per list. Each hue carries its own ink; every board/ink pair holds >= 4.5:1 in both lights. Dark ink is #e4ded3 on warm boards, #d9dbe1 on cool ones.",
-      "hues": [
-        {
-          "name": "kraft",
-          "light": "#c2a982",
-          "dark": "#2a1d0a",
-          "inkLight": "#15161b",
-          "inkDark": "#e4ded3"
-        },
-        {
-          "name": "lino",
-          "light": "#c8c2b3",
-          "dark": "#232014",
-          "inkLight": "#15161b",
-          "inkDark": "#e4ded3"
-        },
-        {
-          "name": "salvia",
-          "light": "#a9b8a5",
-          "dark": "#12240f",
-          "inkLight": "#15161b",
-          "inkDark": "#d9dbe1"
-        },
-        {
-          "name": "niebla",
-          "light": "#a9b6c6",
-          "dark": "#0f1e33",
-          "inkLight": "#15161b",
-          "inkDark": "#d9dbe1"
-        },
-        {
-          "name": "barro",
-          "light": "#c59a8a",
-          "dark": "#331409",
-          "inkLight": "#15161b",
-          "inkDark": "#e4ded3"
-        },
-        {
-          "name": "pizarra",
-          "light": "#a8a8ad",
-          "dark": "#1b1c24",
-          "inkLight": "#15161b",
-          "inkDark": "#d9dbe1"
-        }
-      ],
-      "veil": {
-        "light": "rgb(21 22 27 / 4%)",
-        "dark": "rgb(0 0 0 / 20%)",
-        "purpose": "Multiply veil dimming a settled (receipt) sheet against the live one."
-      },
-      "void": {
-        "light": "transparent",
-        "dark": "#0a0a0d",
-        "purpose": "The die-cut hole between pending and cart. In light it shows the board through; in dark it is deeper than any board."
-      },
-      "paperLift": {
-        "light": "var(--paper-0)",
-        "dark": "#2e313b",
-        "purpose": "Modal sheet surface. Steps UP in dark: there is no room below the sheet at night."
-      },
-      "series": {
-        "light": "var(--paper-2)",
-        "dark": "#3c4050",
-        "purpose": "Secondary chart series."
-      }
-    },
     "shadows": [
       {
         "name": "shadow-sm",
         "value": "0 1px 1px rgb(30 35 55 / 10%), 0 2px 4px -2px rgb(30 35 55 / 14%)",
-        "purpose": "Card lifted off the stack; suggestion popover."
+        "purpose": "Suggestion popover. Cards carry no shadow at rest."
       },
       {
         "name": "shadow-md",
         "value": "0 1px 2px rgb(30 35 55 / 12%), 0 6px 14px -4px rgb(30 35 55 / 18%)",
-        "purpose": "Dropdown and avatar menus."
+        "purpose": "Dropdown and avatar menus, and the «Nueva lista» floating button."
       },
       {
         "name": "shadow-lg",
@@ -273,13 +207,13 @@
         "name": "sheet-cast-list",
         "value": "0 1px 1.5px rgb(22 27 45 / 16%), 0 4px 9px -4px rgb(22 27 45 / 30%)",
         "dark": "0 3px 0 -1px rgb(0 0 0 / 60%), 0 8px 16px -7px rgb(0 0 0 / 80%)",
-        "purpose": "The ~80 g/m2 list sheet casting onto the board. In dark the soft cast becomes a hard drop under the lit edge (rule 17)."
+        "purpose": "The list sheet casting onto the ground. Subtle and fine: a full-bleed sheet has no side edges, so the cast only marks where the paper starts and stops. In dark the soft cast becomes a hard drop under the lit edge (rule 17)."
       },
       {
         "name": "sheet-cast-receipt",
         "value": "0 1px 1px rgb(22 27 45 / 16%), 0 2px 5px -3px rgb(22 27 45 / 30%)",
         "dark": "0 3px 0 -1px rgb(0 0 0 / 60%)",
-        "purpose": "The ~50 g/m2 receipt — thinner stock, shallower cast."
+        "purpose": "The receipt — thinner stock, shallower cast than the list sheet."
       },
       {
         "name": "edge-lit",
@@ -366,11 +300,7 @@
         "note": "Procedural low-poly crease. Delaunay over a jittered grid, flat-shaded per facet; per-vertex height from 2-octave value noise, lit by one distant lamp. Deterministic from seed.",
         "light": {
           "azimuth": 235,
-          "vector": [
-            -0.45,
-            -0.72,
-            0.53
-          ]
+          "vector": [-0.45, -0.72, 0.53]
         },
         "jitter": 0.66,
         "seed": 62,
@@ -419,10 +349,16 @@
         "value": "1126px",
         "where": "index.css"
       },
-      "mediaQueries": [
-        "prefers-color-scheme",
-        "prefers-reduced-motion"
-      ]
+      "mediaQueries": ["prefers-color-scheme", "prefers-reduced-motion"],
+      "grid": {
+        "gutter": "20px on both sides; the inset of content, not a margin around the paper",
+        "sheets": "Full bleed (full width of #root), square corners, parted by --space-3 (12px) of ground",
+        "leadingColumn": "Left edge on the gutter; leading elements of every size share it",
+        "textColumn": "One x-position per surface after the leading element; headings with no leading element start on the gutter",
+        "trailingColumn": "Amounts, chevrons and the pencil end on the right gutter",
+        "grouping": "Rows touch; groups part with --space-5 (24px) and a label; never a line",
+        "systemBars": "theme-color and the manifest take --ground in both lights"
+      }
     }
   },
   "components": [
@@ -433,6 +369,14 @@
       "description": "The one filled control. Accent ground, no lift, no glow.",
       "html": "<button class=\"ds-btn-primary\">Guardar</button>",
       "css": ".ds-btn-primary { background: var(--tinta-0, #1a3fa0); color: var(--accent-fg, #eef1f5); font-family: var(--font-sans, 'Geist', system-ui, sans-serif); font-size: 15px; font-weight: 600; min-height: 44px; padding: 9px 16px; border: none; border-radius: 10px; cursor: pointer; transition: background 120ms cubic-bezier(0.2,0.8,0.2,1); } .ds-btn-primary:hover { background: var(--tinta-1, #2c56c1); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(26 63 160 / 30%); } .ds-btn-primary:disabled { background: var(--paper-edge, #b4bac4); cursor: not-allowed; }"
+    },
+    {
+      "name": "Floating Button",
+      "kind": "button",
+      "refersTo": "button-fab",
+      "description": "Extended FAB «Nueva lista»: the dashboard's one primary, floating bottom-right on the gutter. Accent ground, pill, --shadow-md.",
+      "html": "<button class=\"ds-fab\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/></svg>Nueva lista</button>",
+      "css": ".ds-fab { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px 0 16px; border: none; border-radius: 999px; background: var(--tinta-0, #1a3fa0); color: var(--accent-fg, #fbfcfd); font-family: var(--font-sans, 'Geist', system-ui, sans-serif); font-size: 15px; font-weight: 600; box-shadow: 0 1px 2px rgb(30 35 55 / 12%), 0 6px 14px -4px rgb(30 35 55 / 18%); cursor: pointer; transition: transform 120ms cubic-bezier(0.2,0.8,0.2,1), background 120ms; } .ds-fab:hover { background: var(--tinta-1, #2c56c1); } .ds-fab:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(26 63 160 / 30%), 0 6px 14px -4px rgb(30 35 55 / 18%); } .ds-fab:active { transform: scale(0.97); }"
     },
     {
       "name": "Filter Chip",
@@ -456,7 +400,7 @@
       "refersTo": "row-item",
       "description": "TARGET. An instruction: how many, which brand, which shop. Hand face, uppercase, no price.",
       "html": "<div class=\"ds-row\"><span class=\"ds-box\"></span><div class=\"ds-body\"><div class=\"ds-name\">LECHE ENTERA</div><div class=\"ds-meta\"><span class=\"ds-qty\">×6</span><span>·</span><span>HACENDADO</span><span>·</span><span>CARREFOUR</span></div></div></div>",
-      "css": ".ds-row { display: flex; gap: 11px; align-items: center; padding: 9px 14px; } .ds-box { width: 21px; height: 21px; border-radius: 50%; border: 2px solid var(--paper-edge, #b4bac4); flex-shrink: 0; } .ds-body { flex: 1; min-width: 0; } .ds-name { font-family: var(--font-written, 'Patrick Hand SC', cursive); font-size: 18.9px; font-weight: 700; letter-spacing: 0.045em; text-transform: uppercase; color: var(--ink-0, #15161b); line-height: 1.25; } .ds-meta { display: flex; gap: 5px; margin-top: 2px; font-family: var(--font-written, 'Patrick Hand SC', cursive); font-size: 13.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-2, #6a6d7a); } .ds-qty { color: var(--ink-1, #353742); }"
+      "css": ".ds-row { display: flex; gap: 11px; align-items: center; padding: 9px 20px; } .ds-box { width: 21px; height: 21px; border-radius: 50%; border: 2px solid var(--paper-edge, #b4bac4); flex-shrink: 0; } .ds-body { flex: 1; min-width: 0; } .ds-name { font-family: var(--font-written, 'Patrick Hand SC', cursive); font-size: 18.9px; font-weight: 700; letter-spacing: 0.045em; text-transform: uppercase; color: var(--ink-0, #15161b); line-height: 1.25; } .ds-meta { display: flex; gap: 5px; margin-top: 2px; font-family: var(--font-written, 'Patrick Hand SC', cursive); font-size: 13.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-2, #6a6d7a); } .ds-qty { color: var(--ink-1, #353742); }"
     },
     {
       "name": "Item Row — Purchased",
@@ -464,15 +408,15 @@
       "refersTo": "row-item",
       "description": "TARGET. A record: what was actually bought and what it cost. Monospace, uppercase, amount right-aligned. No strikethrough.",
       "html": "<div class=\"ds-prow\"><span class=\"ds-pbox\"></span><div class=\"ds-pbody\"><div class=\"ds-pname\">CAFÉ MOLIDO</div><div class=\"ds-pmeta\">500 G · LIDL</div></div><span class=\"ds-pamt\"><span class=\"ds-pmain\">5,00</span><span class=\"ds-psub\">10,00 / kg</span></span></div>",
-      "css": ".ds-prow { display: flex; gap: 11px; align-items: center; padding: 9px 14px; } .ds-pbox { width: 21px; height: 21px; border-radius: 50%; background: var(--verde-0, #2f7a4a); flex-shrink: 0; position: relative; } .ds-pbox::after { content: ''; position: absolute; top: 50%; left: 50%; width: 9px; height: 5px; border-left: 2px solid var(--paper-0, #eef1f5); border-bottom: 2px solid var(--paper-0, #eef1f5); transform: translate(-50%, -62%) rotate(-45deg); } .ds-pbody { flex: 1; min-width: 0; } .ds-pname { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 17.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-1, #353742); } .ds-pmeta { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 12.5px; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-2, #6a6d7a); margin-top: 2px; } .ds-pamt { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums; text-align: right; flex-shrink: 0; } .ds-pmain { display: block; font-size: 16.5px; font-weight: 600; color: var(--ink-1, #353742); } .ds-psub { display: block; font-size: 11px; color: var(--ink-2, #6a6d7a); margin-top: 1px; }"
+      "css": ".ds-prow { display: flex; gap: 11px; align-items: center; padding: 9px 20px; } .ds-pbox { width: 21px; height: 21px; border-radius: 50%; background: var(--verde-0, #2f7a4a); flex-shrink: 0; position: relative; } .ds-pbox::after { content: ''; position: absolute; top: 50%; left: 50%; width: 9px; height: 5px; border-left: 2px solid var(--paper-0, #eef1f5); border-bottom: 2px solid var(--paper-0, #eef1f5); transform: translate(-50%, -62%) rotate(-45deg); } .ds-pbody { flex: 1; min-width: 0; } .ds-pname { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 17.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-1, #353742); } .ds-pmeta { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 12.5px; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-2, #6a6d7a); margin-top: 2px; } .ds-pamt { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums; text-align: right; flex-shrink: 0; } .ds-pmain { display: block; font-size: 16.5px; font-weight: 600; color: var(--ink-1, #353742); } .ds-psub { display: block; font-size: 11px; color: var(--ink-2, #6a6d7a); margin-top: 1px; }"
     },
     {
       "name": "Pre-printed Sheet Title",
       "kind": "custom",
       "refersTo": "sheet-paper",
-      "description": "TARGET. Both sheets share one pre-printed voice — the app's serif with a dashed rule, as on stock printed before anything is written on it.",
+      "description": "Both sheets share one pre-printed voice — the app's serif, on the gutter, with no rule beneath it: space separates the title from the rows.",
       "html": "<p class=\"ds-title\"><span>Comprados (3) · 15 jul</span><span class=\"ds-title-cost\">10,44</span></p>",
-      "css": ".ds-title { display: flex; align-items: center; justify-content: space-between; margin: 0 14px 6px; padding: 13px 0 7px; font-family: var(--font-display, 'Bree Serif', Georgia, serif); font-size: 15px; font-weight: 400; color: var(--ink-1, #353742); border-bottom: 1px dashed rgb(148 150 159 / 62%); } .ds-title-cost { font-family: var(--font-display, 'Bree Serif', Georgia, serif); font-size: 15px; }"
+      "css": ".ds-title { display: flex; align-items: center; justify-content: space-between; margin: 0 20px 6px; padding: 13px 0 7px; font-family: var(--font-display, 'Bree Serif', Georgia, serif); font-size: 15px; font-weight: 400; color: var(--ink-1, #353742); } .ds-title-cost { font-family: var(--font-display, 'Bree Serif', Georgia, serif); font-size: 15px; }"
     },
     {
       "name": "Toast",
@@ -484,98 +428,174 @@
   ],
   "narrative": {
     "northStar": "El Ticket",
-    "overview": "El ticket is what a receipt is called in Spain, and it is the whole idea. This is not a shopping-list app that happens to store prices; it is a list that becomes a receipt as you shop. Before the shop, a line is an instruction — six of these, that brand, that shop. After the shop, the same line is a record — what was actually bought, what it actually cost. Two different documents, so two different sheets of paper, in two different hands.\n\nThat resolves what the interface is made of. You write the list; the till prints the receipt. So the list is set in a handwriting face in block capitals, and the receipt in monospace, also in capitals — the same case arrived at from two unrelated causes, which is exactly why the two can share it without the distinction collapsing. Both sheets carry their titles in the app's serif, because on real stock the header is pre-printed before anything is written on it.\n\nThe palette is cool blue-grey paper and near-black ink, on a warm wooden table. On either sheet, ink is grayscale: the two hands already carry the state, so colour has nothing left to do there. The world is deliberately physical — procedurally creased paper, cast shadows, a rim-lit cut edge — but never illustrated.",
+    "overview": "_El ticket_ is what a receipt is called in Spain, and it is the whole idea. This is not a shopping-list app that happens to store prices; it is a list that **becomes a receipt as you shop**. Before the shop, a line is an instruction — six of these, that brand, that shop. After the shop, the same line is a record — what was actually bought, what it actually cost. Two different documents, so two different voices: you **write** the list; the till **prints** the receipt.\n\nThe physical model is **paper on a plain ground**. An open list is a sheet (`--paper-0`) lying on the ground (`--ground`): one soft, neutral colour that the header, the space between sheets and the system bars all share, so the screen reads as one surface with paper on it. The sheets bleed to the screen edge, like the cards of the GitHub app. Handwriting (Patrick Hand SC) is what the household wrote; mono (JetBrains Mono) is what a machine printed; both sheets carry their titles in the app's serif, because on real stock the header is pre-printed. On either sheet, ink is **grayscale**: the two hands already carry the state, so colour has nothing left to do there.\n\n**The paper stays inside the list** (_el papel se queda dentro de la lista_, `16c`). Sheet, veil and handwriting are the language of an _open list_; everywhere else — dashboard, sign-up, settings, search — is the same ground with flat interface on it. So entering a list means something. That confinement is the single most load-bearing decision in the system; several otherwise-good designs were rejected to keep it.",
     "keyCharacteristics": [
-      "Two sheets of different grammage, lying at the same level on a table",
-      "Zero rules inside a sheet; whitespace and an aligned numeric column separate",
+      "One full-bleed sheet on the ground; the receipt stack below it is thinner stock",
       "Handwriting for intent, monospace for record, serif for pre-printed",
-      "Grayscale ink on both sheets; the table is the only warm thing in frame",
-      "Flat by default — depth is for objects that are genuinely separate",
+      "Grayscale ink on the paper; one neutral ground behind everything, fused with the system bars",
+      "Three item states — pending, in the cart, bought — and no strikethrough, ever",
+      "Space separates, lines don't: hierarchy comes from an implicit grid, margins and grouping",
+      "Flat by default; relief is reserved for objects that are genuinely separate, is thin and quiet, and never changes rank with the light",
       "Amounts sit in one right-aligned tabular column in both states; only their truth-value changes"
     ],
     "rules": [
       {
         "name": "The Grayscale Ink Rule",
-        "body": "Inside a sheet, ink is achromatic: tinta and verde both resolve to --ink-1 and become indistinguishable there, which is the point -- the typography already encodes who wrote each line, so colour would repeat a signal carried better. This governs content, not controls: the purchase tick keeps --verde-0 as an affordance, while names, quantities, brands, shops, prices and totals are ink. Outside a sheet the palette applies in full.",
+        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the household wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full.",
+        "section": "colors"
+      },
+      {
+        "name": "The Surface-Relative Ink Rule",
+        "body": "**The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract — it passes _over something_. Measured: `--ink-2` is valid on `--paper-0` (5.01:1 in light, 5.93:1 in dark) and on `--ground` (4.54:1 in light, with only 0.04 of headroom over the AA floor — do not darken the ground beneath it; 6.54:1 in dark). It is **not** valid on the recessed rungs (4.15:1 on `--paper-1` in light, 4.34:1 in dark), where secondary text becomes `--ink-1` (9.5:1 / 7.5:1). The same duty applies to every new pairing: measure against the surface it will actually sit on, in both lights.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dim-By-Ink Rule",
+        "body": "**The Dim-By-Ink Rule** (_atenuar es cambiar de tinta, no bajar la opacidad_, rule 5, `11c`). An `opacity` on a row eats the contrast of its text and its affordance too. Secondary is said with `--ink-2` and weight; controls stay at full opacity.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dark-Is-A-Re-Theme Rule",
+        "body": "**The Dark-Is-A-Re-Theme Rule.** Dark mode is authored, not inverted — the same desk at night. It is delivered by `@media (prefers-color-scheme: dark)` plus `.theme-light` / `.theme-dark` overrides for the three-way appearance switcher; the override classes are **full mirrors** of the token set, because a token omitted from them silently falls through to the media query. Every colour has a hand-picked dark counterpart in `colorsAndType.css`; never derive one with `filter: invert()`. Two rules govern the authoring:",
         "section": "colors"
       },
       {
         "name": "The Surfaces-Keep-Their-Colour Rule",
-        "body": "Grayscale is a rule about content, not about the world. The table stays wooden and the paper stays cool-blue under it.",
+        "body": "**The Surfaces-Keep-Their-Colour Rule.** Grayscale is a rule about _content_, not about the world. The ground and the paper keep their cool cast. Desaturating them as well produces a monochrome mockup, not a photograph.",
         "section": "colors"
       },
       {
-        "name": "The Dark Is A Re-Theme Rule",
-        "body": "Dark mode is authored, not inverted — a late-night desk: graphite paper, cream ink, accents lifted rather than flipped. Never derive one with filter: invert().",
-        "section": "colors"
+        "name": "The Written-Or-Printed Rule",
+        "body": "**The Written-Or-Printed Rule** (_escrito o impreso, según quién lo puso ahí_, turn 28). Hand = intention; mono = record. Which face a line takes is decided by who put it there, never by which screen it is on. A scanned receipt line is shown verbatim in mono; the app's interpretation is an annotation below it.",
+        "section": "typography"
       },
       {
         "name": "The Cap-Height Rule",
-        "body": "Faces are matched by measured cap height, never by px value. Patrick Hand SC at 18.9px measures a 13.03px cap; JetBrains Mono only reaches that at 17.5px.",
+        "body": "**The Cap-Height Rule.** Faces are matched by measured **cap height**, never by px value. Patrick Hand SC at 18.9px measures a 13.03px cap; JetBrains Mono only reaches that at **17.5px**. Setting both to the same number leaves the receipt a third too small. Any new face pairing is calibrated the same way, with a per-face optical scale factor rather than a shared size.",
         "section": "typography"
       },
       {
         "name": "The Tabular Numerals Rule",
-        "body": "Every figure in the amount column, plus every EAN, is tabular-nums in JetBrains Mono. Amounts must stay aligned across rows. Inline quantities on either sheet are exempt: they are not in the column, and on the unpurchased sheet they are handwriting, not a record.",
+        "body": "**The Tabular Numerals Rule.** Every figure in the **amount column** — price, unit price, total — plus every EAN is `font-variant-numeric: tabular-nums` in JetBrains Mono. Amounts must stay aligned across rows; proportional digits break the column and the column is the point. The exception is the quantity on a pending line: it sits inline in the meta row, it is something the household _wrote_, and alignment is not a property an inline figure has.",
         "section": "typography"
       },
       {
         "name": "The Uppercase Tracking Rule",
-        "body": "All caps costs the word-shape cue people scan by, so tracking is always added back; never set caps at default tracking. How much depends on the face as much as the size (the hand is tracked wider than the mono despite setting larger), so each role carries its own figure in its typography entry and this rule names none of them. The single exception is hand meta text, which has no role of its own and takes 0.05em. Negative tracking belongs to large lowercase type only, at whatever value that role's entry carries, and never appears on caps; a negative value on an uppercase role is always a sign error.",
+        "body": "**The Uppercase Tracking Rule.** All caps costs the word-shape cue people scan by, so tracking is always added back. Never set caps at default tracking. How much depends on the face as much as the size — the written face is tracked wider than the mono despite setting larger — so each role carries its own figure in its frontmatter entry and this rule names none of them. Negative tracking belongs to large lowercase type only and never appears on caps: a negative value on an uppercase role is always a sign error, not a choice.",
         "section": "typography"
       },
       {
         "name": "The Provisional Face Rule",
-        "body": "The hand face is not settled and an appearance section in settings is planned, so no face is hard-coded in a component.",
+        "body": "**The Provisional Face Rule.** The written face is not settled and an appearance section in settings is planned, so no face is hard-coded in a component. Type always resolves through `--font-written`, `--font-mono`, `--font-display`, `--font-sans` or `--font-hand`, and written sizes derive from `--written-scale` — so a face can be swapped at runtime without touching a stylesheet. `--font-hand` (Caveat) and `--font-written` (Patrick Hand SC) are **different roles**; see _Character_ above.",
         "section": "typography"
       },
       {
-        "name": "The Aisle Wins The Tie Rule",
-        "body": "When the composing-at-home moment and the in-store moment want different layouts, design for the store.",
+        "name": "The One-Place Rule",
+        "body": "**The One-Place Rule** (_un dato, un sitio_, rule 3, `11c`). One place per screen for any given figure. A total, a count, a price appears once; a second copy will disagree with the first eventually.",
         "section": "layout"
       },
       {
-        "name": "The Ruled-Not-Raised Rule",
-        "body": "Separation inside a screen is a hairline or a tone change, never a shadow.",
+        "name": "The Two-Targets Rule",
+        "body": "**The Two-Targets Rule** (_dos objetivos táctiles por fila_, rule 7, `11c`). A row has exactly two touch targets: the circle and the row itself. Painted things may be small; touchable things never go below 44px (`.hit`).",
+        "section": "layout"
+      },
+      {
+        "name": "The Space-Not-Lines Rule",
+        "body": "**The Space-Not-Lines Rule** (_separar con espacio, no con líneas_). Hierarchy comes from negative space, margins and the implicit grid, as in the GitHub and Claude apps, never from hairlines. Rows in a sheet, sections in a sheet, the list header and the screen below it, groups on the dashboard: none of them is divided by a rule. If two things need telling apart, give them more space, a label, or a different face. Three strokes remain, because none of them is a divider: the die-cut (`.perf`), which is the paper's own cut; a dashed stroke, which means \"not real yet\"; and the edge of a control (an input, the status circle, a quiet button).",
+        "section": "layout"
+      },
+      {
+        "name": "The Aisle Wins The Tie Rule",
+        "body": "**The Aisle Wins The Tie Rule.** When the composing-at-home moment and the in-store moment want different layouts, design for the store. It is the harder scene and the one the product exists for.",
+        "section": "layout"
+      },
+      {
+        "name": "The Same-Relief Rule",
+        "body": "**The Same-Relief Rule** (_el orden no cambia con la luz; cambia cómo se dibuja_, rule 17). The sheet is always above the ground. In light, relief is shadow; in dark, it is the edge — because a dark shadow on a dark ground is taken on trust, and **if you can't see it, it isn't there**. The sheet's CSS is identical in both modes: it always carries `border-top` (`--edge-lit-*`), `border-bottom` (`--edge-cast-*`) _and_ `box-shadow` (`--sheet-cast-*`), and each mode switches off what it doesn't use through the tokens.",
         "section": "elevation"
       },
       {
-        "name": "The Two Sheets Exception",
-        "body": "The list and the receipt are genuinely separate physical objects, so each casts a real shadow — onto the table, not onto each other. The only sanctioned in-page shadow.",
+        "name": "The Spaced-Not-Raised Rule",
+        "body": "**The Spaced-Not-Raised Rule.** Separation inside a screen is space or a tone change, never a shadow and never a line (_The Space-Not-Lines Rule_). Shadows are reserved for: bottom sheet, dropdown menu, toast, dragging card, the «Nueva lista» floating button, and the sheets on the ground.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Sheets-On-The-Ground Exception",
+        "body": "**The Sheets-On-The-Ground Exception.** The list sheet and the receipts are genuinely separate physical objects, so each casts real relief — onto the **ground**, not onto each other. They bleed to the screen edge, so the relief is only the thin cast below and the lit edge above, and the ground between two sheets does the rest. The thicker list stock casts deeper than the thin till roll; the grammage difference is carried by the casts and the veil. This is the **only** sanctioned in-page relief and it does not generalise to cards, rows, or sections.",
         "section": "elevation"
       },
       {
         "name": "The Cut-Edge Rule",
-        "body": "Anything representing paper gets the sheet radius (--r-sheet, rounded.sheet). Anything representing interface gets the interface scale. Never mix them on one element.",
+        "body": "**The Cut-Edge Rule.** Anything representing paper is square at a bleed edge and gets the sheet radius (`--r-sheet`, `rounded.sheet`) elsewhere. Anything representing interface gets the interface scale. Never mix them on one element.",
         "section": "shapes"
+      },
+      {
+        "name": "The Dashed-Means-Not-Yet Rule",
+        "body": "**The Dashed-Means-Not-Yet Rule** (_un hueco vacío no es un control_, rule 6, `11c`; _discontinuo es rellenable, macizo ya existe_, turn 28). Dashed means \"not real yet\", and only that: an empty tag slot, a suggestion's unwritten row, a proposed price awaiting confirmation, the offline status circle. Solid already exists. Because dashes have half the pixels, a dashed stroke takes a colour one step stronger than its solid equivalent (rule 19 corollary — `--rule-dashed`).",
+        "section": "shapes"
+      },
+      {
+        "name": "The One-Path Rule",
+        "body": "**The One-Path Rule** (_una acción, un camino_, rule 1, `11c`). One action, one way, same control and name everywhere. A second path means one of them is redundant. And the surviving path must be visible without hunting: if it needs explaining, it isn't solved.",
+        "section": "interaction"
+      },
+      {
+        "name": "The Already-Told Rule",
+        "body": "**The Already-Told Rule** (_no preguntes lo que ya te han dicho_, rule 8, `11c`). Typing \"kg\" picks the unit; the form derives and shows the result instead of asking for a declaration.",
+        "section": "interaction"
+      },
+      {
+        "name": "The Paper-Wins Rule",
+        "body": "**The Paper-Wins Rule** (_el papel no se discute_, rule 9, `11c`). A scanned receipt line is shown verbatim in mono; the app's interpretation is an annotation below it — visually distinguishable, always editable, never asserted. No sum is ever adjusted to reconcile.",
+        "section": "interaction"
+      },
+      {
+        "name": "The Confirmed-Price Rule",
+        "body": "**The Confirmed-Price Rule** (_ningún precio sin confirmar_, rule 10, `11c`). Every amount in history is one someone confirmed — the precondition for ever detecting price rises. An inherited or suggested amount renders dashed and does not enter history until confirmed.",
+        "section": "interaction"
+      },
+      {
+        "name": "The One-Primary Rule",
+        "body": "**The One-Primary Rule** (_un formulario, un primario_, rule 11, `11c`). Label above field, one 48px primary, destructive separated, closing does not save.",
+        "section": "interaction"
+      },
+      {
+        "name": "The Empty-State Rules",
+        "body": "**The Empty-State Rules** (`16c`). Every empty offers the action that fills it, in the place where it will be done (_todo vacío ofrece la acción que lo llena_). The mascot appears once per session at most, and only where there is nothing behind it (_la mascota, una vez por sesión como mucho_). \"All bought\" keeps the sheet: the \"Por comprar\" head stays at zero — over the blank-sheet message when the cart is empty too, or straight over the die-cut and the talón (one cut, nothing above it). No ¡listo! line, no day total. This overrides the handoff's fourth-state prose (maintainer decision, 2026-08-19), which had the sheet disappear behind the day's ticket. The full no-results search card is likewise reserved for when both reads are empty — pending sheet _and_ the stack's history search; over history results, nothing paints above them.",
+        "section": "interaction"
       }
     ],
     "dos": [
-      "Do set type through --font-* variables and size it from the scale; a runtime appearance setting is planned.",
-      "Do use the semantic type classes (.t-h2, .t-price, .t-caption) when adding new UI.",
-      "Do reference canonical tokens: --ink-1, --paper-0, --tinta-0.",
-      "Do give every figure in the amount column, and every EAN, font-variant-numeric: tabular-nums in JetBrains Mono. Inline quantities are exempt.",
-      "Do match paired faces by measured cap height, not by px value.",
-      "Do keep touch targets at --hit-min (44px) or larger.",
-      "Do author dark-mode values by hand for every new colour.",
-      "Do add tracking whenever setting uppercase.",
-      "Do keep the accent rare — it marks what is interactive, not what is present."
+      "**Do** set type through `--font-*` variables and size it from the scale (`--fs-*`, or a `calc()` against `--written-scale`). A runtime appearance setting is planned; hard-coded faces and sizes would break it.",
+      "**Do** use the semantic type classes (`.t-h2`, `.t-price`, `.t-caption`) when adding new UI. They are defined in `colorsAndType.css` and they are the intended hierarchy.",
+      "**Do** reference canonical tokens: `--ink-1`, `--paper-0`, `--tinta-0`.",
+      "**Do** give every figure **in the amount column** — and every EAN — `font-variant-numeric: tabular-nums` in JetBrains Mono. Inline quantities are exempt; see _The Tabular Numerals Rule_.",
+      "**Do** match paired faces by measured cap height, not by px value.",
+      "**Do** keep touch targets at `--hit-min` (44px) or larger; the design scene is one-handed use in a supermarket aisle.",
+      "**Do** author dark-mode values by hand for every new colour — in the media query **and** in both `.theme-*` mirrors.",
+      "**Do** measure a new ink against the surface it will sit on, in both lights (_The Surface-Relative Ink Rule_).",
+      "**Do** add tracking whenever setting uppercase.",
+      "**Do** keep the accent rare — it marks what is interactive, not what is present.",
+      "**Do** put content on the grid: the 20px gutter on both sides, one leading edge, one text column, one trailing edge."
     ],
     "donts": [
-      "Don't write a raw font-size in px in a component.",
-      "Don't add a second name for a token. Components read the canonical tokens in colorsAndType.css; an alias lets a theme change miss one name.",
-      "Don't put a rule between rows inside a sheet.",
-      "Don't strike through purchased items.",
-      "Don't show a price on an unpurchased item unless it is a real recorded figure, styled as a hint.",
-      "Don't round paper. Sheets are 2px.",
-      "Don't illustrate the paper metaphor — no torn edges, photographic texture, curled corners or stains.",
-      "Don't add a shadow between sections, rows or cards inside a screen.",
-      "Don't desaturate surfaces when applying the grayscale ink rule.",
-      "Don't derive dark mode with filter: invert().",
-      "Don't build a glossy consumer look: gradients, blobs, confetti, celebration on a checkmark.",
-      "Don't build an enterprise dashboard: dense sortable grids, sidebar nav, KPI tiles.",
-      "Don't style a store name as a brand — store names are user-entered data.",
-      "Don't ship feDisplacementMap text warping on the live list."
+      "**Don't** write a raw `font-size` in px in a component; sizes come from the scale.",
+      "**Don't** add a second name for a token. Components read the canonical tokens in `colorsAndType.css`; an alias lets a theme change miss one name.",
+      "**Don't** strike through purchased items — no strikethrough anywhere.",
+      "**Don't** dim a row with `opacity`; secondary is said with ink and weight.",
+      "**Don't** show a price on a pending item unless it is a real recorded figure, and then style it as a hint: the Data face at `--fs-12`, `--ink-2`, never bold, in the amount column, dashed while unconfirmed. Never italic — no family in this system loads an italic face, so `font-style: italic` is synthesized oblique, and on the written face that shears an already-slanted script into something that reads as broken.",
+      "**Don't** round paper. Sheets are `--r-sheet`; a 14px corner turns paper into a card.",
+      "**Don't** let the paper leave the list. Sheet, veil and handwriting belong to an open list; the rest of the app is flat interface on the same ground.",
+      "**Don't** draw a line between rows, sections, or the header and the screen. Use space, a label and the grid (_The Space-Not-Lines Rule_).",
+      "**Don't** give one screen or one list a ground of its own. The ground is one colour across the app and the system bars, or the choice is not offered.",
+      "**Don't** illustrate the paper metaphor. No torn edges, no photographic paper texture, no curled corners, no coffee stains. The material lives in the palette, the geometry and the light.",
+      "**Don't** add a shadow between sections, rows, or cards inside a screen. The sheets-on-the-ground relief is an exception for genuinely separate objects, not licence.",
+      "**Don't** desaturate surfaces when applying the grayscale ink rule.",
+      "**Don't** derive dark mode with `filter: invert()`, and don't take a dark shadow on trust — if you can't see it, it isn't there.",
+      "**Don't** use `backdrop-filter`, parallax, or scroll-jacking; don't change colour on press.",
+      "**Don't** build a glossy consumer look: gradient hero cards, large rounded blobs, confetti, celebratory animation on a checkmark. Buying milk is not an achievement; the confirmation is the record and the total.",
+      "**Don't** build an enterprise dashboard: dense sortable grids, sidebar nav, KPI tiles. This is a phone in an aisle with one hand occupied.",
+      "**Don't** style a store name as a brand. Store names are user-entered **data** and get no brand colour, no logo, no chrome of their own — PRODUCT.md forbids implied supermarket endorsement and this is its visual counterpart."
     ]
   }
 }
