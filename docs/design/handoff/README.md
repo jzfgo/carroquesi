@@ -48,6 +48,10 @@ disagree, the frames here win.
   sheet, the price history, and the container field with its suggestion
   popover in 10d/13b (2026-12-12). Its README restates the rules the frames
   encode.
+- `jav-327-undo-pack-from-name/` — approved frames for undoing a format the
+  name parser took out of the name: the «Deshacer» link next to the source
+  note in the item sheet (22a) and in 10d, and both screens after undoing
+  (2026-12-13). Its README restates the rules the frames encode.
 - `jav-234-close-and-review/` — one set of shared parts for closing a trip
   (10b/10d) and reviewing a receipt (13a/13b) (2026-11-11). It replaces those
   frames' header, table head, rows, total, help text, save button and
