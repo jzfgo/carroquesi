@@ -356,7 +356,7 @@ test('undoing a format from the name puts the text back and empties the format',
   )
   expect(screen.getByRole('textbox', { name: 'Envase' })).toHaveValue('')
   expect(
-    screen.getByText('«malla» vuelve al nombre. No se volverá a sacar de él.'),
+    screen.getByText('«malla» vuelve al nombre y se queda en él.'),
   ).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
   expect(onDone).toHaveBeenCalledWith(
