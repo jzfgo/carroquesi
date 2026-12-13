@@ -210,7 +210,6 @@ A task is complete only when **all** of the following are true:
 
 **You:**
 
-- [x] Brain-dump the redesign polish list into Linear (Redesign label) before starting Panopticon — done 2026-12-13
 - [ ] Siri writeup once Panopticon v1 ships — the material already exists
 
 > When you notice context in a session that relates to one of these items, surface it proactively — don't wait for the next 1:1. Mark items complete or remove them when done.
