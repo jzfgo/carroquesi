@@ -95,7 +95,7 @@ function toDraft(item: ListItem): DraftLine {
     bought_by_weight: item.bought_by_weight,
     label: null,
     pack: item.pack ?? null,
-    packSource: fromTheName(item) ? 'name' : (item.pack_source ?? null),
+    packFromName: fromTheName(item),
   }
 }
 

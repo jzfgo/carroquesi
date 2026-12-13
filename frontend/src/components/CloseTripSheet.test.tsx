@@ -297,6 +297,38 @@ test('tapping a row opens the adjust-product editor (10d)', () => {
   expect(screen.getByText('Producto')).toBeInTheDocument()
 })
 
+test('the adjust editor says «Sacado del nombre» only when the whole format came from the name', () => {
+  const pack = {
+    count: 1,
+    content: 1.5,
+    unit: 'l' as const,
+    container: 'botella',
+  }
+  renderSheet([
+    item({
+      id: 'a',
+      name: 'Leche',
+      pack,
+      pack_source: 'name',
+      pack_container_source: 'name',
+    }),
+    item({
+      id: 'b',
+      name: 'Agua',
+      pack,
+      pack_source: 'manual',
+      pack_container_source: 'name',
+    }),
+  ])
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Leche\b/ }))
+  expect(screen.getByText(/Sacado del nombre del producto/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Agua\b/ }))
+  expect(
+    screen.queryByText(/Sacado del nombre del producto/),
+  ).not.toBeInTheDocument()
+})
+
 const chip = (name: string) =>
   screen.queryByRole('button', { name: `Escanear la etiqueta de «${name}»` })
 
