@@ -85,8 +85,10 @@ def _format_from_ean(session: Session, item: ListItem, ean: str) -> None:
     kept = None
     if item.pack_source in _GUESSED_FROM_A_CODE:
         kept = item.pack, item.pack_source, item.pack_container_source
-        typed = item.pack_container if item.pack_container_source == "manual" else None
-        write_format(item, container_alone(typed) if typed else None, "manual", "manual")
+        own = item.pack_container_source not in _GUESSED_FROM_A_CODE
+        container = item.pack_container if own else None
+        source = item.pack_container_source
+        write_format(item, container_alone(container) if container else None, source, source)
     cleared = item.pack
     _take_format_of_ean(session, item, ean)
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
@@ -155,11 +157,11 @@ def update_item(
         before = item.pack
         container_before = item.pack_container, item.pack_container_source
         item.change_pack(body.pack.model_dump() if body.pack else None)
-        if pack_source is not None and item.pack is not None and item.pack != before:
-            item.pack_source = pack_source
-            if pack_source != "manual" and item.pack_container:
-                same = item.pack_container == container_before[0]
-                item.pack_container_source = container_before[1] if same else pack_source
+        if item.pack is not None and item.pack != before:
+            item.pack_source = pack_source or "manual"
+            if item.pack_container:
+                same = item.pack_container == container_before[0] and container_before[1]
+                item.pack_container_source = container_before[1] if same else item.pack_source
     for field, value in data.items():
         setattr(item, field, value)
     if new_ean:

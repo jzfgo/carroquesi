@@ -61,10 +61,11 @@ container. The container keeps its own source (`pack_container_source`),
 apart from the size's (`pack_source`). A guessed size can join a typed
 container and still be replaced later, while the typed container stays
 through a rename, a new EAN or a switch to €/kg. A rename that reads a
-size but no container keeps the line's container. The name parser reads a container only from its fixed word list,
-with or without a size, and never when it is the name's first word
-(«Botella de agua reutilizable» is the product). A container typed by hand
-can be any word: it is only shown.
+size but no container keeps the line's container, and so does a new EAN
+unless another code gave it. The name parser reads a container only from
+its fixed word list, with or without a size, and never when it is the
+name's first word («Botella de agua reutilizable» is the product). A
+container typed by hand can be any word: it is only shown.
 
 **The pending-duplicate guard stays at name level.** One product, one
 pending line, whatever the format. The pending list says what to buy, not

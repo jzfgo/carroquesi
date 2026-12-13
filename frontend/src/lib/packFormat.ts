@@ -122,3 +122,14 @@ export function samePack(a: PackFormat | null, b: PackFormat | null): boolean {
     (a.container ?? null) === (b.container ?? null)
   )
 }
+
+export function fromACode(source: string | null | undefined): boolean {
+  return source === 'off' || source === 'copied'
+}
+
+export function fromTheName(line: {
+  pack_source?: string | null
+  pack_container_source?: string | null
+}): boolean {
+  return line.pack_source === 'name' || line.pack_container_source === 'name'
+}

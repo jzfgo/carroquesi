@@ -632,9 +632,11 @@ test('the scan button reads a code with the same flow', async () => {
 
 test.each([
   ['manual', 'brik'],
+  ['name', 'brik'],
   ['off', null],
+  ['copied', null],
 ] as const)(
-  'a new code keeps the container only when it was typed (%s)',
+  'a new code keeps the container unless another code gave it (%s)',
   async (source, container) => {
     vi.mocked(getBarcode).mockResolvedValue(leche)
     const { onSave } = renderSheet({

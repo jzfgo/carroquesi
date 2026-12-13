@@ -24,7 +24,13 @@ import {
   unitPrice,
 } from '../lib/itemCost'
 import { withOwnBrandStore } from '../lib/ownBrands'
-import { formatPack, hasSize, samePack } from '../lib/packFormat'
+import {
+  formatPack,
+  fromACode,
+  fromTheName,
+  hasSize,
+  samePack,
+} from '../lib/packFormat'
 import { formatChartDate, PriceBand } from '../lib/priceChart'
 import { normalizeEntries } from '../lib/priceNormalization'
 import { buildRastroSegments } from '../lib/rastro'
@@ -544,7 +550,7 @@ export function ItemFichaSheet({
           ? { value: product.pack, source: 'off' as const }
           : null
     const ownContainer =
-      !hasSize(now.pack) || now.pack_container_source === 'manual'
+      !hasSize(now.pack) || !fromACode(now.pack_container_source)
         ? now.pack?.container
         : null
     const candidate =
@@ -1048,9 +1054,7 @@ export function ItemFichaSheet({
               onChange={setDraftPack}
               containers={recentContainers(listItems)}
               hasEan={shown.ean != null}
-              sourceNote={
-                shown.pack_source === 'name' ? FROM_NAME_NOTE : undefined
-              }
+              sourceNote={fromTheName(shown) ? FROM_NAME_NOTE : undefined}
             />
             <button
               className="ficha__done-btn"

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatPack,
+  fromACode,
+  fromTheName,
   hasSize,
   packFromFields,
   packSegments,
@@ -184,5 +186,25 @@ describe('samePack', () => {
     ).toBe(false)
     expect(samePack(null, { count: 12 })).toBe(false)
     expect(samePack(null, null)).toBe(true)
+  })
+})
+
+describe('where a format came from', () => {
+  it('counts only Open Food Facts and a copied line as a code', () => {
+    expect(fromACode('off')).toBe(true)
+    expect(fromACode('copied')).toBe(true)
+    expect(fromACode('name')).toBe(false)
+    expect(fromACode('manual')).toBe(false)
+    expect(fromACode(null)).toBe(false)
+  })
+
+  it('says the name when either the size or the container came from it', () => {
+    expect(fromTheName({ pack_source: 'name' })).toBe(true)
+    expect(
+      fromTheName({ pack_source: 'off', pack_container_source: 'name' }),
+    ).toBe(true)
+    expect(
+      fromTheName({ pack_source: 'off', pack_container_source: 'manual' }),
+    ).toBe(false)
   })
 })

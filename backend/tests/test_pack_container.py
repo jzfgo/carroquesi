@@ -297,3 +297,86 @@ def test_a_scan_fill_keeps_the_typed_container_source(client: TestClient):
         "off",
         "manual",
     )
+
+
+def test_a_scan_fill_with_another_container_takes_the_scan_source(client: TestClient):
+    lst = _list(client)
+    item = _item(client, lst["id"], pack=BRIK)
+    bottle = {**BRIK_LITRE, "container": "botella"}
+
+    filled = _patch(client, lst["id"], item["id"], {"pack": bottle, "pack_source": "off"}).json()
+
+    assert (filled["pack_source"], filled["pack_container_source"]) == ("off", "off")
+
+
+def test_a_size_typed_by_hand_keeps_where_the_container_came_from(client: TestClient):
+    lst = _list(client)
+    item = _item(client, lst["id"], name="Leche Brik")
+
+    typed = _patch(client, lst["id"], item["id"], {"pack": BRIK_LITRE}).json()
+
+    assert (typed["pack_source"], typed["pack_container_source"]) == ("manual", "name")
+
+
+def test_a_new_code_keeps_a_container_from_the_name(client: TestClient, session: Session):
+    lst = _list(client)
+    item = _item(client, lst["id"], name="Leche Brik")
+    session.add(BarcodeCache(ean=EAN, name="Leche", quantity="1 l"))
+    session.add(BarcodeCache(ean="8480000123456", name="Leche", quantity="6 x 1 l"))
+    session.commit()
+    _patch(client, lst["id"], item["id"], {"ean": EAN})
+
+    changed = _patch(client, lst["id"], item["id"], {"ean": "8480000123456"}).json()
+
+    assert changed["pack"] == {"count": 6, "content": 1, "unit": "l", "container": "brik"}
+    assert changed["pack_container_source"] == "name"
+
+
+def test_a_code_with_no_size_gives_back_the_old_one(client: TestClient, session: Session):
+    list_id, item_id = _typed_brik_with_a_guessed_litre(client, session)
+
+    changed = _patch(client, list_id, item_id, {"ean": "8480000999999"}).json()
+
+    assert changed["pack"] == BRIK_LITRE
+    assert (changed["pack_source"], changed["pack_container_source"]) == ("off", "manual")
+
+
+def test_a_weighed_line_gives_a_name_container_back_under_a_guessed_size(
+    client: TestClient, session: Session
+):
+    lst = _list(client)
+    line = _line(
+        session,
+        lst["id"],
+        pack_content=500,
+        pack_content_unit="g",
+        pack_container="tarro",
+        pack_source="off",
+        pack_container_source="name",
+        price_per="KILOGRAM",
+    )
+
+    drop_format_when_weighed(line)
+
+    assert line.name == "Leche tarro"
+    assert line.pack is None
+
+
+def test_a_name_with_another_container_leaves_a_typed_one_alone(
+    client: TestClient, session: Session
+):
+    lst = _list(client)
+    line = _line(
+        session,
+        lst["id"],
+        pack_content=1,
+        pack_content_unit="l",
+        pack_container="garrafa",
+        pack_source="off",
+        pack_container_source="manual",
+    )
+
+    renamed = _patch(client, lst["id"], line.id, {"name": "Agua 6x1,5L lata"}).json()
+
+    assert renamed["name"] == "Agua 6x1,5L lata"
+    assert renamed["pack"] == {"count": 1, "content": 1, "unit": "l", "container": "garrafa"}

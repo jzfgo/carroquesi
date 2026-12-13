@@ -1,13 +1,14 @@
 import argparse
 import sys
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from sqlmodel import Session, col, select, text
 
-from app.db.models import ChainArticleMapping, ListItem, ReceiptNameMapping
+from app.db.models import ChainArticleMapping, List, ListItem, ReceiptNameMapping
 from app.db.session import get_engine
 from app.services.fold import fold_name
 from app.services.pack_from_name import format_in_name, has_size, write_format
@@ -105,9 +106,14 @@ def plan(session: Session) -> Plan:
 def apply(session: Session, planned: Plan) -> None:
     for change in planned.items:
         item = change.item
+        container_source = (item.pack_container and item.pack_container_source) or "name"
         item.name = change.name
-        write_format(item, change.pack, change.source, "name")
+        write_format(item, change.pack, change.source, container_source)
         session.add(item)
+    touched = {change.item.list_id for change in planned.items}
+    for lst in session.exec(select(List).where(col(List.id).in_(touched))).all():
+        lst.updated_at = datetime.now(UTC)
+        session.add(lst)
     for change in planned.mappings:
         change.row.item_name = change.name
         session.add(change.row)

@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from app.db.models import List as ShoppingList
 from app.db.models import ListItem, ReceiptNameMapping, User
 from scripts import backfill_pack_containers as backfill
 
@@ -52,7 +53,21 @@ def test_a_container_in_the_name_moves_to_the_format(
     assert line.name == "Leche entera"
     assert line.pack == BRIK
     assert line.pack_source == "name"
+    assert line.pack_container_source == "name"
     assert line.updated_at.replace(tzinfo=UTC) == WRITTEN
+
+
+def test_the_backfill_bumps_the_lists_it_changes(client: TestClient, session: Session, user: User):
+    list_id = _list_id(client)
+    lst = session.get_one(ShoppingList, list_id)
+    lst.updated_at = WRITTEN
+    session.add(lst)
+    _line(session, user, list_id, "Leche entera Brik")
+
+    _backfill(session)
+
+    session.refresh(lst)
+    assert lst.updated_at.replace(tzinfo=UTC) > WRITTEN
 
 
 def test_the_container_joins_the_size_the_line_already_has(

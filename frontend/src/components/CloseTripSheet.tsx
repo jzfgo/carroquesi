@@ -9,7 +9,7 @@ import {
 import { isOnline } from '../lib/connectivity'
 import { formatUnitPrice } from '../lib/formatPrice'
 import { parseQuantityFactor } from '../lib/itemCost'
-import { samePack } from '../lib/packFormat'
+import { fromTheName, samePack } from '../lib/packFormat'
 import { todayInputValue } from '../lib/receiptDate'
 import { storeKey } from '../lib/storeKey'
 import { storeOffer, withExtraStore } from '../lib/storeOffer'
@@ -95,7 +95,7 @@ function toDraft(item: ListItem): DraftLine {
     bought_by_weight: item.bought_by_weight,
     label: null,
     pack: item.pack ?? null,
-    packSource: item.pack_source ?? null,
+    packSource: fromTheName(item) ? 'name' : (item.pack_source ?? null),
   }
 }
 
