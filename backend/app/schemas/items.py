@@ -60,6 +60,7 @@ class ItemUpdate(BaseModel):
     purchased_quantity: str | None = None
     pack: PackFormat | None = None
     pack_source: PackSource | None = None
+    undo_pack_from_name: bool = False
     ean: str | None = Field(default=None, pattern=r"^[0-9]{8}$|^[0-9]{13}$")
 
 
@@ -79,6 +80,10 @@ class ItemRead(BaseModel):
     pack: PackFormat | None = None
     pack_source: PackSource | None = None
     pack_container_source: PackSource | None = None
+    name_as_entered: str | None = Field(
+        default=None,
+        description="The name as typed, before the format was taken out of it; null once renamed.",
+    )
     purchased_at: datetime | None
     purchase_id: str | None = None
     purchase_ends_at: datetime | None = Field(

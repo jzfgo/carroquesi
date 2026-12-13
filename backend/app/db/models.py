@@ -118,6 +118,10 @@ class ListItem(SQLModel, table=True):
     pack_container: str | None = Field(default=None)
     pack_source: str | None = Field(default=None)
     pack_container_source: str | None = Field(default=None)
+    name_as_entered: str | None = Field(default=None)
+    pack_from_name_disabled: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default=text("0"))
+    )
     purchase_id: str | None = Field(default=None, foreign_key="purchases.id", index=True)
 
     @property

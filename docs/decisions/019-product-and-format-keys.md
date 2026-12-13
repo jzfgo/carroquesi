@@ -70,6 +70,22 @@ lata, but in «Coca-Cola 33 lata» the 33 stays in the name. «1 lata» is
 one unit. A
 container typed by hand can be any word: it is only shown.
 
+**A cut from the name can be undone.** Sometimes the word is part of the
+product: «Medias de malla» is not «Medias» in a malla. The cut keeps the name
+as typed (`name_as_entered`). «Deshacer» (`undo_pack_from_name` on the item
+PATCH and on a close line) puts that name back, empties the parts of the
+format whose source is the name, and keeps the EAN: it fixes a parser
+mistake, it is not a new product. It also sets `pack_from_name_disabled`, so
+the parser never cuts that line's name again, on this save or on a later
+rename. A rename that cuts nothing forgets `name_as_entered`, so a line
+renamed after its cut, or cut before the column existed, has nothing to
+undo. An undo with nothing to undo answers 409, on the PATCH and on the
+close alike; the close refuses before it writes anything, since a stale draft
+would otherwise put the word back in the name and keep it in the format. A
+weighed line that drops its format forgets `name_as_entered` too. On a
+purchased line the undo is a rename, and moves the line's prices
+to the full name's history.
+
 **The pending-duplicate guard stays at name level.** One product, one
 pending line, whatever the format. The pending list says what to buy, not
 which format. Names compare folded: case and accents ignored, whitespace

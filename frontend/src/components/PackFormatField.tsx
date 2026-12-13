@@ -1,5 +1,5 @@
 import { Info, Plus } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { containerSuggestions } from '../lib/containers'
 import { formatFigure } from '../lib/formatPrice'
 import { type PackFormat, unitPrice } from '../lib/itemCost'
@@ -21,7 +21,7 @@ interface Props {
   foldWhenEmpty?: boolean
   containers?: string[]
   hasEan?: boolean
-  sourceNote?: string
+  sourceNote?: ReactNode
 }
 
 const BASIS_CAPTION = { kg: 'kg', l: 'L', ud: 'ud', unit: 'ud' } as const

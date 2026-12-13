@@ -76,6 +76,7 @@
         "pack": null,
         "pack_source": null,
         "pack_container_source": null,
+        "name_as_entered": null,
         "added_by": "seed-user-alice",
         "created_at": "2026-06-01T00:00:00Z",
         "updated_at": "2026-06-23T10:00:00Z"
@@ -103,6 +104,7 @@
         "pack": null,
         "pack_source": null,
         "pack_container_source": null,
+        "name_as_entered": null,
         "added_by": "seed-user-alice",
         "created_at": "2026-06-01T00:00:00Z",
         "updated_at": "2026-06-23T10:00:00Z"
@@ -130,6 +132,7 @@
         "pack": null,
         "pack_source": null,
         "pack_container_source": null,
+        "name_as_entered": null,
         "added_by": "seed-user-alice",
         "created_at": "2026-07-10T09:00:00Z",
         "updated_at": "2026-07-10T09:00:00Z"
@@ -157,6 +160,7 @@
         "pack": null,
         "pack_source": null,
         "pack_container_source": null,
+        "name_as_entered": null,
         "added_by": "seed-user-alice",
         "created_at": "2026-07-10T09:00:00Z",
         "updated_at": "2026-07-10T09:00:00Z"
@@ -186,6 +190,7 @@
         "pack": null,
         "pack_source": null,
         "pack_container_source": null,
+        "name_as_entered": null,
         "added_by": "seed-user-alice",
         "created_at": "2026-06-01T00:00:00Z",
         "updated_at": "2026-06-23T10:00:00Z"
@@ -312,6 +317,7 @@
     "pack": null,
     "pack_source": null,
     "pack_container_source": null,
+    "name_as_entered": null,
     "added_by": "seed-user-alice",
     "created_at": "2026-06-23T10:00:00Z",
     "updated_at": "2026-06-23T10:00:00Z"
@@ -339,6 +345,7 @@
     "pack": null,
     "pack_source": null,
     "pack_container_source": null,
+    "name_as_entered": null,
     "added_by": "seed-user-alice",
     "created_at": "2026-06-23T10:00:00Z",
     "updated_at": "2026-06-23T10:00:00Z"

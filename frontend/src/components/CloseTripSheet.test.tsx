@@ -784,3 +784,32 @@ test('reopening the label scan after a read fades the camera only once', async (
   fireEvent.click(chip('Pechuga')!)
   expect(animate).toHaveBeenCalledOnce()
 })
+
+test('a line whose format went back to its name closes with the undo', async () => {
+  renderSheet([
+    item({
+      id: 'a',
+      name: 'Medias',
+      name_as_entered: 'Medias de malla',
+      pack: { count: 1, content: null, unit: null, container: 'malla' },
+      pack_source: 'name',
+      pack_container_source: 'name',
+    }),
+  ])
+  fireEvent.click(screen.getByRole('button', { name: /^Ajustar Medias\b/ }))
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Deshacer: dejar «malla» en el nombre',
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Guardar compra/ }))
+  await waitFor(() => expect(closePurchase).toHaveBeenCalled())
+  const body = vi.mocked(closePurchase).mock.calls.at(-1)![2]
+  expect(body.lines[0]).toMatchObject({
+    item_id: 'a',
+    name: 'Medias de malla',
+    undo_pack_from_name: true,
+  })
+  expect(body.lines[0]).not.toHaveProperty('pack')
+})

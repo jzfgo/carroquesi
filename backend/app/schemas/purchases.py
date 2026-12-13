@@ -19,6 +19,7 @@ class PurchaseLine(BaseModel):
     reduced: bool = False
     price_before: float | None = None
     pack: PackFormat | None = None
+    undo_pack_from_name: bool = False
 
 
 class PurchaseNewItem(BaseModel):

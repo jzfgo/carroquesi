@@ -64,6 +64,7 @@ export interface ItemDraft {
   stores?: string[]
   pack?: PackFormat | null
   pack_source?: PackSource
+  undo_pack_from_name?: boolean
   ean?: string | null
 }
 
@@ -96,6 +97,7 @@ interface Props {
 const EAN = /^(\d{8}|\d{13})$/
 const FROM_OFF = 'de Open Food Facts'
 const FROM_LIST = 'de tu lista'
+const FROM_NAME = 'del nombre'
 
 const FIELD_LABEL: Record<CatalogueField, string> = {
   name: 'Nombre',
@@ -241,6 +243,7 @@ function ProductField({
   onEdit,
   action,
   tip,
+  undo,
 }: {
   label: string
   value: string | null
@@ -251,6 +254,7 @@ function ProductField({
   onEdit: () => void
   action?: ReactNode
   tip?: ReactNode
+  undo?: { label: string; onUndo: () => void }
 }) {
   const valueClass = [
     'ficha__field-value',
@@ -259,11 +263,43 @@ function ProductField({
   ]
     .filter(Boolean)
     .join(' ')
-  const row = (
+  const withAction = action ? ' ficha__field--with-action' : ''
+  const row = undo ? (
+    <div className={`ficha__field${withAction}`}>
+      <span className="ficha__field-label">{label}</span>
+      <span className="ficha__field-values">
+        <button
+          type="button"
+          className={`ficha__field-hit ${valueClass}`}
+          aria-label={`Cambiar ${label.toLowerCase()}: ${value ?? empty}`}
+          onClick={onEdit}
+        >
+          {value ?? empty}
+        </button>
+        {source && <span className="ficha__field-source">{source} ·</span>}
+        <button
+          type="button"
+          className="ficha__field-hit ficha__field-undo"
+          aria-label={undo.label}
+          onClick={undo.onUndo}
+        >
+          Deshacer
+        </button>
+        {note && <span className="ficha__field-note">{note}</span>}
+      </span>
+      <button
+        type="button"
+        className="ficha__field-hit ficha__field-chevron"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={onEdit}
+      >
+        <ChevronRight size={14} />
+      </button>
+    </div>
+  ) : (
     <button
-      className={`ficha__field ficha__field--tappable${
-        action ? ' ficha__field--with-action' : ''
-      }`}
+      className={`ficha__field ficha__field--tappable${withAction}`}
       onClick={onEdit}
     >
       <span className="ficha__field-label">{label}</span>
@@ -344,13 +380,19 @@ function changes(item: ListItem, draft: ItemDraft): ItemDraft {
   if (draft.stores && !sameStores(draft.stores, item.stores)) {
     patch.stores = draft.stores
   }
-  if (draft.pack !== undefined && !samePack(draft.pack, item.pack ?? null)) {
+  const undoneOnly = draft.undo_pack_from_name && draft.pack === null
+  if (
+    draft.pack !== undefined &&
+    !undoneOnly &&
+    !samePack(draft.pack, item.pack ?? null)
+  ) {
     patch.pack = draft.pack
     if (draft.pack_source) patch.pack_source = draft.pack_source
   }
   if (draft.ean !== undefined && draft.ean !== item.ean) {
     patch.ean = draft.ean
   }
+  if (draft.undo_pack_from_name) patch.undo_pack_from_name = true
   return patch
 }
 
@@ -498,6 +540,19 @@ export function ItemFichaSheet({
 
   function edit(change: ItemDraft) {
     setDraft((d) => ({ ...d, ...change }))
+  }
+
+  const packFromName =
+    !draft.undo_pack_from_name && !!shown.pack && fromTheName(shown)
+
+  function undoFromName() {
+    if (!shown.name_as_entered) return
+    edit({
+      name: shown.name_as_entered,
+      pack: null,
+      pack_source: undefined,
+      undo_pack_from_name: true,
+    })
   }
 
   async function save() {
@@ -872,7 +927,17 @@ export function ItemFichaSheet({
                       ? FROM_OFF
                       : shown.pack_source === 'copied'
                         ? FROM_LIST
-                        : undefined
+                        : packFromName
+                          ? FROM_NAME
+                          : undefined
+                  }
+                  undo={
+                    packFromName && shown.name_as_entered
+                      ? {
+                          label: `Deshacer: devolver «${formatPack(shown.pack!)}» al nombre`,
+                          onUndo: undoFromName,
+                        }
+                      : undefined
                   }
                   note={
                     shown.pack && !hasSize(shown.pack)
