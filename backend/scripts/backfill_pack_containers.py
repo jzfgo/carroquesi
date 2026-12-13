@@ -17,9 +17,9 @@ from app.services.pending_duplicate import find_pending_duplicate
 DESCRIPTION = (
     "Move the container still in a line's name (brik, botella, lata…) to its "
     "format. Learned name mappings follow the new names, except a name a "
-    "skipped line keeps. One-off: delete this "
-    "script and its test once it has run in production. Without --apply it is a "
-    "read-only dry run that prints every change."
+    "skipped line keeps. One-off: delete this script and its test once it has "
+    "run in production. Without --apply it is a read-only dry run that prints "
+    "every change."
 )
 
 
@@ -97,12 +97,19 @@ def plan(session: Session) -> Plan:
             planned_pending.add(key)
         items.append(change)
 
-    kept = {fold_name(skip.item.name) for skip in skipped}
+    kept_anywhere = {fold_name(skip.item.name) for skip in skipped}
+    kept_in_list = {(skip.item.list_id, fold_name(skip.item.name)) for skip in skipped}
+
+    def kept(row: ReceiptNameMapping | ChainArticleMapping) -> bool:
+        if isinstance(row, ChainArticleMapping):
+            return (row.list_id, fold_name(row.item_name)) in kept_in_list
+        return fold_name(row.item_name) in kept_anywhere
+
     mappings: list[MappingChange] = []
     for model in (ReceiptNameMapping, ChainArticleMapping):
         for row in session.exec(select(model)).all():
             found = _container_in(row.item_name)
-            if found is None or fold_name(row.item_name) in kept:
+            if found is None or kept(row):
                 continue
             if not has_size(found[1]):
                 mappings.append(MappingChange(row, found[0]))
