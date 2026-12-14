@@ -3,6 +3,7 @@
   overflow: clip auto;
   background: var(--bg);
   padding: 14px 0 200px;
+  transition: padding-top var(--dur-base) var(--ease-out);
 }
 
 .item-list .paper {
@@ -255,6 +256,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .item-list {
+    transition: none;
+  }
+
   .item-list__skeleton {
     animation: none;
     background: var(--paper-1);

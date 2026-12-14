@@ -16,6 +16,10 @@
   background: var(--bg);
 }
 
+.list-screen--searching .item-list {
+  padding-top: 0;
+}
+
 .list-screen .push-priming {
   margin: 10px 12px 0;
 }

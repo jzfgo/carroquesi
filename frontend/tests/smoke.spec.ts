@@ -356,3 +356,56 @@ test('«Nueva lista» floats bottom-right over the home list', async ({
   await fab.click()
   await expect(page.getByRole('dialog', { name: 'Nueva lista' })).toBeVisible()
 })
+
+test('searching takes the whole list header on the 20px grid and returns focus on close', async ({
+  page,
+}) => {
+  await assertListScreenLoaded(page)
+  const searchBtn = page.getByRole('button', { name: 'Buscar en la lista' })
+  await searchBtn.click()
+
+  await expect(page.getByRole('button', { name: 'Volver' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Abrir menú' })).toHaveCount(0)
+
+  const header = page.locator('.list-header')
+  const pill = page.locator('.search-pill')
+  const filterBar = page.locator('.filter-bar')
+  const itemList = page.locator('.item-list')
+  await expect(pill).toBeVisible()
+  await Promise.all(
+    [pill, filterBar, itemList].map((loc) =>
+      loc.evaluate((el) =>
+        Promise.all(
+          el
+            .getAnimations()
+            .map((a: { finished: Promise<unknown> }) => a.finished),
+        ),
+      ),
+    ),
+  )
+
+  const headerBox = await header.boundingBox()
+  const pillBox = await pill.boundingBox()
+  const filterBox = await filterBar.boundingBox()
+  expect(headerBox && pillBox && filterBox).toBeTruthy()
+  expect(pillBox!.x - headerBox!.x).toBeCloseTo(GUTTER, 0)
+  expect(
+    headerBox!.x + headerBox!.width - (pillBox!.x + pillBox!.width),
+  ).toBeCloseTo(GUTTER, 0)
+  expect(pillBox!.y - headerBox!.y).toBeCloseTo(
+    headerBox!.y + headerBox!.height - (pillBox!.y + pillBox!.height),
+    0,
+  )
+  expect(filterBox!.height).toBeCloseTo(0, 0)
+  await expect(itemList).toHaveCSS('padding-top', '0px')
+
+  await page.keyboard.press('Escape')
+  await expect(pill).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Volver' })).toBeVisible()
+  await expect(searchBtn).toBeFocused()
+
+  await searchBtn.click()
+  await page.getByRole('button', { name: 'Cerrar búsqueda' }).click()
+  await expect(pill).toHaveCount(0)
+  await expect(searchBtn).toBeFocused()
+})

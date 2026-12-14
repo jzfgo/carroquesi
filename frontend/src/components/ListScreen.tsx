@@ -144,7 +144,6 @@ export function ListScreen({
   const [menuOpen, setMenuOpen] = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
   const [searching, setSearching] = useState(false)
-  const [everSearched, setEverSearched] = useState(false)
   const [elsewhereMatch, setElsewhereMatch] = useState<ElsewhereMatch | null>(
     null,
   )
@@ -892,7 +891,6 @@ export function ListScreen({
 
   const openSearch = () => {
     setSearching(true)
-    setEverSearched(true)
     setFilterQuery('')
   }
   const closeSearch = () => {
@@ -914,7 +912,11 @@ export function ListScreen({
   }
 
   return (
-    <div className="list-screen">
+    <div
+      className={
+        searching ? 'list-screen list-screen--searching' : 'list-screen'
+      }
+    >
       <ListHeader
         title={localListName}
         emoji={localEmoji}
@@ -947,12 +949,12 @@ export function ListScreen({
         />
       )}
 
-      {!searching && items.length > 0 && (
+      {items.length > 0 && (
         <FilterBar
           stores={stores}
           query={filterQuery}
           onChange={setFilterQuery}
-          entering={everSearched}
+          hidden={searching}
         />
       )}
 

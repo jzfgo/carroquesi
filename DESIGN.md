@@ -718,12 +718,14 @@ The side clusters reserve a fixed width, not a percentage, so the title
 truncates before it reaches them: the icons are fixed-width, and on a narrow
 phone a percentage still overlaps.
 
-**Searching takes the title slot** (`21b`, placed by `5c`): the pill replaces
-the title and the action cluster inside the same 56px row — back stays as the
-way out, the menu waits until the search closes. The pill is paper-0 with the
-1.5px accent as a shadow ring (a fractional border renders unevenly), with the
-close disc inside it. It eases in over `--dur-base`; closing returns the store
-chips with the same motion. Implemented per JAV-190 (2026-08).
+**Searching takes the whole header** (JAV-348, superseding `21b` / `5c`, where
+back stayed beside the pill and read as a way out of search): the pill replaces
+back, the title and the action cluster inside the same 56px row, centred
+vertically between the 20px gutters. Exiting search is the close disc inside
+the pill or `Escape`, returning focus to the search button. The pill is paper-0
+with the 1.5px accent as a shadow ring (a fractional border renders unevenly).
+It eases in over `--dur-base`; closing returns the store chips with the same
+motion. Originally implemented per JAV-190 (2026-08).
 
 ### Item Row
 
