@@ -8,6 +8,7 @@ import {
   type Messaging,
 } from 'firebase/messaging'
 import {
+  APPCHECK_DEBUG_TOKEN,
   FIREBASE_API_KEY,
   FIREBASE_APP_ID,
   FIREBASE_AUTH_DOMAIN,
@@ -34,7 +35,10 @@ let app: FirebaseApp | undefined
 function getFirebaseApp(): FirebaseApp {
   if (!app) {
     app = initializeApp(firebaseConfig)
-    if (!IS_DEV && RECAPTCHA_SITE_KEY) {
+    if (IS_DEV && APPCHECK_DEBUG_TOKEN) {
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = APPCHECK_DEBUG_TOKEN
+    }
+    if (RECAPTCHA_SITE_KEY && (!IS_DEV || APPCHECK_DEBUG_TOKEN)) {
       initializeAppCheck(app, {
         provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
         isTokenAutoRefreshEnabled: true,
