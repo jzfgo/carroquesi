@@ -194,11 +194,11 @@ async function act($: EngineInterface, action: Action): Promise<string> {
   }
 }
 
-async function moveHere($: EngineInterface, owner: string): Promise<void> {
+async function moveHere($: EngineInterface, owner: string, failure: string): Promise<void> {
   await update($, busy, () => 'Siguiendo al worktree…')
   try {
     const answer = await devctl($, ['up', '--worktree', await $.session.cwd(), '--owner', owner])
-    if (answer.error) $.ui.toast(`El servidor sigue en el worktree anterior: ${answer.error}`)
+    if (answer.error) $.ui.toast(`${failure}: ${answer.error}`)
   } finally {
     await update($, busy, () => null)
   }
@@ -209,7 +209,7 @@ async function follow($: EngineInterface): Promise<void> {
   const owner = await ownerKey($)
   const mine = mineOf(await read($, snapshot), owner)
   if (!mine || (await read($, busy)) !== null) return
-  await moveHere($, owner)
+  await moveHere($, owner, 'El servidor sigue en el worktree anterior')
 }
 
 export const register: Register = on => {
@@ -276,7 +276,7 @@ export const register: Register = on => {
     }
     const ran = await next(e)
     if (mine && e.action === 'remove' && ran.isError !== true) {
-      await moveHere($, owner)
+      await moveHere($, owner, 'No se pudo levantar el servidor aquí')
     } else {
       await follow($)
     }
