@@ -45,8 +45,18 @@ test-watch:
 test-e2e:
     {{ pnpm }} test:e2e
 
+# Run end-to-end tests in the container the baselines come from: every browser, host fonts out of the picture
+[positional-arguments]
+test-e2e-container *args:
+    just --justfile {{ source_file() }} --working-directory {{ source_directory() }} _playwright-container "$@"
+
 # Regenerate Playwright visual-regression baselines in the container they all come from
-update-snapshots:
+[positional-arguments]
+update-snapshots *args:
+    just --justfile {{ source_file() }} --working-directory {{ source_directory() }} _playwright-container --update-snapshots "$@"
+
+[positional-arguments]
+_playwright-container *args:
     #!/usr/bin/env bash
     set -euo pipefail
     version=$({{ nvm-exec }} node -p "require('./package.json').devDependencies['@playwright/test'].match(/\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?/)[0]")
@@ -62,13 +72,15 @@ update-snapshots:
     # pinned one before enabling it. The pin matches the corepack that the
     # Node in .nvmrc bundles; update both together. --force lets it replace
     # the image's own yarn shim; the container is thrown away after the run.
+    # The recipe's arguments reach `playwright test` as bash -c's own
+    # positional parameters, so none of them is re-split or re-quoted.
     docker run --rm --platform linux/amd64 \
       -v "$(pwd):/work" \
       -v carroquesi-playwright-node-modules:/work/node_modules \
       -v carroquesi-playwright-pnpm-store:/pnpm-store \
       -w /work \
       "mcr.microsoft.com/playwright:v${version}-noble" \
-      bash -c "npm install --global --force corepack@0.36.0 && corepack enable && pnpm --config.store-dir=/pnpm-store install --frozen-lockfile && (pnpm exec playwright test --update-snapshots; status=\$?; chown -R \"\$(stat -c '%u:%g' /work)\" tests playwright-report test-results 2>/dev/null || true; exit \$status)"
+      bash -c 'npm install --global --force corepack@0.36.0 && corepack enable && pnpm --config.store-dir=/pnpm-store install --frozen-lockfile && (pnpm exec playwright test "$@"; status=$?; chown -R "$(stat -c "%u:%g" /work)" tests playwright-report test-results 2>/dev/null || true; exit $status)' playwright "$@"
 
 # Format (prettier --write ., code + styles)
 format:
