@@ -48,6 +48,18 @@ test('closing the search slot returns focus to the search button', () => {
   expect(screen.getByLabelText('Buscar en la lista')).toHaveFocus()
 })
 
+test('closing the search slot focuses the menu when the search button is gone', () => {
+  const { rerender } = render(
+    <ListHeader
+      {...baseProps}
+      onSearch={vi.fn()}
+      searchSlot={<div data-testid="pill" />}
+    />,
+  )
+  rerender(<ListHeader {...baseProps} />)
+  expect(screen.getByLabelText('Abrir menú')).toHaveFocus()
+})
+
 test('mounting without search does not steal focus to the search button', () => {
   render(<ListHeader {...baseProps} onSearch={vi.fn()} />)
   expect(screen.getByLabelText('Buscar en la lista')).not.toHaveFocus()

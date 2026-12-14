@@ -20,12 +20,14 @@ export function ListHeader({
   searchSlot,
 }: Props) {
   const searchButtonRef = useRef<HTMLButtonElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
   const wasSearchingRef = useRef(Boolean(searchSlot))
 
   useEffect(() => {
     const isSearching = Boolean(searchSlot)
     if (wasSearchingRef.current && !isSearching) {
-      searchButtonRef.current?.focus()
+      const target = searchButtonRef.current ?? menuButtonRef.current
+      target?.focus()
     }
     wasSearchingRef.current = isSearching
   }, [searchSlot])
@@ -65,6 +67,7 @@ export function ListHeader({
               </button>
             )}
             <button
+              ref={menuButtonRef}
               className="list-header__menu"
               onClick={onMenuOpen}
               aria-label="Abrir menú"

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { SmartSearchPill } from './SmartSearchPill'
 
@@ -29,7 +29,6 @@ describe('SmartSearchPill', () => {
   })
 
   test('clicking the clear mark animates out before calling onClose once', () => {
-    vi.useFakeTimers()
     const onClose = vi.fn()
     render(
       <SmartSearchPill query="leche" onChange={() => {}} onClose={onClose} />,
@@ -40,14 +39,11 @@ describe('SmartSearchPill', () => {
     expect(screen.getByRole('search')).toHaveClass('search-pill--closing')
     expect(onClose).not.toHaveBeenCalled()
 
-    act(() => {
-      vi.advanceTimersByTime(120)
-    })
+    fireEvent.animationEnd(screen.getByRole('search'))
     expect(onClose).toHaveBeenCalledOnce()
   })
 
   test('pressing Escape animates out before calling onClose', () => {
-    vi.useFakeTimers()
     const onClose = vi.fn()
     render(
       <SmartSearchPill query="leche" onChange={() => {}} onClose={onClose} />,
@@ -58,10 +54,27 @@ describe('SmartSearchPill', () => {
     expect(screen.getByRole('search')).toHaveClass('search-pill--closing')
     expect(onClose).not.toHaveBeenCalled()
 
-    act(() => {
-      vi.advanceTimersByTime(120)
-    })
+    fireEvent.animationEnd(screen.getByRole('search'))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  test('the field stops taking keystrokes while the pill closes', () => {
+    render(
+      <SmartSearchPill query="leche" onChange={() => {}} onClose={() => {}} />,
+    )
+    const input = screen.getByLabelText('Buscar en la lista')
+    expect(input).not.toHaveAttribute('readonly')
+    fireEvent.click(screen.getByRole('button', { name: /cerrar búsqueda/i }))
+    expect(input).toHaveAttribute('readonly')
+  })
+
+  test('an animation ending before the close does not close the pill', () => {
+    const onClose = vi.fn()
+    render(
+      <SmartSearchPill query="leche" onChange={() => {}} onClose={onClose} />,
+    )
+    fireEvent.animationEnd(screen.getByRole('search'))
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   test('closes immediately under reduced motion', () => {
