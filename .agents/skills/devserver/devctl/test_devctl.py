@@ -295,13 +295,25 @@ def test_cli_servers_are_per_worktree(box: Sandbox) -> None:
 
 
 def test_malformed_prefer_is_refused(box: Sandbox) -> None:
+    for value in ("5173", "99999,8000"):
+        result = subprocess.run(
+            [sys.executable, str(DEVCTL), "up", "--prefer", value],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "DEVCTL_HOME": str(box.home)},
+        )
+        check(value, result.returncode == 2 and "FRONTEND,BACKEND" in result.stderr, result)
+
+
+def test_down_inside_claude_needs_no_checkout(box: Sandbox) -> None:
     result = subprocess.run(
-        [sys.executable, str(DEVCTL), "up", "--prefer", "5173"],
+        [sys.executable, str(DEVCTL), "down"],
         capture_output=True,
         text=True,
-        env={**os.environ, "DEVCTL_HOME": str(box.home)},
+        cwd=box.root,
+        env={**os.environ, "DEVCTL_HOME": str(box.home), "CLAUDE_PID": "1"},
     )
-    check("usage error", result.returncode == 2 and "FRONTEND,BACKEND" in result.stderr, result)
+    check("no error", result.returncode == 0, result)
 
 
 TESTS: list[Callable[[Sandbox], None]] = [
@@ -318,6 +330,7 @@ TESTS: list[Callable[[Sandbox], None]] = [
     test_move_to_uninstalled_worktree_keeps_the_server,
     test_cli_servers_are_per_worktree,
     test_malformed_prefer_is_refused,
+    test_down_inside_claude_needs_no_checkout,
 ]
 
 

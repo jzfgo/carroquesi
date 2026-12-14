@@ -312,13 +312,13 @@ def resolve_worktree(raw: str) -> pathlib.Path:
     return worktree
 
 
-def default_owner(worktree: pathlib.Path) -> str:
+def default_owner(raw_worktree: str) -> str:
     claude = os.environ.get("CLAUDE_PID") or os.environ.get("CLAUDE_CODE_SESSION_ID")
-    return f"claude-{claude}" if claude else f"cli:{worktree}"
+    return f"claude-{claude}" if claude else f"cli:{resolve_worktree(raw_worktree)}"
 
 
-def owner_from(args: argparse.Namespace, worktree: pathlib.Path) -> dict[str, Any]:
-    session = args.owner or default_owner(worktree)
+def owner_from(args: argparse.Namespace) -> dict[str, Any]:
+    session = args.owner or default_owner(args.worktree)
     raw_pid = args.owner_pid or os.environ.get("CLAUDE_PID")
     pid = int(raw_pid) if raw_pid else None
     return {"session": session, "pid": pid, "start": start_of(pid) if pid else None}
@@ -443,7 +443,7 @@ def tail(path: str, lines: int) -> list[str]:
 def cmd_up(args: argparse.Namespace) -> dict[str, Any]:
     worktree = resolve_worktree(args.worktree)
     vite_of(worktree)
-    owner = owner_from(args, worktree)
+    owner = owner_from(args)
     preferred = args.prefer
     with locked() as home:
         reap_locked(home)
@@ -472,7 +472,7 @@ def cmd_up(args: argparse.Namespace) -> dict[str, Any]:
 
 def cmd_down(args: argparse.Namespace) -> dict[str, Any]:
     if not args.id and not args.owner:
-        args.owner = default_owner(resolve_worktree(args.worktree))
+        args.owner = default_owner(args.worktree)
     stopped = []
     with locked() as home:
         for entry in entries(home):
@@ -508,7 +508,7 @@ def cmd_logs(args: argparse.Namespace) -> dict[str, Any]:
 
 def port_pair(raw: str) -> tuple[int, int]:
     parts = raw.split(",")
-    if len(parts) != 2 or not all(p.strip().isdigit() for p in parts):
+    if len(parts) != 2 or not all(p.strip().isdigit() and 0 < int(p) < 65536 for p in parts):
         raise argparse.ArgumentTypeError("expected FRONTEND,BACKEND, e.g. 5173,8000")
     return int(parts[0]), int(parts[1])
 
