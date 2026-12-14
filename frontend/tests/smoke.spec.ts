@@ -160,3 +160,22 @@ test('declares Spanish on both documents it serves', async ({ page }) => {
   expect(manifest.ok()).toBe(true)
   expect((await manifest.json()).lang).toBe('es')
 })
+
+test('«Nueva lista» floats bottom-right over the home list', async ({
+  page,
+}) => {
+  await assertDashboardLoaded(page)
+  const fab = page.getByRole('button', { name: 'Nueva lista' })
+  await expect(fab).toHaveCSS('position', 'fixed')
+  await expect(fab).toHaveCSS('height', '48px')
+  await expect(fab).not.toHaveCSS('box-shadow', 'none')
+
+  const box = await fab.boundingBox()
+  const viewport = page.viewportSize()
+  expect(box && viewport).toBeTruthy()
+  expect(viewport!.width - (box!.x + box!.width)).toBe(20)
+  expect(viewport!.height - (box!.y + box!.height)).toBe(20)
+
+  await fab.click()
+  await expect(page.getByRole('dialog', { name: 'Nueva lista' })).toBeVisible()
+})

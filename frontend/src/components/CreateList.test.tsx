@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { CURATED_EMOJIS } from '../lib/curatedEmojis'
-import { CreateListCard } from './CreateListCard'
+import { CreateList } from './CreateList'
 
 type OnCreate = (
   name: string,
@@ -22,28 +22,37 @@ async function submitAndSettle() {
   )
 }
 
-describe('CreateListCard', () => {
+describe('CreateList', () => {
   it('shows the "Crear la primera lista" button when isFirst', () => {
-    render(<CreateListCard isFirst onCreate={vi.fn()} />)
+    render(<CreateList isFirst onCreate={vi.fn()} />)
     expect(
       screen.getByRole('button', { name: 'Crear la primera lista' }),
     ).toBeInTheDocument()
   })
 
   it('shows the one-sentence lead when isFirst', () => {
-    render(<CreateListCard isFirst onCreate={vi.fn()} />)
+    render(<CreateList isFirst onCreate={vi.fn()} />)
     expect(
       screen.getByText('Empieza una y compártela en casa.'),
     ).toBeInTheDocument()
   })
 
-  it('shows the "Nueva lista" row when not isFirst', () => {
-    render(<CreateListCard onCreate={vi.fn()} />)
-    expect(screen.getByText(/nueva lista/i)).toBeInTheDocument()
+  it('shows the «Nueva lista» floating button when not isFirst', () => {
+    render(<CreateList onCreate={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Nueva lista' })).toHaveClass(
+      'create-list-fab',
+    )
+  })
+
+  it('the empty state offers no floating button', () => {
+    render(<CreateList isFirst onCreate={vi.fn()} />)
+    expect(
+      screen.queryByRole('button', { name: 'Nueva lista' }),
+    ).not.toBeInTheDocument()
   })
 
   it('the empty-state button opens the Nueva lista sheet', () => {
-    render(<CreateListCard isFirst onCreate={vi.fn()} />)
+    render(<CreateList isFirst onCreate={vi.fn()} />)
     fireEvent.click(
       screen.getByRole('button', { name: 'Crear la primera lista' }),
     )
@@ -53,8 +62,8 @@ describe('CreateListCard', () => {
     expect(screen.getByPlaceholderText(/nombre/i)).toBeInTheDocument()
   })
 
-  it('the row opens the sheet with a curated emoji already set in the tile', () => {
-    render(<CreateListCard onCreate={vi.fn()} />)
+  it('the floating button opens the sheet with a curated emoji already set in the tile', () => {
+    render(<CreateList onCreate={vi.fn()} />)
     fireEvent.click(screen.getByRole('button'))
     const dialog = screen.getByRole('dialog', { name: 'Nueva lista' })
     const tile = dialog.querySelector('.create-list-sheet__emoji-tile')
@@ -63,14 +72,14 @@ describe('CreateListCard', () => {
   })
 
   it('confirm button is disabled when name is empty', () => {
-    render(<CreateListCard onCreate={vi.fn()} />)
+    render(<CreateList onCreate={vi.fn()} />)
     fireEvent.click(screen.getByRole('button'))
     expect(screen.getByRole('button', { name: 'Crear lista' })).toBeDisabled()
   })
 
   it('calls onCreate with the typed name and the shown emoji, then closes', async () => {
     const onCreate = vi.fn(async () => true)
-    render(<CreateListCard onCreate={onCreate} />)
+    render(<CreateList onCreate={onCreate} />)
     fireEvent.click(screen.getByRole('button'))
     const emoji = screen
       .getByRole('dialog', { name: 'Nueva lista' })
@@ -94,7 +103,7 @@ describe('CreateListCard', () => {
   })
 
   it('ESC closes the sheet and a fresh open starts with an empty field', () => {
-    render(<CreateListCard onCreate={vi.fn()} />)
+    render(<CreateList onCreate={vi.fn()} />)
     fireEvent.click(screen.getByRole('button'))
     fireEvent.change(screen.getByPlaceholderText(/nombre/i), {
       target: { value: 'Costco' },
@@ -109,7 +118,7 @@ describe('CreateListCard', () => {
 
   it('ENTER key submits', async () => {
     const onCreate = vi.fn(async () => true)
-    render(<CreateListCard onCreate={onCreate} />)
+    render(<CreateList onCreate={onCreate} />)
     fireEvent.click(screen.getByRole('button'))
     fireEvent.change(screen.getByPlaceholderText(/nombre/i), {
       target: { value: 'Mercado' },
@@ -126,7 +135,7 @@ describe('CreateListCard', () => {
 
   it('a refused create keeps the sheet open with the typed name', async () => {
     const onCreate = vi.fn(async () => false)
-    render(<CreateListCard onCreate={onCreate} />)
+    render(<CreateList onCreate={onCreate} />)
     fireEvent.click(screen.getByRole('button'))
     typeName('Costco')
     fireEvent.click(screen.getByRole('button', { name: 'Crear lista' }))
@@ -143,7 +152,7 @@ describe('CreateListCard', () => {
     const onCreate = vi.fn(async () => {
       throw new Error('boom')
     })
-    render(<CreateListCard onCreate={onCreate} />)
+    render(<CreateList onCreate={onCreate} />)
     fireEvent.click(screen.getByRole('button'))
     typeName('Costco')
     fireEvent.click(screen.getByRole('button', { name: 'Crear lista' }))
@@ -155,7 +164,7 @@ describe('CreateListCard', () => {
 
   it('a retry of the same name reuses the create key', async () => {
     const onCreate = vi.fn<OnCreate>(async () => false)
-    render(<CreateListCard onCreate={onCreate} />)
+    render(<CreateList onCreate={onCreate} />)
     fireEvent.click(screen.getByRole('button'))
     typeName('Costco')
     await submitAndSettle()
@@ -167,7 +176,7 @@ describe('CreateListCard', () => {
 
   it('editing the name mints a new create key', async () => {
     const onCreate = vi.fn<OnCreate>(async () => false)
-    render(<CreateListCard onCreate={onCreate} />)
+    render(<CreateList onCreate={onCreate} />)
     fireEvent.click(screen.getByRole('button'))
     typeName('Costco')
     await submitAndSettle()
@@ -179,7 +188,7 @@ describe('CreateListCard', () => {
 
   it('an edit that ends on the same trimmed name reuses the create key', async () => {
     const onCreate = vi.fn<OnCreate>(async () => false)
-    render(<CreateListCard onCreate={onCreate} />)
+    render(<CreateList onCreate={onCreate} />)
     fireEvent.click(screen.getByRole('button'))
     typeName('Costco')
     await submitAndSettle()
@@ -191,17 +200,17 @@ describe('CreateListCard', () => {
   })
 
   it('shows mascot when isFirst', () => {
-    render(<CreateListCard isFirst onCreate={vi.fn()} />)
+    render(<CreateList isFirst onCreate={vi.fn()} />)
     expect(screen.getByRole('img', { name: /mascota/i })).toBeInTheDocument()
   })
 
   it('shows "Aún no tienes listas" text when isFirst', () => {
-    render(<CreateListCard isFirst onCreate={vi.fn()} />)
+    render(<CreateList isFirst onCreate={vi.fn()} />)
     expect(screen.getByText(/Aún no tienes listas/i)).toBeInTheDocument()
   })
 
   it('does not show mascot when not isFirst', () => {
-    render(<CreateListCard onCreate={vi.fn()} />)
+    render(<CreateList onCreate={vi.fn()} />)
     expect(
       screen.queryByRole('img', { name: /mascota/i }),
     ).not.toBeInTheDocument()

@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { CURATED_EMOJIS } from '../lib/curatedEmojis'
-import './CreateListCard.css'
+import './CreateList.css'
 import { CreateListSheet } from './CreateListSheet'
 import { Mascot } from './Mascot'
 
@@ -10,7 +10,7 @@ interface Props {
   onCreate: (name: string, emoji: string, createKey: string) => Promise<boolean>
 }
 
-export function CreateListCard({ isFirst, onCreate }: Props) {
+export function CreateList({ isFirst, onCreate }: Props) {
   const [emoji, setEmoji] = useState<string | null>(null)
 
   const open = () =>
@@ -30,11 +30,9 @@ export function CreateListCard({ isFirst, onCreate }: Props) {
           </button>
         </div>
       ) : (
-        <button className="create-list-row" onClick={open}>
-          <span className="create-list-row__icon" aria-hidden>
-            <Plus size={19} strokeWidth={2.2} />
-          </span>
-          <span className="create-list-row__label">Nueva lista</span>
+        <button className="create-list-fab" onClick={open}>
+          <Plus size={20} strokeWidth={2.2} aria-hidden />
+          Nueva lista
         </button>
       )}
       {emoji !== null && (
