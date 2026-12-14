@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const initializeAppCheck = vi.fn()
+const initializeAppCheck = vi.hoisted(() => vi.fn())
 
 vi.mock('firebase/app', () => ({ initializeApp: vi.fn(() => ({})) }))
 vi.mock('firebase/auth', () => ({ getAuth: vi.fn(() => ({})) }))
@@ -62,6 +62,16 @@ describe('App Check setup', () => {
 
     expect(self.FIREBASE_APPCHECK_DEBUG_TOKEN).toBe('debug-token')
     expect(initializeAppCheck).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips App Check in dev with a debug token but no site key', async () => {
+    await loadWith({
+      IS_DEV: true,
+      RECAPTCHA_SITE_KEY: '',
+      APPCHECK_DEBUG_TOKEN: 'debug-token',
+    })
+
+    expect(initializeAppCheck).not.toHaveBeenCalled()
   })
 
   it('never sets the debug token in production', async () => {
