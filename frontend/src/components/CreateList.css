@@ -23,6 +23,17 @@
     transform 100ms ease;
 }
 
+@media (hover: hover) {
+  .create-list-fab:hover {
+    background: var(--accent-hover);
+  }
+}
+
+.create-list-fab:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-md), var(--focus-ring);
+}
+
 .create-list-fab:active {
   transform: scale(0.97);
 }

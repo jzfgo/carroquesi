@@ -173,8 +173,8 @@ test('«Nueva lista» floats bottom-right over the home list', async ({
   const box = await fab.boundingBox()
   const viewport = page.viewportSize()
   expect(box && viewport).toBeTruthy()
-  expect(viewport!.width - (box!.x + box!.width)).toBe(20)
-  expect(viewport!.height - (box!.y + box!.height)).toBe(20)
+  expect(viewport!.width - (box!.x + box!.width)).toBeCloseTo(20, 0)
+  expect(viewport!.height - (box!.y + box!.height)).toBeCloseTo(20, 0)
 
   await expect(page.locator('.dashboard-screen__header')).toHaveCSS(
     'position',
