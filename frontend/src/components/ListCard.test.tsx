@@ -9,7 +9,7 @@ const makeList = (overrides: Partial<ApiList> = {}): ApiList => ({
   emoji: '🛒',
   owner_id: 'u1',
   created_at: '2026-01-01T12:00:00Z',
-  updated_at: '2026-11-19T12:00:00Z',
+  updated_at: new Date(2026, 10, 19, 12).toISOString(),
   item_count: 8,
   purchased_count: 3,
   cart_count: 0,
