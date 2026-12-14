@@ -13,6 +13,7 @@
   flex-shrink: 0;
   width: 24px;
   height: 24px;
+  margin-inline: 5px;
   padding: 0;
   border: 2px solid var(--border);
   border-radius: 50%;
@@ -50,6 +51,7 @@
   flex-shrink: 0;
   width: 24px;
   height: 24px;
+  margin-inline: 5px;
   padding: 0;
   border: none;
   background: none;
@@ -149,7 +151,7 @@
 
 .item-card__chevron {
   flex-shrink: 0;
-  margin-left: -4px;
+  margin: 0 -1px 0 -3px;
   color: var(--ink-3);
 }
 

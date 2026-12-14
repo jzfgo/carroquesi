@@ -408,16 +408,21 @@ screen, sheet and sheet-like surface shares one grid:
   ends 20px from the right edge: the header's back button, a sheet's title,
   its rows, a ticket's header, the stack's doors. The gutter is the inset of
   the content, not a margin around the paper.
-- **Leading column.** A row's leading element (the status circle, an icon, a
-  list's emoji, a ticket's thumbnail) sits with its left edge on the gutter.
-  Leading elements of different sizes share that edge, so a ticket's
-  thumbnail lines up with the circles of the rows below it.
+- **Leading column.** A row's leading column (for the status circle, an
+  icon, a list's emoji, a ticket's thumbnail) starts on the gutter. A
+  product row's leading column is the thumbnail's 34px, in «Por comprar»
+  and in the tickets alike. The 24px circle centres in it, so a ticket's
+  thumbnail and the circles below it share one centre line, and the text
+  starts with a ticket's title. Stacked sheets share both columns.
 - **Text column.** Text that follows a leading element starts at one
   x-position per surface, whatever the size of the element in a given row.
   A heading with no leading element starts on the gutter.
-- **Trailing column.** Amounts, chevrons and the edit pencil end on the right
-  gutter. The space to the right of a chevron equals the space to the left of
-  the circle.
+- **Trailing column.** Amounts end on one line: a row's amount ends where
+  the ticket's total ends. Chevrons and the edit pencil share one icon
+  column at the right gutter, centred on each other.
+- **Fold without moving.** Folding or opening a ticket moves nothing in its
+  header: the thumbnail, the titles and the total keep their place, and the
+  fold chevron yields its spot to the pencil.
 - **Vertical centring.** A trailing control centres on the line it acts on
   (the pencil on the ticket's total). Two lines beside a thumbnail centre as a
   block on the thumbnail.

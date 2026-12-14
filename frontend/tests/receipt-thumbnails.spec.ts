@@ -131,3 +131,92 @@ test('the dashed thumb launches the scan flow', async ({ page }) => {
     .click()
   await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeVisible()
 })
+
+test('a ticket sits on the grid, folded or open', async ({ page }) => {
+  const card = tripCard(page, TRIP_WITH_FILE.store ?? '')
+  const toggle = card.locator('.trip-card__toggle')
+
+  const box = async (selector: string) => {
+    const b = await card.locator(selector).first().boundingBox()
+    expect(b).not.toBeNull()
+    return b ?? { x: 0, y: 0, width: 0, height: 0 }
+  }
+  const midX = (b: { x: number; width: number }) => b.x + b.width / 2
+  const midY = (b: { y: number; height: number }) => b.y + b.height / 2
+  const header = ['.trip-thumb', '.trip-card__titles', '.trip-card__total']
+
+  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const folded = await Promise.all(header.map(box))
+  const fold = await box('.trip-card__chevron')
+
+  await toggle.click()
+  await expect(card.locator('.item-card').first()).toBeVisible()
+  const open = await Promise.all(header.map(box))
+  expect(open).toEqual(folded)
+
+  const [thumb, titles, total] = open
+  const pencil = await box('.trip-card__correct svg')
+  const lead = await box('.item-card__rebuy')
+  const name = await box('.item-card__name')
+  const chevron = await box('.item-card__chevron')
+
+  expect(midX(lead)).toBe(midX(thumb))
+  expect(name.x).toBe(titles.x)
+  expect(midX(chevron)).toBe(midX(pencil))
+  const amount = await box('.item-card__amount-total')
+  expect(amount.x + amount.width).toBe(total.x + total.width)
+  expect(midX(fold)).toBe(midX(pencil))
+  expect(Math.abs(midY(titles) - midY(thumb))).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(midY(pencil) - midY(total))).toBeLessThanOrEqual(0.5)
+
+  const pending = page.locator('.item-card--pending').first()
+  const circle = await pending.locator('.item-card__circle').boundingBox()
+  const pendingName = await pending.locator('.item-card__name').boundingBox()
+  expect(circle && midX(circle)).toBe(midX(lead))
+  expect(pendingName?.x).toBe(name.x)
+})
+
+test('an open trip folds without moving its header', async ({ page }) => {
+  const openTrip = {
+    ...TRIP_WITHOUT,
+    id: 'trip-sin-cerrar',
+    store: 'Sin cerrar',
+    opened_at: '2026-07-15T09:00:00Z',
+    tears_off_at: '2026-07-16T00:00:00Z',
+    closed_at: null,
+    total: null,
+    items_total: 4.2,
+  }
+  await page.route(/\/purchases(\?|$)/, (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...SEED_TRIPS,
+        purchases: [openTrip, ...SEED_TRIPS.purchases],
+      }),
+    }),
+  )
+  await page.reload()
+
+  const card = page.locator('.trip-card--proto')
+  const toggle = card.locator('.trip-card__toggle')
+  const boxes = () =>
+    Promise.all(
+      ['.trip-card__header', '.trip-card__titles'].map((s) =>
+        card.locator(s).boundingBox(),
+      ),
+    )
+
+  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const folded = await boxes()
+
+  await toggle.click()
+  await expect(card.locator('.trip-card__seal')).toBeVisible()
+  expect(await boxes()).toEqual(folded)
+})
