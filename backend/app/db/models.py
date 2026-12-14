@@ -289,6 +289,17 @@ class UserFeature(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_now)
 
 
+class UserListPref(SQLModel, table=True):
+    __tablename__ = "user_list_prefs"
+    __table_args__ = (UniqueConstraint("user_id", "list_id"),)
+
+    id: str = Field(default_factory=_uuid, primary_key=True)
+    user_id: str = Field(foreign_key="users.id", index=True)
+    list_id: str = Field(foreign_key="lists.id")
+    board: str
+    created_at: datetime = Field(default_factory=_now)
+
+
 class ApiKey(SQLModel, table=True):
     __tablename__ = "api_keys"
 

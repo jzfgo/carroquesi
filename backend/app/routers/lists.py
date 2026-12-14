@@ -19,6 +19,7 @@ from app.db.models import (
     ReportOptOut,
     ReportRun,
     User,
+    UserListPref,
 )
 from app.dependencies import CurrentSession, CurrentUser, MemberDep, OwnerDep
 from app.schemas.lists import (
@@ -248,6 +249,8 @@ def delete_list(
         session.delete(member)
     for invite in session.exec(select(ListInvite).where(ListInvite.list_id == lst.id)).all():
         session.delete(invite)
+    for pref in session.exec(select(UserListPref).where(UserListPref.list_id == lst.id)).all():
+        session.delete(pref)
     for scan in session.exec(select(ReceiptScan).where(ReceiptScan.list_id == lst.id)).all():
         session.delete(scan)
     for run in session.exec(select(ReportRun).where(ReportRun.list_id == lst.id)).all():
