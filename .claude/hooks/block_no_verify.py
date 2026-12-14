@@ -4,11 +4,16 @@ import json
 import re
 import sys
 
+from prose import strip_prose
+
+START = r"(?:^|[\s;&|(`])"
+END = r"(?=[\s;&|)`]|$)"
+
 BLOCKED_PATTERNS = [
-    r"(^|\s)--no-verify(\s|$)",
-    r"\bgit\b.*\bcommit\b.*\s-n(\s|$)",
-    r"(^|\s)LEFTHOOK=0(\s|$)",
-    r"(^|\s)LEFTHOOK_EXCLUDE=",
+    START + r"--no-verify" + END,
+    r"\bgit\b.*\bcommit\b.*\s-n" + END,
+    START + r"LEFTHOOK=0" + END,
+    START + r"LEFTHOOK_EXCLUDE=",
 ]
 
 
@@ -28,17 +33,7 @@ def main() -> None:
     if not isinstance(command, str):
         command = ""
 
-    command = re.sub(
-        r"<<[-~]?['\"]?(\w+)['\"]?[^\n]*\n.*?\n[ \t]*\1[ \t]*(?=\n|$)",
-        "",
-        command,
-        flags=re.DOTALL,
-    )
-    command = re.sub(
-        r"""(?:-\w*m|--message)\s*=?\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')""",
-        "-m ''",
-        command,
-    )
+    command = strip_prose(command)
 
     if not any(re.search(p, command) for p in BLOCKED_PATTERNS):
         sys.exit(0)

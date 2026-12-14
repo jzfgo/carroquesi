@@ -76,7 +76,7 @@ Frontend-only conventions (item row, sheets, offline, reconcile, stack, theme, t
 
 ### E2E Testing (Playwright)
 
-Run with `just frontend test-e2e` (alias: `corepack pnpm test:e2e`). It runs against the **preview build**, not the dev server — changes must be built first.
+Run with `just frontend test-e2e-container`, which runs the suite in the Playwright image the baselines come from and passes its arguments to `playwright test`. Running on the host (`just frontend test-e2e`, `corepack pnpm test:e2e`) works only on Ubuntu 24.04, as in CI: elsewhere WebKit does not start and host fonts fail the screenshots, and a guardrail hook denies it. It runs against the **preview build**, not the dev server — changes must be built first.
 
 Visual regression: key screens are checked via `toHaveScreenshot()` (wrapped in the `expectScreenshot` helper in `fixtures.ts`), baselines committed under `frontend/tests/*-snapshots/`. Only `chromium`/`Mobile Chrome` carry baselines. Regenerate with `just frontend update-snapshots`, which runs the container every committed baseline came out of — not a stand-in for CI, which renders on its own runner and is why there is a pixel budget at all. See `frontend/tests/README.md`. Three rules there are easy to breach by accident: the tolerance is an absolute pixel count, never a ratio; anything a screenshot shows must be deterministic — pin the clock before capturing a screen that prints a date; and the suite's timezone is pinned in `playwright.config.ts`, so every committed baseline is Madrid-rendered. Unpinning it or changing the zone hands the render environment back to the machine, which is how a baseline comes to pass while depicting the wrong day. The pin covers the **browser** only — Playwright does not touch the Node runner's `TZ`, and the vitest suite still runs at the machine's zone, so unit tests that touch dates have to be made zone-less themselves.
 
@@ -146,6 +146,7 @@ Hooks in `.claude/hooks/` and lefthook enforce these regardless of what a sessio
 
 - **Create a worktree before touching any file** — `wt switch --create <branch> --no-cd --format=json`, then `EnterWorktree` with the path it reports. Edits are denied by _target path_, so this holds even when the session is rooted somewhere else, and worktree lifecycle goes through `wt` rather than raw `git worktree`.
 - **`--no-verify` and `LEFTHOOK=0` are denied** — fix the failing hook instead of skipping it.
+- **The e2e suite runs in the container** — off Ubuntu 24.04, `playwright test`, `test:e2e` and `test-e2e` are denied; use `just frontend test-e2e-container <args>`.
 - **A turn does not end on a lint failure** — changed Python and TypeScript are re-checked when Claude Code tries to stop, and the turn is continued to fix them. It forces one continuation, not a loop; lefthook is the backstop at commit time.
 
 The staged-file checks are in `lefthook.yml`.

@@ -35,10 +35,24 @@ squash-merged PRs, so a direct edit there is the same mistake.
   this check's business.
 
 **`block_no_verify.py` (PreToolUse, Bash).** It denies `--no-verify`,
-`git commit -n`, `LEFTHOOK=0` and `LEFTHOOK_EXCLUDE=`. Heredoc bodies and
-`-m` messages are removed first, so a commit message that mentions the flag
-passes. Each heredoc block is removed on its own; cutting at the first `<<`
-would also hide commands chained after it.
+`git commit -n`, `LEFTHOOK=0` and `LEFTHOOK_EXCLUDE=`. Text that only
+mentions them is blanked first, with the same rule as `enforce_worktrunk.py`
+below (`prose.py`), so a commit message that mentions the flag passes. Each
+heredoc block is removed on its own; cutting at the first `<<` would also
+hide commands chained after it. A flag counts as a word when it sits next to
+`(`, `)`, a backtick or a shell operator too, so `"$(git commit --no-verify)"`
+is caught.
+
+**`block_host_e2e.py` (PreToolUse, Bash).** Off Ubuntu 24.04 it denies
+`playwright test`, `test:e2e` and `test-e2e`, and names
+`just frontend test-e2e-container` as the remedy. On another host WebKit does
+not start and the screenshots fail on fonts, so a host run reports failures
+that are not the change's. The docs already said this, and a session still
+ran `npx playwright test` directly, past every recipe the docs name. The
+host is read from `/etc/os-release`; a missing file counts as another host.
+Ubuntu 24.04 is allowed because CI and the container run there. Text that
+only mentions the commands is blanked first, with the same rule as
+`enforce_worktrunk.py` below, imported from `prose.py`.
 
 **`enforce_worktrunk.py` (PreToolUse, EnterWorktree|ExitWorktree|Bash).**
 Worktree *lifecycle* goes through `wt`; *navigation* is free.

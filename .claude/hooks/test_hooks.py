@@ -283,7 +283,105 @@ def test_stop_checks() -> None:
         )
 
 
+def test_block_no_verify() -> None:
+    print("block_no_verify.py")
+    h = "block_no_verify.py"
+
+    for label, cmd in [
+        ("--no-verify", "git commit --no-verify -m x"),
+        ("git commit -n", "git commit -n -m x"),
+        ("LEFTHOOK=0", "LEFTHOOK=0 git commit -m x"),
+        ("LEFTHOOK_EXCLUDE=", "LEFTHOOK_EXCLUDE=lint git commit -m x"),
+        ("push --no-verify", "git push --no-verify"),
+        ("inside a double-quoted -m substitution", 'git commit -m "$(git commit --no-verify)"'),
+        ("inside a body's substitution", 'gh pr comment --body "$(LEFTHOOK=0 git push)"'),
+        (
+            "in an unquoted heredoc with a substitution",
+            "cat <<E\n$(git commit --no-verify)\nE\n",
+        ),
+        ("on the line after a heredoc", "cat <<'E'\nhi\nE\ngit commit --no-verify"),
+    ]:
+        check(label, verdict(h, bash(cmd)), "deny")
+
+    for label, cmd in [
+        ("mentioned in a single-quoted -m", "git commit -m 'never use --no-verify'"),
+        ("mentioned in a double-quoted -m", 'git commit -m "never use --no-verify"'),
+        ("mentioned in a PR body", 'gh pr create --body "LEFTHOOK=0 is denied"'),
+        ("mentioned in a quoted heredoc", "git commit -F - <<'E'\nno --no-verify\nE\n"),
+        ("plain commit", "git commit -m x"),
+    ]:
+        check(label, verdict(h, bash(cmd)), "allow")
+
+
+def test_block_host_e2e() -> None:
+    print("block_host_e2e.py")
+    h = "block_host_e2e.py"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        arch = pathlib.Path(tmp, "arch")
+        arch.write_text('NAME="CachyOS Linux"\nID=cachyos\nID_LIKE=arch\n')
+        noble = pathlib.Path(tmp, "noble")
+        noble.write_text('NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n')
+        jammy = pathlib.Path(tmp, "jammy")
+        jammy.write_text('NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="22.04"\n')
+
+        def on(release: pathlib.Path | None, command: str) -> str:
+            env = {**os.environ, "CLAUDE_HOOK_OS_RELEASE": str(release or pathlib.Path(tmp, "none"))}
+            proc = subprocess.run(
+                [sys.executable, str(HOOKS / h)],
+                input=json.dumps(bash(command)),
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            return "deny" if proc.stdout.strip() else "allow"
+
+        for label, cmd in [
+            ("npx playwright test", "cd frontend && npx playwright test tests/smoke.spec.ts"),
+            ("pnpm exec playwright test", "pnpm exec playwright test -g 'x'"),
+            ("pnpm test:e2e", "corepack pnpm test:e2e"),
+            ("npm run test:e2e", "npm run test:e2e"),
+            ("just frontend test-e2e", "just frontend test-e2e"),
+            ("chained after a build", "pnpm build && npx playwright test"),
+            ("inside a body's substitution", 'gh pr comment --body "$(npx playwright test)"'),
+            ("inside bash -c", "bash -c 'npx playwright test'"),
+            ("with a runner flag", "pnpm -C frontend test:e2e"),
+            ("with npx -y", "npx -y playwright test"),
+            ("with an env var", "CI=1 npx playwright test"),
+            ("after a pipe", "true | npx playwright test"),
+            ("in a subshell", "(cd frontend && npx playwright test)"),
+            ("under timeout", "timeout 600 npx playwright test"),
+            ("under time", "time npx playwright test"),
+            ("under xvfb-run", "xvfb-run npx playwright test"),
+            ("by its bin path", "./node_modules/.bin/playwright test"),
+            ("a pinned version", "npx --yes playwright@1.65.1 test"),
+        ]:
+            check(f"arch: {label}", on(arch, cmd), "deny")
+            check(f"ubuntu 24.04: {label}", on(noble, cmd), "allow")
+
+        check("ubuntu 22.04: npx playwright test", on(jammy, "npx playwright test"), "deny")
+        check("no os-release: npx playwright test", on(None, "npx playwright test"), "deny")
+
+        for label, cmd in [
+            ("the container recipe", "just frontend test-e2e-container tests/smoke.spec.ts"),
+            ("the snapshots recipe", "just frontend update-snapshots"),
+            ("unit tests", "just frontend test"),
+            ("quoted in a commit message", "git commit -m 'run npx playwright test'"),
+            ("quoted in a PR body", 'gh pr create --body "use just frontend test-e2e"'),
+            ("in a quoted heredoc", "git commit -F - <<'E'\nnpx playwright test\nE\n"),
+            ("show-report", "npx playwright show-report"),
+            ("searching package.json", 'rg -n "test:e2e" frontend/package.json'),
+            ("searching the justfile", "grep -n test-e2e frontend/justfile"),
+            ("searching the log", 'git log --grep "playwright test"'),
+            ("echoed", "echo test-e2e"),
+            ("a longer script name", "pnpm test:e2e:ui"),
+        ]:
+            check(f"arch: {label}", on(arch, cmd), "allow")
+
+
 if __name__ == "__main__":
+    test_block_no_verify()
+    test_block_host_e2e()
     test_enforce_worktrunk()
     test_block_main_edits()
     test_stop_checks()

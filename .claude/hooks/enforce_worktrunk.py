@@ -6,32 +6,11 @@ import json
 import re
 import sys
 
+from prose import strip_prose
+
 GIT_WORKTREE_MUTATION = re.compile(
     r"\bgit\b(?:\s+-\S+(?:\s+\S+)?)*\s+worktree\s+(?:add|remove|prune|move)\b"
 )
-
-HEREDOC = re.compile(
-    r"<<[-~]?\s*(?P<q>['\"]?)(?P<delim>\w+)(?P=q)[^\n]*\n.*?\n[ \t]*(?P=delim)[ \t]*(?=\n|$)",
-    re.DOTALL,
-)
-INLINE_MESSAGE = re.compile(
-    r"""(?:-\w*m|--message|--body|--title)\s*=?\s*"""
-    r"""(?:(?P<single>'(?:[^'\\]|\\.)*')|(?P<double>"(?:[^"\\]|\\.)*"))"""
-)
-
-SUBSTITUTION = re.compile(r"\$\(|`")
-
-
-def _strip_prose(command: str) -> str:
-    def drop_heredoc(match: re.Match[str]) -> str:
-        inert = match.group("q") or not SUBSTITUTION.search(match.group(0))
-        return "" if inert else match.group(0)
-
-    def drop_message(match: re.Match[str]) -> str:
-        inert = match.group("single") or not SUBSTITUTION.search(match.group(0))
-        return "''" if inert else match.group(0)
-
-    return INLINE_MESSAGE.sub(drop_message, HEREDOC.sub(drop_heredoc, command))
 
 
 def _deny(reason: str) -> None:
@@ -86,7 +65,7 @@ def main() -> None:
     if tool_name == "Bash":
         command = tool_input.get("command")
         if isinstance(command, str) and GIT_WORKTREE_MUTATION.search(
-            _strip_prose(command)
+            strip_prose(command)
         ):
             _deny(
                 "Manage worktrees with the `wt` CLI, not raw git — `wt switch "
