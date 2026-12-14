@@ -350,6 +350,11 @@ def test_block_host_e2e() -> None:
             ("with an env var", "CI=1 npx playwright test"),
             ("after a pipe", "true | npx playwright test"),
             ("in a subshell", "(cd frontend && npx playwright test)"),
+            ("under timeout", "timeout 600 npx playwright test"),
+            ("under time", "time npx playwright test"),
+            ("under xvfb-run", "xvfb-run npx playwright test"),
+            ("by its bin path", "./node_modules/.bin/playwright test"),
+            ("a pinned version", "npx --yes playwright@1.65.1 test"),
         ]:
             check(f"arch: {label}", on(arch, cmd), "deny")
             check(f"ubuntu 24.04: {label}", on(noble, cmd), "allow")

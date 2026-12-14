@@ -10,9 +10,9 @@ from prose import strip_prose
 BASELINE_OS = {"ID": "ubuntu", "VERSION_ID": "24.04"}
 
 COMMAND_START = r"(?:^|[;&|({\n]|\$\(|`|\b(?:ba)?sh\s+-c\s+['\"])\s*"
-RUNNERS = r"(?:(?:\w+=\S*|env|npx|bunx|pnpm|corepack|npm|yarn|just|exec|run|frontend|-\S+|\S*/\S*)\s+)*"
+RUNNERS = r"(?:(?:\w+=\S*|env|time|timeout\s+\S+|nice|xvfb-run|npx|bunx|pnpm|corepack|npm|yarn|just|exec|run|frontend|-\S+|\S*/\S*)\s+)*"
 HOST_E2E = re.compile(
-    COMMAND_START + RUNNERS + r"(?:playwright\s+test|test:e2e|test-e2e)(?![\w:-])"
+    COMMAND_START + RUNNERS + r"(?:(?:\S*/)?playwright(?:@\S+)?\s+test|test:e2e|test-e2e)(?![\w:-])"
 )
 
 
