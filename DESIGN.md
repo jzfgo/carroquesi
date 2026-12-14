@@ -407,7 +407,9 @@ screen, sheet and sheet-like surface shares one grid:
 - **Gutter, 20px, both sides.** Content starts 20px from the left edge and
   ends 20px from the right edge: the header's back button, a sheet's title,
   its rows, a ticket's header, the stack's doors. The gutter is the inset of
-  the content, not a margin around the paper.
+  the content, not a margin around the paper. A full-width button, such as
+  the empty home's «Crear la primera lista», runs from gutter to gutter at
+  every width, with no cap that pulls it in on a wide phone.
 - **Leading column.** A row's leading column (for the status circle, an
   icon, a list's emoji, a ticket's thumbnail) starts on the gutter. A
   product row's leading column is the thumbnail's 34px, in «Por comprar»

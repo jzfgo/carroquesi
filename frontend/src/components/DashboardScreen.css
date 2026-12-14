@@ -43,16 +43,23 @@
   font-weight: 600;
   font-size: 0.875rem;
   cursor: pointer;
-  overflow: hidden;
   padding: 0;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.dashboard-screen__avatar::before {
+  content: '';
+  position: absolute;
+  inset: calc((2rem - var(--hit-min)) / 2);
+}
+
 .dashboard-screen__avatar img {
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   object-fit: cover;
 }
 
@@ -89,7 +96,8 @@
 }
 
 .dashboard-screen__retry {
-  padding: 0.5rem 1.25rem;
+  min-height: var(--hit-tap);
+  padding: 0 1.25rem;
   border-radius: var(--r-sm);
   background: var(--accent);
   color: var(--accent-fg);
