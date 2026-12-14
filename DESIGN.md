@@ -720,12 +720,12 @@ phone a percentage still overlaps.
 
 **Searching takes the whole header** (JAV-348, superseding `21b` / `5c`, where
 back stayed beside the pill and read as a way out of search): the pill replaces
-back, the title and the action cluster inside the same 56px row, centred
-vertically between the 20px gutters. Exiting search is the close disc inside
+back, the title and the action cluster inside the same 56px row, flush to the
+20px side gutters and centred vertically in the header row. Exiting search is the close disc inside
 the pill or `Escape`, returning focus to the search button. The pill is paper-0
 with the 1.5px accent as a shadow ring (a fractional border renders unevenly).
-It eases in over `--dur-base`; closing returns the store chips with the same
-motion. Originally implemented per JAV-190 (2026-08).
+It eases in over `--dur-base`; closing returns the store chips, their row
+growing over `--dur-base` and their fade over `--dur-fast`. Originally implemented per JAV-190 (2026-08).
 
 ### Item Row
 

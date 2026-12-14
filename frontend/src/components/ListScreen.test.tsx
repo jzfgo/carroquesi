@@ -468,7 +468,9 @@ describe('ListScreen', () => {
     try {
       vi.mocked(useListItemsModule.useListItems).mockReturnValue({
         ...emptyHookResult,
-        items: [makeItem({ id: 'i1', name: 'Manzanas' })],
+        items: [
+          makeItem({ id: 'i1', name: 'Manzanas', stores: ['Mercadona'] }),
+        ],
       })
 
       render(
@@ -486,6 +488,8 @@ describe('ListScreen', () => {
         screen.getByRole('button', { name: 'Buscar en la lista' }),
       )
       expect(screen.queryByLabelText('Volver')).not.toBeInTheDocument()
+      const filterBar = document.querySelector('.filter-bar')
+      expect(filterBar).toHaveAttribute('inert')
       const input = screen.getByRole('textbox', { name: 'Buscar en la lista' })
       expect(input).toHaveFocus()
 
@@ -494,6 +498,8 @@ describe('ListScreen', () => {
         vi.advanceTimersByTime(120)
       })
       expect(screen.getByLabelText('Volver')).toBeInTheDocument()
+      expect(filterBar).not.toHaveAttribute('inert')
+      expect(filterBar).not.toHaveClass('filter-bar--hidden')
       expect(
         screen.getByRole('button', { name: 'Buscar en la lista' }),
       ).toHaveFocus()
