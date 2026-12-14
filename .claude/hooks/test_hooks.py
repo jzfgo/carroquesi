@@ -345,6 +345,11 @@ def test_block_host_e2e() -> None:
             ("chained after a build", "pnpm build && npx playwright test"),
             ("inside a body's substitution", 'gh pr comment --body "$(npx playwright test)"'),
             ("inside bash -c", "bash -c 'npx playwright test'"),
+            ("with a runner flag", "pnpm -C frontend test:e2e"),
+            ("with npx -y", "npx -y playwright test"),
+            ("with an env var", "CI=1 npx playwright test"),
+            ("after a pipe", "true | npx playwright test"),
+            ("in a subshell", "(cd frontend && npx playwright test)"),
         ]:
             check(f"arch: {label}", on(arch, cmd), "deny")
             check(f"ubuntu 24.04: {label}", on(noble, cmd), "allow")
@@ -360,6 +365,11 @@ def test_block_host_e2e() -> None:
             ("quoted in a PR body", 'gh pr create --body "use just frontend test-e2e"'),
             ("in a quoted heredoc", "git commit -F - <<'E'\nnpx playwright test\nE\n"),
             ("show-report", "npx playwright show-report"),
+            ("searching package.json", 'rg -n "test:e2e" frontend/package.json'),
+            ("searching the justfile", "grep -n test-e2e frontend/justfile"),
+            ("searching the log", 'git log --grep "playwright test"'),
+            ("echoed", "echo test-e2e"),
+            ("a longer script name", "pnpm test:e2e:ui"),
         ]:
             check(f"arch: {label}", on(arch, cmd), "allow")
 

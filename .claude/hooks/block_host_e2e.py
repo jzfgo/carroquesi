@@ -9,11 +9,11 @@ from prose import strip_prose
 
 BASELINE_OS = {"ID": "ubuntu", "VERSION_ID": "24.04"}
 
-HOST_E2E_PATTERNS = [
-    r"\bplaywright\s+test\b",
-    r"\btest:e2e\b",
-    r"\btest-e2e\b(?!-container)",
-]
+COMMAND_START = r"(?:^|[;&|({\n]|\$\(|`|\b(?:ba)?sh\s+-c\s+['\"])\s*"
+RUNNERS = r"(?:(?:\w+=\S*|env|npx|bunx|pnpm|corepack|npm|yarn|just|exec|run|frontend|-\S+|\S*/\S*)\s+)*"
+HOST_E2E = re.compile(
+    COMMAND_START + RUNNERS + r"(?:playwright\s+test|test:e2e|test-e2e)(?![\w:-])"
+)
 
 
 def os_release() -> dict[str, str]:
@@ -33,7 +33,7 @@ def os_release() -> dict[str, str]:
 
 def runs_on_host(command: str) -> bool:
     command = strip_prose(command)
-    return any(re.search(p, command) for p in HOST_E2E_PATTERNS)
+    return HOST_E2E.search(command) is not None
 
 
 def main() -> None:
