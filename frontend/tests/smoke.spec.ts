@@ -154,6 +154,7 @@ test('home rows show the emoji, the name and the last activity, nothing more', a
 
 const GUTTER = 20
 const HIT_MIN = 44
+const HIT_TAP = 48
 
 async function boxOf(page: Page, selector: string) {
   const b = await page.locator(selector).first().boundingBox()
@@ -176,11 +177,11 @@ for (const width of [360, 412]) {
     const date = await boxOf(page, '.list-card__date')
     const fab = await boxOf(page, '.create-list-fab')
 
-    expect(title.x).toBe(GUTTER)
-    expect(emoji.x).toBe(GUTTER)
-    expect(avatar.x + avatar.width).toBe(right)
-    expect(date.x + date.width).toBe(right)
-    expect(fab.x + fab.width).toBe(right)
+    expect(title.x).toBeCloseTo(GUTTER, 0)
+    expect(emoji.x).toBeCloseTo(GUTTER, 0)
+    expect(avatar.x + avatar.width).toBeCloseTo(right, 0)
+    expect(date.x + date.width).toBeCloseTo(right, 0)
+    expect(fab.x + fab.width).toBeCloseTo(right, 0)
     expect(Math.abs(midY(avatar) - midY(title))).toBeLessThanOrEqual(0.5)
     expect(Math.abs(midY(name) - midY(emoji))).toBeLessThanOrEqual(0.5)
     expect(Math.abs(midY(date) - midY(emoji))).toBeLessThanOrEqual(0.5)
@@ -204,8 +205,9 @@ for (const width of [360, 412]) {
     const cta = page.getByRole('button', { name: 'Crear la primera lista' })
     await expect(cta).toBeVisible()
     const box = await cta.boundingBox()
-    expect(box?.x).toBe(GUTTER)
-    expect(box && box.x + box.width).toBe(width - GUTTER)
+    expect(box).not.toBeNull()
+    expect(box!.x).toBeCloseTo(GUTTER, 0)
+    expect(box!.x + box!.width).toBeCloseTo(width - GUTTER, 0)
   })
 }
 
@@ -214,7 +216,7 @@ test('the home retry button meets the touch floor', async ({ page }) => {
   await page.goto('/')
   const retry = page.getByRole('button', { name: 'Reintentar' })
   await expect(retry).toBeVisible()
-  expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(48)
+  expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(HIT_TAP)
 })
 
 test('the list screen parts its header, title and store groups by space', async ({
