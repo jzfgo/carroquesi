@@ -15,6 +15,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  min-height: var(--hit-min);
   color: var(--accent);
   font-size: var(--fs-16);
   font-weight: 500;
@@ -41,12 +42,15 @@
 }
 
 .list-header__actions {
+  --actions-gap: 6px;
+
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--actions-gap);
 }
 
 .list-header__action {
+  position: relative;
   width: 32px;
   height: 32px;
   display: flex;
@@ -59,7 +63,16 @@
   color: var(--ink-0);
 }
 
+.list-header__action::before {
+  content: '';
+  position: absolute;
+  inset-block: calc((32px - var(--hit-min)) / 2);
+  inset-inline: calc(32px - var(--hit-min) + var(--actions-gap) / 2)
+    calc(var(--actions-gap) / -2);
+}
+
 .list-header__menu {
+  position: relative;
   width: 32px;
   height: 32px;
   display: flex;
@@ -72,6 +85,18 @@
   cursor: pointer;
   padding: 0;
   color: var(--ink-0);
+}
+
+.list-header__menu::before {
+  content: '';
+  position: absolute;
+  inset-block: calc((32px - var(--hit-min)) / 2);
+  inset-inline: calc(var(--actions-gap) / -2)
+    calc(32px - var(--hit-min) + var(--actions-gap) / 2);
+}
+
+.list-header__menu:only-child::before {
+  inset: calc((32px - var(--hit-min)) / 2);
 }
 
 .list-header__emoji {
