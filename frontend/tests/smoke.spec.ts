@@ -237,6 +237,73 @@ test('the list screen parts its header, title and store groups by space', async 
   )
 })
 
+test('list header buttons meet the touch floor without overlapping', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await assertListScreenLoaded(page)
+
+  const back = await boxOf(page, '.list-header__back')
+  const search = await boxOf(page, '.list-header__action')
+  const menu = await boxOf(page, '.list-header__menu')
+  const half = HIT_MIN / 2 - 1
+
+  expect(back.width).toBeGreaterThanOrEqual(HIT_MIN)
+  expect(back.height).toBeGreaterThanOrEqual(HIT_MIN)
+
+  const midActions = (search.x + search.width + menu.x) / 2
+  await page.mouse.click(
+    search.x + search.width / 2 - half,
+    midY(search) + half,
+  )
+  await expect(page.getByRole('search')).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar búsqueda' }).click()
+  await expect(page.getByRole('search')).toBeHidden()
+
+  await page.mouse.click(midActions - 1, midY(search))
+  await expect(page.getByRole('search')).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar búsqueda' }).click()
+  await expect(page.getByRole('search')).toBeHidden()
+
+  await page.mouse.click(menu.x + menu.width / 2 + half, midY(menu) + half)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  await page.mouse.click(midActions + 1, midY(menu))
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  await page.mouse.click(back.x + back.width / 2 - half, midY(back) + half)
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('an empty list centres the lone menu button on its touch area', async ({
+  page,
+}) => {
+  const list = SEED_LISTS[0]
+  await page.route(new RegExp(`/lists/${list.id}/items(\\?|$)`), (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: [] })
+      : route.fallback(),
+  )
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(`/lists/${list.id}`)
+  await expect(page.getByText('la hoja está en blanco')).toBeVisible()
+  await expect(page.locator('.list-header__action')).toHaveCount(0)
+
+  const menu = await boxOf(page, '.list-header__menu')
+  const half = HIT_MIN / 2 - 1
+
+  for (const dx of [-half, half]) {
+    await page.mouse.click(menu.x + menu.width / 2 + dx, midY(menu) - half)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+})
+
 test('settings rows carry no rules', async ({ page }) => {
   await assertDashboardLoaded(page)
   await page.getByRole('button', { name: 'Ajustes' }).click()
