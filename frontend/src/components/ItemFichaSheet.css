@@ -288,7 +288,8 @@
   padding: var(--space-5) 0 0;
 }
 
-.ficha__header + .ficha__section {
+.ficha__header + .ficha__section,
+.ficha__header + .phb {
   padding-top: 8px;
 }
 

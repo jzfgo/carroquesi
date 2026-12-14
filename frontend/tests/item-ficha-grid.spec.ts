@@ -35,19 +35,23 @@ async function boxOf(locator: Locator) {
 const right = (b: { x: number; width: number }) => b.x + b.width
 const bottom = (b: { y: number; height: number }) => b.y + b.height
 
-async function openFicha(page: Page, width: number) {
+const PRICED = [
+  entry(4.2, 'Mercadona', '07-01'),
+  entry(4.5, 'Mercadona', '06-01'),
+  entry(4.9, 'Carrefour', '04-01'),
+]
+
+async function openFicha(
+  page: Page,
+  width: number,
+  entries: unknown[] = PRICED,
+) {
   await hidePrimingCard(page)
   await page.setViewportSize({ width, height: 1400 })
   await page.route(new RegExp(`/items/${CAFE.id}/prices`), (route) =>
     route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({
-        entries: [
-          entry(4.2, 'Mercadona', '07-01'),
-          entry(4.5, 'Mercadona', '06-01'),
-          entry(4.9, 'Carrefour', '04-01'),
-        ],
-      }),
+      body: JSON.stringify({ entries }),
     }),
   )
   await page.goto(`/lists/${LIST_ID}`)
@@ -61,12 +65,13 @@ async function openFicha(page: Page, width: number) {
   return ficha
 }
 
+test.use({ reducedMotion: 'reduce' })
+
 for (const width of [360, 412]) {
   test(`the ficha sits on the grid at ${width}px`, async ({ page }) => {
     const ficha = await openFicha(page, width)
     await ficha.locator('.phb__store-row').first().click()
     await expect(ficha.locator('.phb__record').first()).toBeVisible()
-    await page.waitForTimeout(300)
 
     const amountEnd = width - AMOUNT_END
     expect((await boxOf(ficha.locator('.ficha__title'))).x).toBeCloseTo(
@@ -112,6 +117,18 @@ for (const width of [360, 412]) {
       sections.nth(1).locator('.ficha__section-eyebrow'),
     )
     expect(trail.y - bottom(productSection)).toBeCloseTo(GROUP_GAP, 0)
+  })
+
+  test(`a ficha with no last price keeps the group gap at ${width}px`, async ({
+    page,
+  }) => {
+    const ficha = await openFicha(page, width, [
+      { ...entry(0, 'Mercadona', '07-01'), amount: null, is_sin_precio: true },
+    ])
+    await expect(ficha.locator('.ficha__last')).toHaveCount(0)
+    const subtitle = await boxOf(ficha.locator('.ficha__subtitle'))
+    const firstRow = await boxOf(ficha.locator('.phb__store-row'))
+    expect(firstRow.y - bottom(subtitle)).toBeCloseTo(GROUP_GAP, 0)
   })
 
   test(`the ficha's steps sit on the grid at ${width}px`, async ({ page }) => {
