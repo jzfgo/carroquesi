@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { FeedbackPayload } from '../lib/api'
+import { ClearField } from './ClearField'
 import './FeedbackSheet.css'
 import { Sheet } from './Sheet'
 
@@ -18,6 +19,7 @@ export function FeedbackSheet({
 }: Props) {
   const [message, setMessage] = useState('')
   const [email, setEmail] = useState(defaultEmail ?? '')
+  const emailRef = useRef<HTMLInputElement>(null)
   const trimmedMessage = useMemo(() => message.trim(), [message])
   const canSubmit = trimmedMessage.length > 0 && !isSubmitting
 
@@ -52,12 +54,21 @@ export function FeedbackSheet({
         </label>
         <label className="feedback-sheet__field">
           <span>Email opcional</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="tu@email.com"
-          />
+          <ClearField
+            hasValue={email.length > 0}
+            onClear={() => {
+              setEmail('')
+              emailRef.current?.focus()
+            }}
+          >
+            <input
+              ref={emailRef}
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="tu@email.com"
+            />
+          </ClearField>
         </label>
         <div className="feedback-sheet__actions">
           <button

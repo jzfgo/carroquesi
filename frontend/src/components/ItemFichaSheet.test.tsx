@@ -194,12 +194,25 @@ test('the Nombre field opens the rename editor in place and steps back', () => {
   expect(
     screen.getByRole('textbox', { name: 'Nombre del producto' }),
   ).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /cancelar/i })).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: /cancelar/i }))
+  fireEvent.keyDown(document, { key: 'Escape' })
   expect(
     screen.queryByRole('textbox', { name: 'Nombre del producto' }),
   ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: /nombre/i })).toBeInTheDocument()
+})
+
+test('clearing the rename input empties it without saving and disables Hecho', () => {
+  const { onSave } = renderSheet()
+  fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+  expect(
+    screen.getByRole('textbox', { name: 'Nombre del producto' }),
+  ).toHaveValue('')
+  expect(screen.queryByRole('button', { name: 'Borrar' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Hecho' })).toBeDisabled()
+  expect(onSave).not.toHaveBeenCalled()
 })
 
 test('renaming saves the trimmed value', async () => {
@@ -334,11 +347,30 @@ test('a purchased record can still correct its product fields', () => {
   renderSheet({ purchased: true })
   fireEvent.click(screen.getByRole('button', { name: /marca/i }))
   expect(screen.getByRole('textbox', { name: 'Marca' })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull()
+  fireEvent.keyDown(document, { key: 'Escape' })
   fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
   expect(
     screen.getByRole('textbox', { name: 'Nombre del producto' }),
   ).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull()
+})
+
+test('edit sub-steps have no Cancelar button', () => {
+  renderSheet({}, { onSavePrice: vi.fn(async () => true) })
+  for (const name of [
+    /nombre/i,
+    /marca/i,
+    /cantidad/i,
+    /formato/i,
+    /tiendas/i,
+    /^código/i,
+    /registrar un precio/i,
+  ]) {
+    fireEvent.click(screen.getByRole('button', { name }))
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull()
+    fireEvent.keyDown(document, { key: 'Escape' })
+  }
 })
 
 const sibling = (name: string, brand: string | null, id: string) => ({

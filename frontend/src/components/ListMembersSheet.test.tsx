@@ -486,22 +486,25 @@ test('owner Salir opens the transfer picker, then transfers and leaves', async (
   expect(api.removeMember).toHaveBeenCalledWith(mockGetToken, 'l1', 'u1')
 })
 
-test('cancelling the transfer picker goes back to the member list', async () => {
+test('dismissing the transfer picker goes back to the member list', async () => {
   vi.mocked(api.getListMembers).mockResolvedValue([ALICE, BOB])
+  const onClose = vi.fn()
   render(
     <ListMembersSheet
       listId="l1"
       currentUserId="u1"
       ownerId="u1"
-      onClose={vi.fn()}
+      onClose={onClose}
     />,
   )
   fireEvent.click(
     await screen.findByRole('button', { name: /salir de esta lista/i }),
   )
-  fireEvent.click(screen.getByRole('button', { name: /cancelar/i }))
+  expect(screen.queryByRole('button', { name: /cancelar/i })).toBeNull()
+  fireEvent.keyDown(document, { key: 'Escape' })
   expect(await screen.findByText('Bob')).toBeInTheDocument()
   expect(api.transferOwnership).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
 })
 
 test('a failed transfer leaves membership untouched', async () => {

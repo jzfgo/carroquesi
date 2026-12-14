@@ -4,6 +4,7 @@ import { useFeatureFlags } from '../contexts/FeatureFlagsContext'
 import { CURATED_EMOJIS } from '../lib/curatedEmojis'
 import { FLAGS } from '../lib/featureFlags'
 import type { ListStoreEntry } from '../types'
+import { ClearField } from './ClearField'
 import './ListActionSheet.css'
 import { ListMembersSheet } from './ListMembersSheet'
 import { ReportSwitchRow } from './ReportSwitchRow'
@@ -64,6 +65,8 @@ export function ListActionSheet({
   const [nameValue, setNameValue] = useState(listName)
   const [editingStoreKey, setEditingStoreKey] = useState<string | null>(null)
   const [storeNameValue, setStoreNameValue] = useState('')
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const storeInputRef = useRef<HTMLInputElement>(null)
   const sheetRef = useRef<SheetHandle>(null)
   const isOwner = ownerId === currentUserId
   const { isEnabled } = useFeatureFlags()
@@ -104,17 +107,26 @@ export function ListActionSheet({
             <span className="list-options__emoji-tile" aria-hidden>
               {listEmoji ?? ''}
             </span>
-            <input
-              className="list-options__name"
-              type="text"
-              value={nameValue}
-              onChange={(e) => setNameValue(e.target.value)}
-              onBlur={commitName}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur()
+            <ClearField
+              hasValue={nameValue.length > 0}
+              onClear={() => {
+                setNameValue('')
+                nameInputRef.current?.focus()
               }}
-              aria-label="Nombre de la lista"
-            />
+            >
+              <input
+                ref={nameInputRef}
+                className="list-options__name"
+                type="text"
+                value={nameValue}
+                onChange={(e) => setNameValue(e.target.value)}
+                onBlur={commitName}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur()
+                }}
+                aria-label="Nombre de la lista"
+              />
+            </ClearField>
           </div>
 
           <div
@@ -239,22 +251,31 @@ export function ListActionSheet({
                 key={entry.store_key}
                 className="list-options__store-row list-options__store-row--editing"
               >
-                <input
-                  className="list-options__store-input"
-                  type="text"
-                  value={storeNameValue}
-                  onChange={(e) => setStoreNameValue(e.target.value)}
-                  onBlur={() => {
-                    if (trimmedStore)
-                      onRenameStore?.(entry.store_key, trimmedStore)
-                    setEditingStoreKey(null)
+                <ClearField
+                  hasValue={storeNameValue.length > 0}
+                  onClear={() => {
+                    setStoreNameValue('')
+                    storeInputRef.current?.focus()
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur()
-                  }}
-                  autoFocus
-                  aria-label={`Nombre de ${entry.display_name}`}
-                />
+                >
+                  <input
+                    ref={storeInputRef}
+                    className="list-options__store-input"
+                    type="text"
+                    value={storeNameValue}
+                    onChange={(e) => setStoreNameValue(e.target.value)}
+                    onBlur={() => {
+                      if (trimmedStore)
+                        onRenameStore?.(entry.store_key, trimmedStore)
+                      setEditingStoreKey(null)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                    }}
+                    autoFocus
+                    aria-label={`Nombre de ${entry.display_name}`}
+                  />
+                </ClearField>
               </div>
             ) : (
               <button

@@ -94,7 +94,7 @@ test('Enter key triggers save', () => {
   expect(onSave).toHaveBeenCalledWith('Hacendado')
 })
 
-test('Remove button calls onSave(null)', () => {
+test('clear button empties the input without saving; Hecho then clears the field', () => {
   const onSave = vi.fn()
   render(
     <TagEditor
@@ -104,17 +104,26 @@ test('Remove button calls onSave(null)', () => {
       onSave={onSave}
     />,
   )
-  fireEvent.click(screen.getByRole('button', { name: /eliminar/i }))
+  expect(
+    screen.queryByRole('button', { name: /eliminar/i }),
+  ).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+  expect(screen.getByRole('textbox')).toHaveValue('')
+  expect(onSave).not.toHaveBeenCalled()
+  expect(
+    screen.queryByRole('button', { name: 'Borrar' }),
+  ).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /hecho/i }))
   expect(onSave).toHaveBeenCalledWith(null)
 })
 
-test('Remove button is hidden when field value is null', () => {
+test('clear button is hidden when the input is empty', () => {
   const item = { ...BASE_ITEM, brand: null }
   render(
     <TagEditor item={item} field="brand" items={[item]} onSave={() => {}} />,
   )
   expect(
-    screen.queryByRole('button', { name: /eliminar/i }),
+    screen.queryByRole('button', { name: 'Borrar' }),
   ).not.toBeInTheDocument()
 })
 

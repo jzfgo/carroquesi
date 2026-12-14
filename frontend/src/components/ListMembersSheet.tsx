@@ -252,14 +252,6 @@ export function ListMembersSheet({
               {member.display_name}
             </button>
           ))}
-          <button
-            type="button"
-            className="list-members-sheet__cancel-btn"
-            disabled={leaving}
-            onClick={() => setSubState({ kind: 'members' })}
-          >
-            Cancelar
-          </button>
         </div>
       )}
 

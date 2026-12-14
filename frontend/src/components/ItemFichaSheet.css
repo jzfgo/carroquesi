@@ -13,7 +13,7 @@
 }
 
 .ficha--sub {
-  padding-bottom: 12px;
+  padding-bottom: 0;
 }
 
 .ficha__eyebrow {
@@ -395,7 +395,7 @@
 .ficha__input-row {
   display: flex;
   gap: 8px;
-  padding: 0 20px 8px;
+  padding: 0 20px;
 }
 
 .ficha__input {
@@ -411,33 +411,17 @@
   font-family: inherit;
 }
 
-.ficha__save-btn {
-  padding: 9px 16px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  border: none;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ficha__save-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .ficha__rename-note {
-  margin: 0;
-  padding: 0 20px 8px;
+  margin: 8px 0 0;
+  padding: 0 20px;
   font-size: 0.8rem;
   color: var(--ink-2);
 }
 
 .ficha__suggestions {
   list-style: none;
-  margin: 0;
-  padding: 0 20px 8px;
+  margin: 8px 0 0;
+  padding: 0 20px;
 }
 
 .ficha__suggestion {
@@ -459,18 +443,6 @@
 .ficha__suggestion-brand {
   color: var(--ink-2);
   font-size: 0.85rem;
-}
-
-.ficha__cancel-link {
-  background: none;
-  border: none;
-  color: var(--ink-2);
-  font-size: 0.85rem;
-  cursor: pointer;
-  min-height: var(--hit-min);
-  padding: 0 20px;
-  text-align: left;
-  font-family: inherit;
 }
 
 .ficha__confirm-name {
@@ -515,11 +487,11 @@
 }
 
 .ficha--format .pack-field {
-  padding: 0 20px 16px;
+  padding: 0 20px;
 }
 
 .ficha__done-btn {
-  margin: 0 20px 8px;
+  margin: 16px 20px 0;
   min-height: var(--hit-tap);
   padding: 0 16px;
   background: var(--accent);

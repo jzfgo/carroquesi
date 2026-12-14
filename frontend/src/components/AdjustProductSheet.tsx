@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatAmount, formatFigure, parseAmount } from '../lib/formatPrice'
 import {
   deriveUnit,
@@ -9,6 +9,7 @@ import {
 import { formatPack, samePack } from '../lib/packFormat'
 import type { LineLabel } from '../lib/weighedLabel'
 import './AdjustProductSheet.css'
+import { ClearField } from './ClearField'
 import { PackFormatField } from './PackFormatField'
 import { PrimaryButton, SheetBackButton } from './PurchaseSheetParts'
 import { QuantityPriceRow } from './QuantityPriceRow'
@@ -56,6 +57,8 @@ export function AdjustProductSheet({
 }: Props) {
   const [name, setName] = useState(line.name)
   const [brand, setBrand] = useState(line.brand ?? '')
+  const nameRef = useRef<HTMLInputElement>(null)
+  const brandRef = useRef<HTMLInputElement>(null)
   const [quantity, setQuantity] = useState(line.quantity ?? '')
   const startPrice = line.price != null ? formatFigure(line.price) : ''
   const [priceText, setPriceText] = useState(startPrice)
@@ -167,12 +170,21 @@ export function AdjustProductSheet({
       <div className="adjust-sheet__body">
         <label className="adjust-field">
           <span className="psheet-label adjust-field__label">Producto</span>
-          <input
-            className="adjust-field__box"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Nombre del producto"
-          />
+          <ClearField
+            hasValue={name.length > 0}
+            onClear={() => {
+              setName('')
+              nameRef.current?.focus()
+            }}
+          >
+            <input
+              ref={nameRef}
+              className="adjust-field__box"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nombre del producto"
+            />
+          </ClearField>
         </label>
 
         <QuantityPriceRow
@@ -243,12 +255,21 @@ export function AdjustProductSheet({
           <span className="psheet-label adjust-field__label">
             Marca <span className="adjust-field__opt">· opcional</span>
           </span>
-          <input
-            className="adjust-field__box"
-            value={brand}
-            onChange={(e) => setBrand(e.target.value)}
-            placeholder="—"
-          />
+          <ClearField
+            hasValue={brand.length > 0}
+            onClear={() => {
+              setBrand('')
+              brandRef.current?.focus()
+            }}
+          >
+            <input
+              ref={brandRef}
+              className="adjust-field__box"
+              value={brand}
+              onChange={(e) => setBrand(e.target.value)}
+              placeholder="—"
+            />
+          </ClearField>
         </label>
       </div>
 
