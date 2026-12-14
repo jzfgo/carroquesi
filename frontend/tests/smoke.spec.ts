@@ -50,6 +50,12 @@ for (const { name: themeName, colorScheme } of THEMES) {
     test('list screen shows items', async ({ page }) => {
       await assertListScreenLoaded(page)
       await expect(page.locator('#root')).not.toHaveCSS('text-align', 'center')
+      const sheet = await page
+        .getByRole('region', { name: 'Por comprar' })
+        .boundingBox()
+      const root = await page.locator('#root').boundingBox()
+      expect(sheet?.x).toBe(root?.x)
+      expect(sheet?.width).toBe(root?.width)
       if (isVisualProject()) {
         await expect(page.locator('.push-priming')).not.toHaveCSS(
           'background-color',

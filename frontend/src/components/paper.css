@@ -7,7 +7,6 @@
   background: var(--paper-0);
   border-top: 1px solid var(--paper-lit);
   border-bottom: 1px solid var(--paper-cast-edge);
-  border-radius: var(--r-sheet);
   box-shadow: var(--paper-cast);
 }
 
@@ -31,7 +30,6 @@
   inset: 0;
   z-index: 2;
   background: var(--veil);
-  border-radius: inherit;
   mix-blend-mode: multiply;
   pointer-events: none;
 }
