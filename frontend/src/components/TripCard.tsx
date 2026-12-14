@@ -37,6 +37,8 @@ const noop = () => {}
 
 type Motion = 'opening' | 'closing' | null
 
+const MOTION_FALLBACK_MS = 1000
+
 function transitionsEnd(el: HTMLElement): Promise<unknown> {
   if (typeof el.getAnimations !== 'function') return Promise.resolve()
   const running = el
@@ -93,13 +95,16 @@ export function TripCard({
   const awaitingLines = motion === 'opening' && !search && lines === null
   useEffect(() => {
     const card = cardRef.current
-    if (motion === null || awaitingLines || card == null) return
+    if (motion === null || card == null) return
     let cancelled = false
-    void transitionsEnd(card).then(() => {
+    const settle = () => {
       if (!cancelled) setMotion(null)
-    })
+    }
+    const fallback = window.setTimeout(settle, MOTION_FALLBACK_MS)
+    if (!awaitingLines) void transitionsEnd(card).then(settle)
     return () => {
       cancelled = true
+      window.clearTimeout(fallback)
     }
   }, [motion, awaitingLines])
 
@@ -109,6 +114,7 @@ export function TripCard({
   }
   const showFolded = !expanded || motion === 'opening'
   const showOpen = expanded || motion === 'closing'
+  const leaving = motion === 'closing'
 
   const store = trip.store ?? 'Sin tienda'
   const date = tripDateLabel(trip.opened_at, proto)
@@ -162,6 +168,7 @@ export function TripCard({
     <button
       type="button"
       className="trip-card__correct"
+      inert={leaving}
       aria-label="Corregir la compra"
       onClick={() => onCorrect(trip)}
     >
@@ -241,7 +248,10 @@ export function TripCard({
                 </span>
               )}
               {showFolded && (
-                <span className="trip-card__folded">
+                <span
+                  className="trip-card__folded"
+                  inert={motion === 'opening'}
+                >
                   {proto && trip.items_total != null && (
                     <span className="trip-card__total trip-card__total--provisional">
                       ≈ {formatAmount(trip.items_total)}
@@ -270,6 +280,7 @@ export function TripCard({
             <button
               type="button"
               className="trip-card__seal talon__seal"
+              inert={leaving}
               onClick={() =>
                 onCloseTrip?.(trip.id, tripDateInput(trip.opened_at))
               }
@@ -281,7 +292,7 @@ export function TripCard({
       )}
 
       {showLines && shownLines != null && shownLines.length > 0 && (
-        <div className="trip-card__fold">
+        <div className="trip-card__fold" inert={leaving}>
           <div className="trip-card__fold-inner">
             <div className="trip-card__lines">
               {shownLines.map((item) => (
