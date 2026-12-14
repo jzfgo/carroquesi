@@ -32,6 +32,10 @@
   padding-left: 0;
 }
 
+.trip-card--proto .trip-card__toggle {
+  min-height: 50px;
+}
+
 .trip-card--proto.trip-card--open .trip-card__toggle {
   padding-right: 136px;
 }

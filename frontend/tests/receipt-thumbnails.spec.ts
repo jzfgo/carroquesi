@@ -178,3 +178,45 @@ test('a ticket sits on the grid, folded or open', async ({ page }) => {
   expect(circle && midX(circle)).toBe(midX(lead))
   expect(pendingName?.x).toBe(name.x)
 })
+
+test('an open trip folds without moving its header', async ({ page }) => {
+  const openTrip = {
+    ...TRIP_WITHOUT,
+    id: 'trip-sin-cerrar',
+    store: 'Sin cerrar',
+    opened_at: '2026-07-15T09:00:00Z',
+    tears_off_at: '2026-07-16T00:00:00Z',
+    closed_at: null,
+    total: null,
+    items_total: 4.2,
+  }
+  await page.route(/\/purchases(\?|$)/, (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...SEED_TRIPS,
+        purchases: [openTrip, ...SEED_TRIPS.purchases],
+      }),
+    }),
+  )
+  await page.reload()
+
+  const card = page.locator('.trip-card--proto')
+  const toggle = card.locator('.trip-card__toggle')
+  const boxes = () =>
+    Promise.all(
+      ['.trip-card__header', '.trip-card__titles'].map((s) =>
+        card.locator(s).boundingBox(),
+      ),
+    )
+
+  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const folded = await boxes()
+
+  await toggle.click()
+  await expect(card.locator('.trip-card__seal')).toBeVisible()
+  expect(await boxes()).toEqual(folded)
+})
