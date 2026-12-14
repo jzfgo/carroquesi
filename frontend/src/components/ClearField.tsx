@@ -5,13 +5,12 @@ import './ClearField.css'
 interface Props {
   hasValue: boolean
   onClear: () => void
-  className?: string
   children: ReactNode
 }
 
-export function ClearField({ hasValue, onClear, className, children }: Props) {
+export function ClearField({ hasValue, onClear, children }: Props) {
   return (
-    <div className={className ? `clear-field ${className}` : 'clear-field'}>
+    <div className="clear-field">
       {children}
       {hasValue && (
         <button

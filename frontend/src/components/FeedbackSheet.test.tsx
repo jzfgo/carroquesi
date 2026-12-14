@@ -13,7 +13,9 @@ describe('FeedbackSheet', () => {
       />,
     )
 
-    expect(screen.getByLabelText(/email/i)).toHaveValue('alice@example.com')
+    expect(screen.getByRole('textbox', { name: 'Email opcional' })).toHaveValue(
+      'alice@example.com',
+    )
   })
 
   it('keeps submit disabled for blank messages', () => {

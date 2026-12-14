@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { formatAmount, formatFigure, parseAmount } from '../lib/formatPrice'
 import {
   deriveUnit,
@@ -59,6 +59,8 @@ export function AdjustProductSheet({
   const [brand, setBrand] = useState(line.brand ?? '')
   const nameRef = useRef<HTMLInputElement>(null)
   const brandRef = useRef<HTMLInputElement>(null)
+  const nameLabelId = useId()
+  const brandLabelId = useId()
   const [quantity, setQuantity] = useState(line.quantity ?? '')
   const startPrice = line.price != null ? formatFigure(line.price) : ''
   const [priceText, setPriceText] = useState(startPrice)
@@ -169,7 +171,9 @@ export function AdjustProductSheet({
 
       <div className="adjust-sheet__body">
         <label className="adjust-field">
-          <span className="psheet-label adjust-field__label">Producto</span>
+          <span id={nameLabelId} className="psheet-label adjust-field__label">
+            Producto
+          </span>
           <ClearField
             hasValue={name.length > 0}
             onClear={() => {
@@ -179,6 +183,7 @@ export function AdjustProductSheet({
           >
             <input
               ref={nameRef}
+              aria-labelledby={nameLabelId}
               className="adjust-field__box"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -252,7 +257,7 @@ export function AdjustProductSheet({
         )}
 
         <label className="adjust-field">
-          <span className="psheet-label adjust-field__label">
+          <span id={brandLabelId} className="psheet-label adjust-field__label">
             Marca <span className="adjust-field__opt">· opcional</span>
           </span>
           <ClearField
@@ -264,6 +269,7 @@ export function AdjustProductSheet({
           >
             <input
               ref={brandRef}
+              aria-labelledby={brandLabelId}
               className="adjust-field__box"
               value={brand}
               onChange={(e) => setBrand(e.target.value)}
