@@ -133,7 +133,7 @@ export function ReceiptReviewBody({
         <img src={imageUrl} alt="" className="rss-thumb__img" />
       )}
       <span className="rss-thumb__badge">
-        <Maximize2 size={12} />
+        <Maximize2 size={10} />
       </span>
     </button>
   ) : (
@@ -195,14 +195,16 @@ export function ReceiptReviewBody({
               disabled={discount}
               onOpen={() => onOpenResolve(i)}
               leading={
-                <input
-                  type="checkbox"
-                  className="rss-row__check"
-                  checked={ls.included}
-                  disabled={discount}
-                  onChange={() => onToggleInclude(i)}
-                  aria-label={`Guardar «${line.receipt_name}»`}
-                />
+                <label className="rss-row__hit">
+                  <input
+                    type="checkbox"
+                    className="rss-row__check"
+                    checked={ls.included}
+                    disabled={discount}
+                    onChange={() => onToggleInclude(i)}
+                    aria-label={`Guardar «${line.receipt_name}»`}
+                  />
+                </label>
               }
               product={
                 <>

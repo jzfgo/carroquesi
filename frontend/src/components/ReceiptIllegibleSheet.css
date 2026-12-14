@@ -6,14 +6,15 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 20px 14px;
+  padding: 8px 20px 0;
   flex-shrink: 0;
 }
 
 .rill-head__thumb {
   flex-shrink: 0;
-  width: 44px;
-  height: 56px;
+  box-sizing: border-box;
+  width: 34px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -46,11 +47,11 @@
 }
 
 .rill-card {
-  margin: 16px 20px 0;
+  margin: var(--space-5) 20px 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: calc(var(--hit-min) - 32px);
+  padding: 16px;
   border: 1px solid var(--paper-edge);
   border-radius: 12px;
 }
@@ -72,6 +73,7 @@
 }
 
 .rill-pill {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -86,6 +88,12 @@
   line-height: 1;
   color: var(--ink-0);
   cursor: pointer;
+}
+
+.rill-pill::after {
+  content: '';
+  position: absolute;
+  inset: calc((32px - var(--hit-min)) / 2 - 1px) -1px;
 }
 
 .rill-pill svg {
@@ -139,10 +147,10 @@
 }
 
 .rill-actions {
-  margin: 16px 20px 0;
+  margin: var(--space-5) 20px 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .rill-btn {
@@ -182,7 +190,7 @@
 }
 
 .rill-btn--tertiary {
-  min-height: 44px;
+  min-height: 48px;
   color: var(--ink-1);
   font-weight: 500;
   font-size: 13.5px;
