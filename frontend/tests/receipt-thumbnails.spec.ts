@@ -76,6 +76,15 @@ for (const { name: themeName, colorScheme } of THEMES) {
         'dashed',
       )
 
+      await expect(withFile).toHaveCSS('border-top-left-radius', '0px')
+      await expect(withFile).toHaveCSS('margin-bottom', '12px')
+      const ticket = await withFile.boundingBox()
+      const root = await page.locator('#root').boundingBox()
+      expect(ticket).not.toBeNull()
+      expect(root).not.toBeNull()
+      expect(ticket?.x).toBe(root?.x)
+      expect(ticket?.width).toBe(root?.width)
+
       await expectScreenshot(page, `receipt-thumbnails-${themeName}.png`)
     })
 

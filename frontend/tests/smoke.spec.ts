@@ -54,6 +54,8 @@ for (const { name: themeName, colorScheme } of THEMES) {
         .getByRole('region', { name: 'Por comprar' })
         .boundingBox()
       const root = await page.locator('#root').boundingBox()
+      expect(sheet).not.toBeNull()
+      expect(root).not.toBeNull()
       expect(sheet?.x).toBe(root?.x)
       expect(sheet?.width).toBe(root?.width)
       if (isVisualProject()) {

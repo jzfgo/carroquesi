@@ -63,7 +63,7 @@
   gap: 12px;
   box-sizing: border-box;
   min-height: 260px;
-  padding: 16px;
+  padding: 16px 20px;
   background: var(--paper-0);
   text-align: center;
 }
