@@ -283,7 +283,59 @@ def test_stop_checks() -> None:
         )
 
 
+def test_block_host_e2e() -> None:
+    print("block_host_e2e.py")
+    h = "block_host_e2e.py"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        arch = pathlib.Path(tmp, "arch")
+        arch.write_text('NAME="CachyOS Linux"\nID=cachyos\nID_LIKE=arch\n')
+        noble = pathlib.Path(tmp, "noble")
+        noble.write_text('NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n')
+        jammy = pathlib.Path(tmp, "jammy")
+        jammy.write_text('NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="22.04"\n')
+
+        def on(release: pathlib.Path | None, command: str) -> str:
+            env = {**os.environ, "CLAUDE_HOOK_OS_RELEASE": str(release or pathlib.Path(tmp, "none"))}
+            proc = subprocess.run(
+                [sys.executable, str(HOOKS / h)],
+                input=json.dumps(bash(command)),
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            return "deny" if proc.stdout.strip() else "allow"
+
+        for label, cmd in [
+            ("npx playwright test", "cd frontend && npx playwright test tests/smoke.spec.ts"),
+            ("pnpm exec playwright test", "pnpm exec playwright test -g 'x'"),
+            ("pnpm test:e2e", "corepack pnpm test:e2e"),
+            ("npm run test:e2e", "npm run test:e2e"),
+            ("just frontend test-e2e", "just frontend test-e2e"),
+            ("chained after a build", "pnpm build && npx playwright test"),
+            ("inside a body's substitution", 'gh pr comment --body "$(npx playwright test)"'),
+            ("inside bash -c", "bash -c 'npx playwright test'"),
+        ]:
+            check(f"arch: {label}", on(arch, cmd), "deny")
+            check(f"ubuntu 24.04: {label}", on(noble, cmd), "allow")
+
+        check("ubuntu 22.04: npx playwright test", on(jammy, "npx playwright test"), "deny")
+        check("no os-release: npx playwright test", on(None, "npx playwright test"), "deny")
+
+        for label, cmd in [
+            ("the container recipe", "just frontend test-e2e-container tests/smoke.spec.ts"),
+            ("the snapshots recipe", "just frontend update-snapshots"),
+            ("unit tests", "just frontend test"),
+            ("quoted in a commit message", "git commit -m 'run npx playwright test'"),
+            ("quoted in a PR body", 'gh pr create --body "use just frontend test-e2e"'),
+            ("in a quoted heredoc", "git commit -F - <<'E'\nnpx playwright test\nE\n"),
+            ("show-report", "npx playwright show-report"),
+        ]:
+            check(f"arch: {label}", on(arch, cmd), "allow")
+
+
 if __name__ == "__main__":
+    test_block_host_e2e()
     test_enforce_worktrunk()
     test_block_main_edits()
     test_stop_checks()

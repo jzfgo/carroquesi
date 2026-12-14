@@ -1,8 +1,8 @@
 # E2E Tests (Playwright)
 
-Run: `just frontend test-e2e` (alias: `corepack pnpm test:e2e`). Runs against the **preview build**, not the dev server — if you've made frontend changes, build first (`just frontend build`) or just let Playwright's `webServer` config do it for you.
+Run: `just frontend test-e2e-container`. Runs against the **preview build**, not the dev server — if you've made frontend changes, build first (`just frontend build`) or just let Playwright's `webServer` config do it for you.
 
-On a host other than Ubuntu 24.04, run `just frontend test-e2e-container` instead. It runs the suite in the same Playwright image as `update-snapshots`, and passes its arguments to `playwright test` (`just frontend test-e2e-container --project=webkit tests/smoke.spec.ts`). WebKit needs system libraries at the exact versions Ubuntu ships (ICU 74, libjxl 0.8), so it cannot run on a rolling distribution such as Arch. The screenshots also pass there, because the fonts are the ones the baselines were made with.
+The host recipe, `just frontend test-e2e` (alias: `corepack pnpm test:e2e`), is for Ubuntu 24.04 only, as in CI; on any other host a guardrail hook denies it. The container recipe runs the suite in the same Playwright image as `update-snapshots`, and passes its arguments to `playwright test` (`just frontend test-e2e-container --project=webkit tests/smoke.spec.ts`). WebKit needs system libraries at the exact versions Ubuntu ships (ICU 74, libjxl 0.8), so it cannot run on a rolling distribution such as Arch. The screenshots also pass there, because the fonts are the ones the baselines were made with.
 
 ## Fixtures
 
