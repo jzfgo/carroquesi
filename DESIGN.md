@@ -408,12 +408,11 @@ screen, sheet and sheet-like surface shares one grid:
   ends 20px from the right edge: the header's back button, a sheet's title,
   its rows, a ticket's header, the stack's doors. The gutter is the inset of
   the content, not a margin around the paper.
-- **Leading column.** A row's leading element (the status circle, an icon, a
-  list's emoji, a ticket's thumbnail) sits with its left edge on the gutter.
-  Leading elements of different sizes share that edge, so a ticket's
-  thumbnail lines up with the circles of the rows below it. A product row's
-  leading column is the thumbnail's 34px, in «Por comprar» and in the
-  tickets alike: the circle centres in it, on the thumbnail, and the text
+- **Leading column.** A row's leading column (for the status circle, an
+  icon, a list's emoji, a ticket's thumbnail) starts on the gutter. A
+  product row's leading column is the thumbnail's 34px, in «Por comprar»
+  and in the tickets alike. The 24px circle centres in it, so a ticket's
+  thumbnail and the circles below it share one centre line, and the text
   starts with a ticket's title. Stacked sheets share both columns.
 - **Text column.** Text that follows a leading element starts at one
   x-position per surface, whatever the size of the element in a given row.
