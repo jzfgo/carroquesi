@@ -411,10 +411,10 @@ screen, sheet and sheet-like surface shares one grid:
 - **Leading column.** A row's leading element (the status circle, an icon, a
   list's emoji, a ticket's thumbnail) sits with its left edge on the gutter.
   Leading elements of different sizes share that edge, so a ticket's
-  thumbnail lines up with the circles of the rows below it. A ticket with
-  a thumbnail makes its leading column the thumbnail's 34px: the rows'
-  circles centre on the thumbnail, and their text starts with the title.
-  The «Por comprar» sheet keeps the circle's 24px.
+  thumbnail lines up with the circles of the rows below it. A product row's
+  leading column is the thumbnail's 34px, in «Por comprar» and in the
+  tickets alike: the circle centres in it, on the thumbnail, and the text
+  starts with a ticket's title. Stacked sheets share both columns.
 - **Text column.** Text that follows a leading element starts at one
   x-position per surface, whatever the size of the element in a given row.
   A heading with no leading element starts on the gutter.

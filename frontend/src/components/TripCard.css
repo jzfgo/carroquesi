@@ -236,11 +236,6 @@
   padding: 2px 0 4px;
 }
 
-.trip-card--thumbed .item-card__circle,
-.trip-card--thumbed .item-card__rebuy {
-  margin-inline: 5px;
-}
-
 .trip-card__loading {
   height: 46px;
 }
