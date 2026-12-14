@@ -15,6 +15,7 @@ const FIELD_TEXT = GUTTER + 1.5 + 12
 const GROUP_GAP = 24
 const BUTTON_GAP = 8
 const HIT_MIN = 44
+const PILL = 32
 
 async function boxOf(locator: Locator) {
   const b = await locator.first().boundingBox()
@@ -45,11 +46,14 @@ async function openClose(page: Page, width: number) {
   return sheet
 }
 
-async function tapsAbove(target: Locator, by: number) {
+async function tapsOutside(target: Locator, by: number) {
   const b = await boxOf(target)
   return target.evaluate(
-    (el, [x, y]) => el.contains(el.ownerDocument.elementFromPoint(x, y)),
-    [b.x + b.width / 2, b.y - by],
+    (el, [x, above, below]) =>
+      [above, below].map((y) =>
+        el.contains(el.ownerDocument.elementFromPoint(x, y)),
+      ),
+    [b.x + b.width / 2, b.y - by, bottom(b) + by],
   )
 }
 
@@ -88,15 +92,20 @@ for (const width of [360, 412]) {
     expect(secondary.y - bottom(primary)).toBeCloseTo(BUTTON_GAP, 0)
 
     expect(
+      (await boxOf(sheet.locator('.psheet-storepill'))).height,
+    ).toBeCloseTo(PILL, 0)
+    expect(
       (await boxOf(sheet.locator('.store-select__control'))).height,
     ).toBeGreaterThanOrEqual(HIT_MIN)
+    expect(
+      (await boxOf(sheet.locator('label.psheet-pill'))).height,
+    ).toBeCloseTo(PILL, 0)
     expect(
       (await boxOf(sheet.locator('.psheet-pill__date'))).height,
     ).toBeGreaterThanOrEqual(HIT_MIN)
     const chip = sheet.locator('.weight-chip')
-    if ((await chip.count()) > 0) {
-      expect(await tapsAbove(chip, 5)).toBe(true)
-    }
+    await expect(chip).toHaveCount(1)
+    expect(await tapsOutside(chip, 5)).toEqual([true, true])
   })
 
   test(`the line editor sits on the grid at ${width}px`, async ({ page }) => {
