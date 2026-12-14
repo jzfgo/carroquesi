@@ -79,6 +79,37 @@ function shortPath(path: string): string {
   return parts.slice(-2).join('/')
 }
 
+const SERVICE_GLYPH: Record<string, string> = { up: '●', running: '●', starting: '◐', unhealthy: '◑', down: '○' }
+
+const SERVICE_COLOR: Record<string, 'success' | 'warning' | 'error'> = {
+  up: 'success',
+  running: 'success',
+  starting: 'warning',
+  unhealthy: 'warning',
+  down: 'error',
+}
+
+const SERVICE_LABEL: Record<string, string> = {
+  up: 'responde',
+  running: 'en marcha',
+  starting: 'arrancando…',
+  unhealthy: 'no responde',
+  down: 'parado',
+}
+
+function ago(startedAtSeconds: number, nowMs: number): string {
+  const minutes = Math.max(0, Math.floor((nowMs / 1000 - startedAtSeconds) / 60))
+  if (minutes < 1) return 'ahora mismo'
+  if (minutes < 60) return `hace ${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  return `hace ${hours} h ${minutes % 60} min`
+}
+
+async function copyUrl($: EngineInterface, url: string, surface: string): Promise<void> {
+  const copied = await $.ui.copy({ text: url, surface: surface as never })
+  $.ui.toast(copied.isCopied ? `Copiada: ${url}` : `No se pudo copiar: ${url}`)
+}
+
 function statusLine(server: DevServer | undefined): string | undefined {
   if (!server) return undefined
   return `dev ${GLYPH[server.state]} :${server.services.frontend.port} ${server.branch}`
@@ -97,7 +128,7 @@ function describe(server: DevServer | undefined, snap: DevSnapshot): string {
     )
     if (server.urls.remote) lines.push(`móvil (Tailscale): ${server.urls.remote}`)
   }
-  const others = snap.servers.filter(other => other !== server)
+  const others = snap.servers.filter(other => other.id !== server?.id)
   for (const other of others) {
     lines.push(`otra sesión: ${GLYPH[other.state]} :${other.services.frontend.port} ${other.branch}`)
   }
@@ -114,7 +145,8 @@ async function refresh($: EngineInterface): Promise<DevSnapshot> {
   const snap: DevSnapshot = answer.error
     ? { ...(await read($, snapshot)), error: answer.error }
     : { servers: (answer.servers as DevServer[]) ?? [], external: (answer.external as number[]) ?? [], error: null }
-  await update($, snapshot, () => snap)
+  const before = await read($, snapshot)
+  if (JSON.stringify(before) !== JSON.stringify(snap)) await update($, snapshot, () => snap)
   const mine = mineOf(snap, await ownerKey($))
   $.ui.status(statusLine(mine))
   if (mine && (mine.state === 'degraded' || mine.state === 'down')) {
@@ -196,6 +228,7 @@ export const register: Register = on => {
     })
     await devctl($, ['reap'])
     await refresh($)
+    void $.ui.open({ id: PANE, title: 'Servidor de desarrollo' })
     $.clock.every(POLL_MS, () => {
       if (polling) return
       polling = true
@@ -263,69 +296,140 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button, Link } = $.ui.resolve(e)
+    const { Box, Text, Button, Link, Code, Progress } = $.ui.resolve(e)
     const snap = await read($, snapshot)
     const working = await read($, busy)
     const tail = await read($, logs)
-    const owner = await ownerKey($)
-    const mine = mineOf(snap, owner)
-    const others = snap.servers.filter(server => server !== mine)
+    const mine = mineOf(snap, await ownerKey($))
+    const others = snap.servers.filter(server => server.id !== mine?.id)
+    const now = await $.clock.now()
+    const isCard = e.surface !== 'terminal'
 
     return (
       <Box flexDirection="column" gap={1}>
-        {mine ? (
+        <Box
+          flexDirection="column"
+          borderStyle="round"
+          borderColor={mine ? COLOR[mine.state] : 'subtle'}
+          paddingX={1}
+        >
+          {mine ? (
+            <Box flexDirection="column">
+              <Box flexDirection="row" justifyContent="space-between">
+                <Text bold color={COLOR[mine.state]}>
+                  {GLYPH[mine.state]} {LABEL[mine.state]}
+                </Text>
+                <Text dimColor>{ago(mine.started_at, now)}</Text>
+              </Box>
+              <Text bold>{mine.branch}</Text>
+              <Text dimColor wrap="truncate-start">
+                {shortPath(mine.worktree)}
+              </Text>
+            </Box>
+          ) : (
+            <Box flexDirection="column">
+              <Text bold color="subtle">
+                ○ parado
+              </Text>
+              <Text dimColor>Esta sesión no tiene servidor de desarrollo.</Text>
+            </Box>
+          )}
+        </Box>
+
+        {mine && (
           <Box flexDirection="column">
-            <Text bold color={COLOR[mine.state]}>
-              {GLYPH[mine.state]} {LABEL[mine.state]} · {mine.branch}
-            </Text>
-            <Text dimColor>{shortPath(mine.worktree)}</Text>
-            <Text>
-              frontend :{mine.services.frontend.port} {mine.service_states.frontend} · backend :
-              {mine.services.backend.port} {mine.service_states.backend}
-            </Text>
-            {mine.urls.remote && <Link href={mine.urls.remote} label={`Móvil · ${mine.urls.remote}`} />}
-            <Link href={mine.urls.local} label={`Local · ${mine.urls.local}`} />
+            {(['frontend', 'backend'] as const).map(name => {
+              const state = mine.service_states[name] ?? 'down'
+              return (
+                <Box flexDirection="row" gap={1}>
+                  <Text color={SERVICE_COLOR[state] ?? 'subtle'}>{SERVICE_GLYPH[state] ?? '○'}</Text>
+                  <Text>{name === 'frontend' ? 'Vite   ' : 'FastAPI'}</Text>
+                  <Text bold>:{mine.services[name].port}</Text>
+                  <Text dimColor>{SERVICE_LABEL[state] ?? state}</Text>
+                </Box>
+              )
+            })}
           </Box>
-        ) : (
-          <Text dimColor>Esta sesión no tiene servidor de desarrollo.</Text>
         )}
+
+        {mine && (
+          <Box flexDirection="column">
+            {mine.urls.remote && !isCard && <Link href={mine.urls.remote} label={`📱 ${mine.urls.remote}`} />}
+            {mine.urls.remote && isCard && (
+              <Box flexDirection="row" gap={1} alignItems="center">
+                <Button
+                  key="copy-remote"
+                  label="📱 Copiar URL"
+                  onPress={() => void copyUrl($, mine.urls.remote ?? mine.urls.local, e.surface)}
+                />
+                <Text dimColor>{mine.urls.remote}</Text>
+              </Box>
+            )}
+            <Link href={mine.urls.local} label={`💻 ${mine.urls.local}`} />
+            <Link href={`http://localhost:${mine.services.backend.port}/docs`} label="📖 API docs" />
+          </Box>
+        )}
+
         {working !== null ? (
-          <Text color="warning">{working}</Text>
+          <Progress label={working} color="warning" />
         ) : (
-          <Box flexDirection="row" gap={1}>
-            {!mine && <Button key="up" label="Levantar" variant="primary" onPress={() => void act($, 'up')} />}
-            {mine && <Button key="restart" label="Reiniciar" onPress={() => void act($, 'restart')} />}
-            {mine && <Button key="down" label="Parar" onPress={() => void act($, 'down')} />}
+          <Box flexDirection="row" gap={1} flexWrap="wrap">
+            {!mine && (
+              <Button key="up" hotkey="u" label="▶ Levantar" variant="primary" onPress={() => void act($, 'up')} />
+            )}
+            {mine && (
+              <Button key="restart" hotkey="r" label="↻ Reiniciar" onPress={() => void act($, 'restart')} />
+            )}
+            {mine && <Button key="down" hotkey="s" label="■ Parar" onPress={() => void act($, 'down')} />}
           </Box>
         )}
+
         {tail && (
           <Box flexDirection="column">
-            <Text bold>Últimas líneas</Text>
-            {(['backend', 'frontend'] as const).map(name => (
-              <Box flexDirection="column">
-                <Text dimColor>{name}</Text>
-                <Box overflowX="scroll" flexDirection="column">
-                  {tail[name].slice(-6).map(line => (
-                    <Text wrap="truncate-end">{line}</Text>
-                  ))}
+            <Text bold color="error">
+              Algo falla · últimas líneas
+            </Text>
+            {(['backend', 'frontend'] as const)
+              .filter(name => tail[name].length > 0)
+              .map(name => (
+                <Box flexDirection="column">
+                  <Text dimColor>{name}</Text>
+                  {isCard ? (
+                    <Code source={tail[name].slice(-8).join('\n')} language="text" />
+                  ) : (
+                    <Box flexDirection="column">
+                      {tail[name].slice(-8).map(line => (
+                        <Text dimColor wrap="truncate-end">
+                          {line}
+                        </Text>
+                      ))}
+                    </Box>
+                  )}
                 </Box>
+              ))}
+          </Box>
+        )}
+
+        {others.length > 0 && (
+          <Box flexDirection="column">
+            <Text bold dimColor>
+              Otras sesiones
+            </Text>
+            {others.map(other => (
+              <Box flexDirection="row" gap={1}>
+                <Text color={COLOR[other.state]}>{GLYPH[other.state]}</Text>
+                <Text>:{other.services.frontend.port}</Text>
+                <Text dimColor wrap="truncate-end">
+                  {other.branch}
+                  {other.owner_alive ? '' : ' · sesión terminada'}
+                </Text>
               </Box>
             ))}
           </Box>
         )}
-        {others.length > 0 && (
-          <Box flexDirection="column">
-            <Text bold>Otras sesiones</Text>
-            {others.map(other => (
-              <Text dimColor>
-                {GLYPH[other.state]} :{other.services.frontend.port} {other.branch}
-                {other.owner_alive ? '' : ' (sesión terminada)'}
-              </Text>
-            ))}
-          </Box>
-        )}
+
         {snap.external.length > 0 && (
-          <Text dimColor>Ocupados fuera de devctl: {snap.external.join(', ')}</Text>
+          <Text dimColor>Ocupados fuera de devctl: {snap.external.map(port => `:${port}`).join(' ')}</Text>
         )}
         {snap.error && <Text color="error">devctl: {snap.error}</Text>}
       </Box>
@@ -333,31 +437,68 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.surface === 'terminal') return next(e)
-    const { Box, Text, Button, Link } = $.ui.resolve(e)
+    if (e.props.hasSurvey) return next(e)
+    const { Box, Text, Button, Link, Progress } = $.ui.resolve(e)
     const mine = mineOf(await read($, snapshot), await ownerKey($))
     const working = await read($, busy)
+    const isCard = e.surface !== 'terminal'
 
     return (
-      <Box flexDirection="row" gap={1} alignItems="center">
+      <Box
+        flexDirection="row"
+        gap={1}
+        alignItems="center"
+        flexWrap="wrap"
+        borderStyle={isCard ? 'round' : undefined}
+        borderColor={mine ? COLOR[mine.state] : 'subtle'}
+        paddingX={isCard ? 1 : 0}
+      >
+        <Text bold color={mine ? COLOR[mine.state] : 'subtle'}>
+          {mine ? GLYPH[mine.state] : '○'} dev
+        </Text>
         {mine ? (
-          <Text color={COLOR[mine.state]}>
-            dev {GLYPH[mine.state]} :{mine.services.frontend.port} {mine.branch}
+          <Text>
+            <Text bold>{mine.branch}</Text>
+            <Text dimColor>
+              {' '}
+              :{mine.services.frontend.port} → :{mine.services.backend.port}
+            </Text>
           </Text>
         ) : (
-          <Text dimColor>dev ○ parado</Text>
+          <Text dimColor>parado</Text>
         )}
         {working !== null ? (
-          <Text dimColor>{working}</Text>
+          <Progress label={working} color="warning" />
         ) : mine ? (
           <Box flexDirection="row" gap={1}>
-            <Link href={mine.urls.remote ?? mine.urls.local} label="Abrir" />
-            <Button key="band-down" label="Parar" onPress={() => void act($, 'down')} />
+            {isCard ? (
+              <Button
+                key="band-copy"
+                label="📋 URL"
+                onPress={() => void copyUrl($, mine.urls.remote ?? mine.urls.local, e.surface)}
+              />
+            ) : (
+              <Link href={mine.urls.remote ?? mine.urls.local} label="↗ abrir" />
+            )}
+            <Button key="band-restart" hotkey="r" label="↻" onPress={() => void act($, 'restart')} />
+            <Button key="band-down" hotkey="s" label="■" onPress={() => void act($, 'down')} />
           </Box>
         ) : (
-          <Button key="band-up" label="Levantar" onPress={() => void act($, 'up')} />
+          <Button key="band-up" hotkey="u" label="▶ levantar" variant="primary" onPress={() => void act($, 'up')} />
         )}
       </Box>
+    )
+  })
+
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const mine = mineOf(await read($, snapshot), await ownerKey($))
+    if (!mine || e.props.maxColumns < 8) return next(e)
+    const { Text } = $.ui.resolve(e)
+
+    return (
+      <Text color={COLOR[mine.state]}>
+        {GLYPH[mine.state]} :{mine.services.frontend.port}
+      </Text>
     )
   })
 }

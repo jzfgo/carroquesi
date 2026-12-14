@@ -35,7 +35,10 @@ const SERVER: DevServer = {
   owner_alive: true,
 }
 
-function seed(on: Parameters<Parameters<typeof test>[1]>[1], snap: DevSnapshot) {
+type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
+
+function seed(on: TestOn, snap: DevSnapshot) {
+  on('clock.now', () => ({ value: 120_000 }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PID: '4242', CLAUDE_PLUGIN_ROOT: '/plugin' } }))
   on('state.get', { key: 'snapshot' }, () => ({ value: { value: { shape: 'snapshot-1', value: snap }, version: 1 } }))
 }
@@ -45,7 +48,8 @@ test('without a server the pane offers to start one, on every surface', async ($
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect(await ui.find({ type: 'Text', text: /no tiene servidor/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /Ocupados fuera de devctl: 5173/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Ocupados fuera de devctl: :5173/ })).toBeDefined()
+    expect(await ui.find({ key: 'up' })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -64,23 +68,25 @@ test("the session's server shows its state and ports, on every surface", async (
   seed(on, { servers: [SERVER, other], external: [], error: null })
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ type: 'Text', text: /en marcha · feat\/x/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /:5174 develop/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /en marcha/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^feat\/x$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /develop/ })).toBeDefined()
+    expect(await ui.findAll({ type: 'Text', text: /^feat\/x$/ })).toHaveLength(1)
     await ui.unmount()
   }
 })
 
-test('the band stays off the terminal and shows the server elsewhere', async ($, on) => {
+test('the band shows the server on every surface', async ($, on) => {
   seed(on, { servers: [SERVER], external: [], error: null })
-  for (const surface of ['desktop', 'mobile'] as const) {
+  for (const surface of SURFACES) {
     const ui = await $.ui.mount({
       plugin: 'devserver',
       component: 'AbovePrompt',
       requestId: 'band',
-      props: { bodyColumns: 60, hasSurvey: false, view: {} },
+      props: { bodyColumns: 60, hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 4, view: {} },
       surface,
     } as never)
-    expect(await ui.find({ type: 'Text', text: /dev ● :5173 feat\/x/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /feat\/x/ })).toBeDefined()
     await ui.unmount()
   }
 })
