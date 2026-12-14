@@ -259,7 +259,7 @@ export const register: Register = on => {
       return { deny: `Unknown action ${action}; use one of ${ACTIONS.join(', ')}.` }
     }
     const text = await act($, action as Action)
-    return { result: { text }, content: [{ type: 'text', text }] }
+    return { result: text }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
