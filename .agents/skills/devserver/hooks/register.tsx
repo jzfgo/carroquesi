@@ -200,11 +200,7 @@ async function follow($: EngineInterface): Promise<void> {
   if (!mine || (await read($, busy)) !== null) return
   await update($, busy, () => 'Siguiendo al worktree…')
   try {
-    await devctl(
-      $,
-      ['up', '--worktree', await $.session.cwd(), '--owner', owner, '--wait', String(UP_WAIT_SECONDS)],
-      (UP_WAIT_SECONDS + 30) * 1000,
-    )
+    await devctl($, ['up', '--worktree', await $.session.cwd(), '--owner', owner])
   } finally {
     await update($, busy, () => null)
   }
@@ -353,7 +349,7 @@ export const register: Register = on => {
             {(['frontend', 'backend'] as const).map(name => {
               const state = mine.service_states[name] ?? 'down'
               return (
-                <Box flexDirection="row" gap={1}>
+                <Box key={name} flexDirection="row" gap={1}>
                   <Text color={SERVICE_COLOR[state] ?? 'subtle'}>{SERVICE_GLYPH[state] ?? '○'}</Text>
                   <Text>{name === 'frontend' ? 'Vite   ' : 'FastAPI'}</Text>
                   <Text bold>:{mine.services[name].port}</Text>
@@ -388,8 +384,8 @@ export const register: Register = on => {
               <ui.Svg source={qrToSvg(qr)} alt={`QR de ${qrUrl}`} width={168} height={168} />
             ) : (
               <Box flexDirection="column">
-                {qrToBlocks(qr).map(line => (
-                  <Text color="#000000" backgroundColor="#ffffff">
+                {qrToBlocks(qr).map((line, row) => (
+                  <Text key={row} color="#000000" backgroundColor="#ffffff">
                     {line}
                   </Text>
                 ))}
@@ -421,14 +417,14 @@ export const register: Register = on => {
             {(['backend', 'frontend'] as const)
               .filter(name => tail[name].length > 0)
               .map(name => (
-                <Box flexDirection="column">
+                <Box key={name} flexDirection="column">
                   <Text dimColor>{name}</Text>
                   {isCard ? (
                     <Code source={tail[name].slice(-8).join('\n')} language="text" />
                   ) : (
                     <Box flexDirection="column">
-                      {tail[name].slice(-8).map(line => (
-                        <Text dimColor wrap="truncate-end">
+                      {tail[name].slice(-8).map((line, row) => (
+                        <Text key={row} dimColor wrap="truncate-end">
                           {line}
                         </Text>
                       ))}
@@ -445,7 +441,7 @@ export const register: Register = on => {
               Otras sesiones
             </Text>
             {others.map(other => (
-              <Box flexDirection="row" gap={1}>
+              <Box key={other.id} flexDirection="row" gap={1}>
                 <Text color={COLOR[other.state]}>{GLYPH[other.state]}</Text>
                 <Text>:{other.services.frontend.port}</Text>
                 <Text dimColor wrap="truncate-end">

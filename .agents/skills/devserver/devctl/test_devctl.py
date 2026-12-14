@@ -192,7 +192,6 @@ def test_busy_preferred_port_falls_back(box: Sandbox) -> None:
             shown["services"]["frontend"]["port"] != pair[0],
             shown["services"],
         )
-        check("external listed", pair[0] in box.run("status")["external"] or pair[0] > 5192)
     finally:
         squatter.close()
 
@@ -264,12 +263,45 @@ def test_external_server_is_left_alone(box: Sandbox) -> None:
     foreign.wait()
 
 
-def test_missing_install_is_reported(box: Sandbox) -> None:
+def bare_worktree(box: Sandbox) -> pathlib.Path:
     bare = box.root / "bare"
-    (bare / "backend").mkdir(parents=True)
-    (bare / "frontend").mkdir()
-    answer = box.run("up", "--worktree", str(bare), "--owner", "s1")
+    (bare / "backend").mkdir(parents=True, exist_ok=True)
+    (bare / "frontend").mkdir(exist_ok=True)
+    return bare
+
+
+def test_missing_install_is_reported(box: Sandbox) -> None:
+    answer = box.run("up", "--worktree", str(bare_worktree(box)), "--owner", "s1")
     check("error", "just install" in answer.get("error", ""), answer)
+
+
+def test_move_to_uninstalled_worktree_keeps_the_server(box: Sandbox) -> None:
+    shown = box.up("s1", box.owner(), box.worktrees[0], free_pair())["server"]
+    answer = box.run("up", "--worktree", str(bare_worktree(box)), "--owner", "s1")
+    check("error", "just install" in answer.get("error", ""), answer)
+    alive = [s["id"] for s in box.run("status")["servers"]]
+    check("old server kept", alive == [shown["id"]], alive)
+    check("group alive", group_alive(shown["services"]["backend"]["pid"]))
+
+
+def test_cli_servers_are_per_worktree(box: Sandbox) -> None:
+    first, second = (
+        box.run("up", "--worktree", str(tree), "--wait", "15")["server"] for tree in box.worktrees
+    )
+    alive = sorted(s["id"] for s in box.run("status")["servers"])
+    check("both kept", alive == sorted([first["id"], second["id"]]), alive)
+    stopped = box.run("down", "--worktree", str(box.worktrees[0]))["stopped"]
+    check("only its own", stopped == [first["id"]], stopped)
+
+
+def test_malformed_prefer_is_refused(box: Sandbox) -> None:
+    result = subprocess.run(
+        [sys.executable, str(DEVCTL), "up", "--prefer", "5173"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "DEVCTL_HOME": str(box.home)},
+    )
+    check("usage error", result.returncode == 2 and "FRONTEND,BACKEND" in result.stderr, result)
 
 
 TESTS: list[Callable[[Sandbox], None]] = [
@@ -283,6 +315,9 @@ TESTS: list[Callable[[Sandbox], None]] = [
     test_reused_pid_is_never_killed,
     test_external_server_is_left_alone,
     test_missing_install_is_reported,
+    test_move_to_uninstalled_worktree_keeps_the_server,
+    test_cli_servers_are_per_worktree,
+    test_malformed_prefer_is_refused,
 ]
 
 

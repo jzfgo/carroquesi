@@ -299,7 +299,7 @@ export function encodeQr(text: string): QrMatrix | null {
   return best?.dark ?? null
 }
 
-export function qrToSvg(matrix: QrMatrix, quiet = 2): string {
+export function qrToSvg(matrix: QrMatrix, quiet = 4): string {
   const size = matrix.length + quiet * 2
   const cells: string[] = []
   matrix.forEach((row, y) => {

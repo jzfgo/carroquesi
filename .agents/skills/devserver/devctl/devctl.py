@@ -251,19 +251,23 @@ def service_env(frontend: int, backend: int, remote_host: str | None) -> dict[st
     return env
 
 
-def commands(
-    worktree: pathlib.Path, frontend: int, backend: int
-) -> dict[str, tuple[list[str], pathlib.Path]]:
+def vite_of(worktree: pathlib.Path) -> pathlib.Path:
     vite = worktree / "frontend" / "node_modules" / ".bin" / "vite"
     if not vite.exists():
         raise DevctlError(f"{vite} is missing: run `just install` in {worktree}")
+    return vite
+
+
+def commands(
+    worktree: pathlib.Path, frontend: int, backend: int, bind: str
+) -> dict[str, tuple[list[str], pathlib.Path]]:
     return {
         "backend": (
-            ["uv", "run", "fastapi", "dev", "--host", "0.0.0.0", "--port", str(backend)],
+            ["uv", "run", "fastapi", "dev", "--host", bind, "--port", str(backend)],
             worktree / "backend",
         ),
         "frontend": (
-            [str(vite), "--host", "0.0.0.0", "--port", str(frontend), "--strictPort"],
+            [str(vite_of(worktree)), "--host", bind, "--port", str(frontend), "--strictPort"],
             worktree / "frontend",
         ),
     }
@@ -308,8 +312,13 @@ def resolve_worktree(raw: str) -> pathlib.Path:
     return worktree
 
 
-def owner_from(args: argparse.Namespace) -> dict[str, Any]:
-    session = args.owner or os.environ.get("CLAUDE_CODE_SESSION_ID") or "cli"
+def default_owner(worktree: pathlib.Path) -> str:
+    claude = os.environ.get("CLAUDE_PID") or os.environ.get("CLAUDE_CODE_SESSION_ID")
+    return f"claude-{claude}" if claude else f"cli:{worktree}"
+
+
+def owner_from(args: argparse.Namespace, worktree: pathlib.Path) -> dict[str, Any]:
+    session = args.owner or default_owner(worktree)
     raw_pid = args.owner_pid or os.environ.get("CLAUDE_PID")
     pid = int(raw_pid) if raw_pid else None
     return {"session": session, "pid": pid, "start": start_of(pid) if pid else None}
@@ -322,8 +331,8 @@ def start_entry(
     preferred: tuple[int, int] | None,
 ) -> dict[str, Any]:
     frontend, backend = pick_ports(home, preferred)
-    plan = commands(worktree, frontend, backend)
     remote_host = tailscale_ip()
+    plan = commands(worktree, frontend, backend, "0.0.0.0" if remote_host else "127.0.0.1")
     env = service_env(frontend, backend, remote_host)
     entry_id = uuid.uuid4().hex[:8]
     services: dict[str, Any] = {}
@@ -344,7 +353,12 @@ def start_entry(
     save(home, entry)
     for name in SERVICES:
         argv, cwd = plan[name]
-        services[name].update(launch(argv, cwd, env, pathlib.Path(services[name]["log"])))
+        try:
+            launched = launch(argv, cwd, env, pathlib.Path(services[name]["log"]))
+        except OSError as error:
+            stop_entry(home, entry)
+            raise DevctlError(f"could not start {name}: {error}") from error
+        services[name].update(launched)
         save(home, entry)
     return entry
 
@@ -355,7 +369,7 @@ def http_ok(url: str) -> bool:
             return 200 <= response.status < 500
     except urllib.error.HTTPError as error:
         return error.code < 500
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return False
 
 
@@ -428,8 +442,9 @@ def tail(path: str, lines: int) -> list[str]:
 
 def cmd_up(args: argparse.Namespace) -> dict[str, Any]:
     worktree = resolve_worktree(args.worktree)
-    owner = owner_from(args)
-    preferred = tuple(int(p) for p in args.prefer.split(",")) if args.prefer else None
+    vite_of(worktree)
+    owner = owner_from(args, worktree)
+    preferred = args.prefer
     with locked() as home:
         reap_locked(home)
         table = process_table()
@@ -457,7 +472,7 @@ def cmd_up(args: argparse.Namespace) -> dict[str, Any]:
 
 def cmd_down(args: argparse.Namespace) -> dict[str, Any]:
     if not args.id and not args.owner:
-        args.owner = os.environ.get("CLAUDE_CODE_SESSION_ID") or "cli"
+        args.owner = default_owner(resolve_worktree(args.worktree))
     stopped = []
     with locked() as home:
         for entry in entries(home):
@@ -491,6 +506,13 @@ def cmd_logs(args: argparse.Namespace) -> dict[str, Any]:
     return {name: tail(entry["services"][name]["log"], args.lines) for name in SERVICES}
 
 
+def port_pair(raw: str) -> tuple[int, int]:
+    parts = raw.split(",")
+    if len(parts) != 2 or not all(p.strip().isdigit() for p in parts):
+        raise argparse.ArgumentTypeError("expected FRONTEND,BACKEND, e.g. 5173,8000")
+    return int(parts[0]), int(parts[1])
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="devctl", description="Run CarroQueSí dev servers per worktree."
@@ -500,13 +522,14 @@ def parser() -> argparse.ArgumentParser:
     up.add_argument("--worktree", default=".")
     up.add_argument("--owner")
     up.add_argument("--owner-pid")
-    up.add_argument("--prefer", help="FRONTEND,BACKEND ports to try first")
+    up.add_argument("--prefer", type=port_pair, help="FRONTEND,BACKEND ports to try first")
     up.add_argument("--restart", action="store_true")
     up.add_argument("--wait", type=float, default=0.0, help="seconds to wait for health")
     up.set_defaults(handler=cmd_up)
     down = sub.add_parser("down", help="stop the owner's servers, or one by id")
     down.add_argument("--owner")
     down.add_argument("--id")
+    down.add_argument("--worktree", default=".")
     down.set_defaults(handler=cmd_down)
     sub.add_parser("status", help="list registered servers and foreign dev ports").set_defaults(
         handler=cmd_status
