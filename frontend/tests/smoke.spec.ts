@@ -290,6 +290,7 @@ test('an empty list centres the lone menu button on its touch area', async ({
   )
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto(`/lists/${list.id}`)
+  await expect(page.getByText('la hoja está en blanco')).toBeVisible()
   await expect(page.locator('.list-header__action')).toHaveCount(0)
 
   const menu = await boxOf(page, '.list-header__menu')
