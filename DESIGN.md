@@ -728,11 +728,9 @@ the app exists for:
   price: the app does not yet know what this will cost, and inventing an
   estimate would present a guess with the authority of a record.
 - **In the cart — the trip happening.** The circle takes the cart glyph on
-  `--tinta-0`. The row moves below the die-cut into the cart stub. **The
-  progress bar advances here**, when the item goes in the cart — not when it
-  is paid for. Names stay written (you wrote them, also on the stub); the
-  stub's rubric and seal are printed, because from the cut down the sheet is a
-  counterfoil.
+  `--tinta-0`. The row moves below the die-cut into the cart stub. Names stay
+  written (you wrote them, also on the stub); the stub's rubric and seal are
+  printed, because from the cut down the sheet is a counterfoil.
 - **Bought — a record.** Check on `--verde-0`. What happened: actual quantity
   or weight, the shop, what it actually cost, unit price beneath — printed in
   mono, uppercase, with the amount in the right-hand column in `--ink-1` (the

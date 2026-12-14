@@ -58,7 +58,6 @@ import { ListActionSheet } from './ListActionSheet'
 import { ListHeader } from './ListHeader'
 import './ListScreen.css'
 import { NotificationPrimingCard } from './NotificationPrimingCard'
-import { ProgressBar } from './ProgressBar'
 import {
   ReceiptConsentSheet,
   type ReceiptConsentSheetHandle,
@@ -834,20 +833,6 @@ export function ListScreen({
     null,
   )
 
-  const { purchasedCount, totalCount } = useMemo(() => {
-    let purchased = 0
-    let total = 0
-    for (const i of items) {
-      if (!i.purchased) {
-        total++
-      } else if (isTripOpen(i.purchase_ends_at)) {
-        purchased++
-        total++
-      }
-    }
-    return { purchasedCount: purchased, totalCount: total }
-  }, [items])
-
   const stores = useMemo(() => {
     const seen = new Set<string>()
     const result: string[] = []
@@ -946,8 +931,6 @@ export function ListScreen({
           ) : undefined
         }
       />
-
-      <ProgressBar purchased={purchasedCount} total={totalCount} />
 
       {isEnabled(FLAGS.PUSH_NOTIFICATIONS) && (
         <NotificationPrimingCard

@@ -206,7 +206,6 @@ afterEach(() => {
 
 const TODAY = new Date().toISOString().slice(0, 19)
 const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString().slice(0, 19)
-const TOMORROW = new Date(Date.now() + 86_400_000).toISOString().slice(0, 19)
 
 function makeItem(overrides: Partial<ListItem>): ListItem {
   return {
@@ -949,75 +948,6 @@ describe('ListScreen', () => {
     expect(
       screen.queryByRole('button', { name: /registrar precio/i }),
     ).not.toBeInTheDocument()
-  })
-})
-
-describe('ProgressBar scoping', () => {
-  function renderWithItems(items: ListItem[]) {
-    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
-      ...emptyHookResult,
-      items,
-    })
-    render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
-  }
-
-  it('hides the bar when there are no in-scope items', () => {
-    renderWithItems([])
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-  })
-
-  it('counts only unpurchased items when nothing is purchased yet', () => {
-    renderWithItems([makeItem({ id: '1' }), makeItem({ id: '2' })])
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '0',
-    )
-  })
-
-  it('shows 100% when every bought item is on an open trip', () => {
-    renderWithItems([
-      makeItem({ id: '1', purchased: true, purchase_ends_at: TOMORROW }),
-      makeItem({ id: '2', purchased: true, purchase_ends_at: TOMORROW }),
-    ])
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '100',
-    )
-  })
-
-  it('excludes items on a closed trip from both numerator and denominator', () => {
-    renderWithItems([
-      makeItem({ id: '1' }),
-      makeItem({ id: '2', purchased: true, purchase_ends_at: TOMORROW }),
-      makeItem({ id: '3', purchased: true, purchase_ends_at: YESTERDAY }),
-    ])
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '50',
-    )
-  })
-
-  it('counts a purchase made just after local midnight, a UTC day earlier', () => {
-    renderWithItems([
-      makeItem({ id: '1' }),
-      makeItem({
-        id: '2',
-        purchased: true,
-        purchased_at: YESTERDAY,
-        purchase_ends_at: TOMORROW,
-      }),
-    ])
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '50',
-    )
-  })
-
-  it('hides the bar when every bought item is on a closed trip and none are pending', () => {
-    renderWithItems([
-      makeItem({ id: '1', purchased: true, purchase_ends_at: YESTERDAY }),
-    ])
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 })
 
