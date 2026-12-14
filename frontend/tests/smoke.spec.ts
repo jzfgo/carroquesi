@@ -279,6 +279,30 @@ test('list header buttons meet the touch floor without overlapping', async ({
   await expect(page).toHaveURL(/\/$/)
 })
 
+test('an empty list centres the lone menu button on its touch area', async ({
+  page,
+}) => {
+  const list = SEED_LISTS[0]
+  await page.route(new RegExp(`/lists/${list.id}/items(\\?|$)`), (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: [] })
+      : route.fallback(),
+  )
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(`/lists/${list.id}`)
+  await expect(page.locator('.list-header__action')).toHaveCount(0)
+
+  const menu = await boxOf(page, '.list-header__menu')
+  const half = HIT_MIN / 2 - 1
+
+  for (const dx of [-half, half]) {
+    await page.mouse.click(menu.x + menu.width / 2 + dx, midY(menu) - half)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+})
+
 test('settings rows carry no rules', async ({ page }) => {
   await assertDashboardLoaded(page)
   await page.getByRole('button', { name: 'Ajustes' }).click()
