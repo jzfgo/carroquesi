@@ -4,7 +4,7 @@
 
 ## E2E Testing (Playwright)
 
-Run with `just frontend test-e2e` (alias: `corepack pnpm test:e2e`). On a host that is not Ubuntu, use `just frontend test-e2e-container`: WebKit cannot run natively there, and host fonts fail the screenshots. Config: `frontend/playwright.config.ts`. Tests live in `frontend/tests/`.
+Run with `just frontend test-e2e` (alias: `corepack pnpm test:e2e`). On a host other than Ubuntu 24.04, use `just frontend test-e2e-container`: WebKit cannot run natively there, and host fonts fail the screenshots. Config: `frontend/playwright.config.ts`. Tests live in `frontend/tests/`.
 
 Key gotchas:
 

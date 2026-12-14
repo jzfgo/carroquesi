@@ -48,12 +48,12 @@ test-e2e:
 # Run end-to-end tests in the container the baselines come from: every browser, host fonts out of the picture
 [positional-arguments]
 test-e2e-container *args:
-    just --justfile {{ source_file() }} --working-directory {{ source_directory() }} _playwright-container "$@"
+    just --justfile {{ quote(source_file()) }} --working-directory {{ quote(source_directory()) }} _playwright-container "$@"
 
 # Regenerate Playwright visual-regression baselines in the container they all come from
 [positional-arguments]
 update-snapshots *args:
-    just --justfile {{ source_file() }} --working-directory {{ source_directory() }} _playwright-container --update-snapshots "$@"
+    just --justfile {{ quote(source_file()) }} --working-directory {{ quote(source_directory()) }} _playwright-container --update-snapshots "$@"
 
 [positional-arguments]
 _playwright-container *args:
@@ -80,7 +80,7 @@ _playwright-container *args:
       -v carroquesi-playwright-pnpm-store:/pnpm-store \
       -w /work \
       "mcr.microsoft.com/playwright:v${version}-noble" \
-      bash -c 'npm install --global --force corepack@0.36.0 && corepack enable && pnpm --config.store-dir=/pnpm-store install --frozen-lockfile && (pnpm exec playwright test "$@"; status=$?; chown -R "$(stat -c "%u:%g" /work)" tests playwright-report test-results 2>/dev/null || true; exit $status)' playwright "$@"
+      bash -c 'npm install --global --force corepack@0.36.0 && corepack enable && pnpm --config.store-dir=/pnpm-store install --frozen-lockfile && (pnpm exec playwright test "$@"; status=$?; chown -R "$(stat -c "%u:%g" /work)" dist tests playwright-report test-results 2>/dev/null || true; exit $status)' playwright "$@"
 
 # Format (prettier --write ., code + styles)
 format:
