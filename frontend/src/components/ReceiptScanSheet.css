@@ -112,7 +112,7 @@
 }
 
 .rss-body .psheet-tablehead {
-  padding: 16.5px 0 10px;
+  padding: calc((var(--hit-min) - 11px) / 2) 0;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -144,6 +144,7 @@
   cursor: pointer;
 }
 
+.rss-row__hit:has(:disabled),
 .rss-row__check:disabled {
   cursor: default;
 }

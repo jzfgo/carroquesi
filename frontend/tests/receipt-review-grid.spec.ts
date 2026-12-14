@@ -152,6 +152,14 @@ for (const width of [360, 412]) {
       true,
       true,
     ])
+    const tablehead = await boxOf(sheet.locator('.psheet-tablehead'))
+    const firstRow = sheet.locator('.psheet-row').first()
+    expect(
+      await firstRow.evaluate(
+        (el, [x, y]) => el.contains(el.ownerDocument.elementFromPoint(x, y)),
+        [leadCentre, bottom(tablehead) + 2],
+      ),
+    ).toBe(true)
     const thumbHit = await hitBox(sheet.locator('.rss-thumb'))
     expect(thumbHit.slice(2)).toEqual([true, true])
 
