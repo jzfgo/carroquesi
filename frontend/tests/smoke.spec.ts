@@ -89,7 +89,7 @@ for (const { name: themeName, colorScheme } of THEMES) {
   })
 }
 
-const LIGHT_PAPER_0 = 'rgb(238, 241, 245)'
+const LIGHT_GROUND = 'rgb(238, 241, 245)'
 
 test.describe('appearance override', () => {
   test.use({ colorScheme: 'dark' })
@@ -104,12 +104,12 @@ test.describe('appearance override', () => {
 
     const html = page.locator('html')
     await expect(html).toHaveClass(/theme-light/)
-    await expect(html).toHaveCSS('background-color', LIGHT_PAPER_0)
+    await expect(html).toHaveCSS('background-color', LIGHT_GROUND)
 
     await page.reload()
     await expect(page.getByLabel(SEED_LISTS[0].name)).toBeVisible()
     await expect(html).toHaveClass(/theme-light/)
-    await expect(html).toHaveCSS('background-color', LIGHT_PAPER_0)
+    await expect(html).toHaveCSS('background-color', LIGHT_GROUND)
   })
 })
 
