@@ -79,7 +79,8 @@
   justify-self: center;
   width: 20px;
   height: 20px;
-  margin: calc((11px - 20px) / 2) 0;
+  margin: calc((1lh - 20px) / 2) 0;
+  font: inherit;
   padding: 0;
   overflow: visible;
   border: 2px solid var(--rule-dashed);
@@ -112,7 +113,7 @@
 }
 
 .rss-body .psheet-tablehead {
-  padding: calc((var(--hit-min) - 11px) / 2) 0;
+  padding: calc((var(--hit-min) - 1lh) / 2) 0;
   position: sticky;
   top: 0;
   z-index: 2;

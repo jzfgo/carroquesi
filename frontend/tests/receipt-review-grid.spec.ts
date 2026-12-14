@@ -157,7 +157,7 @@ for (const width of [360, 412]) {
     expect(
       await firstRow.evaluate(
         (el, [x, y]) => el.contains(el.ownerDocument.elementFromPoint(x, y)),
-        [leadCentre, bottom(tablehead) + 2],
+        [leadCentre, bottom(tablehead) + 1],
       ),
     ).toBe(true)
     const thumbHit = await hitBox(sheet.locator('.rss-thumb'))
