@@ -4,7 +4,6 @@
   bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
   z-index: 10;
   display: flex;
-  gap: 8px;
   align-items: center;
   box-sizing: border-box;
   height: var(--hit-tap);
@@ -19,10 +18,42 @@
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
+  transition:
+    padding 200ms ease,
+    transform 100ms ease;
 }
 
 .create-list-fab:active {
   transform: scale(0.97);
+}
+
+.create-list-fab__label {
+  display: block;
+  max-width: 8em;
+  padding-left: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width 200ms ease,
+    padding 200ms ease,
+    opacity 150ms ease;
+}
+
+.create-list-fab--compact {
+  padding: 0 14px;
+}
+
+.create-list-fab--compact .create-list-fab__label {
+  max-width: 0;
+  padding-left: 0;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .create-list-fab,
+  .create-list-fab__label {
+    transition: none;
+  }
 }
 
 .create-list-empty {

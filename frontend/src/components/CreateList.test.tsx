@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { CURATED_EMOJIS } from '../lib/curatedEmojis'
 import { CreateList } from './CreateList'
@@ -42,6 +42,26 @@ describe('CreateList', () => {
     expect(screen.getByRole('button', { name: 'Nueva lista' })).toHaveClass(
       'create-list-fab',
     )
+  })
+
+  it('the floating button folds to its glyph scrolling down and unfolds scrolling up', () => {
+    render(<CreateList onCreate={vi.fn()} />)
+    const fab = screen.getByRole('button', { name: 'Nueva lista' })
+    const scrollTo = (y: number) => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
+      fireEvent.scroll(window)
+    }
+
+    act(() => scrollTo(200))
+    expect(fab).toHaveClass('create-list-fab--compact')
+    expect(fab).toHaveAccessibleName('Nueva lista')
+
+    act(() => scrollTo(150))
+    expect(fab).not.toHaveClass('create-list-fab--compact')
+
+    act(() => scrollTo(300))
+    act(() => scrollTo(0))
+    expect(fab).not.toHaveClass('create-list-fab--compact')
   })
 
   it('the empty state offers no floating button', () => {

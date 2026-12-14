@@ -657,7 +657,9 @@ contract, since no stylesheet enforces them.
   48px tall (`--hit-tap`), 16px inset before the glyph and 20px after the
   label. It floats bottom-right, on the right gutter, above
   `env(safe-area-inset-bottom)`, and casts `--shadow-md`: it has genuinely
-  left the page. Press is scale 0.97 like any button. It is the dashboard's
+  left the page. Scrolling down the list folds it to a 48px circle with the
+  glyph alone, and scrolling up unfolds the label, over 200 ms (none under
+  reduced motion); at the top of the page it is always unfolded. Press is scale 0.97 like any button. It is the dashboard's
   one primary; there is no second way to create a list (_The One-Path
   Rule_). The empty dashboard has no list to float over: its «Crear la
   primera lista» call stands in for the button, which does not show.

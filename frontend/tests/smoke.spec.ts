@@ -176,6 +176,11 @@ test('«Nueva lista» floats bottom-right over the home list', async ({
   expect(viewport!.width - (box!.x + box!.width)).toBe(20)
   expect(viewport!.height - (box!.y + box!.height)).toBe(20)
 
+  await expect(page.locator('.dashboard-screen__header')).toHaveCSS(
+    'position',
+    'sticky',
+  )
+
   await fab.click()
   await expect(page.getByRole('dialog', { name: 'Nueva lista' })).toBeVisible()
 })
