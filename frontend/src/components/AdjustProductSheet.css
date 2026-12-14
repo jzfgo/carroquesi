@@ -51,7 +51,7 @@ input.adjust-field__box:focus {
   align-items: baseline;
   justify-content: space-between;
   margin-top: 10px;
-  padding: 9px 12px;
+  padding: 9px 13.5px;
   background: var(--verde-bg);
   border-radius: 8px;
 }
@@ -75,7 +75,7 @@ input.adjust-field__box:focus {
   align-items: center;
   gap: 10px;
   margin-top: 10px;
-  padding: 10px 12px;
+  padding: 10px 13.5px;
   background: var(--tinta-bg);
   border-radius: 8px;
 }
@@ -113,8 +113,8 @@ input.adjust-field__box:focus {
 .adjust-sheet__footer {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 18px 20px 0;
+  gap: 8px;
+  padding: var(--space-5) 20px 0;
 }
 
 .adjust-sheet__remove {
