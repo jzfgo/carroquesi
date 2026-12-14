@@ -101,7 +101,7 @@ const twoLists = [
     emoji: '🛒',
     owner_id: 'u1',
     created_at: '',
-    updated_at: '',
+    updated_at: '2026-11-19T12:00:00Z',
     item_count: 8,
     purchased_count: 3,
     cart_count: 3,
@@ -117,7 +117,7 @@ const twoLists = [
     emoji: '🏠',
     owner_id: 'u1',
     created_at: '',
-    updated_at: '',
+    updated_at: '2026-10-04T12:00:00Z',
     item_count: 2,
     purchased_count: 0,
     cart_count: 0,
@@ -140,22 +140,31 @@ describe('DashboardScreen', () => {
     expect(screen.getByText('Costco')).toBeInTheDocument()
   })
 
-  it('shows the members-and-cart subtitle on shared list rows', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() =>
-      expect(
-        screen.getByText('Marta y tú · 3 en el carro'),
-      ).toBeInTheDocument(),
-    )
-  })
-
-  it('shows the pending count on each row', async () => {
+  it('shows the date of the last activity on each row', async () => {
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     const { container } = render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Mercado'))
-    const counts = container.querySelectorAll('.list-card__pending')
-    expect(Array.from(counts).map((c) => c.textContent)).toEqual(['5', '2'])
+    const dates = container.querySelectorAll('.list-card__date')
+    expect(Array.from(dates).map((d) => d.textContent)).toEqual([
+      '19 nov',
+      '4 oct',
+    ])
+  })
+
+  it('shows neither the members nor the counts on a row', async () => {
+    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
+    render(<DashboardScreen />)
+    await waitFor(() => screen.getByText('Mercado'))
+    expect(screen.queryByText(/Marta/)).toBeNull()
+    expect(screen.queryByText(/en el carro/)).toBeNull()
+  })
+
+  it('offers no list options on the home screen', async () => {
+    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
+    render(<DashboardScreen />)
+    await waitFor(() => screen.getByText('Mercado'))
+    expect(screen.queryByRole('button', { name: /opciones/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /emoji/i })).toBeNull()
   })
 
   it('titles the screen "Tus listas" instead of the app name', async () => {
@@ -216,124 +225,6 @@ describe('DashboardScreen', () => {
     expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /salir de la cuenta/i }))
     expect(mockSignOut).toHaveBeenCalledOnce()
-  })
-})
-
-describe('DashboardScreen — list management', () => {
-  it('tapping ⋯ on a card opens the action sheet for that list', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[0])
-    expect(screen.getByLabelText('Nombre de la lista')).toBeInTheDocument()
-  })
-
-  it('confirming rename updates the list name in the dashboard', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[0])
-    const field = screen.getByLabelText('Nombre de la lista')
-    fireEvent.change(field, { target: { value: 'Mercado Nuevo' } })
-    fireEvent.blur(field)
-    await waitFor(() =>
-      expect(screen.getByText('Mercado Nuevo')).toBeInTheDocument(),
-    )
-  })
-
-  it('marking a non-default list as default calls the API for that list', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Costco'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[1])
-    fireEvent.click(
-      screen.getByRole('switch', { name: 'Lista predeterminada' }),
-    )
-    await waitFor(() =>
-      expect(api.setDefaultList).toHaveBeenCalledWith(
-        expect.any(Function),
-        'l2',
-      ),
-    )
-  })
-
-  it('reflects an optimistic default change in the still-open sheet', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Costco'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[1])
-    const sw = screen.getByRole('switch', { name: 'Lista predeterminada' })
-    expect(sw).toHaveAttribute('aria-checked', 'false')
-    fireEvent.click(sw)
-    await waitFor(() =>
-      expect(
-        screen.getByRole('switch', { name: 'Lista predeterminada' }),
-      ).toHaveAttribute('aria-checked', 'true'),
-    )
-  })
-
-  it("a default list's sheet shows the non-actionable indicator, not the action", async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[0])
-    expect(screen.getByText('Lista predeterminada')).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: /marcar como predeterminada/i }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('rename failure reverts the name and shows a toast', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    vi.mocked(api.updateList).mockRejectedValue(new Error('Network'))
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[0])
-    const field = screen.getByLabelText('Nombre de la lista')
-    fireEvent.change(field, { target: { value: 'Mercado Nuevo' } })
-    fireEvent.blur(field)
-    await waitFor(() => expect(screen.getByText('Mercado')).toBeInTheDocument())
-    expect(screen.getByText(/no se pudo renombrar/i)).toBeInTheDocument()
-  })
-
-  it('confirming delete removes the list card from the dashboard', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[0])
-    fireEvent.click(screen.getByRole('button', { name: /eliminar lista/i }))
-    fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
-    await waitFor(() =>
-      expect(screen.queryByText('Mercado')).not.toBeInTheDocument(),
-    )
-  })
-
-  it('delete failure shows a toast and the list card remains', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    vi.mocked(api.deleteList).mockRejectedValue(new Error('Network'))
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[0])
-    fireEvent.click(screen.getByRole('button', { name: /eliminar lista/i }))
-    fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
-    await waitFor(() =>
-      expect(screen.getByText(/no se pudo eliminar/i)).toBeInTheDocument(),
-    )
-    expect(screen.getByText('Mercado')).toBeInTheDocument()
-  })
-
-  it('delete option absent when user is not the list owner', async () => {
-    const foreignList = { ...twoLists[0], owner_id: 'other-user' }
-    vi.mocked(api.getLists).mockResolvedValue([
-      foreignList,
-      twoLists[1],
-    ] as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getAllByRole('button', { name: /opciones/i })[0])
-    expect(
-      screen.queryByRole('button', { name: /eliminar lista/i }),
-    ).not.toBeInTheDocument()
   })
 })
 
@@ -459,81 +350,6 @@ describe('DashboardScreen — settings sheet wiring', () => {
   })
 })
 
-describe('DashboardScreen — emoji', () => {
-  it('tapping the emoji button opens the EmojiPickerSheet', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /cambiar emoji/i })[0],
-    )
-    expect(
-      screen.getByRole('dialog', { name: /elegir emoji/i }),
-    ).toBeInTheDocument()
-  })
-
-  it('selecting an emoji closes the sheet and calls updateList', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /cambiar emoji/i })[0],
-    )
-    fireEvent.click(screen.getByRole('button', { name: '🍎' }))
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: /elegir emoji/i }),
-      ).not.toBeInTheDocument(),
-    )
-    expect(vi.mocked(api.updateList)).toHaveBeenCalledWith(
-      expect.any(Function),
-      'l1',
-      { emoji: '🍎' },
-    )
-  })
-
-  it('emoji update failure reverts and shows toast', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    vi.mocked(api.updateList).mockRejectedValue(new Error('Network'))
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /cambiar emoji/i })[0],
-    )
-    fireEvent.click(screen.getByRole('button', { name: '🍎' }))
-    await waitFor(() =>
-      expect(
-        screen.getByText(/no se pudo cambiar el emoji/i),
-      ).toBeInTheDocument(),
-    )
-  })
-
-  it('emoji update is applied optimistically before API resolves', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    let resolve!: () => void
-    vi.mocked(api.updateList).mockReturnValue(
-      new Promise((r) => {
-        resolve = () => r({} as never)
-      }),
-    )
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /cambiar emoji/i })[0],
-    )
-    fireEvent.click(screen.getByRole('button', { name: '🍎' }))
-
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole('button', { name: /cambiar emoji/i })[0],
-      ).toHaveTextContent('🍎'),
-    )
-
-    resolve()
-  })
-})
-
 describe('DashboardScreen — offline', () => {
   it('shows cached lists on network error instead of error state', async () => {
     const cached = [twoLists[0]]
@@ -561,24 +377,6 @@ describe('DashboardScreen — offline', () => {
     localStorage.removeItem('cqs_dashboard_cache_u1')
   })
 
-  it('an offline emoji change is refused with a toast and never calls the API', async () => {
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /cambiar emoji/i })[0],
-    )
-
-    act(() => reportRequestOutcome(false))
-    fireEvent.click(screen.getByRole('button', { name: '🍎' }))
-
-    expect(
-      await screen.findByText('No disponible sin conexión'),
-    ).toBeInTheDocument()
-    expect(vi.mocked(api.updateList)).not.toHaveBeenCalled()
-
-    act(() => reportRequestOutcome(true))
-  })
   it('an offline create keeps the sheet open with the typed name', async () => {
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
