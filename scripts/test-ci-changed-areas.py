@@ -93,6 +93,8 @@ check("backend Dockerfile", ["backend/Dockerfile"], (False, True, False))
 check("backend python version", ["backend/.python-version"], (False, True, False))
 check("both apps", ["frontend/src/App.tsx", "backend/app/main.py"], (True, True, False))
 check("guardrail hooks", [".claude/hooks/block_main_edits.py"], (False, False, True))
+check("devserver mod", [".agents/skills/devserver/devctl/devctl.py"], (False, False, True))
+check("another skill", [".agents/skills/release/SKILL.md"], (False, False, False))
 
 check("justfile", ["justfile"], (True, True, True))
 check("lefthook config", ["lefthook.yml"], (True, True, True))

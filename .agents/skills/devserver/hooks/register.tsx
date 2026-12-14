@@ -1,0 +1,363 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { DevLogs, DevServer, DevSnapshot } from '../types'
+
+const PANE = 'devserver'
+const TOOL = 'dev_server'
+const POLL_MS = 4000
+const UP_WAIT_SECONDS = 90
+const EMPTY: DevSnapshot = { servers: [], external: [], error: null }
+const ACTIONS = ['up', 'down', 'restart', 'status', 'logs'] as const
+
+type Action = (typeof ACTIONS)[number]
+type Devctl = Record<string, unknown> & { error?: string }
+
+const snapshot = atom({ plugin: 'devserver', key: 'snapshot' } as const, EMPTY, {
+  shape: 'snapshot-1',
+})
+const busy = atom({ plugin: 'devserver', key: 'busy' } as const, null)
+const logs = atom({ plugin: 'devserver', key: 'logs' } as const, null, {
+  shape: 'logs-1',
+})
+
+const GLYPH: Record<DevServer['state'], string> = {
+  up: '●',
+  starting: '◐',
+  degraded: '◑',
+  down: '○',
+}
+
+const COLOR: Record<DevServer['state'], 'success' | 'warning' | 'error'> = {
+  up: 'success',
+  starting: 'warning',
+  degraded: 'warning',
+  down: 'error',
+}
+
+const LABEL: Record<DevServer['state'], string> = {
+  up: 'en marcha',
+  starting: 'arrancando',
+  degraded: 'a medias',
+  down: 'caído',
+}
+
+const BUSY_LABEL: Record<Action, string> = {
+  up: 'Levantando…',
+  down: 'Parando…',
+  restart: 'Reiniciando…',
+  status: 'Consultando…',
+  logs: 'Leyendo logs…',
+}
+
+async function devctl($: EngineInterface, args: string[], timeoutMs = 30_000): Promise<Devctl> {
+  const env = await $.process.hookEnv()
+  const script = `${env.CLAUDE_PLUGIN_ROOT}/devctl/devctl.py`
+  try {
+    const ran = await $.process.run(['python3', script, ...args], { env, timeoutMs })
+    try {
+      return JSON.parse(ran.stdout) as Devctl
+    } catch {
+      return { error: ran.stderr.trim().split('\n').slice(-3).join(' ') || `devctl exited ${ran.exitCode}` }
+    }
+  } catch (error) {
+    return { error: String(error) }
+  }
+}
+
+async function ownerKey($: EngineInterface): Promise<string> {
+  const env = await $.process.hookEnv()
+  return `claude-${env.CLAUDE_PID ?? (await $.session.id())}`
+}
+
+function mineOf(snap: DevSnapshot, owner: string): DevServer | undefined {
+  return snap.servers.find(server => server.owner.session === owner)
+}
+
+function shortPath(path: string): string {
+  const parts = path.split('/').filter(Boolean)
+  return parts.slice(-2).join('/')
+}
+
+function statusLine(server: DevServer | undefined): string | undefined {
+  if (!server) return undefined
+  return `dev ${GLYPH[server.state]} :${server.services.frontend.port} ${server.branch}`
+}
+
+function describe(server: DevServer | undefined, snap: DevSnapshot): string {
+  const lines: string[] = []
+  if (snap.error) lines.push(`devctl: ${snap.error}`)
+  if (!server) {
+    lines.push('Esta sesión no tiene servidor de desarrollo.')
+  } else {
+    lines.push(
+      `${GLYPH[server.state]} ${LABEL[server.state]} · ${server.branch} (${server.worktree})`,
+      `frontend :${server.services.frontend.port} (${server.service_states.frontend}) · backend :${server.services.backend.port} (${server.service_states.backend})`,
+      `local: ${server.urls.local}`,
+    )
+    if (server.urls.remote) lines.push(`móvil (Tailscale): ${server.urls.remote}`)
+  }
+  const others = snap.servers.filter(other => other !== server)
+  for (const other of others) {
+    lines.push(`otra sesión: ${GLYPH[other.state]} :${other.services.frontend.port} ${other.branch}`)
+  }
+  if (snap.external.length > 0) {
+    lines.push(`puertos ocupados fuera de devctl: ${snap.external.join(', ')}`)
+  }
+  return lines.join('\n')
+}
+
+let polling = false
+
+async function refresh($: EngineInterface): Promise<DevSnapshot> {
+  const answer = await devctl($, ['status'])
+  const snap: DevSnapshot = answer.error
+    ? { ...(await read($, snapshot)), error: answer.error }
+    : { servers: (answer.servers as DevServer[]) ?? [], external: (answer.external as number[]) ?? [], error: null }
+  await update($, snapshot, () => snap)
+  const mine = mineOf(snap, await ownerKey($))
+  $.ui.status(statusLine(mine))
+  if (mine && (mine.state === 'degraded' || mine.state === 'down')) {
+    const tail = await devctl($, ['logs', '--id', mine.id, '--lines', '12'])
+    await update($, logs, () => (tail.error ? null : (tail as unknown as DevLogs)))
+  } else {
+    await update($, logs, () => null)
+  }
+  return snap
+}
+
+async function act($: EngineInterface, action: Action): Promise<string> {
+  if ((await read($, busy)) !== null && action !== 'status') {
+    return 'Ya hay una operación en curso.'
+  }
+  await update($, busy, () => BUSY_LABEL[action])
+  try {
+    const owner = await ownerKey($)
+    let answer: Devctl = {}
+    if (action === 'up' || action === 'restart') {
+      const args = ['up', '--worktree', await $.session.cwd(), '--owner', owner, '--wait', String(UP_WAIT_SECONDS)]
+      if (action === 'restart') args.push('--restart')
+      answer = await devctl($, args, (UP_WAIT_SECONDS + 30) * 1000)
+    } else if (action === 'down') {
+      answer = await devctl($, ['down', '--owner', owner])
+    }
+    const snap = await refresh($)
+    const mine = mineOf(snap, owner)
+    const head = answer.error ? `Error: ${answer.error}\n` : ''
+    if (action === 'logs' && mine) {
+      const tail = await devctl($, ['logs', '--id', mine.id, '--lines', '40'])
+      return `${head}${describe(mine, snap)}\n\n--- backend ---\n${((tail.backend as string[]) ?? []).join('\n')}\n\n--- frontend ---\n${((tail.frontend as string[]) ?? []).join('\n')}`
+    }
+    return `${head}${describe(mine, snap)}`
+  } finally {
+    await update($, busy, () => null)
+  }
+}
+
+async function follow($: EngineInterface): Promise<void> {
+  const owner = await ownerKey($)
+  const mine = mineOf(await read($, snapshot), owner)
+  if (!mine || (await read($, busy)) !== null) return
+  await update($, busy, () => 'Siguiendo al worktree…')
+  try {
+    await devctl(
+      $,
+      ['up', '--worktree', await $.session.cwd(), '--owner', owner, '--wait', String(UP_WAIT_SECONDS)],
+      (UP_WAIT_SECONDS + 30) * 1000,
+    )
+  } finally {
+    await update($, busy, () => null)
+  }
+  await refresh($)
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    const started = await next(e)
+    await $.command.register({
+      name: 'dev',
+      description: 'Servidor de desarrollo: /dev [up|down|restart|status|logs] (sin argumentos abre el panel)',
+    })
+    await $.tool.register({
+      name: TOOL,
+      title: 'Dev server',
+      description:
+        'Start, stop, restart or inspect the CarroQueSí dev server (Vite + FastAPI) for the worktree this session is in. ' +
+        'One server per session; it follows the session across worktrees and stops when the session ends. ' +
+        'Never touches servers other sessions or people started. Returns the URLs, ports and state; `logs` adds the last lines of both services.',
+      inputSchema: {
+        type: 'object',
+        properties: { action: { type: 'string', enum: [...ACTIONS] } },
+        required: ['action'],
+        additionalProperties: false,
+      },
+      searchHint: 'dev server start stop restart status logs vite fastapi run the app',
+      whenToUse: 'To run the app and check a change in the real frontend or backend, or to see which dev servers are running.',
+    })
+    await devctl($, ['reap'])
+    await refresh($)
+    $.clock.every(POLL_MS, () => {
+      if (polling) return
+      polling = true
+      void refresh($).finally(() => {
+        polling = false
+      })
+    })
+    return started
+  })
+
+  on('session.end', async ($, e, next) => {
+    if (e.reason !== 'clear') {
+      await devctl($, ['down', '--owner', await ownerKey($)])
+      $.ui.status(undefined)
+    }
+    return next(e)
+  })
+
+  on('classic.CwdChanged', async ($, e, next) => {
+    const answered = await next(e)
+    await follow($)
+    return answered
+  })
+
+  on('tool.call', { tool: 'EnterWorktree' }, async ($, e, next) => {
+    const ran = await next(e)
+    await follow($)
+    return ran
+  })
+
+  on('tool.call', { tool: 'ExitWorktree' }, async ($, e, next) => {
+    const owner = await ownerKey($)
+    const mine = mineOf(await read($, snapshot), owner)
+    if (mine && e.action === 'remove') {
+      await devctl($, ['down', '--owner', owner])
+    }
+    const ran = await next(e)
+    if (mine && e.action === 'remove' && ran.isError !== true) {
+      await act($, 'up')
+    } else {
+      await follow($)
+    }
+    return ran
+  })
+
+  on('command.run', { command: 'dev' }, async ($, e) => {
+    const word = e.args.trim().split(/\s+/)[0] ?? ''
+    if (word === '' || word === 'open') {
+      await $.ui.open({ id: PANE, title: 'Servidor de desarrollo' })
+      return { text: describe(mineOf(await refresh($), await ownerKey($)), await read($, snapshot)) }
+    }
+    if (!(ACTIONS as readonly string[]).includes(word)) {
+      return { text: `Uso: /dev [${ACTIONS.join('|')}]` }
+    }
+    return { text: await act($, word as Action) }
+  })
+
+  on('tool.run', { tool: `mcp__devserver__${TOOL}` }, async ($, e) => {
+    const action = (e as unknown as { action?: string }).action ?? 'status'
+    if (!(ACTIONS as readonly string[]).includes(action)) {
+      return { deny: `Unknown action ${action}; use one of ${ACTIONS.join(', ')}.` }
+    }
+    const text = await act($, action as Action)
+    return { result: { text }, content: [{ type: 'text', text }] }
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Text, Button, Link } = $.ui.resolve(e)
+    const snap = await read($, snapshot)
+    const working = await read($, busy)
+    const tail = await read($, logs)
+    const owner = await ownerKey($)
+    const mine = mineOf(snap, owner)
+    const others = snap.servers.filter(server => server !== mine)
+
+    return (
+      <Box flexDirection="column" gap={1}>
+        {mine ? (
+          <Box flexDirection="column">
+            <Text bold color={COLOR[mine.state]}>
+              {GLYPH[mine.state]} {LABEL[mine.state]} · {mine.branch}
+            </Text>
+            <Text dimColor>{shortPath(mine.worktree)}</Text>
+            <Text>
+              frontend :{mine.services.frontend.port} {mine.service_states.frontend} · backend :
+              {mine.services.backend.port} {mine.service_states.backend}
+            </Text>
+            {mine.urls.remote && <Link href={mine.urls.remote} label={`Móvil · ${mine.urls.remote}`} />}
+            <Link href={mine.urls.local} label={`Local · ${mine.urls.local}`} />
+          </Box>
+        ) : (
+          <Text dimColor>Esta sesión no tiene servidor de desarrollo.</Text>
+        )}
+        {working !== null ? (
+          <Text color="warning">{working}</Text>
+        ) : (
+          <Box flexDirection="row" gap={1}>
+            {!mine && <Button key="up" label="Levantar" variant="primary" onPress={() => void act($, 'up')} />}
+            {mine && <Button key="restart" label="Reiniciar" onPress={() => void act($, 'restart')} />}
+            {mine && <Button key="down" label="Parar" onPress={() => void act($, 'down')} />}
+          </Box>
+        )}
+        {tail && (
+          <Box flexDirection="column">
+            <Text bold>Últimas líneas</Text>
+            {(['backend', 'frontend'] as const).map(name => (
+              <Box flexDirection="column">
+                <Text dimColor>{name}</Text>
+                <Box overflowX="scroll" flexDirection="column">
+                  {tail[name].slice(-6).map(line => (
+                    <Text wrap="truncate-end">{line}</Text>
+                  ))}
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        )}
+        {others.length > 0 && (
+          <Box flexDirection="column">
+            <Text bold>Otras sesiones</Text>
+            {others.map(other => (
+              <Text dimColor>
+                {GLYPH[other.state]} :{other.services.frontend.port} {other.branch}
+                {other.owner_alive ? '' : ' (sesión terminada)'}
+              </Text>
+            ))}
+          </Box>
+        )}
+        {snap.external.length > 0 && (
+          <Text dimColor>Ocupados fuera de devctl: {snap.external.join(', ')}</Text>
+        )}
+        {snap.error && <Text color="error">devctl: {snap.error}</Text>}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface === 'terminal') return next(e)
+    const { Box, Text, Button, Link } = $.ui.resolve(e)
+    const mine = mineOf(await read($, snapshot), await ownerKey($))
+    const working = await read($, busy)
+
+    return (
+      <Box flexDirection="row" gap={1} alignItems="center">
+        {mine ? (
+          <Text color={COLOR[mine.state]}>
+            dev {GLYPH[mine.state]} :{mine.services.frontend.port} {mine.branch}
+          </Text>
+        ) : (
+          <Text dimColor>dev ○ parado</Text>
+        )}
+        {working !== null ? (
+          <Text dimColor>{working}</Text>
+        ) : mine ? (
+          <Box flexDirection="row" gap={1}>
+            <Link href={mine.urls.remote ?? mine.urls.local} label="Abrir" />
+            <Button key="band-down" label="Parar" onPress={() => void act($, 'down')} />
+          </Box>
+        ) : (
+          <Button key="band-up" label="Levantar" onPress={() => void act($, 'up')} />
+        )}
+      </Box>
+    )
+  })
+}

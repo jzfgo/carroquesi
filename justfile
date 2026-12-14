@@ -22,6 +22,10 @@ install:
 dev scope="local":
     @overmind start {{ if scope == "network" { "-f Procfile.network" } else { "-f Procfile.local" } }}
 
+# Per-worktree dev servers with free ports and no orphans: up, down, status, reap, logs
+devctl *args:
+    @python3 .agents/skills/devserver/devctl/devctl.py {{ args }}
+
 # Format both frontend and backend code
 format:
     just backend format
@@ -50,12 +54,13 @@ test:
     just frontend test
     just backend test
 
-# Test repo tooling: agent guardrail hooks + the CI changed-area filter
-# (no deps — runs on a bare checkout, same as the CI job)
+# Test repo tooling: agent guardrail hooks, the CI changed-area filter and the
+# dev server supervisor (no deps — runs on a bare checkout, same as the CI job)
 test-tooling:
     python3 .claude/hooks/test_hooks.py
     python3 scripts/test-ci-changed-areas.py
     uv run --project backend --no-sync python scripts/test-comment-ratchet.py
+    python3 .agents/skills/devserver/devctl/test_devctl.py
 
 # Regenerate the OpenAPI snapshot and the frontend types derived from it
 openapi:
