@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { DevLogs, DevServer, DevSnapshot } from '../types'
+import { encodeQr, qrToBlocks, qrToSvg } from './qr'
 
 const PANE = 'devserver'
 const TOOL = 'dev_server'
@@ -103,6 +104,13 @@ function ago(startedAtSeconds: number, nowMs: number): string {
   if (minutes < 60) return `hace ${minutes} min`
   const hours = Math.floor(minutes / 60)
   return `hace ${hours} h ${minutes % 60} min`
+}
+
+const qrCache = new Map<string, ReturnType<typeof encodeQr>>()
+
+function qrFor(url: string): ReturnType<typeof encodeQr> {
+  if (!qrCache.has(url)) qrCache.set(url, encodeQr(url))
+  return qrCache.get(url) ?? null
 }
 
 async function copyUrl($: EngineInterface, url: string, surface: string): Promise<void> {
@@ -296,7 +304,8 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button, Link, Code, Progress } = $.ui.resolve(e)
+    const ui = $.ui.resolve(e)
+    const { Box, Text, Button, Link, Code, Progress } = ui
     const snap = await read($, snapshot)
     const working = await read($, busy)
     const tail = await read($, logs)
@@ -304,6 +313,9 @@ export const register: Register = on => {
     const others = snap.servers.filter(server => server.id !== mine?.id)
     const now = await $.clock.now()
     const isCard = e.surface !== 'terminal'
+    const qrUrl = mine?.urls.remote && e.surface !== 'mobile' ? mine.urls.remote : null
+    const qr = qrUrl ? qrFor(qrUrl) : null
+    const qrFits = qr !== null && (isCard || qr.length + 4 <= e.props.bodyColumns)
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -367,6 +379,23 @@ export const register: Register = on => {
             )}
             <Link href={mine.urls.local} label={`💻 ${mine.urls.local}`} />
             <Link href={`http://localhost:${mine.services.backend.port}/docs`} label="📖 API docs" />
+          </Box>
+        )}
+
+        {qr && qrFits && (
+          <Box flexDirection="column" alignItems="flex-start">
+            {isCard && 'Svg' in ui ? (
+              <ui.Svg source={qrToSvg(qr)} alt={`QR de ${qrUrl}`} width={168} height={168} />
+            ) : (
+              <Box flexDirection="column">
+                {qrToBlocks(qr).map(line => (
+                  <Text color="#000000" backgroundColor="#ffffff">
+                    {line}
+                  </Text>
+                ))}
+              </Box>
+            )}
+            <Text dimColor>Escanéalo con el móvil (Tailscale)</Text>
           </Box>
         )}
 

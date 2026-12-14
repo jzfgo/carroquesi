@@ -90,3 +90,17 @@ test('the band shows the server on every surface', async ($, on) => {
     await ui.unmount()
   }
 })
+
+test('the pane shows a scannable QR where the phone is not', async ($, on) => {
+  seed(on, { servers: [SERVER], external: [], error: null })
+  const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await terminal.find({ type: 'Text', text: /▀|▄|█/ })).toBeDefined()
+  expect(await terminal.find({ type: 'Text', text: /Escanéalo/ })).toBeDefined()
+  await terminal.unmount()
+  const desktop = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await desktop.find({ type: 'Svg' })).toBeDefined()
+  await desktop.unmount()
+  const mobile = await $.ui.mount({ ...PANE, surface: 'mobile' })
+  expect(await mobile.find({ type: 'Text', text: /Escanéalo/ })).toBeUndefined()
+  await mobile.unmount()
+})
