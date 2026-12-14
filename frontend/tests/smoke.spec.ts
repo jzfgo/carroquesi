@@ -132,22 +132,24 @@ test('the home header is separated by space, not a line', async ({ page }) => {
   )
 })
 
-test('panel rows keep the 38a geometry', async ({ page }) => {
+test('home rows show the emoji, the name and the last activity, nothing more', async ({
+  page,
+}) => {
   await page.goto('/')
   const rows = page.locator('.list-card')
   await expect(rows).toHaveCount(SEED_LISTS.length)
-
-  await expect(rows.first()).toHaveCSS('grid-template-columns', /^36px /)
 
   await expect(page.locator('.list-card__emoji').first()).toHaveCSS(
     'font-size',
     '28px',
   )
+  await expect(page.locator('.list-card__date')).toHaveCount(SEED_LISTS.length)
+  await expect(page.getByRole('button', { name: 'Opciones' })).toHaveCount(0)
 
-  const sharedWithCartRunning = rows.nth(0)
-  const soloWithEmptyCart = rows.nth(1)
-  expect((await sharedWithCartRunning.boundingBox())?.height).toBe(56)
-  expect((await soloWithEmptyCart.boundingBox())?.height).toBe(50)
+  for (const row of await rows.all()) {
+    expect((await row.boundingBox())?.height).toBe(52)
+    await expect(row).toHaveCSS('border-top-style', 'none')
+  }
 })
 
 test('declares Spanish on both documents it serves', async ({ page }) => {
