@@ -93,7 +93,7 @@
 .lps__save {
   display: block;
   width: calc(100% - 32px);
-  margin: 14px 16px 8px;
+  margin: 14px 16px 0;
   background: var(--accent);
   color: var(--accent-fg);
   font-size: 15px;

@@ -230,10 +230,6 @@
   cursor: default;
 }
 
-.list-members-sheet__transfer .list-members-sheet__cancel-btn {
-  margin-top: 12px;
-}
-
 .list-members-sheet__spinner {
   display: block;
   width: 24px;

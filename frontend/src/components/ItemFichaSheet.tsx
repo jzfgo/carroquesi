@@ -37,6 +37,7 @@ import { buildRastroSegments } from '../lib/rastro'
 import { compareServerInstants } from '../lib/serverInstant'
 import type { ListItem, Member, PackSource, PriceEntry } from '../types'
 import { CameraScanner } from './CameraScanner'
+import { ClearField } from './ClearField'
 import './ItemFichaSheet.css'
 import LogPurchaseForm from './LogPurchaseForm'
 import { PackFormatField } from './PackFormatField'
@@ -475,6 +476,7 @@ export function ItemFichaSheet({
     pack: { value: PackFormat; source: 'off' | 'copied' } | null
   } | null>(null)
   const [renameValue, setRenameValue] = useState(item.name)
+  const renameInputRef = useRef<HTMLInputElement>(null)
   const [entries, setEntries] = useState<PriceEntry[]>([])
   const trimmed = renameValue.trim()
   const suggestions = useMemo(
@@ -488,6 +490,7 @@ export function ItemFichaSheet({
     item.pack ?? null,
   )
   const [codeDraft, setCodeDraft] = useState('')
+  const codeInputRef = useRef<HTMLInputElement>(null)
   const [scanning, setScanning] = useState(false)
   const [pendingCode, setPendingCode] = useState<{
     ean: string
@@ -844,11 +847,6 @@ export function ItemFichaSheet({
     .filter(Boolean)
     .join(' · ')
   const rastroSegments = buildRastroSegments(item, members, entries)
-  const cancel = (
-    <button className="ficha__cancel-link" onClick={() => go('main')}>
-      Cancelar
-    </button>
-  )
   const typedCode = codeDraft.replace(/\s/g, '')
 
   return (
@@ -1021,31 +1019,30 @@ export function ItemFichaSheet({
         {subState === 'rename' && (
           <div className="ficha ficha--sub">
             <div className="ficha__input-row">
-              <input
-                className="ficha__input"
-                type="text"
-                value={renameValue}
-                onChange={(e) => setRenameValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && trimmed) {
-                    edit({ name: trimmed })
-                    go('main')
-                  }
+              <ClearField
+                label="nombre"
+                hasValue={renameValue.length > 0}
+                onClear={() => {
+                  setRenameValue('')
+                  renameInputRef.current?.focus()
                 }}
-                autoFocus
-                aria-label="Nombre del producto"
-              />
-              <button
-                className="ficha__save-btn"
-                onClick={() => {
-                  edit({ name: trimmed })
-                  go('main')
-                }}
-                disabled={!trimmed}
-                aria-label="Hecho"
               >
-                Hecho
-              </button>
+                <input
+                  ref={renameInputRef}
+                  className="ficha__input"
+                  type="text"
+                  value={renameValue}
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && trimmed) {
+                      edit({ name: trimmed })
+                      go('main')
+                    }
+                  }}
+                  autoFocus
+                  aria-label="Nombre del producto"
+                />
+              </ClearField>
             </div>
             {purchased && (
               <p className="ficha__rename-note">
@@ -1077,7 +1074,17 @@ export function ItemFichaSheet({
                 ))}
               </ul>
             )}
-            {cancel}
+            <button
+              className="ficha__done-btn"
+              onClick={() => {
+                edit({ name: trimmed })
+                go('main')
+              }}
+              disabled={!trimmed}
+              aria-label="Hecho"
+            >
+              Hecho
+            </button>
           </div>
         )}
 
@@ -1092,7 +1099,6 @@ export function ItemFichaSheet({
                 go('main')
               }}
             />
-            {cancel}
           </div>
         )}
 
@@ -1106,7 +1112,6 @@ export function ItemFichaSheet({
                 go('main')
               }}
             />
-            {cancel}
           </div>
         )}
 
@@ -1145,9 +1150,6 @@ export function ItemFichaSheet({
             >
               Hecho
             </button>
-            <button className="ficha__cancel-btn" onClick={() => go('main')}>
-              Cancelar
-            </button>
           </div>
         )}
 
@@ -1162,35 +1164,44 @@ export function ItemFichaSheet({
                 Código
               </label>
               <div className="ficha__input-row ficha__input-row--flush">
-                <input
-                  id="ficha-code"
-                  className="ficha__input ficha__input--mono"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={codeDraft}
-                  onChange={(e) => setCodeDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && EAN.test(typedCode)) {
-                      takeCode(typedCode, false)
-                    }
+                <ClearField
+                  label="código"
+                  hasValue={codeDraft.length > 0}
+                  onClear={() => {
+                    setCodeDraft('')
+                    codeInputRef.current?.focus()
                   }}
-                  autoFocus
-                />
-                <button
-                  className="ficha__save-btn"
-                  disabled={!EAN.test(typedCode)}
-                  onClick={() => takeCode(typedCode, false)}
                 >
-                  Hecho
-                </button>
+                  <input
+                    ref={codeInputRef}
+                    id="ficha-code"
+                    className="ficha__input ficha__input--mono"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={codeDraft}
+                    onChange={(e) => setCodeDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && EAN.test(typedCode)) {
+                        takeCode(typedCode, false)
+                      }
+                    }}
+                    autoFocus
+                  />
+                </ClearField>
               </div>
               <p className="ficha__help">
                 Las 8 o 13 cifras que hay bajo las barras. Al guardarlo, se
                 rellena lo que falte, igual que al escanearlo.
               </p>
             </div>
-            {cancel}
+            <button
+              className="ficha__done-btn"
+              disabled={!EAN.test(typedCode)}
+              onClick={() => takeCode(typedCode, false)}
+            >
+              Hecho
+            </button>
           </div>
         )}
 
@@ -1253,7 +1264,6 @@ export function ItemFichaSheet({
                 })
               }}
             />
-            {cancel}
           </div>
         )}
 

@@ -1,7 +1,8 @@
 import { Hash, Tag } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { clientSideSuggestions } from '../lib/suggestions'
 import type { ListItem, TagField } from '../types'
+import { ClearField } from './ClearField'
 import './TagEditor.css'
 
 const TAG_META: Record<TagField, { icon: React.ReactNode; label: string }> = {
@@ -23,6 +24,7 @@ export function TagEditor({ item, field, items, onSave }: Props) {
   } satisfies Record<TagField, string | null>
   const currentValue = tagValues[field]
   const [input, setInput] = useState(currentValue ?? '')
+  const inputRef = useRef<HTMLInputElement>(null)
   const { icon, label } = TAG_META[field]
 
   const suggestions =
@@ -49,8 +51,16 @@ export function TagEditor({ item, field, items, onSave }: Props) {
         <span className="tag-editor__item-name"> · {item.name}</span>
       </div>
 
-      <div className="tag-editor__input-row">
+      <ClearField
+        label={label.toLowerCase()}
+        hasValue={input.length > 0}
+        onClear={() => {
+          setInput('')
+          inputRef.current?.focus()
+        }}
+      >
         <input
+          ref={inputRef}
           className="tag-editor__input"
           type="text"
           value={input}
@@ -59,14 +69,7 @@ export function TagEditor({ item, field, items, onSave }: Props) {
           autoFocus
           aria-label={label}
         />
-        <button
-          className="tag-editor__save"
-          onClick={handleSave}
-          aria-label="Hecho"
-        >
-          Hecho
-        </button>
-      </div>
+      </ClearField>
 
       {suggestions.length > 0 && (
         <div className="tag-editor__suggestions">
@@ -82,15 +85,13 @@ export function TagEditor({ item, field, items, onSave }: Props) {
         </div>
       )}
 
-      {currentValue !== null && (
-        <button
-          className="tag-editor__remove"
-          onClick={() => onSave(null)}
-          aria-label={`Eliminar ${label}`}
-        >
-          Eliminar {label}
-        </button>
-      )}
+      <button
+        className="tag-editor__save"
+        onClick={handleSave}
+        aria-label="Hecho"
+      >
+        Hecho
+      </button>
     </div>
   )
 }

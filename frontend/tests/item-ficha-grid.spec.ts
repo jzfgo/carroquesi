@@ -12,7 +12,6 @@ const CAFE = SEED_ITEMS[LIST_ID][1]
 const GUTTER = 20
 const AMOUNT_END = GUTTER + 14 + 10
 const GROUP_GAP = 24
-const HIT_MIN = 44
 const HIT_TAP = 48
 
 const entry = (amount: number, store: string, day: string) => ({
@@ -136,18 +135,28 @@ for (const width of [360, 412]) {
     const edge = width - GUTTER
 
     await ficha.getByRole('button', { name: /nombre/i }).click()
-    expect((await boxOf(ficha.locator('.ficha__input'))).x).toBeCloseTo(
-      GUTTER,
-      0,
-    )
-    expect(right(await boxOf(ficha.locator('.ficha__save-btn')))).toBeCloseTo(
-      edge,
-      0,
-    )
-    expect(
-      (await boxOf(ficha.locator('.ficha__cancel-link'))).height,
-    ).toBeGreaterThanOrEqual(HIT_MIN)
-    await ficha.locator('.ficha__cancel-link').click()
+    const renameInput = await boxOf(ficha.locator('.ficha__input'))
+    const renameDone = await boxOf(ficha.locator('.ficha__done-btn'))
+    expect(renameInput.x).toBeCloseTo(GUTTER, 0)
+    expect(right(renameInput)).toBeCloseTo(edge, 0)
+    expect(renameDone.x).toBeCloseTo(GUTTER, 0)
+    expect(right(renameDone)).toBeCloseTo(edge, 0)
+    expect(renameDone.height).toBeCloseTo(HIT_TAP, 0)
+    expect(renameDone.y).toBeGreaterThan(bottom(renameInput))
+    await expect(ficha.getByRole('button', { name: 'Cancelar' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await ficha.getByRole('button', { name: /^código/i }).click()
+    const codeInput = await boxOf(ficha.locator('.ficha__input'))
+    const codeDone = await boxOf(ficha.locator('.ficha__done-btn'))
+    expect(codeInput.x).toBeCloseTo(GUTTER, 0)
+    expect(right(codeInput)).toBeCloseTo(edge, 0)
+    expect(codeDone.x).toBeCloseTo(GUTTER, 0)
+    expect(right(codeDone)).toBeCloseTo(edge, 0)
+    expect(codeDone.height).toBeCloseTo(HIT_TAP, 0)
+    expect(codeDone.y).toBeGreaterThan(bottom(codeInput))
+    await expect(ficha.getByRole('button', { name: 'Cancelar' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
 
     await ficha.getByRole('button', { name: 'Eliminar producto' }).click()
     for (const selector of ['.ficha__confirm-btn', '.ficha__cancel-btn']) {
@@ -159,11 +168,10 @@ for (const width of [360, 412]) {
     await ficha.locator('.ficha__cancel-btn').click()
 
     await ficha.getByRole('button', { name: /formato/i }).click()
-    for (const selector of ['.ficha__done-btn', '.ficha__cancel-btn']) {
-      const b = await boxOf(ficha.locator(selector))
-      expect(b.x).toBeCloseTo(GUTTER, 0)
-      expect(right(b)).toBeCloseTo(edge, 0)
-      expect(b.height).toBeCloseTo(HIT_TAP, 0)
-    }
+    const formatDone = await boxOf(ficha.locator('.ficha__done-btn'))
+    expect(formatDone.x).toBeCloseTo(GUTTER, 0)
+    expect(right(formatDone)).toBeCloseTo(edge, 0)
+    expect(formatDone.height).toBeCloseTo(HIT_TAP, 0)
+    await expect(ficha.getByRole('button', { name: 'Cancelar' })).toHaveCount(0)
   })
 }
