@@ -1,5 +1,6 @@
 :root {
-  --paper-0: #eef1f5;
+  --ground: #eef1f5;
+  --paper-0: #fbfcfd;
   --paper-1: #e3e7ed;
   --paper-2: #d5dae2;
   --paper-edge: #b4bac4;
@@ -34,18 +35,6 @@
   --shadow-sheet:
     0 -2px 4px rgb(30 35 55 / 10%), 0 -16px 40px -6px rgb(30 35 55 / 22%);
   --focus-ring: 0 0 0 3px rgb(26 63 160 / 30%);
-  --board-kraft: #c2a982;
-  --board-lino: #c8c2b3;
-  --board-salvia: #a9b8a5;
-  --board-niebla: #a9b6c6;
-  --board-barro: #c59a8a;
-  --board-pizarra: #a8a8ad;
-  --board-ink-kraft: #15161b;
-  --board-ink-lino: #15161b;
-  --board-ink-salvia: #15161b;
-  --board-ink-niebla: #15161b;
-  --board-ink-barro: #15161b;
-  --board-ink-pizarra: #15161b;
   --edge-lit-1: transparent;
   --edge-lit-2: transparent;
   --edge-lit-3: transparent;
@@ -72,7 +61,7 @@
   --paper-relief-receipt: 0.8;
   --paper-seed: 62;
   --paper-amp: 10;
-  --bg: var(--paper-0);
+  --bg: var(--ground);
   --bg-sunken: var(--paper-1);
   --bg-raised: var(--paper-0);
   --bg-hover: var(--paper-2);
@@ -164,7 +153,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper-0: #252731;
+    --ground: #0b0c0f;
+    --paper-0: #17181c;
     --paper-1: #2e313b;
     --paper-2: #3c4050;
     --paper-edge: #4c4f5a;
@@ -200,18 +190,6 @@
     --border-strong: #52555f;
     --rule: #33363f;
     --rule-dashed: #414450;
-    --board-kraft: #2a1d0a;
-    --board-lino: #232014;
-    --board-salvia: #12240f;
-    --board-niebla: #0f1e33;
-    --board-barro: #331409;
-    --board-pizarra: #1b1c24;
-    --board-ink-kraft: #e9e3d6;
-    --board-ink-lino: #e9e3d6;
-    --board-ink-salvia: #dfe8d9;
-    --board-ink-niebla: #d9e0ea;
-    --board-ink-barro: #eddcd6;
-    --board-ink-pizarra: #dcdee4;
     --edge-lit-1: rgb(255 255 255 / 15%);
     --edge-lit-2: rgb(255 255 255 / 8%);
     --edge-lit-3: rgb(255 255 255 / 4%);
@@ -234,7 +212,8 @@
 .theme-light {
   color-scheme: light;
 
-  --paper-0: #eef1f5;
+  --ground: #eef1f5;
+  --paper-0: #fbfcfd;
   --paper-1: #e3e7ed;
   --paper-2: #d5dae2;
   --paper-edge: #b4bac4;
@@ -269,7 +248,7 @@
   --shadow-sheet:
     0 -2px 4px rgb(30 35 55 / 10%), 0 -16px 40px -6px rgb(30 35 55 / 22%);
   --focus-ring: 0 0 0 3px rgb(26 63 160 / 30%);
-  --bg: var(--paper-0);
+  --bg: var(--ground);
   --bg-sunken: var(--paper-1);
   --bg-raised: var(--paper-0);
   --bg-hover: var(--paper-2);
@@ -289,18 +268,6 @@
   --success: var(--verde-0);
   --danger: var(--tomate-0);
   --warn: var(--miel-0);
-  --board-kraft: #c2a982;
-  --board-lino: #c8c2b3;
-  --board-salvia: #a9b8a5;
-  --board-niebla: #a9b6c6;
-  --board-barro: #c59a8a;
-  --board-pizarra: #a8a8ad;
-  --board-ink-kraft: #15161b;
-  --board-ink-lino: #15161b;
-  --board-ink-salvia: #15161b;
-  --board-ink-niebla: #15161b;
-  --board-ink-barro: #15161b;
-  --board-ink-pizarra: #15161b;
   --edge-lit-1: transparent;
   --edge-lit-2: transparent;
   --edge-lit-3: transparent;
@@ -327,7 +294,8 @@
 .theme-dark {
   color-scheme: dark;
 
-  --paper-0: #252731;
+  --ground: #0b0c0f;
+  --paper-0: #17181c;
   --paper-1: #2e313b;
   --paper-2: #3c4050;
   --paper-edge: #4c4f5a;
@@ -359,7 +327,7 @@
   --shadow-sheet:
     0 -2px 4px rgb(0 0 0 / 30%), 0 -18px 40px -6px rgb(0 0 0 / 55%);
   --focus-ring: 0 0 0 3px rgb(147 170 255 / 40%);
-  --bg: var(--paper-0);
+  --bg: var(--ground);
   --bg-sunken: var(--paper-1);
   --bg-raised: var(--paper-0);
   --bg-hover: var(--paper-2);
@@ -379,18 +347,6 @@
   --success: var(--verde-0);
   --danger: var(--tomate-0);
   --warn: var(--miel-0);
-  --board-kraft: #2a1d0a;
-  --board-lino: #232014;
-  --board-salvia: #12240f;
-  --board-niebla: #0f1e33;
-  --board-barro: #331409;
-  --board-pizarra: #1b1c24;
-  --board-ink-kraft: #e9e3d6;
-  --board-ink-lino: #e9e3d6;
-  --board-ink-salvia: #dfe8d9;
-  --board-ink-niebla: #d9e0ea;
-  --board-ink-barro: #eddcd6;
-  --board-ink-pizarra: #dcdee4;
   --edge-lit-1: rgb(255 255 255 / 15%);
   --edge-lit-2: rgb(255 255 255 / 8%);
   --edge-lit-3: rgb(255 255 255 / 4%);

@@ -62,7 +62,7 @@ describe('ThemeManager', () => {
     const root = document.documentElement
     expect(root.classList.contains('theme-light')).toBe(false)
     expect(root.classList.contains('theme-dark')).toBe(false)
-    expect(metaColor()).toBe('#252731')
+    expect(metaColor()).toBe('#0B0C0F')
   })
 
   it('applies the stored preference to <html> on mount', () => {
@@ -70,7 +70,7 @@ describe('ThemeManager', () => {
     stubMatchMedia(false)
     render(<ThemeManager>x</ThemeManager>)
     expect(document.documentElement.classList.contains('theme-dark')).toBe(true)
-    expect(metaColor()).toBe('#252731')
+    expect(metaColor()).toBe('#0B0C0F')
   })
 
   it('follows an OS flip live while the preference is system', () => {
@@ -78,7 +78,7 @@ describe('ThemeManager', () => {
     render(<ThemeManager>x</ThemeManager>)
     expect(metaColor()).toBe('#EEF1F5')
     media.setSystemDark(true)
-    expect(metaColor()).toBe('#252731')
+    expect(metaColor()).toBe('#0B0C0F')
     expect(document.documentElement.classList.contains('theme-dark')).toBe(
       false,
     )
@@ -101,7 +101,7 @@ describe('ThemeManager', () => {
     setPreference('dark')
     const root = document.documentElement
     expect(root.classList.contains('theme-dark')).toBe(true)
-    expect(metaColor()).toBe('#252731')
+    expect(metaColor()).toBe('#0B0C0F')
     setPreference('system')
     expect(root.classList.contains('theme-dark')).toBe(false)
     expect(metaColor()).toBe('#EEF1F5')

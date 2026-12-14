@@ -136,10 +136,9 @@ components:
 > one ground instead of boards, sheets that bleed to the screen edge, and
 > separation by space instead of lines. Where this file and the current UI
 > disagree, **this file wins** and the UI is what needs to change. The polish
-> leads the code: `--ground`, the lighter `--paper-0` and the extended FAB are
-> written here before they exist in `frontend/src/colorsAndType.css`, and the
-> boards and `--rule` are still in it. That work is tracked in Linear
-> (JAV-332, JAV-333, JAV-336, JAV-337, JAV-338), not here.
+> leads the code: the extended FAB is written here before it exists, and
+> `--rule` is still in `frontend/src/colorsAndType.css`. That work is tracked
+> in Linear (JAV-333, JAV-336, JAV-337, JAV-338), not here.
 >
 > The frontmatter carries light-mode values; every colour has a hand-authored
 > dark counterpart in `colorsAndType.css`, noted in prose below. When you

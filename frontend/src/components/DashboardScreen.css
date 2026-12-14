@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  background: var(--paper-0);
+  background: var(--bg);
 }
 
 .dashboard-screen--centered {
@@ -17,7 +17,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 1.25rem 1.25rem 0.75rem;
-  background: var(--paper-0);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 

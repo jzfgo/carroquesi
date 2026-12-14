@@ -6,7 +6,7 @@
   height: 100dvh;
   gap: 1rem;
   padding: 2rem;
-  background: var(--paper-0);
+  background: var(--bg);
   box-sizing: border-box;
 }
 

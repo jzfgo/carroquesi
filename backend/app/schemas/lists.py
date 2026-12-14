@@ -1,13 +1,6 @@
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel
-
-Board = Literal["kraft", "lino", "salvia", "niebla", "barro", "pizarra"]
-
-
-class BoardPrefUpdate(BaseModel):
-    board: Board
 
 
 class ReportPref(BaseModel):
@@ -45,4 +38,3 @@ class ListRead(BaseModel):
     cart_count: int = 0
     members: list[ListMemberBrief] = []
     is_default: bool = False
-    board: str | None = None

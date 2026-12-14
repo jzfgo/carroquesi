@@ -13,7 +13,7 @@
   bottom: 0;
   left: 0;
   height: 150px;
-  background: linear-gradient(to top, var(--board) 38%, transparent);
+  background: linear-gradient(to top, var(--bg) 38%, transparent);
   pointer-events: none;
 }
 

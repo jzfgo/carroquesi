@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, HTTPException, status
 from sqlmodel import Session, col, select
 
-from app.db.models import List, ListInvite, ListMember, User, UserListPref
+from app.db.models import List, ListInvite, ListMember, User
 from app.dependencies import CurrentSession, CurrentUser, MemberDep, OwnerDep
 from app.schemas.members import (
     AddMemberRequest,
@@ -152,11 +152,6 @@ def remove_member(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
 
     session.delete(member)
-    pref = session.exec(
-        select(UserListPref).where(UserListPref.list_id == list_id, UserListPref.user_id == user_id)
-    ).first()
-    if pref is not None:
-        session.delete(pref)
     _bump(lst, session)
     session.commit()
 

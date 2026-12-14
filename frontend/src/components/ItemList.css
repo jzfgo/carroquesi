@@ -1,7 +1,7 @@
 .item-list {
   flex: 1;
   overflow-y: auto;
-  background: var(--board);
+  background: var(--bg);
   padding: 14px 12px 200px;
 }
 
@@ -184,13 +184,13 @@
   padding: 0 6px;
   background: none;
   border: none;
-  border-top: 1px dashed color-mix(in srgb, var(--board-ink) 30%, transparent);
+  border-top: 1px dashed color-mix(in srgb, var(--ink-0) 30%, transparent);
   font-family: inherit;
   font-size: var(--fs-12);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--board-ink);
+  color: var(--ink-0);
   cursor: pointer;
 }
 
@@ -198,8 +198,8 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-right: 2px solid var(--board-ink);
-  border-bottom: 2px solid var(--board-ink);
+  border-right: 2px solid var(--ink-0);
+  border-bottom: 2px solid var(--ink-0);
   transform: rotate(45deg);
   transition: transform 0.2s;
   flex-shrink: 0;
