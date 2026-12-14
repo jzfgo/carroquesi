@@ -152,6 +152,34 @@ test('home rows show the emoji, the name and the last activity, nothing more', a
   }
 })
 
+test('the list screen parts its header, title and store groups by space', async ({
+  page,
+}) => {
+  await assertListScreenLoaded(page)
+  await expect(page.locator('.list-header')).toHaveCSS(
+    'border-bottom-style',
+    'none',
+  )
+  await expect(page.locator('.paper__title').first()).toHaveCSS(
+    'border-bottom-style',
+    'none',
+  )
+  await expect(page.locator('.item-list__store-label').first()).toHaveCSS(
+    'border-bottom-style',
+    'none',
+  )
+})
+
+test('settings rows carry no rules', async ({ page }) => {
+  await assertDashboardLoaded(page)
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  const rows = page.locator('.settings-sheet__row')
+  await expect(rows.first()).toBeVisible()
+  for (const row of await rows.all()) {
+    await expect(row).toHaveCSS('border-top-style', 'none')
+  }
+})
+
 test('declares Spanish on both documents it serves', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
