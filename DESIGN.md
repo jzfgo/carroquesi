@@ -136,9 +136,8 @@ components:
 > one ground instead of boards, sheets that bleed to the screen edge, and
 > separation by space instead of lines. Where this file and the current UI
 > disagree, **this file wins** and the UI is what needs to change. The polish
-> leads the code: the extended FAB is written here before it exists, and
-> `--rule` is still in `frontend/src/colorsAndType.css`. That work is tracked
-> in Linear (JAV-333, JAV-336, JAV-337, JAV-338), not here.
+> leads the code: `--rule` is still in `frontend/src/colorsAndType.css`. That
+> work is tracked in Linear (JAV-337, JAV-338), not here.
 >
 > The frontmatter carries light-mode values; every colour has a hand-authored
 > dark counterpart in `colorsAndType.css`, noted in prose below. When you
@@ -658,9 +657,12 @@ contract, since no stylesheet enforces them.
   48px tall (`--hit-tap`), 16px inset before the glyph and 20px after the
   label. It floats bottom-right, on the right gutter, above
   `env(safe-area-inset-bottom)`, and casts `--shadow-md`: it has genuinely
-  left the page. Press is scale 0.97 like any button. It is the dashboard's
+  left the page. Scrolling down the list folds it to a 48px circle with the
+  glyph alone, and scrolling up unfolds the label, over 200 ms (none under
+  reduced motion); at the top of the page it is always unfolded. Press is scale 0.97 like any button. It is the dashboard's
   one primary; there is no second way to create a list (_The One-Path
-  Rule_).
+  Rule_). The empty dashboard has no list to float over: its «Crear la
+  primera lista» call stands in for the button, which does not show.
 
 ### Chips
 

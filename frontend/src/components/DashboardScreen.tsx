@@ -20,7 +20,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import type { FeedbackPayload } from '../lib/api'
 import { createList, getLists, submitFeedback } from '../lib/api'
 import type { ApiList } from '../types'
-import { CreateListCard } from './CreateListCard'
+import { CreateList } from './CreateList'
 import './DashboardScreen.css'
 import { FeedbackSheet } from './FeedbackSheet'
 import { SettingsSheet } from './SettingsSheet'
@@ -224,7 +224,7 @@ export function DashboardScreen() {
       <main className="dashboard-screen__lists">
         {lists.length === 0 ? (
           <div className="dashboard-screen__empty">
-            <CreateListCard isFirst onCreate={handleCreate} />
+            <CreateList isFirst onCreate={handleCreate} />
           </div>
         ) : (
           <section className="dashboard-screen__panel">
@@ -246,7 +246,7 @@ export function DashboardScreen() {
                 ))}
               </SortableContext>
             </DndContext>
-            <CreateListCard onCreate={handleCreate} />
+            <CreateList onCreate={handleCreate} />
           </section>
         )}
       </main>

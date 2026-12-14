@@ -22,7 +22,7 @@
 
 .list-card--dragging {
   position: relative;
-  z-index: 1;
+  z-index: 11;
   background: var(--paper-0);
   box-shadow: var(--shadow-lg);
 }
