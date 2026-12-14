@@ -26,10 +26,6 @@
   font-family: inherit;
 }
 
-.trip-card--open .trip-card__toggle {
-  padding: 11px 20px;
-}
-
 .trip-card__header--thumbed .trip-card__toggle {
   flex: 1;
   min-width: 0;
@@ -76,7 +72,6 @@
 
 .trip-card__chevron {
   flex-shrink: 0;
-  margin-right: -3px;
   color: var(--ink-3);
 }
 
@@ -149,7 +144,7 @@
   flex: 1;
   align-items: center;
   min-width: 0;
-  padding-block: 11px;
+  padding-block: 13px;
   padding-left: 0;
 }
 
@@ -243,7 +238,7 @@
 
 .trip-card--thumbed .item-card__circle,
 .trip-card--thumbed .item-card__rebuy {
-  margin-right: 10px;
+  margin-inline: 5px;
 }
 
 .trip-card__loading {

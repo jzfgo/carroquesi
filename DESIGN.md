@@ -411,17 +411,19 @@ screen, sheet and sheet-like surface shares one grid:
 - **Leading column.** A row's leading element (the status circle, an icon, a
   list's emoji, a ticket's thumbnail) sits with its left edge on the gutter.
   Leading elements of different sizes share that edge, so a ticket's
-  thumbnail lines up with the circles of the rows below it. An icon's
-  stroke sits on the edge, not its box: lucide icons carry inner padding.
-  A ticket with a thumbnail makes its leading column the thumbnail's 34px,
-  so its rows' text starts with its title; the «Por comprar» sheet keeps
-  the circle's 24px.
+  thumbnail lines up with the circles of the rows below it. A ticket with
+  a thumbnail makes its leading column the thumbnail's 34px: the rows'
+  circles centre on the thumbnail, and their text starts with the title.
+  The «Por comprar» sheet keeps the circle's 24px.
 - **Text column.** Text that follows a leading element starts at one
   x-position per surface, whatever the size of the element in a given row.
   A heading with no leading element starts on the gutter.
-- **Trailing column.** Amounts, chevrons and the edit pencil end on the right
-  gutter. The space to the right of a chevron's stroke equals the space to the
-  left of the circle. A row's amount ends where the ticket's total ends.
+- **Trailing column.** Amounts end on one line: a row's amount ends where
+  the ticket's total ends. Chevrons and the edit pencil share one icon
+  column at the right gutter, centred on each other.
+- **Fold without moving.** Folding or opening a ticket moves nothing in its
+  header: the thumbnail, the titles and the total keep their place, and the
+  fold chevron yields its spot to the pencil.
 - **Vertical centring.** A trailing control centres on the line it acts on
   (the pencil on the ticket's total). Two lines beside a thumbnail centre as a
   block on the thumbnail.
