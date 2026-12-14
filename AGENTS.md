@@ -39,6 +39,7 @@ For the redesign's visuals, the **approved Claude Design handoff in [docs/design
 - `report_opt_outs`: owners who stopped the monthly report for one list. Row presence is the opt-out; keyed by `(user_id, list_id)`, so a new owner after a transfer still gets the report
 - `report_runs`: the monthly spend report's send ledger, unique on `(list_id, period)` so a repeated trigger never sends twice. Only `failed` is retried; a `running` row may already have sent, so it is reported as stuck instead. See [ADR-018](docs/decisions/018-scheduled-jobs-via-a-token-guarded-endpoint.md)
 - `user_features`: per-user feature flag overrides; `feature` must match a key in the flag registry in `backend/app/services/feature_flags.py`
+- `user_list_prefs`: unused remnant of the withdrawn per-list boards ([ADR-021](docs/decisions/021-personal-list-preferences.md)). It stays one release so the previous backend revision still runs. Its `list_id` foreign key does not cascade, so `delete_list` still clears its rows. JAV-339 drops it
 - `push_tokens`: FCM device tokens per user. **Token presence is the on/off state** — disabling notifications deletes the row, there is no `enabled` column
 - `api_keys`: one static per-user key for non-browser clients (Siri Shortcuts); stored hashed, never in plaintext. See [ADR-006](docs/decisions/006-api-key-auth-for-non-browser-clients.md)
 
