@@ -28,8 +28,7 @@
           "display_name": "Bob (seed)"
         }
       ],
-      "is_default": true,
-      "board": null
+      "is_default": true
     },
     {
       "id": "seed-list-fiesta",
@@ -47,8 +46,7 @@
           "display_name": "Alice (seed)"
         }
       ],
-      "is_default": false,
-      "board": null
+      "is_default": false
     }
   ],
   "SEED_ITEMS": {
@@ -291,8 +289,7 @@
     "purchased_count": 0,
     "cart_count": 0,
     "members": [],
-    "is_default": false,
-    "board": null
+    "is_default": false
   },
   "SEED_CREATED_ITEM": {
     "id": "new-item-template",

@@ -6,7 +6,7 @@
   gap: 1.5rem;
   min-height: 100dvh;
   padding: 1.5rem;
-  background: var(--paper-0);
+  background: var(--bg);
 }
 
 .invite-screen__card {

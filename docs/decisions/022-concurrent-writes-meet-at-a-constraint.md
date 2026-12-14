@@ -18,8 +18,7 @@ real rule, and the code turns the loser's failure into the winner's result.
 No path takes a lock.
 
 **A racing INSERT runs in a savepoint.** `trips.open_trip_for`,
-`list_board._insert_guarded`, `monthly_report._claim` and
-`report_opt_out.opt_out` share one shape:
+`monthly_report._claim` and `report_opt_out.opt_out` share one shape:
 
 - Read first, outside the savepoint. With autoflush, that read flushes the
   caller's pending changes into the outer transaction (`update_item` sets
@@ -58,10 +57,6 @@ reads a named trip with `select(...).where(closed_at IS NULL)`, not
 `session.get`. `get` answers from the identity map, so a close another member
 committed in the meantime would be invisible, and its confirmed total
 silently overwritten.
-
-**Where the constraint wins, it wins.** `list_board.set_board` may race a
-first open that assigns a board lazily. Whichever row survives, the explicit
-choice is written over it.
 
 **Writes in one save see each other.** `article_mappings.remember_article`
 relies on autoflush: a second line with the same article in one save finds

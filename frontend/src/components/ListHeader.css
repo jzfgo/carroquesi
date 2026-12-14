@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
-  background: var(--paper-0);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: var(--environment-band-height, 0);

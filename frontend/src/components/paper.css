@@ -87,7 +87,7 @@
 }
 
 .perf {
-  --tear-dot: var(--board);
+  --tear-dot: var(--bg);
 
   position: relative;
   height: 12px;
@@ -109,7 +109,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--board);
+  background: var(--bg);
 }
 
 .perf::before {
@@ -127,7 +127,7 @@
 }
 
 .theme-light .perf {
-  --tear-dot: var(--board);
+  --tear-dot: var(--bg);
 }
 
 .theme-dark .perf {

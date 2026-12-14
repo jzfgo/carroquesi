@@ -18,13 +18,11 @@ import {
   getSuggestions,
   rebuyPurchaseItem,
   renameStore,
-  setBoardPref,
   setDefaultList,
   submitParsedReceipt,
   submitReceiptPrices,
   updateList,
 } from '../lib/api'
-import { asBoardName, type BoardName } from '../lib/boards'
 import { recentContainers } from '../lib/containers'
 import { isDismissed, writeDismissal } from '../lib/dismissedSuggestions'
 import { FLAGS } from '../lib/featureFlags'
@@ -82,7 +80,6 @@ interface Props {
   listName: string
   listEmoji?: string | null
   listOwnerId: string
-  board?: string | null
   isDefault?: boolean
   onRename?: (newName: string) => void
   onSetDefault?: (isDefault: boolean) => void
@@ -109,7 +106,6 @@ export function ListScreen({
   listName,
   listEmoji = null,
   listOwnerId,
-  board = null,
   isDefault = false,
   onRename,
   onSetDefault,
@@ -117,11 +113,6 @@ export function ListScreen({
   onListGone,
 }: Props) {
   const { getToken, user, recordReceiptConsent } = useAuth()
-  const [localBoard, setLocalBoard] = useState(asBoardName(board))
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: resets optimistic board when the route's list data refreshes
-    setLocalBoard(asBoardName(board))
-  }, [board])
   const [localListName, setLocalListName] = useState(listName)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: resets optimistic local title when polling confirms external rename
@@ -231,24 +222,6 @@ export function ListScreen({
       }
     },
     [getToken, isOffline, listId, localEmoji, setToast],
-  )
-
-  const handleBoardChange = useCallback(
-    async (next: BoardName) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      const previous = localBoard
-      setLocalBoard(next)
-      try {
-        await setBoardPref(getToken, listId, next)
-      } catch {
-        setLocalBoard(previous)
-        setToast('No se pudo cambiar el tablero')
-      }
-    },
-    [getToken, isOffline, listId, localBoard, setToast],
   )
 
   const handleDelete = useCallback(
@@ -956,7 +929,7 @@ export function ListScreen({
   }
 
   return (
-    <div className="list-screen" data-board={localBoard}>
+    <div className="list-screen">
       <ListHeader
         title={localListName}
         emoji={localEmoji}
@@ -1097,8 +1070,6 @@ export function ListScreen({
           ownerId={listOwnerId}
           isDefault={localIsDefault}
           memberCount={members.size}
-          board={localBoard}
-          onBoardChange={(b) => void handleBoardChange(b)}
           onRename={(newName) => void handleRename(listId, newName)}
           onEmojiChange={(emoji) => void handleEmojiChange(emoji)}
           onDelete={() => void handleDelete(listId)}

@@ -1,12 +1,9 @@
 .list-screen {
-  --board: var(--board-kraft);
-  --board-ink: var(--board-ink-kraft);
-
   width: 100%;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  background: var(--board);
+  background: var(--bg);
   position: relative;
   isolation: isolate;
 }
@@ -16,36 +13,11 @@
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: var(--board);
-}
-
-.list-screen[data-board='lino'] {
-  --board: var(--board-lino);
-  --board-ink: var(--board-ink-lino);
-}
-
-.list-screen[data-board='salvia'] {
-  --board: var(--board-salvia);
-  --board-ink: var(--board-ink-salvia);
-}
-
-.list-screen[data-board='niebla'] {
-  --board: var(--board-niebla);
-  --board-ink: var(--board-ink-niebla);
-}
-
-.list-screen[data-board='barro'] {
-  --board: var(--board-barro);
-  --board-ink: var(--board-ink-barro);
-}
-
-.list-screen[data-board='pizarra'] {
-  --board: var(--board-pizarra);
-  --board-ink: var(--board-ink-pizarra);
+  background: var(--bg);
 }
 
 .list-screen .progress-bar {
-  background: color-mix(in srgb, var(--board-ink) 18%, transparent);
+  background: color-mix(in srgb, var(--ink-0) 18%, transparent);
 }
 
 .list-screen .push-priming {
@@ -54,14 +26,14 @@
 
 .list-screen .filter-bar__chip {
   background: transparent;
-  border-color: color-mix(in srgb, var(--board-ink) 40%, transparent);
-  color: var(--board-ink);
+  border-color: color-mix(in srgb, var(--ink-0) 40%, transparent);
+  color: var(--ink-0);
 }
 
 .list-screen .filter-bar__chip--active {
-  background: var(--board-ink);
-  border-color: var(--board-ink);
-  color: var(--board);
+  background: var(--ink-0);
+  border-color: var(--ink-0);
+  color: var(--bg);
 }
 
 .bottom-panel {
