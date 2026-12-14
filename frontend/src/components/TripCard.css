@@ -2,10 +2,6 @@
   box-sizing: border-box;
 }
 
-.trip-card--open {
-  padding-bottom: 8px;
-}
-
 .trip-card__header {
   position: relative;
 }
@@ -94,6 +90,7 @@
 
 .trip-card__seal {
   position: absolute;
+  transition: opacity var(--dur-base) var(--ease-out);
   top: 50%;
   right: 16px;
   transform: translateY(-50%);
@@ -101,6 +98,7 @@
 
 .trip-card__correct {
   position: absolute;
+  transition: opacity var(--dur-base) var(--ease-out);
   top: 50%;
   right: 11px;
   display: inline-flex;
@@ -236,12 +234,70 @@
   color: var(--ink-1);
 }
 
-.trip-card__lines {
-  padding: 2px 0 4px;
+.trip-card__folded {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 
-.trip-card__loading {
-  height: 46px;
+.trip-card--opening .trip-card__folded {
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  opacity: 0;
+  translate: 0 -50%;
+}
+
+.trip-card--closing .trip-card__seal,
+.trip-card--closing .trip-card__correct {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.trip-card__fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--dur-slow) var(--ease-out);
+}
+
+.trip-card--closing .trip-card__fold {
+  grid-template-rows: 0fr;
+  pointer-events: none;
+}
+
+.trip-card__fold-inner {
+  min-height: 0;
+}
+
+.trip-card--opening .trip-card__fold-inner,
+.trip-card--closing .trip-card__fold-inner {
+  overflow: hidden;
+}
+
+@starting-style {
+  .trip-card--opening .trip-card__fold {
+    grid-template-rows: 0fr;
+  }
+
+  .trip-card--opening .trip-card__seal,
+  .trip-card--opening .trip-card__correct,
+  .trip-card--closing .trip-card__folded {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-card__folded,
+  .trip-card__seal,
+  .trip-card__correct,
+  .trip-card__fold {
+    transition: none;
+  }
+}
+
+.trip-card__lines {
+  padding: 2px 0 12px;
 }
 
 .trip-card--open .trip-card__header--correctable .trip-card__toggle,

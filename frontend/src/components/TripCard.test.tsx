@@ -457,8 +457,11 @@ test('shows the pencil in place of the chevron once expanded, and passes the tri
     <TripCard trip={trip} loadItems={noItems} onCorrect={onCorrect} />,
   )
   fireEvent.click(screen.getByRole('button', { expanded: false }))
-  await waitFor(() => expect(pencil()).toBeInTheDocument())
-  expect(container.querySelector('.trip-card__chevron')).not.toBeInTheDocument()
+  await waitFor(() =>
+    expect(
+      container.querySelector('.trip-card__chevron'),
+    ).not.toBeInTheDocument(),
+  )
   fireEvent.click(pencil()!)
   expect(onCorrect).toHaveBeenCalledWith(trip)
 })

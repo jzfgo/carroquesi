@@ -220,3 +220,37 @@ test('an open trip folds without moving its header', async ({ page }) => {
   await expect(card.locator('.trip-card__seal')).toBeVisible()
   expect(await boxes()).toEqual(folded)
 })
+
+test('a ticket folds its lines over time, at once with reduced motion', async ({
+  page,
+}) => {
+  const card = tripCard(page, TRIP_WITH_FILE.store ?? '')
+  const toggle = card.locator('.trip-card__toggle')
+  const fold = card.locator('.trip-card__fold')
+
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click()
+  }
+  await expect(card).not.toHaveClass(/trip-card--opening/)
+  await expect(fold).toHaveCSS('transition-property', 'grid-template-rows')
+  await expect(fold).toHaveCSS('transition-duration', '0.32s')
+
+  const folding = await toggle.evaluate(async (el) => {
+    el.click()
+    await new Promise((r) => setTimeout(r))
+    const c = el.closest('.trip-card')
+    return {
+      closing: c?.classList.contains('trip-card--closing'),
+      mounted: c?.querySelector('.trip-card__fold') != null,
+    }
+  })
+  expect(folding).toEqual({ closing: true, mounted: true })
+  await expect(fold).toHaveCount(0)
+  await expect(card).not.toHaveClass(/trip-card--closing/)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await toggle.click()
+  await expect(fold).toHaveCSS('transition-duration', '0s')
+  await toggle.click()
+  await expect(fold).toHaveCount(0)
+})
