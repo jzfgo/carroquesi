@@ -48,7 +48,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 20px 6px;
+  padding: 8px 20px 6px;
 }
 
 .ficha__last-figures {
@@ -155,7 +155,7 @@
 }
 
 .phb__expand {
-  padding: 6px 0 10px;
+  padding: 6px 24px 10px 0;
 }
 
 .phb__curve {
@@ -285,7 +285,11 @@
 }
 
 .ficha__section {
-  padding: 22px 0 0;
+  padding: var(--space-5) 0 0;
+}
+
+.ficha__header + .ficha__section {
+  padding-top: 8px;
 }
 
 .ficha__section-eyebrow {
@@ -349,7 +353,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 20px 20px 0;
+  padding: var(--space-5) 20px 0;
 }
 
 .ficha__rebuy {
@@ -390,11 +394,12 @@
 .ficha__input-row {
   display: flex;
   gap: 8px;
-  padding: 0 16px 8px;
+  padding: 0 20px 8px;
 }
 
 .ficha__input {
   flex: 1;
+  min-width: 0;
   padding: 9px 12px;
   border: 1.5px solid var(--accent);
   border-radius: 8px;
@@ -431,7 +436,7 @@
 .ficha__suggestions {
   list-style: none;
   margin: 0;
-  padding: 0 16px 8px;
+  padding: 0 20px 8px;
 }
 
 .ficha__suggestion {
@@ -440,7 +445,7 @@
   gap: 8px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 4px;
+  padding: 8px 0;
   border: none;
   background: none;
   color: var(--ink-0);
@@ -461,7 +466,8 @@
   color: var(--ink-2);
   font-size: 0.85rem;
   cursor: pointer;
-  padding: 4px 20px;
+  min-height: var(--hit-min);
+  padding: 0 20px;
   text-align: left;
   font-family: inherit;
 }
@@ -482,8 +488,9 @@
 }
 
 .ficha__confirm-btn {
-  margin: 0 16px 8px;
-  padding: 13px;
+  margin: 0 20px 8px;
+  min-height: var(--hit-tap);
+  padding: 0 16px;
   background: var(--danger);
   color: var(--accent-fg);
   border: none;
@@ -494,8 +501,9 @@
 }
 
 .ficha__cancel-btn {
-  margin: 0 16px;
-  padding: 13px;
+  margin: 0 20px;
+  min-height: var(--hit-tap);
+  padding: 0 16px;
   background: none;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -510,8 +518,9 @@
 }
 
 .ficha__done-btn {
-  margin: 0 16px 8px;
-  padding: 13px;
+  margin: 0 20px 8px;
+  min-height: var(--hit-tap);
+  padding: 0 16px;
   background: var(--accent);
   color: var(--accent-fg);
   border: none;
@@ -662,7 +671,7 @@
   z-index: 2;
   top: calc(100% + 2px);
   left: 116px;
-  right: 16px;
+  right: 20px;
   display: flex;
   flex-direction: column;
   padding: 12px;
@@ -676,7 +685,7 @@
 .ficha__tip-arrow {
   position: absolute;
   top: -6px;
-  right: 34px;
+  right: 30px;
   width: 12px;
   height: 12px;
   background: inherit;
