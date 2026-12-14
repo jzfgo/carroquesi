@@ -275,8 +275,9 @@ export const register: Register = on => {
       await devctl($, ['down', '--owner', owner])
     }
     const ran = await next(e)
-    if (mine && e.action === 'remove' && ran.isError !== true) {
-      await moveHere($, owner, 'No se pudo levantar el servidor aquí')
+    if (mine && e.action === 'remove') {
+      const failure = ran.isError === true ? 'No se pudo volver a levantar el servidor' : 'No se pudo levantar el servidor aquí'
+      await moveHere($, owner, failure)
     } else {
       await follow($)
     }
