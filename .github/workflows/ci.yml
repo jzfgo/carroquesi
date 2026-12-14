@@ -176,6 +176,9 @@ jobs:
       - name: Test comment ratchet
         run: python3 scripts/test-comment-ratchet.py
 
+      - name: Test dev server supervisor
+        run: python3 .agents/skills/devserver/devctl/test_devctl.py
+
       - name: Comment ratchet
         run: python3 scripts/comment_ratchet.py
 

@@ -50,7 +50,7 @@ FRONTEND='^(frontend/|backend/openapi\.json)'
 # The backend e2e contract test reads the frontend fixtures.json, so changes to it must trigger a backend test run.
 # The shared *Vectors.json files pin one rule in both suites, so they run the backend too.
 BACKEND='^(backend/|frontend/tests/fixtures\.json|frontend/src/lib/[A-Za-z]+Vectors\.json)'
-TOOLING='^(\.claude/hooks/|scripts/)'
+TOOLING='^(\.claude/hooks/|scripts/|\.agents/skills/devserver/)'
 
 emit() {
   printf 'frontend=%s\nbackend=%s\ntooling=%s\n' "$1" "$2" "$3"

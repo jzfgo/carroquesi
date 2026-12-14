@@ -139,6 +139,7 @@ All known flags and defaults live in the registry in `backend/app/services/featu
 - **A paragraph defending a workaround means the code is wrong.** If a paragraph is needed to argue the hack is OK, fix the code instead
 - **Tasks live in Linear**, in the «CarroQueSí» project of the JAV team. There is no `TODO.md`
 - Start both servers: `just dev` (uses overmind + `Procfile.local`); use `just dev network` to expose on LAN
+- To run the app from a session, use the `devserver` mod (`/dev`, or its `dev_server` tool) or `just devctl up`, not `just dev`. It runs one server per session on free ports and follows the session's worktree. It wires the Tailscale URL and CORS itself, and never stops a server it did not start. See the README
 
 ### Agent Guardrails
 

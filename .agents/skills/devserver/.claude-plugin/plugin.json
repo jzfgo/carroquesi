@@ -1,0 +1,6 @@
+{
+  "name": "devserver",
+  "version": "0.1.0",
+  "description": "Start, stop and watch this worktree's CarroQueSí dev server from Claude Code, on every surface.",
+  "types": "./types/index.d.ts"
+}
