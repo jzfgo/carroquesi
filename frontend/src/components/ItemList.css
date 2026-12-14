@@ -1,16 +1,12 @@
 .item-list {
   flex: 1;
-  overflow-y: auto;
+  overflow: clip auto;
   background: var(--bg);
-  padding: 14px 12px 200px;
+  padding: 14px 0 200px;
 }
 
-.item-list .paper--pending {
-  margin-bottom: 16px;
-}
-
-.item-list .paper--settled {
-  margin-bottom: 12px;
+.item-list .paper {
+  margin-bottom: var(--space-3);
 }
 
 .item-list__sheet-message {
@@ -67,10 +63,8 @@
   gap: 12px;
   box-sizing: border-box;
   min-height: 260px;
-  padding: 16px;
+  padding: 16px 20px;
   background: var(--paper-0);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
   text-align: center;
 }
 

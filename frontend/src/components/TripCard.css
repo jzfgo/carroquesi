@@ -1,10 +1,8 @@
 .trip-card {
   box-sizing: border-box;
-  margin-bottom: 8px;
 }
 
 .trip-card--open {
-  margin-bottom: 12px;
   padding-bottom: 8px;
 }
 
