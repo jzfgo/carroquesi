@@ -35,7 +35,6 @@ import { ListActionSheet } from './ListActionSheet'
 import { SettingsSheet } from './SettingsSheet'
 import { SortableListCard } from './SortableListCard'
 import { Toast } from './Toast'
-import { Wordmark } from './Wordmark'
 
 function loadOrder(userId: string): string[] | null {
   try {
@@ -306,9 +305,7 @@ export function DashboardScreen() {
   return (
     <div className="dashboard-screen">
       <header className="dashboard-screen__header">
-        <h1 className="dashboard-screen__title">
-          <Wordmark size={26} />
-        </h1>
+        <h1 className="dashboard-screen__title">Tus listas</h1>
         <button
           className="dashboard-screen__avatar"
           onClick={() => setSettingsOpen(true)}
@@ -329,12 +326,6 @@ export function DashboardScreen() {
           </div>
         ) : (
           <section className="dashboard-screen__panel">
-            <div className="dashboard-screen__eyebrow">
-              <h2 className="dashboard-screen__eyebrow-label">Tus listas</h2>
-              <span className="dashboard-screen__eyebrow-count">
-                {lists.length}
-              </span>
-            </div>
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
