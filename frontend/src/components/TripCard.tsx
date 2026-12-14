@@ -1,5 +1,5 @@
 import { ChevronDown, Pencil, Stamp } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTripReceipt } from '../hooks/useTripReceipt'
 import { formatAmount } from '../lib/formatPrice'
 import { tripDateInput, tripDateLabel } from '../lib/itemCost'
@@ -35,6 +35,18 @@ interface Props {
 
 const noop = () => {}
 
+type Motion = 'opening' | 'closing' | null
+
+const MOTION_FALLBACK_MS = 1000
+
+function transitionsEnd(el: HTMLElement): Promise<unknown> {
+  if (typeof el.getAnimations !== 'function') return Promise.resolve()
+  const running = el
+    .getAnimations({ subtree: true })
+    .filter((a) => a instanceof CSSTransition)
+  return Promise.allSettled(running.map((a) => a.finished))
+}
+
 export function TripCard({
   trip,
   defaultExpanded = false,
@@ -56,6 +68,8 @@ export function TripCard({
   const emptyClosed = !proto && !search && trip.line_count === 0
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [lines, setLines] = useState<ListItem[] | null>(trip.items ?? null)
+  const [motion, setMotion] = useState<Motion>(null)
+  const cardRef = useRef<HTMLElement>(null)
 
   const [prevTrip, setPrevTrip] = useState(trip)
   if (trip !== prevTrip) {
@@ -77,6 +91,30 @@ export function TripCard({
       cancelled = true
     }
   }, [search, emptyClosed, expanded, lines, loadItems, trip.id])
+
+  const awaitingLines = motion === 'opening' && !search && lines === null
+  useEffect(() => {
+    const card = cardRef.current
+    if (motion === null || card == null) return
+    let cancelled = false
+    const settle = () => {
+      if (!cancelled) setMotion(null)
+    }
+    const fallback = window.setTimeout(settle, MOTION_FALLBACK_MS)
+    if (!awaitingLines) void transitionsEnd(card).then(settle)
+    return () => {
+      cancelled = true
+      window.clearTimeout(fallback)
+    }
+  }, [motion, awaitingLines])
+
+  const toggle = () => {
+    setMotion(expanded ? 'closing' : 'opening')
+    setExpanded(!expanded)
+  }
+  const showFolded = !expanded || motion === 'opening'
+  const showOpen = expanded || motion === 'closing'
+  const leaving = motion === 'closing'
 
   const store = trip.store ?? 'Sin tienda'
   const date = tripDateLabel(trip.opened_at, proto)
@@ -130,6 +168,7 @@ export function TripCard({
     <button
       type="button"
       className="trip-card__correct"
+      inert={leaving}
       aria-label="Corregir la compra"
       onClick={() => onCorrect(trip)}
     >
@@ -146,15 +185,19 @@ export function TripCard({
   )
 
   const isExpanded = !emptyClosed && (search || expanded)
+  const showLines = isExpanded || (!emptyClosed && motion === 'closing')
   const shownLines = search ? matchingLines : lines
 
   if (search && matchingLines.length === 0) return null
 
   return (
     <article
+      ref={cardRef}
       className={`paper paper--settled trip-card${proto ? ' trip-card--proto' : ''}${
         isExpanded ? ' trip-card--open' : ''
-      }${search ? ' trip-card--search' : ''}`}
+      }${search ? ' trip-card--search' : ''}${
+        motion ? ` trip-card--${motion}` : ''
+      }`}
     >
       {search ? (
         <div className="trip-card__header">
@@ -195,7 +238,7 @@ export function TripCard({
             type="button"
             className="trip-card__toggle"
             aria-expanded={expanded}
-            onClick={() => setExpanded((e) => !e)}
+            onClick={toggle}
           >
             {titles(ticketLine)}
             <span className="trip-card__meta">
@@ -204,31 +247,40 @@ export function TripCard({
                   {formatAmount(trip.total)}
                 </span>
               )}
-              {proto && !expanded && trip.items_total != null && (
-                <span className="trip-card__total trip-card__total--provisional">
-                  ≈ {formatAmount(trip.items_total)}
+              {showFolded && (
+                <span
+                  className="trip-card__folded"
+                  inert={motion === 'opening'}
+                >
+                  {proto && trip.items_total != null && (
+                    <span className="trip-card__total trip-card__total--provisional">
+                      ≈ {formatAmount(trip.items_total)}
+                    </span>
+                  )}
+                  {proto && (
+                    <span
+                      className="trip-card__seal-mark"
+                      aria-label="Sin cerrar"
+                    >
+                      <Stamp size={13} strokeWidth={1.8} aria-hidden />
+                    </span>
+                  )}
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={1.8}
+                    className="trip-card__chevron"
+                    aria-hidden
+                  />
                 </span>
-              )}
-              {proto && !expanded && (
-                <span className="trip-card__seal-mark" aria-label="Sin cerrar">
-                  <Stamp size={13} strokeWidth={1.8} aria-hidden />
-                </span>
-              )}
-              {!expanded && (
-                <ChevronDown
-                  size={14}
-                  strokeWidth={1.8}
-                  className="trip-card__chevron"
-                  aria-hidden
-                />
               )}
             </span>
           </button>
-          {closedRecord && expanded && correct}
-          {proto && expanded && (
+          {closedRecord && showOpen && correct}
+          {proto && showOpen && (
             <button
               type="button"
               className="trip-card__seal talon__seal"
+              inert={leaving}
               onClick={() =>
                 onCloseTrip?.(trip.id, tripDateInput(trip.opened_at))
               }
@@ -239,21 +291,22 @@ export function TripCard({
         </div>
       )}
 
-      {isExpanded && shownLines != null && shownLines.length > 0 && (
-        <div className="trip-card__lines">
-          {shownLines.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onTogglePurchased={noop}
-              onOpenActions={(id) => onOpenLine?.(id)}
-              onClone={onRebuy ? (id) => onRebuy(trip.id, id) : undefined}
-            />
-          ))}
+      {showLines && shownLines != null && shownLines.length > 0 && (
+        <div className="trip-card__fold" inert={leaving}>
+          <div className="trip-card__fold-inner">
+            <div className="trip-card__lines">
+              {shownLines.map((item) => (
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  onTogglePurchased={noop}
+                  onOpenActions={(id) => onOpenLine?.(id)}
+                  onClone={onRebuy ? (id) => onRebuy(trip.id, id) : undefined}
+                />
+              ))}
+            </div>
+          </div>
         </div>
-      )}
-      {!search && !emptyClosed && expanded && lines == null && (
-        <div className="trip-card__loading" aria-hidden />
       )}
       {viewer && (
         <ReceiptFileViewer {...viewer} onClose={() => setViewer(null)} />

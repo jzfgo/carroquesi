@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { tripDateLabel } from '../lib/itemCost'
 import type { ListItem, PurchaseSummary } from '../types'
@@ -457,8 +457,11 @@ test('shows the pencil in place of the chevron once expanded, and passes the tri
     <TripCard trip={trip} loadItems={noItems} onCorrect={onCorrect} />,
   )
   fireEvent.click(screen.getByRole('button', { expanded: false }))
-  await waitFor(() => expect(pencil()).toBeInTheDocument())
-  expect(container.querySelector('.trip-card__chevron')).not.toBeInTheDocument()
+  await waitFor(() =>
+    expect(
+      container.querySelector('.trip-card__chevron'),
+    ).not.toBeInTheDocument(),
+  )
   fireEvent.click(pencil()!)
   expect(onCorrect).toHaveBeenCalledWith(trip)
 })
@@ -501,4 +504,63 @@ test('never shows the pencil on a search result', () => {
 test('shows no pencil without onCorrect', () => {
   render(<TripCard trip={makeTrip()} defaultExpanded loadItems={noItems} />)
   expect(pencil()).not.toBeInTheDocument()
+})
+
+function stallTransitions() {
+  class StalledTransition {
+    finished = new Promise(() => {})
+  }
+  vi.stubGlobal('CSSTransition', StalledTransition)
+  Object.defineProperty(Element.prototype, 'getAnimations', {
+    configurable: true,
+    value: () => [new StalledTransition()],
+  })
+  return () => {
+    Reflect.deleteProperty(Element.prototype, 'getAnimations')
+    vi.unstubAllGlobals()
+  }
+}
+
+test('a fold whose transitions never finish still unmounts, and is inert meanwhile', async () => {
+  vi.useFakeTimers()
+  const restore = stallTransitions()
+  try {
+    const { container } = render(
+      <TripCard
+        trip={makeTrip({ items: [makeLine()] })}
+        defaultExpanded
+        loadItems={noItems}
+        onCorrect={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { expanded: true }))
+    const fold = container.querySelector('.trip-card__fold')
+    expect(fold).toHaveAttribute('inert')
+    expect(pencil()).toHaveAttribute('inert')
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(container.querySelector('.trip-card__fold')).not.toBeInTheDocument()
+    expect(container.querySelector('.trip-card--closing')).toBeNull()
+  } finally {
+    restore()
+    vi.useRealTimers()
+  }
+})
+
+test('a load that never answers does not leave the card opening', async () => {
+  vi.useFakeTimers()
+  try {
+    const { container } = render(
+      <TripCard trip={makeTrip()} loadItems={() => new Promise(() => {})} />,
+    )
+    fireEvent.click(screen.getByRole('button', { expanded: false }))
+    expect(container.querySelector('.trip-card--opening')).not.toBeNull()
+    expect(container.querySelector('.trip-card__folded')).toHaveAttribute(
+      'inert',
+    )
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(container.querySelector('.trip-card--opening')).toBeNull()
+    expect(container.querySelector('.trip-card__folded')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
 })
