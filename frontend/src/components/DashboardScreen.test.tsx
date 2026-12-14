@@ -65,14 +65,11 @@ beforeEach(() => {
     emoji: '🍎',
     owner_id: 'u1',
     created_at: '',
-    updated_at: '',
+    updated_at: new Date(2026, 10, 19, 12).toISOString(),
     item_count: 0,
     purchased_count: 0,
     is_default: false,
   } as never)
-  vi.mocked(api.updateList).mockResolvedValue({} as never)
-  vi.mocked(api.deleteList).mockResolvedValue(null as never)
-  vi.mocked(api.setDefaultList).mockResolvedValue(null as never)
   vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
     isEnabled: () => false,
   })
