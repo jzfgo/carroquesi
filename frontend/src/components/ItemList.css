@@ -119,14 +119,12 @@
 }
 
 .item-list .paper__title--cut {
-  border-bottom: none;
   padding-bottom: 6px;
 }
 
 .item-list__suggestions-label {
   margin: 10px 20px 2px;
   padding-top: 12px;
-  border-top: 1px dashed var(--rule-dashed);
   font-family: var(--font-written);
   font-size: calc(19px * var(--written-scale));
   font-weight: 400;
@@ -141,7 +139,6 @@
   width: fit-content;
   margin: 10px 17px 2px;
   padding: 0 3px 3px;
-  border-bottom: 1.5px solid var(--ink-1);
   font-family: var(--font-written);
   font-size: calc(19px * var(--written-scale));
   font-weight: 400;
@@ -178,7 +175,6 @@
   padding: 0 6px;
   background: none;
   border: none;
-  border-top: 1px dashed color-mix(in srgb, var(--ink-0) 30%, transparent);
   font-family: inherit;
   font-size: var(--fs-12);
   font-weight: 600;
@@ -239,9 +235,9 @@
   height: 64px;
   background: linear-gradient(
     90deg,
-    var(--rule) 25%,
+    var(--paper-1) 25%,
     var(--paper-0) 50%,
-    var(--rule) 75%
+    var(--paper-1) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
@@ -261,7 +257,7 @@
 @media (prefers-reduced-motion: reduce) {
   .item-list__skeleton {
     animation: none;
-    background: var(--rule);
+    background: var(--paper-1);
   }
 }
 

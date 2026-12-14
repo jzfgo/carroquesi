@@ -170,9 +170,7 @@ export function TripCard({
       ) : emptyClosed ? (
         <div
           className={`trip-card__header${
-            showThumb
-              ? ' trip-card__header--thumbed trip-card__header--thumbed-static'
-              : ''
+            showThumb ? ' trip-card__header--thumbed' : ''
           }${correct ? ' trip-card__header--correctable' : ''}`}
         >
           {thumb}

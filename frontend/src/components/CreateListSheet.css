@@ -1,7 +1,6 @@
 .create-list-sheet__title {
   margin: 0;
   padding: 0 20px 14px;
-  border-bottom: 1px solid var(--border-strong);
   font-family: var(--font-display);
   font-size: 22px;
   line-height: 1.2;

@@ -32,17 +32,12 @@
   text-align: left;
   padding: 10px 16px;
   border: none;
-  border-bottom: 1px solid var(--border);
   background: var(--paper-0);
   font-size: var(--fs-14);
   font-weight: 500;
   color: var(--ink-0);
   cursor: pointer;
   font-family: inherit;
-}
-
-.smart-input__suggestion:last-child {
-  border-bottom: none;
 }
 
 .smart-input__suggestion--top {
