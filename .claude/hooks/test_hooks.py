@@ -283,6 +283,36 @@ def test_stop_checks() -> None:
         )
 
 
+def test_block_no_verify() -> None:
+    print("block_no_verify.py")
+    h = "block_no_verify.py"
+
+    for label, cmd in [
+        ("--no-verify", "git commit --no-verify -m x"),
+        ("git commit -n", "git commit -n -m x"),
+        ("LEFTHOOK=0", "LEFTHOOK=0 git commit -m x"),
+        ("LEFTHOOK_EXCLUDE=", "LEFTHOOK_EXCLUDE=lint git commit -m x"),
+        ("push --no-verify", "git push --no-verify"),
+        ("inside a double-quoted -m substitution", 'git commit -m "$(git commit --no-verify)"'),
+        ("inside a body's substitution", 'gh pr comment --body "$(LEFTHOOK=0 git push)"'),
+        (
+            "in an unquoted heredoc with a substitution",
+            "cat <<E\n$(git commit --no-verify)\nE\n",
+        ),
+        ("on the line after a heredoc", "cat <<'E'\nhi\nE\ngit commit --no-verify"),
+    ]:
+        check(label, verdict(h, bash(cmd)), "deny")
+
+    for label, cmd in [
+        ("mentioned in a single-quoted -m", "git commit -m 'never use --no-verify'"),
+        ("mentioned in a double-quoted -m", 'git commit -m "never use --no-verify"'),
+        ("mentioned in a PR body", 'gh pr create --body "LEFTHOOK=0 is denied"'),
+        ("mentioned in a quoted heredoc", "git commit -F - <<'E'\nno --no-verify\nE\n"),
+        ("plain commit", "git commit -m x"),
+    ]:
+        check(label, verdict(h, bash(cmd)), "allow")
+
+
 def test_block_host_e2e() -> None:
     print("block_host_e2e.py")
     h = "block_host_e2e.py"
@@ -335,6 +365,7 @@ def test_block_host_e2e() -> None:
 
 
 if __name__ == "__main__":
+    test_block_no_verify()
     test_block_host_e2e()
     test_enforce_worktrunk()
     test_block_main_edits()
