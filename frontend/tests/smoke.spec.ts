@@ -121,6 +121,17 @@ test.describe('appearance override', () => {
   })
 })
 
+test('the home header is separated by space, not a line', async ({ page }) => {
+  await page.goto('/')
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Tus listas' }),
+  ).toBeVisible()
+  await expect(page.locator('.dashboard-screen__header')).toHaveCSS(
+    'border-bottom-style',
+    'none',
+  )
+})
+
 test('panel rows keep the 38a geometry', async ({ page }) => {
   await page.goto('/')
   const rows = page.locator('.list-card')

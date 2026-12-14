@@ -158,25 +158,22 @@ describe('DashboardScreen', () => {
     expect(Array.from(counts).map((c) => c.textContent)).toEqual(['5', '2'])
   })
 
-  it('shows the "Tus listas" eyebrow with the list count', async () => {
+  it('titles the screen "Tus listas" instead of the app name', async () => {
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Mercado'))
     expect(
-      screen.getByRole('heading', { name: 'Tus listas' }),
+      screen.getByRole('heading', { level: 1, name: 'Tus listas' }),
     ).toBeInTheDocument()
-    expect(
-      document.querySelector('.dashboard-screen__eyebrow-count'),
-    ).toHaveTextContent('2')
+    expect(screen.queryByLabelText('CarroQueSí')).toBeNull()
   })
 
-  it('hides the eyebrow and shows the 16c empty state when there are no lists', async () => {
+  it('shows the 16c empty state when there are no lists', async () => {
     vi.mocked(api.getLists).mockResolvedValue([] as never)
     render(<DashboardScreen />)
     await waitFor(() =>
       expect(screen.getByText('Aún no tienes listas')).toBeInTheDocument(),
     )
-    expect(screen.queryByRole('heading', { name: 'Tus listas' })).toBeNull()
     expect(
       screen.getByText('Empieza una y compártela en casa.'),
     ).toBeInTheDocument()
