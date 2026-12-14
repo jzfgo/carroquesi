@@ -175,6 +175,7 @@ export function AdjustProductSheet({
             Producto
           </span>
           <ClearField
+            label="producto"
             hasValue={name.length > 0}
             onClear={() => {
               setName('')
@@ -261,6 +262,7 @@ export function AdjustProductSheet({
             Marca <span className="adjust-field__opt">· opcional</span>
           </span>
           <ClearField
+            label="marca"
             hasValue={brand.length > 0}
             onClear={() => {
               setBrand('')

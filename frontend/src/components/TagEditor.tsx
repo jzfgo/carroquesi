@@ -52,6 +52,7 @@ export function TagEditor({ item, field, items, onSave }: Props) {
       </div>
 
       <ClearField
+        label={label.toLowerCase()}
         hasValue={input.length > 0}
         onClear={() => {
           setInput('')

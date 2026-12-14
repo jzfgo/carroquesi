@@ -56,6 +56,7 @@ export function FeedbackSheet({
         <label className="feedback-sheet__field">
           <span id={emailLabelId}>Email opcional</span>
           <ClearField
+            label="email"
             hasValue={email.length > 0}
             onClear={() => {
               setEmail('')

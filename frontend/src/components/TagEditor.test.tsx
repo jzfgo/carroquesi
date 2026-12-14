@@ -107,11 +107,11 @@ test('clear button empties the input without saving; Hecho then clears the field
   expect(
     screen.queryByRole('button', { name: /eliminar/i }),
   ).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar marca' }))
   expect(screen.getByRole('textbox')).toHaveValue('')
   expect(onSave).not.toHaveBeenCalled()
   expect(
-    screen.queryByRole('button', { name: 'Borrar' }),
+    screen.queryByRole('button', { name: 'Borrar marca' }),
   ).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /hecho/i }))
   expect(onSave).toHaveBeenCalledWith(null)
@@ -123,7 +123,7 @@ test('clear button is hidden when the input is empty', () => {
     <TagEditor item={item} field="brand" items={[item]} onSave={() => {}} />,
   )
   expect(
-    screen.queryByRole('button', { name: 'Borrar' }),
+    screen.queryByRole('button', { name: 'Borrar marca' }),
   ).not.toBeInTheDocument()
 })
 

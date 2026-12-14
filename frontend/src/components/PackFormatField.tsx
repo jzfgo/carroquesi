@@ -129,6 +129,7 @@ export function PackFormatField({
             Peso <span className="pack-field__opt">· opcional</span>
           </span>
           <ClearField
+            label="peso"
             hasValue={weightText.length > 0}
             onClear={() => {
               update(countText, '', containerText)
@@ -192,6 +193,7 @@ export function PackFormatField({
             </div>
           )}
           <ClearField
+            label="envase"
             hasValue={containerText.length > 0}
             onClear={() => {
               update(countText, weightText, '')

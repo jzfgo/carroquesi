@@ -1020,6 +1020,7 @@ export function ItemFichaSheet({
           <div className="ficha ficha--sub">
             <div className="ficha__input-row">
               <ClearField
+                label="nombre"
                 hasValue={renameValue.length > 0}
                 onClear={() => {
                   setRenameValue('')
@@ -1164,6 +1165,7 @@ export function ItemFichaSheet({
               </label>
               <div className="ficha__input-row ficha__input-row--flush">
                 <ClearField
+                  label="código"
                   hasValue={codeDraft.length > 0}
                   onClear={() => {
                     setCodeDraft('')

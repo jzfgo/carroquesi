@@ -108,6 +108,7 @@ export function ListActionSheet({
               {listEmoji ?? ''}
             </span>
             <ClearField
+              label="nombre de la lista"
               hasValue={nameValue.length > 0}
               onClear={() => {
                 setNameValue('')
@@ -252,6 +253,7 @@ export function ListActionSheet({
                 className="list-options__store-row list-options__store-row--editing"
               >
                 <ClearField
+                  label={`nombre de ${entry.display_name}`}
                   hasValue={storeNameValue.length > 0}
                   onClear={() => {
                     setStoreNameValue('')

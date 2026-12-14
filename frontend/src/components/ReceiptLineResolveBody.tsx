@@ -289,6 +289,7 @@ export function ReceiptLineResolveBody({
           )}
           <div className="rss-create__bar">
             <ClearField
+              label="nombre"
               hasValue={createText.length > 0}
               onClear={() => {
                 onChangeCreateText('')
@@ -301,6 +302,7 @@ export function ReceiptLineResolveBody({
                 type="text"
                 value={createText}
                 placeholder="Nombre del producto  #marca"
+                aria-label="Nombre del producto"
                 onChange={(e) => onChangeCreateText(e.target.value)}
               />
             </ClearField>

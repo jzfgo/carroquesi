@@ -49,7 +49,7 @@ describe('FeedbackSheet', () => {
     fireEvent.change(screen.getByLabelText(/mensaje/i), {
       target: { value: '  Great app  ' },
     })
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email opcional' }), {
       target: { value: '   ' },
     })
     fireEvent.click(screen.getByRole('button', { name: /enviar/i }))

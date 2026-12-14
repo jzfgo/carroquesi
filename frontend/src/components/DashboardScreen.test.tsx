@@ -271,7 +271,9 @@ describe('DashboardScreen — settings sheet wiring', () => {
     expect(
       screen.getByRole('dialog', { name: /enviar feedback/i }),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText(/email/i)).toHaveValue('alice@example.com')
+    expect(screen.getByRole('textbox', { name: 'Email opcional' })).toHaveValue(
+      'alice@example.com',
+    )
   })
 
   it('submits feedback and shows success toast', async () => {

@@ -206,12 +206,21 @@ test('the Nombre field opens the rename editor in place and steps back', () => {
 test('clearing the rename input empties it without saving and disables Hecho', () => {
   const { onSave } = renderSheet()
   fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
-  fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar nombre' }))
   expect(
     screen.getByRole('textbox', { name: 'Nombre del producto' }),
   ).toHaveValue('')
-  expect(screen.queryByRole('button', { name: 'Borrar' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Borrar nombre' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Hecho' })).toBeDisabled()
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+test('Hecho on an unchanged name steps back with nothing to save', () => {
+  const { onSave } = renderSheet()
+  fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
+  fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+  expect(screen.getByRole('button', { name: /nombre/i })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
   expect(onSave).not.toHaveBeenCalled()
 })
 
