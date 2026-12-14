@@ -16,10 +16,6 @@
   background: var(--bg);
 }
 
-.list-screen .progress-bar {
-  background: color-mix(in srgb, var(--ink-0) 18%, transparent);
-}
-
 .list-screen .push-priming {
   margin: 10px 12px 0;
 }
