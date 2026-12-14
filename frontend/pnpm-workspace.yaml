@@ -36,6 +36,9 @@ overrides:
   'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1
   # eslint and typescript-estree resolve minimatch 11.0.8/11.0.9 (escape()
   # mismatch, proto-key cache bypass). Drop once they require 11.0.10+.
+  # The escape() fix has no 9.x or 10.x backport, and glob 10/11, Stryker
+  # and type-coverage still resolve those lines: that alert is dismissed as
+  # dev-only risk, not covered here.
   'minimatch@>=11.0.6 <11.0.10': ^11.0.10
   # firebase-tools and node-gyp resolve tar 7.5.23 (non-finite PAX size).
   # The other node-tar advisories are fixed only in tar 8, which neither
