@@ -256,7 +256,7 @@ test('declares Spanish on both documents it serves', async ({ page }) => {
   expect((await manifest.json()).lang).toBe('es')
 })
 
-test('the on-screen keyboard shrinks the page, so sheets rest on it', async ({
+test('the viewport meta lets the keyboard resize the page', async ({
   page,
 }) => {
   await page.goto('/')
