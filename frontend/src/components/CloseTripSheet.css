@@ -28,7 +28,6 @@
   min-height: 54px;
   padding: 9px 0;
   border: none;
-  border-top: 1px solid var(--rule);
   background: none;
   cursor: pointer;
 }

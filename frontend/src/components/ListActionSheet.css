@@ -79,7 +79,6 @@
   min-height: 52px;
   padding: 4px 20px;
   border: none;
-  border-top: 1px solid var(--border);
   background: none;
   text-align: left;
   font-family: inherit;
@@ -183,7 +182,6 @@
   margin-top: 6px;
   padding: 14px 20px 0;
   border: none;
-  border-top: 1px solid var(--border);
   background: none;
   font-family: var(--font-sans);
   font-size: 14px;
@@ -195,7 +193,6 @@
 .list-options__sub-title {
   margin: 0;
   padding: 0 20px 14px;
-  border-bottom: 1px solid var(--border-strong);
   font-family: var(--font-display);
   font-size: 22px;
   line-height: 1.2;
@@ -212,7 +209,6 @@
   min-height: 52px;
   padding: 4px 20px;
   border: none;
-  border-bottom: 1px solid var(--border);
   background: none;
   text-align: left;
   cursor: pointer;

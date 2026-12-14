@@ -71,7 +71,6 @@
   --fg-placeholder: var(--ink-3);
   --border: var(--paper-edge);
   --border-strong: #9ca3ae;
-  --rule: #e3e7ed;
   --rule-dashed: #b4bac4;
   --accent: var(--tinta-0);
   --accent-hover: var(--tinta-1);
@@ -188,7 +187,6 @@
     --focus-ring: 0 0 0 3px rgb(147 170 255 / 40%);
     --accent-fg: #252731;
     --border-strong: #52555f;
-    --rule: #33363f;
     --rule-dashed: #414450;
     --edge-lit-1: rgb(255 255 255 / 15%);
     --edge-lit-2: rgb(255 255 255 / 8%);
@@ -258,7 +256,6 @@
   --fg-placeholder: var(--ink-3);
   --border: var(--paper-edge);
   --border-strong: #9ca3ae;
-  --rule: #e3e7ed;
   --rule-dashed: #b4bac4;
   --accent: var(--tinta-0);
   --accent-hover: var(--tinta-1);
@@ -337,7 +334,6 @@
   --fg-placeholder: var(--ink-3);
   --border: var(--paper-edge);
   --border-strong: #52555f;
-  --rule: #33363f;
   --rule-dashed: #414450;
   --accent: var(--tinta-0);
   --accent-hover: var(--tinta-1);
@@ -467,25 +463,4 @@
   color: var(--accent);
   transform: rotate(-2deg);
   display: inline-block;
-}
-
-.bg-ruled {
-  background-color: var(--bg);
-  background-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent calc(1.6rem - 1px),
-    var(--rule) calc(1.6rem - 1px),
-    var(--rule) 1.6rem
-  );
-  background-size: 100% 1.6rem;
-  background-position: 0 0.5rem;
-}
-
-.bg-grid {
-  background-color: var(--bg);
-  background-image:
-    linear-gradient(var(--rule) 1px, transparent 1px),
-    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
-  background-size: 16px 16px;
 }

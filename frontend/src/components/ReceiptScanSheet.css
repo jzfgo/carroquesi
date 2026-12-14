@@ -220,7 +220,6 @@
 
 .rss-ticketline {
   padding: 14px 20px 12px;
-  border-bottom: 1px solid var(--rule-dashed);
   flex-shrink: 0;
 }
 
@@ -316,7 +315,6 @@
   min-height: 52px;
   padding: 6px 0;
   border: none;
-  border-top: 1px solid var(--rule);
   background: none;
   text-align: left;
   cursor: pointer;
@@ -367,7 +365,6 @@
 .rss-create {
   margin-top: 8px;
   padding-top: 18px;
-  border-top: 1px solid var(--rule-dashed);
 }
 
 .rss-create .psheet-label {
@@ -463,17 +460,12 @@
   text-align: left;
   padding: 10px 16px;
   border: none;
-  border-bottom: 1px solid var(--border);
   background: var(--paper-0);
   cursor: pointer;
   font-family: var(--font-sans);
   font-size: 0.88rem;
   font-weight: 500;
   color: var(--ink-0);
-}
-
-.rss-create__suggestion:last-child {
-  border-bottom: none;
 }
 
 .rss-create__suggestion-brand {

@@ -124,7 +124,7 @@ export default function LogPurchaseForm({
         </div>
       </div>
 
-      <div className="lps__field lps__field--last">
+      <div className="lps__field">
         <div className="lps__field-label">Tienda</div>
         <StoreSelect
           className="lps__store"

@@ -13,7 +13,6 @@
   padding: 8px 20px;
   background: none;
   border: none;
-  border-top: 1px dashed color-mix(in srgb, var(--ink-0) 40%, transparent);
   cursor: pointer;
   text-align: left;
   font-family: inherit;
