@@ -1,7 +1,7 @@
 .psheet-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   padding: 0 20px 14px;
   flex-shrink: 0;
 }
@@ -147,7 +147,7 @@
 }
 
 .psheet-table--checks {
-  --psheet-cols: 22px minmax(0, 1fr) 64px 72px var(--psheet-trail);
+  --psheet-cols: 34px minmax(0, 1fr) 64px 72px var(--psheet-trail);
 }
 
 .psheet-grid {

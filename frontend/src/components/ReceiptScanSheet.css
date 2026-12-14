@@ -8,8 +8,9 @@
 .rss-thumb {
   position: relative;
   flex-shrink: 0;
-  width: 44px;
-  height: 56px;
+  box-sizing: border-box;
+  width: 34px;
+  height: 44px;
   padding: 0;
   border: 1px solid var(--rule-dashed);
   border-radius: 4px;
@@ -20,6 +21,12 @@
   justify-content: center;
   overflow: visible;
   cursor: pointer;
+}
+
+.rss-thumb::after {
+  content: '';
+  position: absolute;
+  inset: -1px calc((34px - var(--hit-min)) / 2 - 1px);
 }
 
 .rss-thumb--placeholder {
@@ -48,10 +55,10 @@
 
 .rss-thumb__badge {
   position: absolute;
-  right: -7px;
-  bottom: -7px;
-  width: 22px;
-  height: 22px;
+  right: -6px;
+  bottom: -6px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--paper-0);
   border: 1px solid var(--rule-dashed);
@@ -69,14 +76,24 @@
 
 .rss-selectall {
   flex-shrink: 0;
+  justify-self: center;
   width: 20px;
   height: 20px;
+  margin: calc((1lh - 20px) / 2) 0;
+  font: inherit;
   padding: 0;
+  overflow: visible;
   border: 2px solid var(--rule-dashed);
   border-radius: 5px;
   background: transparent;
   cursor: pointer;
   position: relative;
+}
+
+.rss-selectall::before {
+  content: '';
+  position: absolute;
+  inset: calc((20px - var(--hit-min)) / 2 - 2px);
 }
 
 .rss-selectall--on {
@@ -91,7 +108,12 @@
   border-top: 3px solid var(--accent-fg);
 }
 
+.rss .psheet-head {
+  padding-bottom: 7.5px;
+}
+
 .rss-body .psheet-tablehead {
+  padding: calc((var(--hit-min) - 1lh) / 2) 0;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -104,14 +126,26 @@
   padding: 0 20px;
 }
 
+.rss-row__hit {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  margin: 0 calc((34px - var(--hit-min)) / 2);
+  cursor: pointer;
+}
+
 .rss-row__check {
   width: 20px;
   height: 20px;
-  margin-right: 5px;
+  margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
 }
 
+.rss-row__hit:has(:disabled),
 .rss-row__check:disabled {
   cursor: default;
 }
@@ -219,7 +253,7 @@
 }
 
 .rss-ticketline {
-  padding: 14px 20px 12px;
+  padding: 14px 20px 0;
   flex-shrink: 0;
 }
 
@@ -253,7 +287,7 @@
 }
 
 .rss-qtyprice {
-  padding: 18px 20px 0;
+  padding: var(--space-5) 20px 0;
   flex-shrink: 0;
 }
 
@@ -296,7 +330,7 @@
 .rss-resolve-body {
   flex: 1;
   overflow-y: auto;
-  padding: 14px 20px 16px;
+  padding: var(--space-5) 20px 0;
 }
 
 .rss-pending {
@@ -363,8 +397,7 @@
 }
 
 .rss-create {
-  margin-top: 8px;
-  padding-top: 18px;
+  padding-top: var(--space-5);
 }
 
 .rss-create .psheet-label {
@@ -377,7 +410,7 @@
   gap: 8px;
   flex-wrap: wrap;
   margin: 8px 0;
-  padding: 9px 12px;
+  padding: 9px 12.5px;
   border-radius: 12px;
   background: var(--paper-1);
   border: 1px solid var(--accent-border);
@@ -405,7 +438,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 8px;
-  padding: 5px 5px 5px 16px;
+  padding: 5px 5px 5px 12.5px;
   border-radius: 999px;
   background: var(--paper-0);
   border: 1px solid var(--rule-dashed);
@@ -421,6 +454,7 @@
 .rss-create__input {
   flex: 1;
   min-width: 0;
+  padding: 0;
   border: none;
   background: none;
   font: inherit;
@@ -458,7 +492,7 @@
   gap: 8px;
   width: 100%;
   text-align: left;
-  padding: 10px 16px;
+  padding: 10px 12.5px;
   border: none;
   background: var(--paper-0);
   cursor: pointer;
@@ -478,14 +512,16 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 6px 4px 0;
 }
 
 .rss-create__help-link {
+  min-height: var(--hit-min);
   border: none;
-  border-bottom: 1px solid var(--accent-border);
   background: none;
   padding: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 3px;
   cursor: pointer;
   font-family: var(--font-sans);
   font-size: 0.75rem;
