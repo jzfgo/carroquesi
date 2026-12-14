@@ -27,7 +27,7 @@
 }
 
 .trip-card--open .trip-card__toggle {
-  padding: 14px 20px 8px;
+  padding: 11px 20px;
 }
 
 .trip-card__header--thumbed .trip-card__toggle {
@@ -76,6 +76,7 @@
 
 .trip-card__chevron {
   flex-shrink: 0;
+  margin-right: -3px;
   color: var(--ink-3);
 }
 
@@ -146,7 +147,9 @@
 
 .trip-card__header--thumbed .trip-card__header-static {
   flex: 1;
+  align-items: center;
   min-width: 0;
+  padding-block: 11px;
   padding-left: 0;
 }
 
@@ -198,6 +201,8 @@
   height: 100%;
   object-fit: cover;
   object-position: top;
+  transform: scale(1.1);
+  transform-origin: top;
 }
 
 .trip-thumb--empty {
@@ -234,6 +239,11 @@
 
 .trip-card__lines {
   padding: 2px 0 4px;
+}
+
+.trip-card--thumbed .item-card__circle,
+.trip-card--thumbed .item-card__rebuy {
+  margin-right: 10px;
 }
 
 .trip-card__loading {

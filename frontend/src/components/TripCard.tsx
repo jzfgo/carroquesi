@@ -154,7 +154,9 @@ export function TripCard({
     <article
       className={`paper paper--settled trip-card${proto ? ' trip-card--proto' : ''}${
         isExpanded ? ' trip-card--open' : ''
-      }${search ? ' trip-card--search' : ''}`}
+      }${search ? ' trip-card--search' : ''}${
+        showThumb && !search ? ' trip-card--thumbed' : ''
+      }`}
     >
       {search ? (
         <div className="trip-card__header">

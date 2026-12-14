@@ -131,3 +131,33 @@ test('the dashed thumb launches the scan flow', async ({ page }) => {
     .click()
   await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeVisible()
 })
+
+test('an open ticket sits on the grid: one text column, centred header', async ({
+  page,
+}) => {
+  const card = tripCard(page, TRIP_WITH_FILE.store ?? '')
+  const toggle = card.locator('.trip-card__toggle')
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+  }
+  await expect(card.locator('.item-card').first()).toBeVisible()
+
+  const box = async (selector: string) => {
+    const b = await card.locator(selector).first().boundingBox()
+    expect(b).not.toBeNull()
+    return b ?? { x: 0, y: 0, width: 0, height: 0 }
+  }
+  const middle = (b: { y: number; height: number }) => b.y + b.height / 2
+
+  const thumb = await box('.trip-thumb')
+  const titles = await box('.trip-card__titles')
+  const total = await box('.trip-card__total')
+  const pencil = await box('.trip-card__correct svg')
+  const lead = await box('.item-card__rebuy')
+  const name = await box('.item-card__name')
+
+  expect(lead.x).toBe(thumb.x)
+  expect(name.x).toBe(titles.x)
+  expect(Math.abs(middle(titles) - middle(thumb))).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(middle(pencil) - middle(total))).toBeLessThanOrEqual(0.5)
+})
