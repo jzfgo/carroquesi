@@ -5,10 +5,10 @@ interface Props {
   stores: string[]
   query: string
   onChange: (q: string) => void
-  entering?: boolean
+  hidden?: boolean
 }
 
-export function FilterBar({ stores, query, onChange, entering }: Props) {
+export function FilterBar({ stores, query, onChange, hidden = false }: Props) {
   if (stores.length === 0) return null
 
   const activeChip = query.startsWith('@')
@@ -17,28 +17,32 @@ export function FilterBar({ stores, query, onChange, entering }: Props) {
 
   return (
     <div
-      className={`filter-bar${entering ? ' filter-bar--enter' : ''}`}
+      className={`filter-bar${hidden ? ' filter-bar--hidden' : ''}`}
       role="group"
       aria-label="Filtrar por tienda"
+      aria-hidden={hidden || undefined}
+      inert={hidden}
     >
-      <div className="filter-bar__chips">
-        <button
-          className={`filter-bar__chip${activeChip === null ? ' filter-bar__chip--active' : ''}`}
-          onClick={() => onChange('')}
-          aria-pressed={activeChip === null}
-        >
-          Todas
-        </button>
-        {stores.map((store) => (
+      <div className="filter-bar__inner">
+        <div className="filter-bar__chips">
           <button
-            key={store}
-            className={`filter-bar__chip${activeChip === store ? ' filter-bar__chip--active' : ''}`}
-            onClick={() => onChange(`@${store}`)}
-            aria-pressed={activeChip === store}
+            className={`filter-bar__chip${activeChip === null ? ' filter-bar__chip--active' : ''}`}
+            onClick={() => onChange('')}
+            aria-pressed={activeChip === null}
           >
-            {store}
+            Todas
           </button>
-        ))}
+          {stores.map((store) => (
+            <button
+              key={store}
+              className={`filter-bar__chip${activeChip === store ? ' filter-bar__chip--active' : ''}`}
+              onClick={() => onChange(`@${store}`)}
+              aria-pressed={activeChip === store}
+            >
+              {store}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )

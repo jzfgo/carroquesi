@@ -17,7 +17,7 @@ test('renders the title with its emoji, search and menu', () => {
   expect(screen.getByLabelText('Abrir menú')).toBeInTheDocument()
 })
 
-test('the search slot takes the title area: title and actions give way, back stays', () => {
+test('the search slot takes the whole header: back, title and actions give way', () => {
   const onBack = vi.fn()
   render(
     <ListHeader
@@ -31,5 +31,36 @@ test('the search slot takes the title area: title and actions give way, back sta
   expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Buscar en la lista')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Abrir menú')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Volver')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Volver')).not.toBeInTheDocument()
+})
+
+test('closing the search slot returns focus to the search button', () => {
+  const onSearch = vi.fn()
+  const { rerender } = render(
+    <ListHeader
+      {...baseProps}
+      onBack={vi.fn()}
+      onSearch={onSearch}
+      searchSlot={<div data-testid="pill" />}
+    />,
+  )
+  rerender(<ListHeader {...baseProps} onBack={vi.fn()} onSearch={onSearch} />)
+  expect(screen.getByLabelText('Buscar en la lista')).toHaveFocus()
+})
+
+test('closing the search slot focuses the menu when the search button is gone', () => {
+  const { rerender } = render(
+    <ListHeader
+      {...baseProps}
+      onSearch={vi.fn()}
+      searchSlot={<div data-testid="pill" />}
+    />,
+  )
+  rerender(<ListHeader {...baseProps} />)
+  expect(screen.getByLabelText('Abrir menú')).toHaveFocus()
+})
+
+test('mounting without search does not steal focus to the search button', () => {
+  render(<ListHeader {...baseProps} onSearch={vi.fn()} />)
+  expect(screen.getByLabelText('Buscar en la lista')).not.toHaveFocus()
 })

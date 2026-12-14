@@ -463,6 +463,49 @@ describe('ListScreen', () => {
     )
   })
 
+  it('hides the back button while searching and returns focus to the search button on Escape or clear', () => {
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [makeItem({ id: 'i1', name: 'Manzanas', stores: ['Mercadona'] })],
+    })
+
+    render(
+      <ListScreen
+        listId="l1"
+        listName="Test"
+        listOwnerId="u1"
+        onBack={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByLabelText('Volver')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en la lista' }))
+    expect(screen.queryByLabelText('Volver')).not.toBeInTheDocument()
+    const filterBar = document.querySelector('.filter-bar')
+    expect(filterBar).toHaveAttribute('inert')
+    expect(filterBar).toHaveAttribute('aria-hidden', 'true')
+    const input = screen.getByRole('textbox', { name: 'Buscar en la lista' })
+    expect(input).toHaveFocus()
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.animationEnd(screen.getByRole('search'))
+    expect(screen.getByLabelText('Volver')).toBeInTheDocument()
+    expect(filterBar).not.toHaveAttribute('inert')
+    expect(filterBar).not.toHaveAttribute('aria-hidden')
+    expect(filterBar).not.toHaveClass('filter-bar--hidden')
+    expect(
+      screen.getByRole('button', { name: 'Buscar en la lista' }),
+    ).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en la lista' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar búsqueda' }))
+    fireEvent.animationEnd(screen.getByRole('search'))
+    expect(
+      screen.getByRole('button', { name: 'Buscar en la lista' }),
+    ).toHaveFocus()
+  })
+
   it('opens the stores editor inside the ficha → Tiendas and saves it with «Guardar»', async () => {
     const correctItemMock = vi.fn(async () => null)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({

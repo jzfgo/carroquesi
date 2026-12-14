@@ -1,5 +1,5 @@
 import { Menu, Search } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import './ListHeader.css'
 
 interface Props {
@@ -19,21 +19,34 @@ export function ListHeader({
   onSearch,
   searchSlot,
 }: Props) {
+  const searchButtonRef = useRef<HTMLButtonElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const wasSearchingRef = useRef(Boolean(searchSlot))
+
+  useEffect(() => {
+    const isSearching = Boolean(searchSlot)
+    if (wasSearchingRef.current && !isSearching) {
+      const target = searchButtonRef.current ?? menuButtonRef.current
+      target?.focus()
+    }
+    wasSearchingRef.current = isSearching
+  }, [searchSlot])
+
   return (
     <header className="list-header">
-      {onBack ? (
-        <button
-          className="list-header__back"
-          onClick={onBack}
-          aria-label="Volver"
-        >
-          <span aria-hidden>‹</span> Listas
-        </button>
-      ) : (
-        <div className="list-header__back" aria-hidden />
-      )}
       {searchSlot ?? (
         <>
+          {onBack ? (
+            <button
+              className="list-header__back"
+              onClick={onBack}
+              aria-label="Volver"
+            >
+              <span aria-hidden>‹</span> Listas
+            </button>
+          ) : (
+            <div className="list-header__back" aria-hidden />
+          )}
           <h1 className="list-header__title">
             {emoji && (
               <span className="list-header__emoji" aria-hidden>
@@ -45,6 +58,7 @@ export function ListHeader({
           <div className="list-header__actions">
             {onSearch && (
               <button
+                ref={searchButtonRef}
                 className="list-header__action"
                 onClick={onSearch}
                 aria-label="Buscar en la lista"
@@ -53,6 +67,7 @@ export function ListHeader({
               </button>
             )}
             <button
+              ref={menuButtonRef}
               className="list-header__menu"
               onClick={onMenuOpen}
               aria-label="Abrir menú"
