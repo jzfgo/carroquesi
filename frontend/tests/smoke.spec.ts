@@ -256,6 +256,16 @@ test('declares Spanish on both documents it serves', async ({ page }) => {
   expect((await manifest.json()).lang).toBe('es')
 })
 
+test('the viewport meta lets the keyboard resize the page', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    'content',
+    /(^|,)\s*interactive-widget=resizes-content\s*(,|$)/,
+  )
+})
+
 test('«Nueva lista» floats bottom-right over the home list', async ({
   page,
 }) => {
