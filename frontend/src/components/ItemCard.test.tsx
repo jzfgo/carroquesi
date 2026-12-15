@@ -51,6 +51,7 @@ function renderCard(
     onOpenMenu: (id: string) => void
     onDelete: (id: string) => void
     pendingDelete: boolean
+    collapsingDelete: boolean
     onUndoDelete: (id: string) => void
     autoFocusUndo: boolean
     onUndoFocused: () => void
@@ -65,6 +66,7 @@ function renderCard(
       onOpenMenu={handlers.onOpenMenu}
       onDelete={handlers.onDelete}
       pendingDelete={handlers.pendingDelete}
+      collapsingDelete={handlers.collapsingDelete}
       onUndoDelete={handlers.onUndoDelete}
       autoFocusUndo={handlers.autoFocusUndo}
       onUndoFocused={handlers.onUndoFocused}
@@ -646,10 +648,10 @@ describe('row gestures, undo state, and accessibility', () => {
     }
   })
 
-  test('pendingDelete replaces the row with centered «Deshacer» and focuses it when requested', () => {
+  test('pendingDelete replaces the row with item name, «Deshacer», and focuses it when requested', () => {
     const onUndoDelete = vi.fn()
     const onUndoFocused = vi.fn()
-    renderCard(BASE_ITEM, {
+    const { container } = renderCard(BASE_ITEM, {
       pendingDelete: true,
       onUndoDelete,
       autoFocusUndo: true,
@@ -657,6 +659,9 @@ describe('row gestures, undo state, and accessibility', () => {
     })
 
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(container.querySelector('.item-card__undo-msg')).toHaveTextContent(
+      'Has eliminado Leche Entera.',
+    )
     const undoBtn = screen.getByRole('button', {
       name: /deshacer eliminación de leche entera/i,
     })
@@ -665,6 +670,119 @@ describe('row gestures, undo state, and accessibility', () => {
     expect(onUndoFocused).toHaveBeenCalledTimes(1)
     fireEvent.click(undoBtn)
     expect(onUndoDelete).toHaveBeenCalledWith('i1')
+  })
+
+  test('collapsingDelete applies the collapse modifier and hides the row from interaction', () => {
+    const { container } = renderCard(BASE_ITEM, { collapsingDelete: true })
+    const wrap = container.querySelector('.item-card-undo-wrap')
+    expect(wrap).toHaveClass('item-card-undo-wrap--collapsing')
+    expect(wrap).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('.item-card--undo')).toHaveAttribute('inert')
+  })
+
+  test('animates the row back in when pendingDelete is undone', () => {
+    const { container, rerender } = renderCard(BASE_ITEM, {
+      pendingDelete: true,
+    })
+
+    rerender(
+      <ItemCard
+        item={BASE_ITEM}
+        onTogglePurchased={() => {}}
+        onOpenActions={() => {}}
+        pendingDelete={false}
+      />,
+    )
+    const row = container.querySelector('.item-card')!
+    expect(row).toHaveClass('item-card--restoring')
+
+    fireEvent.animationEnd(row)
+    expect(row).not.toHaveClass('item-card--restoring')
+  })
+
+  test('touch tap on «Deshacer» triggers undo on pointerup without double-firing on click', () => {
+    const onUndoDelete = vi.fn()
+    renderCard(BASE_ITEM, { pendingDelete: true, onUndoDelete })
+    const undoBtn = screen.getByRole('button', {
+      name: /deshacer eliminación de leche entera/i,
+    })
+
+    fireEvent(
+      undoBtn,
+      new PointerEvent('pointerdown', {
+        pointerId: 3,
+        clientX: 250,
+        clientY: 20,
+        pointerType: 'touch',
+        bubbles: true,
+      }),
+    )
+    fireEvent(
+      undoBtn,
+      new PointerEvent('pointerup', {
+        pointerId: 3,
+        clientX: 252,
+        clientY: 21,
+        pointerType: 'touch',
+        bubbles: true,
+      }),
+    )
+    expect(onUndoDelete).toHaveBeenCalledTimes(1)
+    expect(onUndoDelete).toHaveBeenCalledWith('i1')
+
+    fireEvent.click(undoBtn)
+    expect(onUndoDelete).toHaveBeenCalledTimes(1)
+  })
+
+  test('swiping the undo row past threshold calls onUndoDelete', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => DOMRect.fromRect({ width: 320, height: 56 }),
+    )
+    HTMLElement.prototype.setPointerCapture = vi.fn()
+    try {
+      const onUndoDelete = vi.fn()
+      const { container } = renderCard(BASE_ITEM, {
+        pendingDelete: true,
+        onUndoDelete,
+      })
+      const row = container.querySelector('.item-card--undo')!
+
+      act(() => {
+        fireEvent(
+          row,
+          new PointerEvent('pointerdown', {
+            pointerId: 4,
+            clientX: 100,
+            clientY: 20,
+            bubbles: true,
+          }),
+        )
+        fireEvent(
+          row,
+          new PointerEvent('pointermove', {
+            pointerId: 4,
+            clientX: 220,
+            clientY: 20,
+            bubbles: true,
+          }),
+        )
+        fireEvent(
+          row,
+          new PointerEvent('pointerup', {
+            pointerId: 4,
+            clientX: 220,
+            clientY: 20,
+            bubbles: true,
+          }),
+        )
+      })
+      fireEvent.transitionEnd(row)
+
+      expect(onUndoDelete).toHaveBeenCalledWith('i1')
+    } finally {
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture')
+    }
   })
 
   test('exposes row actions to screen readers and keyboard via button and ContextMenu key', () => {

@@ -22,6 +22,7 @@ interface Props {
   onOpenMenu?: (itemId: string) => void
   onDeleteItem?: (itemId: string) => void
   pendingDeleteIds?: ReadonlySet<string>
+  collapsingDeleteIds?: ReadonlySet<string>
   onUndoDelete?: (itemId: string) => void
   focusUndoId?: string | null
   onUndoFocused?: () => void
@@ -66,6 +67,7 @@ export function ItemList({
   onOpenMenu,
   onDeleteItem,
   pendingDeleteIds,
+  collapsingDeleteIds,
   onUndoDelete,
   focusUndoId,
   onUndoFocused,
@@ -259,6 +261,9 @@ export function ItemList({
                     onOpenMenu={onOpenMenu}
                     onDelete={onDeleteItem}
                     pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
+                    collapsingDelete={
+                      collapsingDeleteIds?.has(item.id) ?? false
+                    }
                     onUndoDelete={onUndoDelete}
                     autoFocusUndo={focusUndoId === item.id}
                     onUndoFocused={onUndoFocused}
@@ -306,6 +311,7 @@ export function ItemList({
                 onOpenMenu={onOpenMenu}
                 onDelete={onDeleteItem}
                 pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
+                collapsingDelete={collapsingDeleteIds?.has(item.id) ?? false}
                 onUndoDelete={onUndoDelete}
                 autoFocusUndo={focusUndoId === item.id}
                 onUndoFocused={onUndoFocused}

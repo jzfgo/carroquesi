@@ -335,6 +335,7 @@ export function ListScreen({
   )
   const {
     pendingIds: pendingDeleteIds,
+    collapsingIds: collapsingDeleteIds,
     committingIds: committingDeleteIds,
     schedule: scheduleRawDelete,
     undo: undoRawDelete,
@@ -1053,6 +1054,7 @@ export function ListScreen({
         onOpenMenu={handleOpenRowMenu}
         onDeleteItem={handleDeleteById}
         pendingDeleteIds={pendingDeleteIds}
+        collapsingDeleteIds={collapsingDeleteIds}
         onUndoDelete={undoDelete}
         focusUndoId={focusUndoId}
         onUndoFocused={clearPendingUndoFocus}
@@ -1069,6 +1071,7 @@ export function ListScreen({
             onOpenLineMenu={handleOpenLineMenu}
             onDeleteLine={scheduleDelete}
             pendingDeleteIds={pendingDeleteIds}
+            collapsingDeleteIds={collapsingDeleteIds}
             committingDeleteIds={committingDeleteIds}
             onUndoDeleteLine={undoDelete}
             focusUndoId={focusUndoId}

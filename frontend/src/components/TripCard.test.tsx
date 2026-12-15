@@ -606,3 +606,45 @@ test('passes line menu, pending delete, and undo actions to each ticket line', (
   )
   expect(onUndoDeleteLine).toHaveBeenCalledWith('i2')
 })
+
+test('collapses the whole proto-ticket when its only line is collapsing or committing', () => {
+  const only = makeLine({ id: 'i1', name: 'Yogur natural' })
+  const { container, rerender } = render(
+    <TripCard
+      trip={makeTrip({ closed_at: null, total: null, items: [only] })}
+      defaultExpanded
+      loadItems={noItems}
+      collapsingDeleteIds={new Set(['i1'])}
+    />,
+  )
+  expect(container.querySelector('.trip-card-wrap')).toHaveClass(
+    'trip-card-wrap--collapsing',
+  )
+
+  rerender(
+    <TripCard
+      trip={makeTrip({ closed_at: null, total: null, items: [only] })}
+      defaultExpanded
+      loadItems={noItems}
+      committingDeleteIds={new Set(['i1'])}
+    />,
+  )
+  expect(container.querySelector('.trip-card-wrap')).toHaveClass(
+    'trip-card-wrap--collapsing',
+  )
+})
+
+test('does not collapse a closed trip when its only line is collapsing', () => {
+  const only = makeLine({ id: 'i1', name: 'Yogur natural' })
+  const { container } = render(
+    <TripCard
+      trip={makeTrip({ items: [only] })}
+      defaultExpanded
+      loadItems={noItems}
+      collapsingDeleteIds={new Set(['i1'])}
+    />,
+  )
+  expect(container.querySelector('.trip-card-wrap')).not.toHaveClass(
+    'trip-card-wrap--collapsing',
+  )
+})

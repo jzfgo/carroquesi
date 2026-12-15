@@ -1,7 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ListItem } from '../types'
-import { UNDO_DELETE_MS, useDeferredDelete } from './useDeferredDelete'
+import {
+  COLLAPSE_DELETE_MS,
+  UNDO_DELETE_MS,
+  useDeferredDelete,
+} from './useDeferredDelete'
 
 const mockIsOnline = vi.fn(() => true)
 vi.mock('../lib/connectivity', () => ({
@@ -63,10 +67,17 @@ test('schedules an item in pendingIds and commits after 3 seconds', async () => 
   expect(onCommit).not.toHaveBeenCalled()
   expect(result.current.pendingIds.has('i1')).toBe(true)
 
-  await act(async () => {
+  act(() => {
     vi.advanceTimersByTime(1)
   })
   expect(result.current.pendingIds.has('i1')).toBe(false)
+  expect(result.current.collapsingIds.has('i1')).toBe(true)
+  expect(onCommit).not.toHaveBeenCalled()
+
+  await act(async () => {
+    vi.advanceTimersByTime(COLLAPSE_DELETE_MS)
+  })
+  expect(result.current.collapsingIds.has('i1')).toBe(false)
   expect(onCommit).toHaveBeenCalledTimes(1)
   expect(onCommit).toHaveBeenCalledWith(item)
 })
@@ -87,10 +98,11 @@ test('tracks committingIds while onCommit promise is in flight', async () => {
 
   act(() => {
     result.current.schedule(item)
-    vi.advanceTimersByTime(UNDO_DELETE_MS)
+    vi.advanceTimersByTime(UNDO_DELETE_MS + COLLAPSE_DELETE_MS)
   })
 
   expect(result.current.pendingIds.has('i1')).toBe(false)
+  expect(result.current.collapsingIds.has('i1')).toBe(false)
   expect(result.current.committingIds.has('i1')).toBe(true)
 
   await act(async () => {
@@ -175,7 +187,7 @@ test('scheduling the same item twice is idempotent', () => {
   act(() => {
     expect(result.current.schedule(item)).toBe(true)
     expect(result.current.schedule(item)).toBe(true)
-    vi.advanceTimersByTime(UNDO_DELETE_MS)
+    vi.advanceTimersByTime(UNDO_DELETE_MS + COLLAPSE_DELETE_MS)
   })
 
   expect(onCommit).toHaveBeenCalledTimes(1)
@@ -241,4 +253,24 @@ test('flushes and resets state when listId changes', () => {
   expect(onCommit).toHaveBeenCalledTimes(1)
   expect(onCommit).toHaveBeenCalledWith(item)
   expect(result.current.pendingIds.size).toBe(0)
+})
+
+test('flushes collapsing deletes on unmount when online', () => {
+  const onCommit = vi.fn()
+  const item = makeItem('i1')
+
+  const { result, unmount } = renderHook(() =>
+    useDeferredDelete({ listId: 'l1', onCommit, onOffline: vi.fn() }),
+  )
+
+  act(() => {
+    result.current.schedule(item)
+    vi.advanceTimersByTime(UNDO_DELETE_MS)
+  })
+  expect(result.current.collapsingIds.has('i1')).toBe(true)
+  expect(onCommit).not.toHaveBeenCalled()
+
+  unmount()
+  expect(onCommit).toHaveBeenCalledTimes(1)
+  expect(onCommit).toHaveBeenCalledWith(item)
 })

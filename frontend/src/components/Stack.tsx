@@ -26,6 +26,7 @@ interface Props {
   onOpenLineMenu?: (purchaseId: string, item: ListItem) => void
   onDeleteLine?: (item: ListItem) => void
   pendingDeleteIds?: ReadonlySet<string>
+  collapsingDeleteIds?: ReadonlySet<string>
   committingDeleteIds?: ReadonlySet<string>
   onUndoDeleteLine?: (itemId: string) => void
   focusUndoId?: string | null
@@ -52,6 +53,7 @@ export function Stack({
   onOpenLineMenu,
   onDeleteLine,
   pendingDeleteIds,
+  collapsingDeleteIds,
   committingDeleteIds,
   onUndoDeleteLine,
   focusUndoId,
@@ -151,6 +153,7 @@ export function Stack({
             onOpenLineMenu={onOpenLineMenu}
             onDeleteLine={onDeleteLine}
             pendingDeleteIds={pendingDeleteIds}
+            collapsingDeleteIds={collapsingDeleteIds}
             committingDeleteIds={committingDeleteIds}
             onUndoDeleteLine={onUndoDeleteLine}
             focusUndoId={focusUndoId}
@@ -168,6 +171,7 @@ export function Stack({
     onOpenLineMenu,
     onDeleteLine,
     pendingDeleteIds,
+    collapsingDeleteIds,
     committingDeleteIds,
     onUndoDeleteLine,
     focusUndoId,

@@ -311,7 +311,7 @@ describe('ListScreen', () => {
       expect(removeItem).not.toHaveBeenCalled()
 
       await act(async () => {
-        vi.advanceTimersByTime(3000)
+        vi.advanceTimersByTime(3200)
       })
     } finally {
       vi.useRealTimers()
@@ -762,7 +762,7 @@ describe('ListScreen', () => {
       expect(removeItemMock).not.toHaveBeenCalled()
 
       await act(async () => {
-        vi.advanceTimersByTime(3000)
+        vi.advanceTimersByTime(3200)
       })
     } finally {
       vi.useRealTimers()

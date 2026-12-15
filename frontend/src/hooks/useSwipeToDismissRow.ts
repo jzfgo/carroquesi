@@ -35,7 +35,10 @@ export function useSwipeToDismissRow(
 
   const commitDismiss = () => {
     onDismiss()
-    if (resetOnDismiss) reset()
+    if (resetOnDismiss) {
+      moved.current = false
+      reset()
+    }
   }
 
   const onPointerDown = (e: React.PointerEvent) => {

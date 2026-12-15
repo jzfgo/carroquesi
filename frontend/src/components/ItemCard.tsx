@@ -1,5 +1,5 @@
 import { Check, ChevronRight, RotateCcw, ShoppingCart, Tag } from 'lucide-react'
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useLongPress } from '../hooks/useLongPress'
 import { useOnline } from '../hooks/useOnline'
 import { useSwipeToDismissRow } from '../hooks/useSwipeToDismissRow'
@@ -25,6 +25,7 @@ interface Props {
   onOpenMenu?: (itemId: string) => void
   onDelete?: (itemId: string) => void
   pendingDelete?: boolean
+  collapsingDelete?: boolean
   onUndoDelete?: (itemId: string) => void
   autoFocusUndo?: boolean
   onUndoFocused?: () => void
@@ -49,14 +50,28 @@ export function ItemCard({
   onOpenMenu,
   onDelete,
   pendingDelete = false,
+  collapsingDelete = false,
   onUndoDelete,
   autoFocusUndo = false,
   onUndoFocused,
 }: Props) {
   const online = useOnline()
   const undoButtonRef = useRef<HTMLButtonElement>(null)
+  const undoTapRef = useRef<{ id: number; x: number; y: number } | null>(null)
+  const undoHandledByPointerRef = useRef(false)
+  const [prevPendingDelete, setPrevPendingDelete] = useState(pendingDelete)
+  const [restoring, setRestoring] = useState(false)
+  if (pendingDelete !== prevPendingDelete) {
+    setPrevPendingDelete(pendingDelete)
+    setRestoring(prevPendingDelete && !pendingDelete && !collapsingDelete)
+  }
+  const deleting = pendingDelete || collapsingDelete
   const swipe = useSwipeToDismissRow(() => onDelete?.(item.id), {
-    disabled: pendingDelete || !onDelete,
+    disabled: deleting || !onDelete,
+    resetOnDismiss: true,
+  })
+  const undoSwipe = useSwipeToDismissRow(() => onUndoDelete?.(item.id), {
+    disabled: !pendingDelete || collapsingDelete || !onUndoDelete,
     resetOnDismiss: true,
   })
   const longPress = useLongPress(
@@ -64,7 +79,7 @@ export function ItemCard({
       swipe.cancel()
       onOpenMenu?.(item.id)
     },
-    { disabled: pendingDelete || !onOpenMenu },
+    { disabled: deleting || !onOpenMenu },
   )
 
   useEffect(() => {
@@ -73,18 +88,62 @@ export function ItemCard({
     onUndoFocused?.()
   }, [pendingDelete, autoFocusUndo, onUndoFocused])
 
-  if (pendingDelete) {
+  if (deleting) {
     return (
-      <div className="item-card item-card--undo">
-        <button
-          ref={undoButtonRef}
-          type="button"
-          className="item-card__undo"
-          onClick={() => onUndoDelete?.(item.id)}
-          aria-label={`Deshacer eliminación de ${item.name}`}
-        >
-          Deshacer
-        </button>
+      <div
+        key="undo"
+        className={`item-card-undo-wrap${collapsingDelete ? ' item-card-undo-wrap--collapsing' : ''}`}
+        aria-hidden={collapsingDelete || undefined}
+      >
+        <div className="item-card-undo-wrap__inner">
+          <div
+            className="item-card item-card--undo"
+            style={undoSwipe.style}
+            inert={collapsingDelete}
+            {...undoSwipe.handlers}
+          >
+            <span className="item-card__undo-msg">
+              Has eliminado{' '}
+              <strong className="item-card__undo-name">{item.name}</strong>.
+            </span>
+            <button
+              ref={undoButtonRef}
+              type="button"
+              className="item-card__undo"
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse') return
+                undoHandledByPointerRef.current = false
+                undoTapRef.current = {
+                  id: e.pointerId,
+                  x: e.clientX,
+                  y: e.clientY,
+                }
+              }}
+              onPointerCancel={() => {
+                undoTapRef.current = null
+              }}
+              onPointerUp={(e) => {
+                const tap = undoTapRef.current
+                undoTapRef.current = null
+                if (!tap || tap.id !== e.pointerId) return
+                if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 12) {
+                  undoHandledByPointerRef.current = true
+                  onUndoDelete?.(item.id)
+                }
+              }}
+              onClick={() => {
+                if (undoHandledByPointerRef.current) {
+                  undoHandledByPointerRef.current = false
+                  return
+                }
+                onUndoDelete?.(item.id)
+              }}
+              aria-label={`Deshacer eliminación de ${item.name}`}
+            >
+              Deshacer
+            </button>
+          </div>
+        </div>
       </div>
     )
   }
@@ -111,10 +170,15 @@ export function ItemCard({
 
   return (
     <div
-      className={`item-card item-card--${state}${onOpenMenu ? ' item-card--pressable' : ''}`}
+      key="row"
+      className={`item-card item-card--${state}${onOpenMenu ? ' item-card--pressable' : ''}${restoring ? ' item-card--restoring' : ''}`}
       style={swipe.style}
       aria-hidden={swipe.dismissing || undefined}
+      onAnimationEnd={() => {
+        if (restoring) setRestoring(false)
+      }}
       onPointerDown={(e) => {
+        if (restoring) setRestoring(false)
         longPress.handlers.onPointerDown(e)
         swipe.handlers.onPointerDown(e)
       }}
