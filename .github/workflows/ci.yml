@@ -40,9 +40,9 @@ jobs:
       tooling: ${{ steps.filter.outputs.tooling }}
       e2e: ${{ steps.filter.outputs.e2e }}
 
-    # Only what `gh pr diff` needs. Stated explicitly so the job does not
-    # inherit — or silently lose — its capability from a repository-wide
-    # default that someone can flip in Settings.
+    # Only what `gh pr diff` and the PR files API need. Stated explicitly so
+    # the job does not inherit — or silently lose — its capability from a
+    # repository-wide default that someone can flip in Settings.
     permissions:
       contents: read
       pull-requests: read

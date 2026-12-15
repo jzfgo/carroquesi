@@ -29,7 +29,7 @@ The test pins the fail-open paths more than the happy path:
 
 **Do not exclude `*.md` from an area.** It was weighed and refused (JAV-67). The frontend job runs `prettier --check .`, and Prettier checks every `.md` under `frontend/`. A Markdown-only diff skipped there would pass with bad formatting. The backend reads no `.md`, but `backend/AGENTS.md` is its only one, so an exception saves almost nothing and splits the rule in two.
 
-Playwright is the one job that skips Markdown. It gates on `e2e`: the frontend area with every `*.md` left out, so a diff of only `frontend/` Markdown runs Prettier but not the E2E suite. No spec renders a `.md`, and Playwright is the slowest job and the one that hangs, so a docs PR should not wait on it. A failure while leaving the Markdown out runs E2E. `--name-only` lists only a renamed file's new path, so the `changes` job adds the old paths from the files API: a `.ts` renamed to `.md` still runs E2E.
+Playwright is the one job that skips Markdown. It gates on `e2e`: the frontend area with every `*.md` left out, so a diff of only `frontend/` Markdown runs Prettier but not the E2E suite. No spec renders a `.md`, and Playwright is the slowest job and the one that hangs, so a docs PR should not wait on it. A failure while leaving the Markdown out runs E2E. `--name-only` lists only a renamed file's new path, so the `changes` job adds the old paths from the files API: a `.ts` renamed to `.md` still runs E2E, and a file moved out of any area still runs that area's checks.
 
 Playwright is currently **advisory** — it is not in `CI gate`'s `needs`, so a PR can merge with E2E red. Promote it deliberately, not as a side effect of another change.
 
