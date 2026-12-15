@@ -32,7 +32,7 @@
   line-height: 1.5;
 }
 
-.receipt-consent__body:last-of-type {
+.receipt-consent__body:has(+ .receipt-consent__accept) {
   margin-bottom: var(--space-5);
 }
 

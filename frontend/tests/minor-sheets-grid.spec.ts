@@ -13,6 +13,8 @@ const GROUP_GAP = 24
 const BTN_GAP = 8
 const HIT_MIN = 44
 const HIT_TAP = 48
+const ROW_MIN = 52
+const LABEL_X = GUTTER + 20 + 12
 
 async function boxOf(locator: Locator) {
   const b = await locator.first().boundingBox()
@@ -116,21 +118,27 @@ for (const width of [360, 412]) {
       rows.first().locator('.list-options__switch'),
     )
     expect(firstIcon.x).toBeCloseTo(GUTTER, 0)
-    expect(firstLabel.x).toBeCloseTo(GUTTER + 20 + 12, 0)
+    expect(firstLabel.x).toBeCloseTo(LABEL_X, 0)
     expect(right(firstSwitch)).toBeCloseTo(edge, 0)
 
-    const switchHit = await rows
+    const switchHits = await rows
       .first()
       .locator('.list-options__switch')
-      .evaluate((el) => {
-        const r = el.getBoundingClientRect()
-        const hit = el.ownerDocument.elementFromPoint(
-          r.left + r.width / 2,
-          r.top + r.height / 2 + 21,
-        )
-        return hit === el || el.contains(hit)
-      })
-    expect(switchHit).toBe(true)
+      .evaluate(
+        (el, reach) => {
+          const r = el.getBoundingClientRect()
+          const midY = r.top + r.height / 2
+          return [midY - reach, midY + reach].map((y) => {
+            const hit = el.ownerDocument.elementFromPoint(
+              r.left + r.width / 2,
+              y,
+            )
+            return hit === el || el.contains(hit)
+          })
+        },
+        HIT_MIN / 2 - 1,
+      )
+    expect(switchHits).toEqual([true, true])
 
     const deleteBtn = await boxOf(sheet.locator('.list-options__delete'))
     expect(deleteBtn.y - bottom(lastRow)).toBeCloseTo(GROUP_GAP, 0)
@@ -147,7 +155,7 @@ for (const width of [360, 412]) {
     ).toBeCloseTo(GUTTER, 0)
     expect(storeName.x).toBeCloseTo(GUTTER, 0)
     expect(right(storePencil)).toBeCloseTo(edge, 0)
-    expect(storeRow.height).toBeGreaterThanOrEqual(52)
+    expect(storeRow.height).toBeGreaterThanOrEqual(ROW_MIN)
 
     await sheet.locator('.list-options__store-row').first().click()
     const editingRow = await boxOf(
@@ -262,8 +270,8 @@ for (const width of [360, 412]) {
       await contentLeftOf(sheet.locator('.item-actions__title')),
     ).toBeCloseTo(GUTTER, 0)
     expect(icon.x).toBeCloseTo(GUTTER, 0)
-    expect(label.x).toBeCloseTo(GUTTER + 20 + 12, 0)
-    expect(row.height).toBeGreaterThanOrEqual(52)
+    expect(label.x).toBeCloseTo(LABEL_X, 0)
+    expect(row.height).toBeGreaterThanOrEqual(ROW_MIN)
     expect(Math.abs(midY(icon) - midY(label))).toBeLessThanOrEqual(1)
   })
 }
