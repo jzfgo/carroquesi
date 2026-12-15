@@ -23,11 +23,13 @@ When changing what a job covers, edit the classifier and add a case to `scripts/
 
 The test pins the fail-open paths more than the happy path:
 
-- **A broken `grep` at both call sites.** `at_shared` fails at the first call, the `SHARED` check. `per_area` lets `SHARED` miss cleanly and fails only the per-area calls. Both give the right answer, so the test also counts the stderr lines to prove `per_area` reached the per-area branch. If `SHARED` is rewritten so the stub no longer tells the calls apart, that count fails.
+- **A broken `grep` at every call site.** `at_shared` fails at the first call, the `SHARED` check. `per_area` lets `SHARED` miss cleanly and fails every later call, the `grep -vE "$DOCS"` filter for `e2e` included. Both give the right answer, so the test also counts the stderr lines (4) to prove `per_area` reached the per-area branch. If `SHARED` is rewritten so the stub no longer tells the calls apart, that count fails. `e2e_match` lets the Markdown filter work and fails only the `FRONTEND` match that follows it, the last way `e2e` can fail.
 - **Three shells.** GitHub runs `run:` steps as `bash -e`, and `set -u` does not clear an inherited `-e`. This once made the classifier fail closed in CI while a local `bash -c` run looked healthy. Also, `/bin/sh` is bash on macOS but dash on the runner, so a bashism passes locally and breaks in CI. The test runs dash when it is installed (`brew install dash`).
 - **A nested `AGENTS.md` runs its area's suite**, unlike the root one, because it matches the area prefix. That is the fail-open direction, so it stays.
 
 **Do not exclude `*.md` from an area.** It was weighed and refused (JAV-67). The frontend job runs `prettier --check .`, and Prettier checks every `.md` under `frontend/`. A Markdown-only diff skipped there would pass with bad formatting. The backend reads no `.md`, but `backend/AGENTS.md` is its only one, so an exception saves almost nothing and splits the rule in two.
+
+Playwright is the one job that skips Markdown. It gates on `e2e`: the frontend area with every `*.md` left out, so a diff of only `frontend/` Markdown runs Prettier but not the E2E suite. No spec renders a `.md`, and Playwright is the slowest job and the one that hangs, so a docs PR should not wait on it. A failure while leaving the Markdown out runs E2E. `--name-only` lists only a renamed file's new path, so the `changes` job adds the old paths from the files API: a `.ts` renamed to `.md` still runs E2E, and a file moved out of any area still runs that area's checks.
 
 Playwright is currently **advisory** — it is not in `CI gate`'s `needs`, so a PR can merge with E2E red. Promote it deliberately, not as a side effect of another change.
 

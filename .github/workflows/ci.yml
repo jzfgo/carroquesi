@@ -38,10 +38,11 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
       tooling: ${{ steps.filter.outputs.tooling }}
+      e2e: ${{ steps.filter.outputs.e2e }}
 
-    # Only what `gh pr diff` needs. Stated explicitly so the job does not
-    # inherit — or silently lose — its capability from a repository-wide
-    # default that someone can flip in Settings.
+    # Only what `gh pr diff` and the PR files API need. Stated explicitly so
+    # the job does not inherit — or silently lose — its capability from a
+    # repository-wide default that someone can flip in Settings.
     permissions:
       contents: read
       pull-requests: read
@@ -60,8 +61,17 @@ jobs:
           # wave the PR through with nothing verified. `gh` returning nothing
           # reaches the classifier as empty stdin, which it treats as
           # "run everything". `CI gate` catches this case too.
+          #
+          # `--name-only` lists only a renamed file's new path, so the old
+          # paths are added from the files API: renaming `frontend/src/a.ts`
+          # to `a.md` must still run E2E. They are added only to a non-empty
+          # list, so a failed diff still reaches the classifier as empty.
           set +e
           files=$(gh pr diff "$PR" --repo "$REPO" --name-only)
+          if [ -n "$files" ]; then
+            renamed=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].previous_filename // empty')
+            files=$(printf '%s\n%s\n' "$files" "$renamed")
+          fi
           printf '%s\n' "$files" | scripts/ci-changed-areas.sh | tee -a "$GITHUB_OUTPUT"
 
   frontend:
@@ -187,7 +197,9 @@ jobs:
   # previous pair already had (SHARED covered all of .github/workflows/, the
   # paths list only covered playwright.yml).
   #
-  # Gated on `frontend` because these specs never touch a real backend: no
+  # Gated on `e2e`, the frontend area minus Markdown: no spec renders a .md
+  # file, and the frontend job already runs Prettier over them. Not on the
+  # backend area because these specs never touch a real backend: no
   # FastAPI process or Postgres runs here, and tests/fixtures.ts mocks every
   # backend route from tests/fixtures.json. A Python change cannot fail them.
   # What covers that gap is a backend contract test, which validates those
@@ -197,7 +209,7 @@ jobs:
   playwright:
     name: Playwright Tests
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     timeout-minutes: 60
     runs-on: ubuntu-latest
     # The job runs inside the Playwright image — the same one the committed
