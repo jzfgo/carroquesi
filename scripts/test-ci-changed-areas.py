@@ -21,7 +21,7 @@ def classify(
     files: list[str],
     *,
     shell: list[str] | None = None,
-    broken_grep: Literal["at_shared", "per_area"] | None = None,
+    broken_grep: Literal["at_shared", "per_area", "e2e_match"] | None = None,
 ) -> dict[str, str]:
     cmd = [*shell, str(SCRIPT)] if shell else [str(SCRIPT)]
     env = None
@@ -29,7 +29,13 @@ def classify(
     if broken_grep:
         stub_dir = tempfile.mkdtemp()
         stub = pathlib.Path(stub_dir) / "grep"
-        if broken_grep == "per_area":
+        if broken_grep == "e2e_match":
+            real_grep = shutil.which("grep")
+            stub.write_text(
+                f'#!/bin/sh\ncase "$*" in\n  -vE*) exec {real_grep} "$@" ;;\n'
+                "  *github/workflows*) exit 1 ;;\n  *) exit 2 ;;\nesac\n"
+            )
+        elif broken_grep == "per_area":
             stub.write_text(
                 '#!/bin/sh\ncase "$*" in\n  *github/workflows*) exit 1 ;;\n  *) exit 2 ;;\nesac\n'
             )
@@ -104,6 +110,12 @@ check(
     e2e=False,
 )
 check("a markdown-looking frontend file", ["frontend/src/mdLinks.ts"], (True, False, False))
+check("a .md. infix in a frontend file", ["frontend/src/notes.md.ts"], (True, False, False))
+check(
+    "a frontend file renamed to markdown",
+    ["frontend/src/notes.md", "frontend/src/notes.ts"],
+    (True, False, False),
+)
 check("fixtures JSON", ["frontend/tests/fixtures.json"], (True, True, False))
 check("store key vectors", ["frontend/src/lib/storeKeyVectors.json"], (True, True, False))
 check("quantity vectors", ["frontend/src/lib/quantityVectors.json"], (True, True, False))
@@ -154,6 +166,13 @@ if not ok:
         f"{hits} grep-failure lines (want 4), short-circuited={shorted}"
     )
 print(f"  {'ok  ' if ok else 'FAIL'} per_area exercises the per-area branch, not SHARED")
+
+for label, shell in [("via shebang", None), ("under sh", ["sh"])]:
+    got = classify(["frontend/src/App.tsx"], shell=shell, broken_grep="e2e_match")
+    ok = got.get("e2e") == "true" and "filtering out" not in LAST_STDERR
+    if not ok:
+        failures.append(f"broken grep [e2e_match] {label}: got {got}, want e2e=true")
+    print(f"  {'ok  ' if ok else 'FAIL'} fail-open when the e2e match fails ({label})")
 
 shells = [("bash -e", ["bash", "-e"]), ("sh", ["sh"])]
 if shutil.which("dash"):

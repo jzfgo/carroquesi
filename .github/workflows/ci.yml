@@ -61,8 +61,17 @@ jobs:
           # wave the PR through with nothing verified. `gh` returning nothing
           # reaches the classifier as empty stdin, which it treats as
           # "run everything". `CI gate` catches this case too.
+          #
+          # `--name-only` lists only a renamed file's new path, so the old
+          # paths are added from the files API: renaming `frontend/src/a.ts`
+          # to `a.md` must still run E2E. They are added only to a non-empty
+          # list, so a failed diff still reaches the classifier as empty.
           set +e
           files=$(gh pr diff "$PR" --repo "$REPO" --name-only)
+          if [ -n "$files" ]; then
+            renamed=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].previous_filename // empty')
+            files=$(printf '%s\n%s\n' "$files" "$renamed")
+          fi
           printf '%s\n' "$files" | scripts/ci-changed-areas.sh | tee -a "$GITHUB_OUTPUT"
 
   frontend:
