@@ -25,13 +25,7 @@
 }
 
 .suggestion-row__circle {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  margin-inline: 5px;
-  box-sizing: border-box;
   border: 2px dashed var(--border);
-  border-radius: 50%;
 }
 
 .suggestion-row__text {
@@ -60,12 +54,6 @@
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--ink-2);
-}
-
-.suggestion-row__chevron {
-  flex-shrink: 0;
-  margin: 0 -1px 0 -3px;
-  color: var(--ink-3);
 }
 
 .suggestion-row__dismiss-sr {

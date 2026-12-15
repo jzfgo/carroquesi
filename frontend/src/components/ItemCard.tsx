@@ -13,6 +13,7 @@ import { hasSize, packSegments } from '../lib/packFormat'
 import { parseServerInstant } from '../lib/serverInstant'
 import type { ListItem } from '../types'
 import './ItemCard.css'
+import './productRow.css'
 
 interface Props {
   item: ListItem
@@ -73,7 +74,7 @@ export function ItemCard({
         <button
           role="checkbox"
           aria-checked={item.purchased}
-          className={`item-card__circle${online ? '' : ' item-card__circle--offline'}`}
+          className={`product-row__circle item-card__circle${online ? '' : ' item-card__circle--offline'}`}
           onClick={() => onTogglePurchased(item.id)}
           aria-label={
             item.purchased ? 'Marcar como no comprado' : 'Marcar como comprado'
@@ -146,7 +147,11 @@ export function ItemCard({
           })()}
       </button>
 
-      <ChevronRight size={16} className="item-card__chevron" aria-hidden />
+      <ChevronRight
+        size={16}
+        className="product-row__chevron item-card__chevron"
+        aria-hidden
+      />
     </div>
   )
 }

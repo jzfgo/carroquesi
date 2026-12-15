@@ -10,13 +10,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  margin-inline: 5px;
   padding: 0;
   border: 2px solid var(--border);
-  border-radius: 50%;
   background: none;
   cursor: pointer;
 }
@@ -147,12 +142,6 @@
   line-height: var(--lh-snug);
   color: var(--ink-2);
   white-space: nowrap;
-}
-
-.item-card__chevron {
-  flex-shrink: 0;
-  margin: 0 -1px 0 -3px;
-  color: var(--ink-3);
 }
 
 .item-card--cart .item-card__name,
