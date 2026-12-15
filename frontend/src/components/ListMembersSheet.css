@@ -88,7 +88,7 @@
   background: none;
   border: none;
   padding: 0 8px;
-  margin: -6px -8px;
+  margin: 0 -8px;
   cursor: pointer;
   font-family: inherit;
   font-size: var(--fs-13);
@@ -147,7 +147,7 @@
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: var(--fs-16);
   color: var(--ink-0);
   background: var(--paper-0);
   box-sizing: border-box;

@@ -22,12 +22,6 @@ const bottom = (b: { y: number; height: number }) => b.y + b.height
 const centerY = (b: { y: number; height: number }) => b.y + b.height / 2
 
 async function openSettings(page: Page, width: number) {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'userAgent', {
-      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
-      configurable: true,
-    })
-  })
   await page.route('**/account/api-key', (route) =>
     route.fulfill({
       contentType: 'application/json',
@@ -38,17 +32,46 @@ async function openSettings(page: Page, width: number) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Ajustes' }).click()
   const sheet = page.locator('.settings-sheet')
+  await expect(sheet.locator('.settings-sheet__signout')).toBeVisible()
+  return sheet
+}
+
+async function openSettingsAsIphone(page: Page, width: number) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+      configurable: true,
+    })
+  })
+  const sheet = await openSettings(page, width)
   await expect(sheet.getByRole('button', { name: 'Copiar' })).toBeVisible()
   return sheet
 }
 
-async function openMembers(page: Page, width: number) {
+async function openSettingsWithNotificationsDenied(page: Page, width: number) {
+  await page.addInitScript({
+    content:
+      "Object.defineProperty(navigator, 'userAgent', " +
+      "{ value: 'Mozilla/5.0 (X11; Linux x86_64)', configurable: true });" +
+      "if (typeof Notification === 'undefined') " +
+      "globalThis.Notification = { permission: 'denied' }; " +
+      "else Object.defineProperty(Notification, 'permission', " +
+      "{ get: () => 'denied', configurable: true })",
+  })
+  return openSettings(page, width)
+}
+
+async function openMembersSheet(page: Page, width: number) {
   await hidePrimingCard(page)
   await page.setViewportSize({ width, height: 1400 })
   await page.goto(`/lists/${LIST_ID}`)
   await page.getByRole('button', { name: 'Abrir menú' }).click()
   await page.getByRole('button', { name: /Miembros/i }).click()
-  const sheet = page.locator('.list-members-sheet')
+  return page.locator('.list-members-sheet')
+}
+
+async function openMembers(page: Page, width: number) {
+  const sheet = await openMembersSheet(page, width)
   await expect(
     sheet.locator('.list-members-sheet__member-row').first(),
   ).toBeVisible()
@@ -59,7 +82,7 @@ test.use({ reducedMotion: 'reduce' })
 
 for (const width of [360, 412]) {
   test(`settings sits on the grid at ${width}px`, async ({ page }) => {
-    const sheet = await openSettings(page, width)
+    const sheet = await openSettingsAsIphone(page, width)
     const edge = width - GUTTER
 
     const avatar = await boxOf(sheet.locator('.settings-sheet__avatar'))
@@ -221,5 +244,70 @@ for (const width of [360, 412]) {
     expect(tHint.x).toBeCloseTo(GUTTER, 0)
     expect(tHint.y - bottom(tTitle)).toBeCloseTo(BUTTON_GAP, 0)
     expect(tAvatar.x).toBeCloseTo(GUTTER, 0)
+  })
+
+  test(`settings blocked notifications sit on the grid at ${width}px`, async ({
+    page,
+  }) => {
+    const sheet = await openSettingsWithNotificationsDenied(page, width)
+    const edge = width - GUTTER
+
+    const how = await boxOf(sheet.getByRole('button', { name: 'Cómo' }))
+    expect(how.height).toBeGreaterThanOrEqual(HIT_MIN)
+    expect(right(how) - INLINE_PAD).toBeCloseTo(edge, 0)
+  })
+
+  test(`members invite fallback sits on the grid at ${width}px`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+        configurable: true,
+      })
+    })
+    await page.route(`**/lists/${LIST_ID}/invites`, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'invite-token-1' }),
+      }),
+    )
+    const sheet = await openMembers(page, width)
+    const edge = width - GUTTER
+
+    await sheet.locator('.list-members-sheet__invite-btn').click()
+    const input = sheet.locator('.list-members-sheet__fallback-input')
+    await expect(input).toBeVisible()
+    await expect(input).toHaveCSS('font-size', '16px')
+
+    const lastRow = await boxOf(
+      sheet.locator('.list-members-sheet__member-row').last(),
+    )
+    const box = await boxOf(input)
+    expect(box.x).toBeCloseTo(GUTTER, 0)
+    expect(right(box)).toBeCloseTo(edge, 0)
+    expect(box.height).toBeGreaterThanOrEqual(HIT_MIN)
+    expect(box.y - bottom(lastRow)).toBeCloseTo(GROUP_GAP, 0)
+  })
+
+  test(`members load error sits on the grid at ${width}px`, async ({
+    page,
+  }) => {
+    await page.route(`**/lists/${LIST_ID}/members`, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ status: 500, body: '{}' })
+        : route.fallback(),
+    )
+    const sheet = await openMembersSheet(page, width)
+    const edge = width - GUTTER
+
+    const error = sheet.locator('.list-members-sheet__error')
+    await expect(error).toBeVisible()
+    const message = await boxOf(error.locator('span'))
+    const retry = await boxOf(sheet.getByRole('button', { name: 'Reintentar' }))
+    expect(message.x).toBeGreaterThanOrEqual(GUTTER)
+    expect(right(message)).toBeLessThanOrEqual(edge)
+    expect(retry.height).toBeGreaterThanOrEqual(HIT_MIN)
+    expect(retry.y - bottom(message)).toBeCloseTo(12, 0)
   })
 }
