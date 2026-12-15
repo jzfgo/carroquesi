@@ -730,6 +730,7 @@ def test_agy_bridge() -> None:
             "stop_checks.py",
             {
                 "hookEventName": "Stop",
+                "artifactDirectoryPath": str(artifacts),
                 "cwd": str(repo),
                 "terminationReason": "NO_TOOL_CALL",
                 "continuationActive": False,
@@ -737,6 +738,34 @@ def test_agy_bridge() -> None:
             env=stop_env,
         )
         check("stop_checks without conversationId checks cwd only", res.get("decision", ""), "allow")
+
+        tmp_conv = f"conv-tmp-{os.getpid()}-{root.name}"
+        tmp_state = agy_bridge._state_file({"conversationId": tmp_conv})
+        try:
+            run_bridge(
+                "block_main_edits.py",
+                {
+                    "hookEventName": "PreToolUse",
+                    "conversationId": tmp_conv,
+                    "cwd": str(repo),
+                    "toolCall": {"name": "write_file", "args": {"Path": str(tree / "backend" / "main.py")}},
+                },
+            )
+            res = run_bridge(
+                "stop_checks.py",
+                {
+                    "hookEventName": "Stop",
+                    "conversationId": tmp_conv,
+                    "cwd": str(repo),
+                    "terminationReason": "NO_TOOL_CALL",
+                    "continuationActive": False,
+                },
+                env=stop_env,
+            )
+            check("stop_checks tempfile fallback catches edited worktree", res.get("decision", ""), "continue")
+        finally:
+            if tmp_state is not None:
+                tmp_state.unlink(missing_ok=True)
 
         run_git("worktree", "remove", "--force", str(other_tree), cwd=repo)
 
