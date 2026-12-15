@@ -409,3 +409,138 @@ test('searching takes the whole list header on the 20px grid and returns focus o
   await expect(pill).toHaveCount(0)
   await expect(searchBtn).toBeFocused()
 })
+
+test('reordering home lists by touch hold-and-drag persists across reload', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'Mobile Chrome',
+    'CDP touch gesture test runs on Mobile Chrome',
+  )
+  await assertDashboardLoaded(page)
+
+  const rows = page.locator('.list-card')
+  const firstBox = await rows.nth(0).boundingBox()
+  const secondBox = await rows.nth(1).boundingBox()
+  expect(firstBox && secondBox).toBeTruthy()
+
+  const startX = Math.round(firstBox!.x + firstBox!.width / 2)
+  const startY = Math.round(firstBox!.y + firstBox!.height / 2)
+  const endY = Math.round(secondBox!.y + secondBox!.height / 2 + 12)
+
+  const client = await page.context().newCDPSession(page)
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: startX, y: startY }],
+  })
+  await expect(rows.nth(0)).toHaveClass(/list-card--dragging/)
+
+  const steps = 6
+  for (let i = 1; i <= steps; i++) {
+    const y = Math.round(startY + ((endY - startY) * i) / steps)
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: startX, y }],
+    })
+  }
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  })
+
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('.list-card__name')).toHaveText([
+    SEED_LISTS[1].name,
+    SEED_LISTS[0].name,
+  ])
+
+  await page.reload()
+  await expect(page.locator('.list-card__name')).toHaveText([
+    SEED_LISTS[1].name,
+    SEED_LISTS[0].name,
+  ])
+})
+
+test('immediate vertical touch swipe on home lists scrolls without reordering', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'Mobile Chrome',
+    'CDP touch gesture test runs on Mobile Chrome',
+  )
+  const manyLists = Array.from({ length: 20 }, (_, i) => ({
+    ...SEED_LISTS[0],
+    id: `seed-list-many-${i}`,
+    name: `Lista ${i + 1}`,
+    is_default: i === 0,
+  }))
+  await page.route(/\/lists$/, (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify(manyLists),
+    }),
+  )
+  await page.goto('/')
+  const rows = page.locator('.list-card')
+  await expect(rows).toHaveCount(20)
+
+  const box = await rows.nth(2).boundingBox()
+  expect(box).toBeTruthy()
+  const x = Math.round(box!.x + box!.width / 2)
+  const startY = Math.round(box!.y + box!.height / 2 + 200)
+
+  const client = await page.context().newCDPSession(page)
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x, y: startY }],
+  })
+  for (let i = 1; i <= 8; i++) {
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: startY - i * 35 }],
+    })
+  }
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  })
+
+  await expect
+    .poll(() => page.evaluate<number>('window.scrollY'))
+    .toBeGreaterThan(0)
+  await expect(page.locator('.list-card__name').first()).toHaveText('Lista 1')
+})
+
+test('reordering home lists by mouse drag persists across reload', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Desktop mouse drag test')
+  await assertDashboardLoaded(page)
+
+  const rows = page.locator('.list-card')
+  const firstBox = await rows.nth(0).boundingBox()
+  const secondBox = await rows.nth(1).boundingBox()
+  expect(firstBox && secondBox).toBeTruthy()
+
+  const startX = firstBox!.x + firstBox!.width / 2
+  const startY = firstBox!.y + firstBox!.height / 2
+  const endY = secondBox!.y + secondBox!.height / 2 + 12
+
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX, endY, { steps: 10 })
+  await page.mouse.up()
+
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('.list-card__name')).toHaveText([
+    SEED_LISTS[1].name,
+    SEED_LISTS[0].name,
+  ])
+
+  await page.reload()
+  await expect(page.locator('.list-card__name')).toHaveText([
+    SEED_LISTS[1].name,
+    SEED_LISTS[0].name,
+  ])
+})

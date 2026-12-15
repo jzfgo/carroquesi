@@ -13,6 +13,7 @@
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
+  -webkit-touch-callout: none;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 

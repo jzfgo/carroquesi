@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import * as reactRouter from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
@@ -36,6 +43,7 @@ let mockNavigate: ReturnType<typeof vi.fn>
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.removeItem('cqs_dashboard_cache_u1')
+  localStorage.removeItem('list-order-u1')
   Object.defineProperty(navigator, 'onLine', {
     value: true,
     configurable: true,
@@ -448,3 +456,127 @@ function openCreateSheetWith(name: string) {
     target: { value: name },
   })
 }
+
+function stubSortableRects(container: HTMLElement) {
+  const cards = Array.from(container.querySelectorAll('.list-card'))
+  cards.forEach((card, index) => {
+    const top = index * 52
+    const rect = {
+      x: 0,
+      y: top,
+      top,
+      bottom: top + 52,
+      left: 0,
+      right: 320,
+      width: 320,
+      height: 52,
+      toJSON: () => ({}),
+    }
+    vi.spyOn(card.parentElement!, 'getBoundingClientRect').mockReturnValue(rect)
+  })
+}
+
+function rowNames(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('.list-card__name')).map(
+    (el) => el.textContent,
+  )
+}
+
+describe('DashboardScreen — drag to reorder', () => {
+  it('reorders lists on touch hold and drag even when pointerdown fires first', async () => {
+    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
+    const { container } = render(<DashboardScreen />)
+    await waitFor(() => screen.getByText('Mercado'))
+    stubSortableRects(container)
+
+    const firstCard = container.querySelectorAll('.list-card')[0]
+    vi.useFakeTimers()
+    try {
+      fireEvent.pointerDown(firstCard, {
+        isPrimary: true,
+        button: 0,
+        clientX: 100,
+        clientY: 26,
+      })
+      fireEvent.touchStart(firstCard, {
+        touches: [{ clientX: 100, clientY: 26 }],
+      })
+
+      act(() => {
+        vi.advanceTimersByTime(220)
+      })
+      expect(firstCard).toHaveClass('list-card--dragging')
+
+      const moveEvent = createEvent.touchMove(firstCard, {
+        touches: [{ clientX: 100, clientY: 80 }],
+      })
+      fireEvent(firstCard, moveEvent)
+      expect(moveEvent.defaultPrevented).toBe(true)
+
+      fireEvent.touchEnd(firstCard, {
+        changedTouches: [{ clientX: 100, clientY: 80 }],
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(rowNames(container)).toEqual(['Costco', 'Mercado'])
+    expect(localStorage.getItem('list-order-u1')).toBe(
+      JSON.stringify(['l2', 'l1']),
+    )
+  })
+
+  it('cancels touch drag on immediate swipe so vertical scroll stays unobstructed', async () => {
+    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
+    const { container } = render(<DashboardScreen />)
+    await waitFor(() => screen.getByText('Mercado'))
+    stubSortableRects(container)
+
+    const firstCard = container.querySelectorAll('.list-card')[0]
+    vi.useFakeTimers()
+    try {
+      fireEvent.touchStart(firstCard, {
+        touches: [{ clientX: 100, clientY: 26 }],
+      })
+
+      const swipeEvent = createEvent.touchMove(firstCard, {
+        touches: [{ clientX: 100, clientY: 46 }],
+      })
+      fireEvent(firstCard, swipeEvent)
+      expect(swipeEvent.defaultPrevented).toBe(false)
+
+      act(() => {
+        vi.advanceTimersByTime(250)
+      })
+      expect(firstCard).not.toHaveClass('list-card--dragging')
+
+      fireEvent.touchEnd(firstCard, {
+        changedTouches: [{ clientX: 100, clientY: 80 }],
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(rowNames(container)).toEqual(['Mercado', 'Costco'])
+    expect(localStorage.getItem('list-order-u1')).toBeNull()
+  })
+
+  it('reorders lists by mouse drag on desktop', async () => {
+    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
+    const { container } = render(<DashboardScreen />)
+    await waitFor(() => screen.getByText('Mercado'))
+    stubSortableRects(container)
+
+    const firstCard = container.querySelectorAll('.list-card')[0]
+    fireEvent.mouseDown(firstCard, { button: 0, clientX: 100, clientY: 26 })
+    fireEvent.mouseMove(document, { clientX: 100, clientY: 36 })
+    expect(firstCard).toHaveClass('list-card--dragging')
+    fireEvent.mouseMove(document, { clientX: 100, clientY: 80 })
+    fireEvent.mouseUp(document, { clientX: 100, clientY: 80 })
+
+    expect(rowNames(container)).toEqual(['Costco', 'Mercado'])
+    expect(localStorage.getItem('list-order-u1')).toBe(
+      JSON.stringify(['l2', 'l1']),
+    )
+  })
+})
