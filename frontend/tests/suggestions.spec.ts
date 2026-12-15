@@ -59,7 +59,7 @@ test('a «Sueles comprar» row sits on the pending rows’ columns', async ({
   }
   const pending = '.item-card--pending'
   const suggestion = '.suggestion-row'
-  const [circle, name, chevron, dashed, suggested, suggestedChevron] =
+  const [circle, name, chevron, dashed, suggested, suggestedChevron, text] =
     await Promise.all([
       box(`${pending} .item-card__circle`),
       box(`${pending} .item-card__name`),
@@ -67,9 +67,13 @@ test('a «Sueles comprar» row sits on the pending rows’ columns', async ({
       box(`${suggestion} .suggestion-row__circle`),
       box(`${suggestion} .suggestion-row__name`),
       box(`${suggestion} .suggestion-row__chevron`),
+      box(`${suggestion} .suggestion-row__text`),
     ])
+  const midY = (b: { y: number; height: number }) => b.y + b.height / 2
 
   expect(dashed.x).toBe(circle.x)
   expect(suggested.x).toBe(name.x)
   expect(suggestedChevron.x).toBe(chevron.x)
+  expect(Math.abs(midY(dashed) - midY(text))).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(midY(suggestedChevron) - midY(text))).toBeLessThanOrEqual(0.5)
 })
