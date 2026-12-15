@@ -104,6 +104,8 @@ Only source files and the generated PNGs cross the bind mount; both volumes are 
 
 `--update-snapshots` only rewrites a baseline whose comparison **failed**, so it cannot repair one that is passing but wrong. If you have reason to think a baseline is stale, delete it and re-run: a _missing_ snapshot is always written. Prefer that to `--update-snapshots=all`, which also rewrites every unrelated screen with whatever noise that one run happened to produce.
 
+The recipe passes its arguments after `--update-snapshots`, so a mode must come first: `just frontend update-snapshots all tests/x.spec.ts`. A spec path in first place is read as the mode and fails. Mode `all` also re-encodes screens that did not change. Before committing, compare each rewritten PNG with `HEAD` on the decoded **RGB** pixels and revert the identical ones. Pillow's `getbbox()` on an RGBA difference looks only at alpha, so it reports real changes as identical.
+
 Commit the updated PNGs **in the same PR** as the UI change that caused them to change — a visual diff failing on an unrelated PR is a real regression signal, not noise to dismiss.
 
 Review a failing visual check via the `playwright-report/` artifact CI uploads on every run — it renders expected/actual/diff images side-by-side.
