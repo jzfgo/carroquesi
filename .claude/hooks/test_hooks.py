@@ -379,12 +379,452 @@ def test_block_host_e2e() -> None:
             check(f"arch: {label}", on(arch, cmd), "allow")
 
 
+def test_agy_bridge() -> None:
+    print("\nagy_bridge.py")
+    bridge = HOOKS / "agy_bridge.py"
+    agents_dir = HOOKS.parent.parent / ".agents"
+    hooks_json_path = agents_dir / "hooks.json"
+
+    def run_bridge(
+        hook: str,
+        payload: dict | str,
+        env: dict[str, str] | None = None,
+    ) -> dict:
+        raw_input = payload if isinstance(payload, str) else json.dumps(payload)
+        proc = subprocess.run(
+            [sys.executable, str(bridge), hook],
+            input=raw_input,
+            capture_output=True,
+            text=True,
+            cwd=agents_dir,
+            env=env,
+        )
+        if proc.returncode != 0:
+            failures.append(f"agy_bridge {hook} exited {proc.returncode}: {proc.stderr}")
+            return {}
+        return json.loads(proc.stdout)
+
+    hooks_cfg = json.loads(hooks_json_path.read_text())
+    check("hooks.json parses as dict", "ok" if isinstance(hooks_cfg, dict) else "bad", "ok")
+
+    sys.path.insert(0, str(HOOKS))
+    import agy_bridge  # noqa: PLC0415
+
+    sys.path.pop(0)
+
+    def check_handler(label: str, handler: object) -> None:
+        if not isinstance(handler, dict):
+            failures.append(f"{label}: handler is not a dict")
+            return
+        cmd = handler.get("command", "")
+        parts = cmd.split()
+        if len(parts) != 3 or parts[0] != "python3":
+            failures.append(f"{label}: unexpected command {cmd!r}")
+            return
+        bridge_target = (agents_dir / parts[1]).resolve()
+        script_target = HOOKS / parts[2]
+        check(
+            f"{label} resolves to agy_bridge.py",
+            "ok" if bridge_target == bridge.resolve() else str(bridge_target),
+            "ok",
+        )
+        check(
+            f"{label} targets existing hook script",
+            "ok" if script_target.is_file() else str(script_target),
+            "ok",
+        )
+
+    for hook_name, spec in hooks_cfg.items():
+        if "PreToolUse" in spec:
+            groups = spec["PreToolUse"]
+            check(
+                f"{hook_name} PreToolUse is grouped list",
+                "ok"
+                if isinstance(groups, list)
+                and groups
+                and all(isinstance(g, dict) and "matcher" in g and isinstance(g.get("hooks"), list) for g in groups)
+                else "bad",
+                "ok",
+            )
+            for group in groups:
+                for handler in group["hooks"]:
+                    check_handler(f"{hook_name}.PreToolUse", handler)
+        if "Stop" in spec:
+            handlers = spec["Stop"]
+            check(
+                f"{hook_name} Stop is flat handler list",
+                "ok"
+                if isinstance(handlers, list)
+                and handlers
+                and all(isinstance(h, dict) and "command" in h and "hooks" not in h for h in handlers)
+                else "bad",
+                "ok",
+            )
+            for handler in handlers:
+                check_handler(f"{hook_name}.Stop", handler)
+
+    edit_matcher = hooks_cfg["block-main-edits"]["PreToolUse"][0]["matcher"]
+    check(
+        "block-main-edits matcher equals EDIT_TOOLS",
+        "ok" if frozenset(edit_matcher.split("|")) == agy_bridge.EDIT_TOOLS else edit_matcher,
+        "ok",
+    )
+
+    res = run_bridge(
+        "block_no_verify.py",
+        {
+            "hookEventName": "PreToolUse",
+            "toolCall": {"name": "run_command", "args": {"CommandLine": "git commit --no-verify -m x"}},
+        },
+    )
+    check("run_command --no-verify denied", res.get("decision", "allow"), "deny")
+    check("deny has reason", "ok" if res.get("reason") else "missing", "ok")
+    check(
+        "deny uses only valid protojson keys",
+        "ok" if set(res.keys()) <= {"decision", "reason"} else str(res.keys()),
+        "ok",
+    )
+
+    res = run_bridge(
+        "block_no_verify.py",
+        {
+            "hookEventName": "PreToolUse",
+            "toolCall": {"name": "run_command", "args": {"CommandLine": "git commit -m x"}},
+        },
+    )
+    check("run_command plain commit allowed", "allow" if res == {} else str(res), "allow")
+
+    res = run_bridge(
+        "enforce_worktrunk.py",
+        {
+            "hookEventName": "PreToolUse",
+            "toolCall": {"name": "run_command", "args": {"CommandLine": WT + "add ../x -b y"}},
+        },
+    )
+    check("run_command raw worktree add denied", res.get("decision", "allow"), "deny")
+
+    res = run_bridge(
+        "enforce_worktrunk.py",
+        {
+            "hookEventName": "PreToolUse",
+            "toolCall": {"name": "run_command", "args": {"CommandLine": WT + "list"}},
+        },
+    )
+    check("run_command worktree list allowed", "allow" if res == {} else str(res), "allow")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        arch = root / "arch"
+        arch.write_text('NAME="CachyOS Linux"\nID=cachyos\nID_LIKE=arch\n')
+        env = {**os.environ, "CLAUDE_HOOK_OS_RELEASE": str(arch)}
+
+        res = run_bridge(
+            "block_host_e2e.py",
+            {
+                "hookEventName": "PreToolUse",
+                "toolCall": {"name": "run_command", "args": {"CommandLine": "npx playwright test"}},
+            },
+            env=env,
+        )
+        check("run_command host e2e denied on arch", res.get("decision", "allow"), "deny")
+
+        res = run_bridge(
+            "block_host_e2e.py",
+            {
+                "hookEventName": "PreToolUse",
+                "toolCall": {
+                    "name": "run_command",
+                    "args": {"CommandLine": "just frontend test-e2e-container"},
+                },
+            },
+            env=env,
+        )
+        check("run_command container e2e allowed", "allow" if res == {} else str(res), "allow")
+
+        def run_git(*args: str, cwd: pathlib.Path) -> None:
+            subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=True)
+
+        repo = root / "repo"
+        (repo / "backend").mkdir(parents=True)
+        run_git("init", "-q", "-b", "main", ".", cwd=repo)
+        (repo / "seed.txt").write_text("x")
+        run_git("add", "-A", cwd=repo)
+        run_git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init", cwd=repo)
+        tree = root / "wt"
+        run_git("worktree", "add", "-q", "-b", "feat/x", str(tree), cwd=repo)
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "cwd": str(tree),
+                "toolCall": {"name": "edit_file", "args": {"Path": str(repo / "a.txt")}},
+            },
+        )
+        check("edit_file on main denied", res.get("decision", "allow"), "deny")
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "cwd": str(repo),
+                "toolCall": {"name": "write_file", "args": {"Path": str(tree / "a.txt")}},
+            },
+        )
+        check("write_file on worktree allowed", "allow" if res == {} else str(res), "allow")
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "cwd": str(tree),
+                "toolCall": {
+                    "name": "replace_file_content",
+                    "args": {"TargetFile": str(repo / "a.txt")},
+                },
+            },
+        )
+        check("replace_file_content TargetFile on main denied", res.get("decision", "allow"), "deny")
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "cwd": str(repo),
+                "toolCall": {
+                    "name": "replace_file_content",
+                    "args": {"Path": "", "TargetFile": str(tree / "a.txt")},
+                },
+            },
+        )
+        check("empty Path falls back to TargetFile", "allow" if res == {} else str(res), "allow")
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "cwd": str(repo),
+                "toolCall": {"name": "edit_file", "args": {}},
+            },
+        )
+        check("edit_file missing Path falls back to payload cwd", res.get("decision", "allow"), "deny")
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "workspacePaths": [str(repo)],
+                "toolCall": {"name": "edit_file", "args": {}},
+            },
+        )
+        check("missing cwd falls back to workspacePaths", res.get("decision", "allow"), "deny")
+
+        check(
+            "missing cwd and workspacePaths falls back to REPO_ROOT",
+            agy_bridge._resolve_cwd({}),
+            str(agy_bridge.REPO_ROOT),
+        )
+
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        tool = FAKE_TOOL.format(python=sys.executable)
+        (bin_dir / "uv").write_text(tool)
+        (bin_dir / "uv").chmod(0o755)
+        log = root / "stop.log"
+        log.write_text("")
+        (tree / "backend").mkdir(exist_ok=True)
+        (tree / "backend" / "main.py").write_text("x = 1\n")
+        stop_env = {
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "LOG": str(log),
+            "FAIL": "ty check",
+        }
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "cwd": str(tree),
+                "terminationReason": "NO_TOOL_CALL",
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks ty failure returns continue", res.get("decision", ""), "continue")
+        check("stop_checks continue includes reason", "ok" if "ty check" in res.get("reason", "") else "missing", "ok")
+
+        other_tree = root / "other-wt"
+        run_git("worktree", "add", "-q", "-b", "feat/other", str(other_tree), cwd=repo)
+        (other_tree / "backend").mkdir(exist_ok=True)
+        (other_tree / "backend" / "other.py").write_text("y = 2\n")
+        artifacts = root / "artifacts"
+
+        run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "conversationId": "conv-1",
+                "artifactDirectoryPath": str(artifacts),
+                "cwd": str(repo),
+                "toolCall": {"name": "write_file", "args": {"Path": str(tree / "backend" / "main.py")}},
+            },
+        )
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "conversationId": "conv-1",
+                "artifactDirectoryPath": str(artifacts),
+                "cwd": str(repo),
+                "terminationReason": "NO_TOOL_CALL",
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks from main checkout catches edited worktree failure", res.get("decision", ""), "continue")
+        check(
+            "stop_checks edited worktree reason names only edited worktree",
+            "ok"
+            if "[wt]" in res.get("reason", "")
+            and "ty check" in res.get("reason", "")
+            and "[other-wt]" not in res.get("reason", "")
+            else res.get("reason", "missing"),
+            "ok",
+        )
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "conversationId": "conv-2",
+                "artifactDirectoryPath": str(artifacts),
+                "cwd": str(repo),
+                "terminationReason": "NO_TOOL_CALL",
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks skips unrelated dirty worktrees", res.get("decision", ""), "allow")
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "conversationId": "conv-denied",
+                "artifactDirectoryPath": str(artifacts),
+                "cwd": str(repo),
+                "toolCall": {"name": "write_file", "args": {"Path": str(repo / "a.txt")}},
+            },
+        )
+        check("denied edit on main returns deny", res.get("decision", "allow"), "deny")
+        state_data = json.loads((artifacts / "scratch" / ".agy_bridge_worktrees.json").read_text())
+        check(
+            "denied edit records nothing",
+            "ok" if "conv-denied" not in state_data else str(state_data["conv-denied"]),
+            "ok",
+        )
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "artifactDirectoryPath": str(artifacts),
+                "cwd": str(repo),
+                "terminationReason": "NO_TOOL_CALL",
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks without conversationId checks cwd only", res.get("decision", ""), "allow")
+
+        tmp_conv = f"conv-tmp-{os.getpid()}-{root.name}"
+        tmp_state = agy_bridge._state_file({"conversationId": tmp_conv})
+        try:
+            run_bridge(
+                "block_main_edits.py",
+                {
+                    "hookEventName": "PreToolUse",
+                    "conversationId": tmp_conv,
+                    "cwd": str(repo),
+                    "toolCall": {"name": "write_file", "args": {"Path": str(tree / "backend" / "main.py")}},
+                },
+            )
+            res = run_bridge(
+                "stop_checks.py",
+                {
+                    "hookEventName": "Stop",
+                    "conversationId": tmp_conv,
+                    "cwd": str(repo),
+                    "terminationReason": "NO_TOOL_CALL",
+                    "continuationActive": False,
+                },
+                env=stop_env,
+            )
+            check("stop_checks tempfile fallback catches edited worktree", res.get("decision", ""), "continue")
+        finally:
+            if tmp_state is not None:
+                tmp_state.unlink(missing_ok=True)
+
+        run_git("worktree", "remove", "--force", str(other_tree), cwd=repo)
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "cwd": str(tree),
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks missing terminationReason runs checks", res.get("decision", ""), "continue")
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "cwd": str(tree),
+                "terminationReason": "NO_TOOL_CALL",
+                "continuationActive": True,
+            },
+            env=stop_env,
+        )
+        check("stop_checks continuationActive allows stop", res.get("decision", ""), "allow")
+
+        log.write_text("")
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "cwd": str(tree),
+                "terminationReason": "USER_CANCELED",
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks USER_CANCELED skips checks", res.get("decision", ""), "allow")
+        check("stop_checks USER_CANCELED ran nothing", "ok" if log.read_text() == "" else "ran", "ok")
+
+        run_git("worktree", "remove", "--force", str(tree), cwd=repo)
+
+    res = run_bridge("block_no_verify.py", "not json")
+    check("malformed JSON PreToolUse fails open", "allow" if res == {} else str(res), "allow")
+    res = run_bridge("stop_checks.py", "not json")
+    check("malformed JSON Stop fails open", res.get("decision", ""), "allow")
+    res = run_bridge("does_not_exist.py", {"hookEventName": "PreToolUse"})
+    check("unknown hook script fails open", "allow" if res == {} else str(res), "allow")
+    res = run_bridge("block_no_verify.py", {"hookEventName": "PreToolUse"})
+    check("missing toolCall fails open", "allow" if res == {} else str(res), "allow")
+
+
 if __name__ == "__main__":
     test_block_no_verify()
     test_block_host_e2e()
     test_enforce_worktrunk()
     test_block_main_edits()
     test_stop_checks()
+    test_agy_bridge()
     print()
     if failures:
         print(f"{len(failures)} FAILURE(S):")
