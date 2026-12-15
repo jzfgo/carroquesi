@@ -654,22 +654,61 @@ def test_agy_bridge() -> None:
         check("stop_checks ty failure returns continue", res.get("decision", ""), "continue")
         check("stop_checks continue includes reason", "ok" if "ty check" in res.get("reason", "") else "missing", "ok")
 
+        other_tree = root / "other-wt"
+        run_git("worktree", "add", "-q", "-b", "feat/other", str(other_tree), cwd=repo)
+        (other_tree / "backend").mkdir(exist_ok=True)
+        (other_tree / "backend" / "other.py").write_text("y = 2\n")
+        artifacts = root / "artifacts"
+
+        run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "conversationId": "conv-1",
+                "artifactDirectoryPath": str(artifacts),
+                "cwd": str(repo),
+                "toolCall": {"name": "write_file", "args": {"Path": str(tree / "backend" / "main.py")}},
+            },
+        )
+
         res = run_bridge(
             "stop_checks.py",
             {
                 "hookEventName": "Stop",
+                "conversationId": "conv-1",
+                "artifactDirectoryPath": str(artifacts),
                 "cwd": str(repo),
                 "terminationReason": "NO_TOOL_CALL",
                 "continuationActive": False,
             },
             env=stop_env,
         )
-        check("stop_checks from main checkout catches linked worktree failure", res.get("decision", ""), "continue")
+        check("stop_checks from main checkout catches edited worktree failure", res.get("decision", ""), "continue")
         check(
-            "stop_checks linked worktree reason names worktree",
-            "ok" if "[wt]" in res.get("reason", "") and "ty check" in res.get("reason", "") else "missing",
+            "stop_checks edited worktree reason names only edited worktree",
+            "ok"
+            if "[wt]" in res.get("reason", "")
+            and "ty check" in res.get("reason", "")
+            and "[other-wt]" not in res.get("reason", "")
+            else res.get("reason", "missing"),
             "ok",
         )
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "conversationId": "conv-2",
+                "artifactDirectoryPath": str(artifacts),
+                "cwd": str(repo),
+                "terminationReason": "NO_TOOL_CALL",
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks skips unrelated dirty worktrees", res.get("decision", ""), "allow")
+
+        run_git("worktree", "remove", "--force", str(other_tree), cwd=repo)
 
         res = run_bridge(
             "stop_checks.py",

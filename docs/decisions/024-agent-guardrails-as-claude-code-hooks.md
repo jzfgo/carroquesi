@@ -103,17 +103,18 @@ Claude Code shape and invokes the matching script in `.claude/hooks/`. It then
 translates denials (`{"decision": "deny", "reason": ...}`) and `Stop` exit-2
 continuations (`{"decision": "continue", "reason": ...}`) back. `Stop` runs
 checks only on `NO_TOOL_CALL` so user cancellations and errors are not forced
-to continue. Because Antigravity has no `EnterWorktree`, a `Stop` rooted in
-the main checkout also checks linked worktrees from `git worktree list`.
+to continue. Because Antigravity has no `EnterWorktree`, allowed edit tool
+calls record their worktree root under the conversation's `conversationId`,
+and `Stop` checks `cwd` plus only the worktrees that conversation edited.
 
 **`test_hooks.py`** tests all hooks and the Antigravity bridge with no pytest,
 so it runs in a bare checkout. Each guard case is a bug that shipped, or the
 fix that caught it; the bridge cases cover the Antigravity contract and
 `.agents/hooks.json` wiring. The guarded strings are built at run time
 (`"git wor" + "ktree "`), so reading the file in a shell does not trip the
-guard. A case whose answer depends on
-cwd passes `cwd` explicitly: left implicit, the `block_main_edits` fallback
-cases passed in a worktree and failed on `main`.
+guard. A case whose answer depends on cwd passes `cwd` explicitly: left
+implicit, the `block_main_edits` fallback cases passed in a worktree and
+failed on `main`.
 
 ## Alternatives considered
 

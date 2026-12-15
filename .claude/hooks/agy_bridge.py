@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 HOOKS_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = HOOKS_DIR.parent.parent
@@ -53,28 +55,85 @@ def _translate_pre_tool_use(data: dict) -> dict:
     return {"tool_name": name, "tool_input": args}
 
 
-def _stop_targets(cwd: str) -> list[str]:
-    if os.path.isfile(os.path.join(cwd, ".git")):
-        return [cwd]
+def _state_file(data: dict) -> pathlib.Path | None:
+    conv_id = data.get("conversationId")
+    if not isinstance(conv_id, str) or not conv_id:
+        return None
+    artifact_dir = data.get("artifactDirectoryPath")
+    if isinstance(artifact_dir, str) and artifact_dir:
+        return pathlib.Path(artifact_dir) / "scratch" / ".agy_bridge_worktrees.json"
+    digest = hashlib.sha256(conv_id.encode()).hexdigest()[:16]
+    return pathlib.Path(tempfile.gettempdir()) / f"agy-bridge-worktrees-{digest}.json"
 
-    targets = [cwd]
-    seen = {os.path.realpath(cwd)}
+
+def _worktree_root_for(file_path: str, cwd: str) -> str | None:
+    path = file_path if os.path.isabs(file_path) else os.path.join(cwd, file_path)
+    probe = os.path.dirname(os.path.abspath(path))
+    while probe and not os.path.isdir(probe):
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            return None
+        probe = parent
+    if not probe:
+        return None
     try:
-        out = subprocess.run(
-            ["git", "worktree", "list", "--porcelain"],
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
             capture_output=True,
             text=True,
             check=True,
-            cwd=cwd,
-        ).stdout
+            cwd=probe,
+        ).stdout.strip()
     except (subprocess.CalledProcessError, OSError):
-        return targets
+        return None
+    return top if top and os.path.isdir(top) else None
 
-    for line in out.splitlines():
-        if not line.startswith("worktree "):
-            continue
-        path = line[len("worktree ") :].strip()
-        if not path or not os.path.isdir(path):
+
+def _record_edited_worktree(data: dict, file_path: str, cwd: str) -> None:
+    state_path = _state_file(data)
+    if state_path is None:
+        return
+    root = _worktree_root_for(file_path, cwd)
+    if not root:
+        return
+    conv_id = data["conversationId"]
+    try:
+        state = json.loads(state_path.read_text()) if state_path.is_file() else {}
+        if not isinstance(state, dict):
+            state = {}
+    except (OSError, json.JSONDecodeError):
+        state = {}
+    paths = state.get(conv_id)
+    if not isinstance(paths, list):
+        paths = []
+    real_root = os.path.realpath(root)
+    if all(os.path.realpath(p) != real_root for p in paths if isinstance(p, str)):
+        paths.append(root)
+        state[conv_id] = paths
+        try:
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            state_path.write_text(json.dumps(state))
+        except OSError:
+            pass
+
+
+def _stop_targets(data: dict, cwd: str) -> list[str]:
+    targets = [cwd]
+    seen = {os.path.realpath(cwd)}
+    state_path = _state_file(data)
+    if state_path is None:
+        return targets
+    try:
+        state = json.loads(state_path.read_text()) if state_path.is_file() else {}
+    except (OSError, json.JSONDecodeError):
+        return targets
+    if not isinstance(state, dict):
+        return targets
+    paths = state.get(data["conversationId"])
+    if not isinstance(paths, list):
+        return targets
+    for path in paths:
+        if not isinstance(path, str) or not path or not os.path.isdir(path):
             continue
         real = os.path.realpath(path)
         if real not in seen:
@@ -90,7 +149,7 @@ def _run_stop(hook_path: pathlib.Path, data: dict, cwd: str) -> None:
         return
 
     payload = json.dumps({"stop_hook_active": bool(data.get("continuationActive"))})
-    targets = _stop_targets(cwd)
+    targets = _stop_targets(data, cwd)
     reasons: list[str] = []
     for target in targets:
         try:
@@ -141,6 +200,10 @@ def _run_pre_tool_use(hook_path: pathlib.Path, data: dict, cwd: str) -> None:
             reason = specific.get("permissionDecisionReason", "")
             print(json.dumps({"decision": "deny", "reason": reason}))
             return
+    if payload.get("tool_name") == "Edit":
+        file_path = payload.get("tool_input", {}).get("file_path")
+        if isinstance(file_path, str) and file_path:
+            _record_edited_worktree(data, file_path, cwd)
     print("{}")
 
 
