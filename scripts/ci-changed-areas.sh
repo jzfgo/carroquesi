@@ -8,6 +8,7 @@
 #     frontend=true|false
 #     backend=true|false
 #     tooling=true|false
+#     e2e=true|false
 #
 # Diagnostics go to STDERR, so STDOUT can be appended straight to
 # $GITHUB_OUTPUT without polluting it.
@@ -51,9 +52,13 @@ FRONTEND='^(frontend/|backend/openapi\.json)'
 # The shared *Vectors.json files pin one rule in both suites, so they run the backend too.
 BACKEND='^(backend/|frontend/tests/fixtures\.json|frontend/src/lib/[A-Za-z]+Vectors\.json)'
 TOOLING='^(\.claude/hooks/|scripts/|\.agents/skills/devserver/)'
+# E2E covers the frontend area minus Markdown: no spec renders a .md file, and
+# the frontend job still runs Prettier over them. Playwright is the slowest job
+# and sometimes hangs, so a docs-only frontend diff should not wait on it.
+DOCS='\.md$'
 
 emit() {
-  printf 'frontend=%s\nbackend=%s\ntooling=%s\n' "$1" "$2" "$3"
+  printf 'frontend=%s\nbackend=%s\ntooling=%s\ne2e=%s\n' "$1" "$2" "$3" "$4"
 }
 
 files=$(cat)
@@ -67,7 +72,7 @@ files=$(cat)
 # the "fail-open under sh" case in test-ci-changed-areas.py. Keep that case.
 if [ -z "$(printf '%s' "$files" | tr -d '[:space:]')" ]; then
   echo "No changed files could be determined — running all checks." >&2
-  emit true true true
+  emit true true true true
   exit 0
 fi
 
@@ -81,7 +86,7 @@ printf '%s\n' "$files" >&2
 # PR with nothing verified, which is the exact outcome the rest of this file is
 # built to prevent. So anything above 1 is treated as a match: the area runs.
 match() {
-  printf '%s\n' "$files" | grep -qE "$1"
+  printf '%s\n' "$2" | grep -qE "$1"
   rc=$?
   if [ "$rc" -gt 1 ]; then
     echo "grep failed (exit $rc) on pattern: $1 — treating as a match." >&2
@@ -90,14 +95,27 @@ match() {
   return "$rc"
 }
 
-if match "$SHARED"; then
+if match "$SHARED" "$files"; then
   echo "Shared tooling touched — running all checks." >&2
-  emit true true true
+  emit true true true true
   exit 0
 fi
 
-if match "$FRONTEND"; then frontend=true; else frontend=false; fi
-if match "$BACKEND"; then backend=true; else backend=false; fi
-if match "$TOOLING"; then tooling=true; else tooling=false; fi
+if match "$FRONTEND" "$files"; then frontend=true; else frontend=false; fi
+if match "$BACKEND" "$files"; then backend=true; else backend=false; fi
+if match "$TOOLING" "$files"; then tooling=true; else tooling=false; fi
 
-emit "$frontend" "$backend" "$tooling"
+# Same exit-code rule as match(): status 1 only means every file was Markdown,
+# anything above it is a failure, and a failure runs E2E.
+code=$(printf '%s\n' "$files" | grep -vE "$DOCS")
+rc=$?
+if [ "$rc" -gt 1 ]; then
+  echo "grep failed (exit $rc) filtering out $DOCS — running E2E." >&2
+  e2e=true
+elif match "$FRONTEND" "$code"; then
+  e2e=true
+else
+  e2e=false
+fi
+
+emit "$frontend" "$backend" "$tooling" "$e2e"

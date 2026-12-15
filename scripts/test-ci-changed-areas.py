@@ -58,12 +58,19 @@ def classify(
     return out
 
 
-def check(label: str, files: list[str], want: tuple[bool, bool, bool]) -> None:
+def check(
+    label: str,
+    files: list[str],
+    want: tuple[bool, bool, bool],
+    *,
+    e2e: bool | None = None,
+) -> None:
     got = classify(files)
     want_d = {
         "frontend": str(want[0]).lower(),
         "backend": str(want[1]).lower(),
         "tooling": str(want[2]).lower(),
+        "e2e": str(want[0] if e2e is None else e2e).lower(),
     }
     ok = got == want_d
     if not ok:
@@ -76,10 +83,27 @@ print("\nci-changed-areas.sh\n")
 check("docs only", ["docs/decisions/011-foo.md", "README.md"], (False, False, False))
 check("changelog only", ["CHANGELOG.md"], (False, False, False))
 check("agents doc only", ["AGENTS.md"], (False, False, False))
-check("nested agents doc", ["frontend/AGENTS.md"], (True, False, False))
+check("nested agents doc", ["frontend/AGENTS.md"], (True, False, False), e2e=False)
 check("nested agents doc (backend)", ["backend/AGENTS.md"], (False, True, False))
-check("nested readme", ["frontend/README.md"], (True, False, False))
-check("deeply nested readme", ["frontend/tests/README.md"], (True, False, False))
+check("nested readme", ["frontend/README.md"], (True, False, False), e2e=False)
+check(
+    "deeply nested readme",
+    ["frontend/tests/README.md"],
+    (True, False, False),
+    e2e=False,
+)
+check(
+    "frontend docs with frontend code",
+    ["frontend/AGENTS.md", "frontend/src/App.tsx"],
+    (True, False, False),
+)
+check(
+    "frontend docs with backend code",
+    ["frontend/AGENTS.md", "backend/app/main.py"],
+    (True, True, False),
+    e2e=False,
+)
+check("a markdown-looking frontend file", ["frontend/src/mdLinks.ts"], (True, False, False))
 check("fixtures JSON", ["frontend/tests/fixtures.json"], (True, True, False))
 check("store key vectors", ["frontend/src/lib/storeKeyVectors.json"], (True, True, False))
 check("quantity vectors", ["frontend/src/lib/quantityVectors.json"], (True, True, False))
@@ -115,7 +139,7 @@ check("blank lines only", ["", "  ", ""], (True, True, True))
 for mode in ("at_shared", "per_area"):
     for label, shell in [("via shebang", None), ("under sh", ["sh"])]:
         got = classify(["frontend/src/App.tsx"], shell=shell, broken_grep=mode)
-        ok = got == {"frontend": "true", "backend": "true", "tooling": "true"}
+        ok = got == {"frontend": "true", "backend": "true", "tooling": "true", "e2e": "true"}
         if not ok:
             failures.append(f"broken grep [{mode}] {label}: got {got}, want all true")
         print(f"  {'ok  ' if ok else 'FAIL'} fail-open when grep fails [{mode}] ({label})")
@@ -123,11 +147,11 @@ for mode in ("at_shared", "per_area"):
 classify(["frontend/src/App.tsx"], broken_grep="per_area")
 hits = LAST_STDERR.count("grep failed")
 shorted = "Shared tooling touched" in LAST_STDERR
-ok = hits == 3 and not shorted
+ok = hits == 4 and not shorted
 if not ok:
     failures.append(
         f"per_area did not reach the per-area branch: "
-        f"{hits} grep-failure lines (want 3), short-circuited={shorted}"
+        f"{hits} grep-failure lines (want 4), short-circuited={shorted}"
     )
 print(f"  {'ok  ' if ok else 'FAIL'} per_area exercises the per-area branch, not SHARED")
 
@@ -139,7 +163,7 @@ else:
 
 for label, shell in shells:
     got = classify([], shell=shell)
-    ok = got == {"frontend": "true", "backend": "true", "tooling": "true"}
+    ok = got == {"frontend": "true", "backend": "true", "tooling": "true", "e2e": "true"}
     if not ok:
         failures.append(f"fail-open under {label}: got {got}")
     print(f"  {'ok  ' if ok else 'FAIL'} fail-open under {label}")

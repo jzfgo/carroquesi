@@ -38,6 +38,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
       tooling: ${{ steps.filter.outputs.tooling }}
+      e2e: ${{ steps.filter.outputs.e2e }}
 
     # Only what `gh pr diff` needs. Stated explicitly so the job does not
     # inherit — or silently lose — its capability from a repository-wide
@@ -187,7 +188,9 @@ jobs:
   # previous pair already had (SHARED covered all of .github/workflows/, the
   # paths list only covered playwright.yml).
   #
-  # Gated on `frontend` because these specs never touch a real backend: no
+  # Gated on `e2e`, the frontend area minus Markdown: no spec renders a .md
+  # file, and the frontend job already runs Prettier over them. Not on the
+  # backend area because these specs never touch a real backend: no
   # FastAPI process or Postgres runs here, and tests/fixtures.ts mocks every
   # backend route from tests/fixtures.json. A Python change cannot fail them.
   # What covers that gap is a backend contract test, which validates those
@@ -197,7 +200,7 @@ jobs:
   playwright:
     name: Playwright Tests
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     timeout-minutes: 60
     runs-on: ubuntu-latest
     # The job runs inside the Playwright image — the same one the committed
