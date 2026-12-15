@@ -28,6 +28,7 @@
   flex-shrink: 0;
   width: 24px;
   height: 24px;
+  margin-inline: 5px;
   box-sizing: border-box;
   border: 2px dashed var(--border);
   border-radius: 50%;
@@ -63,7 +64,7 @@
 
 .suggestion-row__chevron {
   flex-shrink: 0;
-  margin-left: -4px;
+  margin: 0 -1px 0 -3px;
   color: var(--ink-3);
 }
 
