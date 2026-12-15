@@ -347,6 +347,7 @@ async function installApiMocks(page: Page): Promise<void> {
 export { expect }
 
 const UNDENY_HEADLESS_NOTIFICATIONS =
+  "if (typeof Notification !== 'undefined') " +
   "Object.defineProperty(Notification, 'permission', " +
   "{ get: () => 'default', configurable: true })"
 
