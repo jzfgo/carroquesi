@@ -2,6 +2,7 @@ import { Camera, Image } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFeatureFlags } from '../contexts/FeatureFlagsContext'
+import { useDeferredDelete } from '../hooks/useDeferredDelete'
 import { filterItems } from '../hooks/useItemFilter'
 import { useListItems } from '../hooks/useListItems'
 import { useListSeen } from '../hooks/useListSeen'
@@ -40,6 +41,7 @@ import type {
   BarcodeRead,
   DueSuggestion,
   ElsewhereMatch,
+  ListItem,
   NameMapping,
   NewPurchasedItem,
   ParsedInput,
@@ -52,6 +54,7 @@ import type {
 import { BarcodeScanner } from './BarcodeScanner'
 import { CloseTripSheet } from './CloseTripSheet'
 import { FilterBar } from './FilterBar'
+import { ItemActionSheet } from './ItemActionSheet'
 import { ItemFichaSheet } from './ItemFichaSheet'
 import { ItemList } from './ItemList'
 import { ListActionSheet } from './ListActionSheet'
@@ -149,6 +152,10 @@ export function ListScreen({
   )
   const [stackHits, setStackHits] = useState<number | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
+  const [actionSheetTarget, setActionSheetTarget] = useState<{
+    item: ListItem
+    purchaseId?: string
+  } | null>(null)
   const [scanning, setScanning] = useState(false)
   const [dueSuggestions, setDueSuggestions] = useState<DueSuggestion[]>([])
 
@@ -307,6 +314,31 @@ export function ListScreen({
     retry()
     void stackRef.current?.refetch()
   }, [retry])
+
+  const commitDelete = useCallback(
+    async (item: ListItem) => {
+      const write = removeItem(item.id)
+      if (item.purchased) {
+        await write.finally(() => stackRef.current?.refetch())
+      } else {
+        await write
+      }
+    },
+    [removeItem],
+  )
+  const handleOfflineDelete = useCallback(() => {
+    setToast('Sin conexión')
+  }, [setToast])
+  const {
+    pendingIds: pendingDeleteIds,
+    committingIds: committingDeleteIds,
+    schedule: scheduleDelete,
+    undo: undoDelete,
+  } = useDeferredDelete({
+    listId,
+    onCommit: commitDelete,
+    onOffline: handleOfflineDelete,
+  })
 
   const handleRenameStore = useCallback(
     async (renamedKey: string, displayName: string) => {
@@ -596,6 +628,29 @@ export function ListScreen({
   const handleItemMenuOpen = useCallback((itemId: string) => {
     setActiveItemId(itemId)
   }, [])
+
+  const handleOpenRowMenu = useCallback(
+    (itemId: string) => {
+      const target = items.find((i) => i.id === itemId)
+      if (target) setActionSheetTarget({ item: target })
+    },
+    [items],
+  )
+
+  const handleOpenLineMenu = useCallback(
+    (purchaseId: string, item: ListItem) => {
+      setActionSheetTarget({ item, purchaseId })
+    },
+    [],
+  )
+
+  const handleDeleteById = useCallback(
+    (itemId: string) => {
+      const target = items.find((i) => i.id === itemId)
+      if (target) scheduleDelete(target)
+    },
+    [items, scheduleDelete],
+  )
 
   const handleCloneItem = useCallback(
     (itemId: string) => {
@@ -969,6 +1024,10 @@ export function ListScreen({
         stackHits={stackHits}
         onTogglePurchased={handleTogglePurchased}
         onOpenActions={handleItemMenuOpen}
+        onOpenMenu={handleOpenRowMenu}
+        onDeleteItem={handleDeleteById}
+        pendingDeleteIds={pendingDeleteIds}
+        onUndoDelete={undoDelete}
         onRetry={retry}
         onClone={handleCloneItem}
         pendingCost={pendingCost}
@@ -979,6 +1038,11 @@ export function ListScreen({
             getToken={getToken}
             onRebuy={handleStackRebuy}
             onOpenLine={handleItemMenuOpen}
+            onOpenLineMenu={handleOpenLineMenu}
+            onDeleteLine={scheduleDelete}
+            pendingDeleteIds={pendingDeleteIds}
+            committingDeleteIds={committingDeleteIds}
+            onUndoDeleteLine={undoDelete}
             onCloseTrip={handleCloseTrip}
             onSaveTicket={handleSaveTicket}
             query={filterQuery}
@@ -1033,18 +1097,32 @@ export function ListScreen({
                   : undefined
               }
               onToast={(t) => setToastState(t)}
-              onDelete={() => {
-                void refreshLine(removeItem(activeItemId))
-                setActiveItemId(null)
-              }}
-              onClone={() => {
-                handleCloneItem(activeItemId)
-                setActiveItemId(null)
-              }}
               onClose={() => setActiveItemId(null)}
             />
           )
         })()}
+
+      {actionSheetTarget && (
+        <ItemActionSheet
+          item={actionSheetTarget.item}
+          onRebuy={
+            actionSheetTarget.item.purchased
+              ? () => {
+                  if (actionSheetTarget.purchaseId) {
+                    void handleStackRebuy(
+                      actionSheetTarget.purchaseId,
+                      actionSheetTarget.item.id,
+                    )
+                  } else {
+                    handleCloneItem(actionSheetTarget.item.id)
+                  }
+                }
+              : undefined
+          }
+          onDelete={() => scheduleDelete(actionSheetTarget.item)}
+          onClose={() => setActionSheetTarget(null)}
+        />
+      )}
 
       {menuOpen && (
         <ListActionSheet
@@ -1074,7 +1152,7 @@ export function ListScreen({
           onRenameStore={(key, name) => void handleRenameStore(key, name)}
         />
       )}
-      {!menuOpen && !activeItemId && (
+      {!menuOpen && !activeItemId && !actionSheetTarget && (
         <div className="bottom-panel">
           <SmartInputBar
             value={inputValue}

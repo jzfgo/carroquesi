@@ -182,3 +182,172 @@ test('under reduced motion a past-threshold swipe dismisses with no slide to wai
 
   expect(onDismiss).toHaveBeenCalledTimes(1)
 })
+
+test('disabled prevents dragging and clears swipe styles', () => {
+  const onDismiss = vi.fn()
+  function DisabledRow() {
+    const { handlers, style, dismissing } = useSwipeToDismissRow(onDismiss, {
+      disabled: true,
+    })
+    return createElement('div', {
+      'data-testid': 'row',
+      'data-dismissing': dismissing,
+      style,
+      ...handlers,
+    })
+  }
+  const { getByTestId } = render(createElement(DisabledRow))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 80, 100)
+    pointer(row, 'pointerup', 80, 100)
+  })
+
+  expect(row.dataset.dismissing).toBe('false')
+  expect(row.style.transform).toBe('')
+  expect(row.style.touchAction).toBe('')
+  expect(onDismiss).not.toHaveBeenCalled()
+})
+
+test('resetOnDismiss returns the row to idle right after calling onDismiss', () => {
+  const onDismiss = vi.fn()
+  function ResetRow() {
+    const { handlers, style, dismissing } = useSwipeToDismissRow(onDismiss, {
+      resetOnDismiss: true,
+    })
+    return createElement('div', {
+      'data-testid': 'row',
+      'data-dismissing': dismissing,
+      style,
+      ...handlers,
+    })
+  }
+  const { getByTestId } = render(createElement(ResetRow))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 90, 102)
+    pointer(row, 'pointerup', 90, 102)
+  })
+  expect(row.dataset.dismissing).toBe('true')
+
+  fireEvent.transitionEnd(row)
+  expect(onDismiss).toHaveBeenCalledTimes(1)
+  expect(row.dataset.dismissing).toBe('false')
+  expect(row.style.transform).toBe('')
+})
+
+test('resetOnDismiss stays idle under reduced motion', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+    })),
+  )
+  const onDismiss = vi.fn()
+  function ResetRow() {
+    const { handlers, style, dismissing } = useSwipeToDismissRow(onDismiss, {
+      resetOnDismiss: true,
+    })
+    return createElement('div', {
+      'data-testid': 'row',
+      'data-dismissing': dismissing,
+      style,
+      ...handlers,
+    })
+  }
+  const { getByTestId } = render(createElement(ResetRow))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 90, 102)
+    pointer(row, 'pointerup', 90, 102)
+  })
+
+  expect(onDismiss).toHaveBeenCalledTimes(1)
+  expect(row.dataset.dismissing).toBe('false')
+  expect(row.style.transform).toBe('')
+})
+
+test('ignores secondary mouse button and child transitionend events', () => {
+  const onDismiss = vi.fn()
+  function RowWithChild() {
+    const { handlers, style, dismissing } = useSwipeToDismissRow(onDismiss)
+    return createElement(
+      'div',
+      {
+        'data-testid': 'row',
+        'data-dismissing': dismissing,
+        style,
+        ...handlers,
+      },
+      createElement('span', { 'data-testid': 'child' }),
+    )
+  }
+  const { getByTestId } = render(createElement(RowWithChild))
+  const row = getByTestId('row')
+  const child = getByTestId('child')
+
+  act(() => {
+    fireEvent(
+      row,
+      new PointerEvent('pointerdown', {
+        pointerId: 1,
+        button: 2,
+        clientX: 200,
+        clientY: 100,
+        bubbles: true,
+      }),
+    )
+    pointer(row, 'pointermove', 90, 100)
+    pointer(row, 'pointerup', 90, 100)
+  })
+  expect(row.dataset.dismissing).toBe('false')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 90, 100)
+    pointer(row, 'pointerup', 90, 100)
+  })
+  fireEvent.transitionEnd(child)
+  expect(onDismiss).not.toHaveBeenCalled()
+})
+
+test('cancel aborts an active pointer gesture', () => {
+  const onDismiss = vi.fn()
+  function CancellableRow() {
+    const { handlers, style, dismissing, cancel } =
+      useSwipeToDismissRow(onDismiss)
+    return createElement(
+      'div',
+      {
+        'data-testid': 'row',
+        'data-dismissing': dismissing,
+        style,
+        ...handlers,
+      },
+      createElement('button', {
+        type: 'button',
+        'data-testid': 'cancel',
+        onClick: cancel,
+      }),
+    )
+  }
+  const { getByTestId } = render(createElement(CancellableRow))
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    fireEvent.click(getByTestId('cancel'))
+    pointer(row, 'pointermove', 80, 100)
+    pointer(row, 'pointerup', 80, 100)
+  })
+
+  expect(row.dataset.dismissing).toBe('false')
+  expect(onDismiss).not.toHaveBeenCalled()
+})

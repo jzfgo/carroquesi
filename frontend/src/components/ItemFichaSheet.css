@@ -357,7 +357,7 @@
   padding: var(--space-5) 20px 0;
 }
 
-.ficha__rebuy {
+.ficha__save {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -373,23 +373,9 @@
   cursor: pointer;
 }
 
-.ficha__rebuy:disabled {
+.ficha__save:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.ficha__delete {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  border: none;
-  background: none;
-  color: var(--danger);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
 }
 
 .ficha__input-row {
@@ -443,47 +429,6 @@
 .ficha__suggestion-brand {
   color: var(--ink-2);
   font-size: 0.85rem;
-}
-
-.ficha__confirm-name {
-  font-size: 0.75rem;
-  color: var(--ink-2);
-  font-weight: 500;
-  padding: 0 20px 8px;
-  margin: 0;
-}
-
-.ficha__warning {
-  font-size: 0.85rem;
-  color: var(--ink-2);
-  padding: 0 20px 16px;
-  margin: 0;
-}
-
-.ficha__confirm-btn {
-  margin: 0 20px 8px;
-  min-height: var(--hit-tap);
-  padding: 0 16px;
-  background: var(--danger);
-  color: var(--accent-fg);
-  border: none;
-  border-radius: 10px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ficha__cancel-btn {
-  margin: 0 20px;
-  min-height: var(--hit-tap);
-  padding: 0 16px;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  font-size: 1rem;
-  color: var(--ink-2);
-  cursor: pointer;
-  font-family: inherit;
 }
 
 .ficha--format .pack-field {

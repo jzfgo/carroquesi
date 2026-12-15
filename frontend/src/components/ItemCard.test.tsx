@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { vi } from 'vitest'
+import { LONG_PRESS_MS } from '../hooks/useLongPress'
 import type { ListItem } from '../types'
 import { ItemCard } from './ItemCard'
 
@@ -47,6 +48,10 @@ function renderCard(
     onTogglePurchased: (id: string) => void
     onOpenActions: (id: string) => void
     onClone: (id: string) => void
+    onOpenMenu: (id: string) => void
+    onDelete: (id: string) => void
+    pendingDelete: boolean
+    onUndoDelete: (id: string) => void
   }> = {},
 ) {
   return render(
@@ -55,6 +60,10 @@ function renderCard(
       onTogglePurchased={handlers.onTogglePurchased ?? (() => {})}
       onOpenActions={handlers.onOpenActions ?? (() => {})}
       onClone={handlers.onClone}
+      onOpenMenu={handlers.onOpenMenu}
+      onDelete={handlers.onDelete}
+      pendingDelete={handlers.pendingDelete}
+      onUndoDelete={handlers.onUndoDelete}
     />,
   )
 }
@@ -540,4 +549,128 @@ test('a container alone gives no price per litre', () => {
   expect(container.querySelector('.item-card__amount-unit')).toHaveTextContent(
     '1,45 €/UD',
   )
+})
+
+describe('row gestures, undo state, and accessibility', () => {
+  test('long-pressing the row calls onOpenMenu without opening the ficha', () => {
+    vi.useFakeTimers()
+    try {
+      const onOpenMenu = vi.fn()
+      const onOpenActions = vi.fn()
+      const { container } = renderCard(BASE_ITEM, { onOpenMenu, onOpenActions })
+      const row = container.querySelector('.item-card')!
+      const body = screen.getByRole('button', { name: /leche entera/i })
+
+      fireEvent(
+        body,
+        new PointerEvent('pointerdown', {
+          pointerId: 1,
+          clientX: 100,
+          clientY: 100,
+          pointerType: 'touch',
+          bubbles: true,
+        }),
+      )
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_MS)
+      })
+      fireEvent(
+        body,
+        new PointerEvent('pointerup', {
+          pointerId: 1,
+          clientX: 100,
+          clientY: 100,
+          pointerType: 'touch',
+          bubbles: true,
+        }),
+      )
+      fireEvent.click(body)
+
+      expect(onOpenMenu).toHaveBeenCalledWith('i1')
+      expect(onOpenActions).not.toHaveBeenCalled()
+      expect(row).toHaveClass('item-card--pressable')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('swiping the row past threshold calls onDelete', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => DOMRect.fromRect({ width: 320, height: 56 }),
+    )
+    HTMLElement.prototype.setPointerCapture = vi.fn()
+    try {
+      const onDelete = vi.fn()
+      const { container } = renderCard(BASE_ITEM, { onDelete })
+      const row = container.querySelector('.item-card')!
+
+      act(() => {
+        fireEvent(
+          row,
+          new PointerEvent('pointerdown', {
+            pointerId: 1,
+            clientX: 200,
+            clientY: 100,
+            bubbles: true,
+          }),
+        )
+        fireEvent(
+          row,
+          new PointerEvent('pointermove', {
+            pointerId: 1,
+            clientX: 90,
+            clientY: 100,
+            bubbles: true,
+          }),
+        )
+        fireEvent(
+          row,
+          new PointerEvent('pointerup', {
+            pointerId: 1,
+            clientX: 90,
+            clientY: 100,
+            bubbles: true,
+          }),
+        )
+      })
+      fireEvent.transitionEnd(row)
+
+      expect(onDelete).toHaveBeenCalledWith('i1')
+    } finally {
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture')
+    }
+  })
+
+  test('pendingDelete replaces the row with centered «Deshacer» and a status announcement', () => {
+    const onUndoDelete = vi.fn()
+    renderCard(BASE_ITEM, { pendingDelete: true, onUndoDelete })
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Leche Entera eliminado',
+    )
+    const undoBtn = screen.getByRole('button', {
+      name: /deshacer eliminación de leche entera/i,
+    })
+    expect(undoBtn).toHaveTextContent('Deshacer')
+    fireEvent.click(undoBtn)
+    expect(onUndoDelete).toHaveBeenCalledWith('i1')
+  })
+
+  test('exposes row actions to screen readers and keyboard via button and ContextMenu key', () => {
+    const onOpenMenu = vi.fn()
+    const { container } = renderCard(BASE_ITEM, { onOpenMenu })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
+    expect(onOpenMenu).toHaveBeenCalledTimes(1)
+    expect(onOpenMenu).toHaveBeenCalledWith('i1')
+
+    const row = container.querySelector('.item-card')!
+    fireEvent.keyDown(row, { key: 'ContextMenu' })
+    expect(onOpenMenu).toHaveBeenCalledTimes(2)
+
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true })
+    expect(onOpenMenu).toHaveBeenCalledTimes(3)
+  })
 })

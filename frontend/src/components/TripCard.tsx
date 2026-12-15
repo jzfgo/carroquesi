@@ -22,6 +22,11 @@ interface Props {
   loadItems: (purchaseId: string) => Promise<ListItem[]>
   onRebuy?: (purchaseId: string, itemId: string) => void
   onOpenLine?: (itemId: string) => void
+  onOpenLineMenu?: (purchaseId: string, item: ListItem) => void
+  onDeleteLine?: (item: ListItem) => void
+  pendingDeleteIds?: ReadonlySet<string>
+  committingDeleteIds?: ReadonlySet<string>
+  onUndoDeleteLine?: (itemId: string) => void
   onCloseTrip?: (purchaseId: string, initialDate?: string) => void
   matchingLines?: ListItem[]
   receiptScan?: boolean
@@ -53,6 +58,11 @@ export function TripCard({
   loadItems,
   onRebuy,
   onOpenLine,
+  onOpenLineMenu,
+  onDeleteLine,
+  pendingDeleteIds,
+  committingDeleteIds,
+  onUndoDeleteLine,
   onCloseTrip,
   matchingLines,
   receiptScan = false,
@@ -186,7 +196,11 @@ export function TripCard({
 
   const isExpanded = !emptyClosed && (search || expanded)
   const showLines = isExpanded || (!emptyClosed && motion === 'closing')
-  const shownLines = search ? matchingLines : lines
+  const rawLines = search ? matchingLines : lines
+  const shownLines =
+    rawLines && committingDeleteIds && committingDeleteIds.size > 0
+      ? rawLines.filter((item) => !committingDeleteIds.has(item.id))
+      : rawLines
 
   if (search && matchingLines.length === 0) return null
 
@@ -301,6 +315,14 @@ export function TripCard({
                   item={item}
                   onTogglePurchased={noop}
                   onOpenActions={(id) => onOpenLine?.(id)}
+                  onOpenMenu={
+                    onOpenLineMenu
+                      ? () => onOpenLineMenu(trip.id, item)
+                      : undefined
+                  }
+                  onDelete={onDeleteLine ? () => onDeleteLine(item) : undefined}
+                  pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
+                  onUndoDelete={onUndoDeleteLine}
                   onClone={onRebuy ? (id) => onRebuy(trip.id, id) : undefined}
                 />
               ))}

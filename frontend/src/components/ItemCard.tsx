@@ -1,6 +1,8 @@
 import { Check, ChevronRight, RotateCcw, ShoppingCart, Tag } from 'lucide-react'
 import { Fragment } from 'react'
+import { useLongPress } from '../hooks/useLongPress'
 import { useOnline } from '../hooks/useOnline'
+import { useSwipeToDismissRow } from '../hooks/useSwipeToDismissRow'
 import {
   formatAmount,
   formatBasisPrice,
@@ -20,6 +22,10 @@ interface Props {
   onTogglePurchased: (itemId: string) => void
   onOpenActions: (itemId: string) => void
   onClone?: (itemId: string) => void
+  onOpenMenu?: (itemId: string) => void
+  onDelete?: (itemId: string) => void
+  pendingDelete?: boolean
+  onUndoDelete?: (itemId: string) => void
 }
 
 function purchasedToday(purchasedAt: string | null): boolean {
@@ -38,8 +44,42 @@ export function ItemCard({
   onTogglePurchased,
   onOpenActions,
   onClone,
+  onOpenMenu,
+  onDelete,
+  pendingDelete = false,
+  onUndoDelete,
 }: Props) {
   const online = useOnline()
+  const swipe = useSwipeToDismissRow(() => onDelete?.(item.id), {
+    disabled: pendingDelete || !onDelete,
+    resetOnDismiss: true,
+  })
+  const longPress = useLongPress(
+    () => {
+      swipe.cancel()
+      onOpenMenu?.(item.id)
+    },
+    { disabled: pendingDelete || !onOpenMenu },
+  )
+
+  if (pendingDelete) {
+    return (
+      <div className="item-card item-card--undo">
+        <span className="item-card__sr" role="status">
+          {item.name} eliminado
+        </span>
+        <button
+          type="button"
+          className="item-card__undo"
+          onClick={() => onUndoDelete?.(item.id)}
+          aria-label={`Deshacer eliminación de ${item.name}`}
+        >
+          Deshacer
+        </button>
+      </div>
+    )
+  }
+
   const inCart = item.purchased && isTripOpen(item.purchase_ends_at)
   const bought = item.purchased && !inCart
 
@@ -61,7 +101,42 @@ export function ItemCard({
   const state = inCart ? 'cart' : bought ? 'bought' : 'pending'
 
   return (
-    <div className={`item-card item-card--${state}`}>
+    <div
+      className={`item-card item-card--${state}${onOpenMenu ? ' item-card--pressable' : ''}`}
+      style={swipe.style}
+      aria-hidden={swipe.dismissing || undefined}
+      onPointerDown={(e) => {
+        longPress.handlers.onPointerDown(e)
+        swipe.handlers.onPointerDown(e)
+      }}
+      onPointerMove={(e) => {
+        longPress.handlers.onPointerMove(e)
+        swipe.handlers.onPointerMove(e)
+      }}
+      onPointerUp={(e) => {
+        longPress.handlers.onPointerUp(e)
+        swipe.handlers.onPointerUp(e)
+      }}
+      onPointerCancel={() => {
+        longPress.handlers.onPointerCancel()
+        swipe.handlers.onPointerCancel()
+      }}
+      onClickCapture={(e) => {
+        longPress.handlers.onClickCapture(e)
+        swipe.handlers.onClickCapture(e)
+      }}
+      onContextMenu={longPress.handlers.onContextMenu}
+      onTransitionEnd={swipe.handlers.onTransitionEnd}
+      onKeyDown={(e) => {
+        if (
+          onOpenMenu &&
+          (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))
+        ) {
+          e.preventDefault()
+          onOpenMenu(item.id)
+        }
+      }}
+    >
       {rebuy ? (
         <button
           className="item-card__rebuy"
@@ -152,6 +227,16 @@ export function ItemCard({
         className="product-row__chevron item-card__chevron"
         aria-hidden
       />
+
+      {onOpenMenu && (
+        <button
+          type="button"
+          className="item-card__sr-action"
+          onClick={() => onOpenMenu(item.id)}
+        >
+          Más opciones
+        </button>
+      )}
     </div>
   )
 }

@@ -287,7 +287,7 @@ describe('ListScreen', () => {
     await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(2))
   })
 
-  it('reads the stack again once a bought line is deleted', async () => {
+  it('reads the stack again once a bought line is deleted after the undo window', async () => {
     const bought = boughtInStack()
     const removeItem = vi.fn(async () => {})
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
@@ -297,14 +297,116 @@ describe('ListScreen', () => {
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
 
-    fireEvent.click(await screen.findByText('Leche'))
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Eliminar producto' }),
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }))
+    const actionsBtn = await screen.findByRole('button', {
+      name: 'Más opciones',
+    })
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(actionsBtn)
+      fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+      expect(
+        screen.getByRole('button', { name: /deshacer eliminación de leche/i }),
+      ).toBeInTheDocument()
+      expect(removeItem).not.toHaveBeenCalled()
+
+      await act(async () => {
+        vi.advanceTimersByTime(3000)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
 
     expect(removeItem).toHaveBeenCalledWith('b1')
     await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(2))
+  })
+
+  it('replaces a deleted pending row with «Deshacer» and restores it on tap without calling removeItem', async () => {
+    const pan = makeItem({ id: 'i1', name: 'Pan' })
+    const removeItem = vi.fn(async () => {})
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [pan],
+      removeItem,
+    })
+    render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
+      expect(
+        screen.queryByRole('button', { name: 'Volver a comprar' }),
+      ).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+      const undoBtn = screen.getByRole('button', {
+        name: /deshacer eliminación de pan/i,
+      })
+      fireEvent.click(undoBtn)
+
+      act(() => {
+        vi.advanceTimersByTime(5000)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(removeItem).not.toHaveBeenCalled()
+    expect(screen.getByText('Pan')).toBeInTheDocument()
+  })
+
+  it('offers «Volver a comprar» in the action sheet for an in-cart item and clones it', async () => {
+    const cartItem = makeItem({
+      id: 'c1',
+      name: 'Huevos',
+      brand: 'Camperos',
+      quantity: '12',
+      purchased: true,
+      purchased_at: new Date().toISOString(),
+      purchase_ends_at: new Date(Date.now() + 3600_000).toISOString(),
+    })
+    const addItem = vi.fn(async () => cartItem)
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [cartItem],
+      addItem,
+    })
+    render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a comprar' }))
+
+    expect(addItem).toHaveBeenCalledWith({
+      name: 'Huevos',
+      brand: 'Camperos',
+      stores: [],
+      quantity: '12',
+      ean: null,
+    })
+  })
+
+  it('re-buys a ticket line via its row action sheet using rebuyPurchaseItem', async () => {
+    const bought = boughtInStack()
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [bought],
+    })
+    render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Más opciones' }))
+    const dialog = screen.getByRole('dialog', { name: 'Leche' })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Volver a comprar' }),
+    )
+
+    await waitFor(() =>
+      expect(api.rebuyPurchaseItem).toHaveBeenCalledWith(
+        expect.any(Function),
+        'list1',
+        'p1',
+        'b1',
+      ),
+    )
   })
 
   it('leaves the stack alone after a ficha edit on a pending line', async () => {
@@ -605,8 +707,8 @@ describe('ListScreen', () => {
     })
   })
 
-  it('opens the product ficha when the row is tapped and handles delete', async () => {
-    const removeItemMock = vi.fn()
+  it('opens the row action sheet and deletes after the 3s undo window', async () => {
+    const removeItemMock = vi.fn(async () => {})
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [makeItem({ id: 'i1', name: 'Manzanas' })],
@@ -615,12 +717,23 @@ describe('ListScreen', () => {
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
 
-    fireEvent.click(screen.getByRole('button', { name: /manzanas/i }))
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
 
-    expect(screen.getByRole('dialog', { name: 'Manzanas' })).toBeInTheDocument()
+      expect(
+        screen.getByRole('dialog', { name: 'Manzanas' }),
+      ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /eliminar producto/i }))
-    fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+      expect(removeItemMock).not.toHaveBeenCalled()
+
+      await act(async () => {
+        vi.advanceTimersByTime(3000)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
 
     expect(removeItemMock).toHaveBeenCalledWith('i1')
   })
@@ -929,7 +1042,7 @@ describe('ListScreen', () => {
     expect(isDismissed('Yogur')).toBe(true)
   })
 
-  it('handles cloning a purchased item', async () => {
+  it('handles cloning a purchased item from the row action sheet', async () => {
     const addItemMock = vi.fn()
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
@@ -946,7 +1059,7 @@ describe('ListScreen', () => {
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
 
-    fireEvent.click(screen.getByRole('button', { name: /manzanas/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
 
     fireEvent.click(screen.getByRole('button', { name: /volver a comprar/i }))
 

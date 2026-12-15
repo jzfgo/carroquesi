@@ -56,7 +56,6 @@ type SubState =
   | 'code'
   | 'confirm-code'
   | 'price'
-  | 'confirm-delete'
 
 export interface ItemDraft {
   name?: string
@@ -83,8 +82,6 @@ interface Props {
   listItems: ListItem[]
   purchased?: boolean
   onSave: (patch: ItemDraft) => Promise<ListItem | null>
-  onDelete: () => void
-  onClone: () => void
   onSavePrice?: (
     amount: number,
     pricePer: 'KILOGRAM' | null,
@@ -446,8 +443,6 @@ export function ItemFichaSheet({
   listItems,
   purchased,
   onSave,
-  onDelete,
-  onClone,
   onSavePrice,
   onToast,
   onClose,
@@ -835,9 +830,7 @@ export function ItemFichaSheet({
                   ? '¿Cambiar el código?'
                   : subState === 'price'
                     ? 'Registrar compra'
-                    : subState === 'confirm-delete'
-                      ? 'Confirmar eliminación'
-                      : shown.name
+                    : shown.name
 
   const storeNames = shown.stores.map(displayStore)
   const subtitle = [
@@ -990,29 +983,17 @@ export function ItemFichaSheet({
               </div>
             )}
 
-            <div className="ficha__footer">
-              {dirty ? (
+            {dirty && (
+              <div className="ficha__footer">
                 <button
-                  className="ficha__rebuy"
+                  className="ficha__save"
                   disabled={saving || looking}
                   onClick={() => void save()}
                 >
                   <Check size={16} /> Guardar
                 </button>
-              ) : (
-                purchased && (
-                  <button className="ficha__rebuy" onClick={onClone}>
-                    <RotateCcw size={16} /> Volver a comprar
-                  </button>
-                )
-              )}
-              <button
-                className="ficha__delete"
-                onClick={() => go('confirm-delete')}
-              >
-                Eliminar producto
-              </button>
-            </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1264,23 +1245,6 @@ export function ItemFichaSheet({
                 })
               }}
             />
-          </div>
-        )}
-
-        {subState === 'confirm-delete' && (
-          <div className="ficha ficha--sub">
-            <p className="ficha__confirm-name">{shown.name}</p>
-            <p className="ficha__warning">Esta acción no se puede deshacer.</p>
-            <button
-              className="ficha__confirm-btn"
-              onClick={onDelete}
-              aria-label="Sí, eliminar"
-            >
-              Sí, eliminar
-            </button>
-            <button className="ficha__cancel-btn" onClick={() => go('main')}>
-              Cancelar
-            </button>
           </div>
         )}
       </div>

@@ -19,6 +19,10 @@ interface Props {
   items: ListItem[]
   onTogglePurchased: (itemId: string) => void
   onOpenActions: (itemId: string) => void
+  onOpenMenu?: (itemId: string) => void
+  onDeleteItem?: (itemId: string) => void
+  pendingDeleteIds?: ReadonlySet<string>
+  onUndoDelete?: (itemId: string) => void
   onRetry: () => void
   onClone?: (itemId: string) => void
   pendingCost?: CostSummary | null
@@ -57,6 +61,10 @@ export function ItemList({
   items,
   onTogglePurchased,
   onOpenActions,
+  onOpenMenu,
+  onDeleteItem,
+  pendingDeleteIds,
+  onUndoDelete,
   onRetry,
   onClone,
   pendingCost,
@@ -244,6 +252,10 @@ export function ItemList({
                     item={item}
                     onTogglePurchased={onTogglePurchased}
                     onOpenActions={onOpenActions}
+                    onOpenMenu={onOpenMenu}
+                    onDelete={onDeleteItem}
+                    pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
+                    onUndoDelete={onUndoDelete}
                     onClone={onClone}
                   />
                 ))}
@@ -285,6 +297,10 @@ export function ItemList({
                 item={item}
                 onTogglePurchased={onTogglePurchased}
                 onOpenActions={onOpenActions}
+                onOpenMenu={onOpenMenu}
+                onDelete={onDeleteItem}
+                pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
+                onUndoDelete={onUndoDelete}
                 onClone={onClone}
               />
             ))}
