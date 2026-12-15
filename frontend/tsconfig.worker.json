@@ -18,5 +18,10 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force"
   },
-  "include": ["src/sw.ts", "src/lib/pushCopy.ts", "src/vite-env.d.ts"]
+  "include": [
+    "src/sw.ts",
+    "src/lib/environment.ts",
+    "src/lib/pushCopy.ts",
+    "src/vite-env.d.ts"
+  ]
 }

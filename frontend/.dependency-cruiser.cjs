@@ -1,3 +1,5 @@
+const SW_WORKER_SAFE_MODULES = '^src/lib/(environment|pushCopy)\\.ts$'
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -21,7 +23,18 @@ module.exports = {
       from: { path: '^src/sw\\.ts$' },
       to: {
         path: '^src/',
-        pathNot: '^src/lib/pushCopy\\.ts$',
+        pathNot: SW_WORKER_SAFE_MODULES,
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
+      name: 'sw-worker-deps-leaf',
+      comment:
+        'Modules imported by sw.ts must stay leaf modules so transitive imports cannot pull non-worker code into the service worker',
+      severity: 'error',
+      from: { path: SW_WORKER_SAFE_MODULES },
+      to: {
+        path: '^src/',
         dependencyTypesNot: ['type-only'],
       },
     },
