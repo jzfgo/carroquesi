@@ -47,10 +47,40 @@ def _translate_pre_tool_use(data: dict) -> dict:
         return {"tool_name": "Bash", "tool_input": {"command": args.get("CommandLine")}}
 
     if name in EDIT_TOOLS:
-        file_path = args.get("Path") if "Path" in args else args.get("TargetFile")
+        file_path = args.get("Path") or args.get("TargetFile")
         return {"tool_name": "Edit", "tool_input": {"file_path": file_path}}
 
     return {"tool_name": name, "tool_input": args}
+
+
+def _stop_targets(cwd: str) -> list[str]:
+    if os.path.isfile(os.path.join(cwd, ".git")):
+        return [cwd]
+
+    targets = [cwd]
+    seen = {os.path.realpath(cwd)}
+    try:
+        out = subprocess.run(
+            ["git", "worktree", "list", "--porcelain"],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=cwd,
+        ).stdout
+    except (subprocess.CalledProcessError, OSError):
+        return targets
+
+    for line in out.splitlines():
+        if not line.startswith("worktree "):
+            continue
+        path = line[len("worktree ") :].strip()
+        if not path or not os.path.isdir(path):
+            continue
+        real = os.path.realpath(path)
+        if real not in seen:
+            seen.add(real)
+            targets.append(path)
+    return targets
 
 
 def _run_stop(hook_path: pathlib.Path, data: dict, cwd: str) -> None:
@@ -59,30 +89,47 @@ def _run_stop(hook_path: pathlib.Path, data: dict, cwd: str) -> None:
         print(json.dumps({"decision": "allow"}))
         return
 
-    payload = {"stop_hook_active": bool(data.get("continuationActive"))}
-    proc = subprocess.run(
-        [sys.executable, str(hook_path)],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-    )
-    if proc.returncode == 2:
-        reason = (proc.stderr or proc.stdout).strip()
-        print(json.dumps({"decision": "continue", "reason": reason}))
+    payload = json.dumps({"stop_hook_active": bool(data.get("continuationActive"))})
+    targets = _stop_targets(cwd)
+    reasons: list[str] = []
+    for target in targets:
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(hook_path)],
+                input=payload,
+                capture_output=True,
+                text=True,
+                cwd=target,
+            )
+        except OSError:
+            continue
+        if proc.returncode == 2:
+            reason = (proc.stderr or proc.stdout).strip()
+            if reason:
+                if target != cwd:
+                    reasons.append(f"[{os.path.basename(target)}]\n{reason}")
+                else:
+                    reasons.append(reason)
+
+    if reasons:
+        print(json.dumps({"decision": "continue", "reason": "\n\n".join(reasons)}))
     else:
         print(json.dumps({"decision": "allow"}))
 
 
 def _run_pre_tool_use(hook_path: pathlib.Path, data: dict, cwd: str) -> None:
     payload = _translate_pre_tool_use(data)
-    proc = subprocess.run(
-        [sys.executable, str(hook_path)],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-    )
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(hook_path)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            cwd=cwd,
+        )
+    except OSError:
+        print("{}")
+        return
     raw = proc.stdout.strip()
     if raw:
         try:

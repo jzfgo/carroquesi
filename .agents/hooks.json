@@ -56,7 +56,7 @@
       {
         "type": "command",
         "command": "python3 ../.claude/hooks/agy_bridge.py stop_checks.py",
-        "timeout": 120
+        "timeout": 300
       }
     ]
   }

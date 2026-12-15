@@ -95,20 +95,23 @@ substitution stays visible. `cat << EOF`, with a space, counts as a heredoc.
   one continuation, so it lets the turn end. Lefthook is the backstop.
 
 **`agy_bridge.py` + `.agents/hooks.json`.** Antigravity discovers workspace
-hooks in `.agents/hooks.json`, runs commands with `.agents/` as cwd, and uses a
-camelCase protojson contract (`toolCall.name`/`args`, `decision`/`reason`,
-`continuationActive`, `terminationReason`). Rather than duplicating the guard
-logic, `agy_bridge.py` translates Antigravity payloads to the Claude Code shape,
-runs the matching script in `.claude/hooks/` with the payload's `cwd`, and
+hooks in `.agents/hooks.json` and runs commands with `.agents/` as cwd. Its
+hook payloads use a camelCase protojson contract (`toolCall.name`/`args`,
+`decision`/`reason`, `continuationActive`, `terminationReason`). To avoid
+duplicating the guard logic, `agy_bridge.py` translates each payload into the
+Claude Code shape and invokes the matching script in `.claude/hooks/`. It then
 translates denials (`{"decision": "deny", "reason": ...}`) and `Stop` exit-2
 continuations (`{"decision": "continue", "reason": ...}`) back. `Stop` runs
 checks only on `NO_TOOL_CALL` so user cancellations and errors are not forced
-to continue.
+to continue. Because Antigravity has no `EnterWorktree`, a `Stop` rooted in
+the main checkout also checks linked worktrees from `git worktree list`.
 
-**`test_hooks.py`** tests all hooks and the Antigravity bridge with no pytest, so it runs in a bare
-checkout. Each case is a bug that shipped, or the fix that caught it. The
-guarded strings are built at run time (`"git wor" + "ktree "`), so reading
-the file in a shell does not trip the guard. A case whose answer depends on
+**`test_hooks.py`** tests all hooks and the Antigravity bridge with no pytest,
+so it runs in a bare checkout. Each guard case is a bug that shipped, or the
+fix that caught it; the bridge cases cover the Antigravity contract and
+`.agents/hooks.json` wiring. The guarded strings are built at run time
+(`"git wor" + "ktree "`), so reading the file in a shell does not trip the
+guard. A case whose answer depends on
 cwd passes `cwd` explicitly: left implicit, the `block_main_edits` fallback
 cases passed in a worktree and failed on `main`.
 

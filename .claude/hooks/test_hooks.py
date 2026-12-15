@@ -407,6 +407,69 @@ def test_agy_bridge() -> None:
     hooks_cfg = json.loads(hooks_json_path.read_text())
     check("hooks.json parses as dict", "ok" if isinstance(hooks_cfg, dict) else "bad", "ok")
 
+    sys.path.insert(0, str(HOOKS))
+    import agy_bridge  # noqa: PLC0415
+
+    sys.path.pop(0)
+
+    def check_handler(label: str, handler: object) -> None:
+        if not isinstance(handler, dict):
+            failures.append(f"{label}: handler is not a dict")
+            return
+        cmd = handler.get("command", "")
+        parts = cmd.split()
+        if len(parts) != 3 or parts[0] != "python3":
+            failures.append(f"{label}: unexpected command {cmd!r}")
+            return
+        bridge_target = (agents_dir / parts[1]).resolve()
+        script_target = HOOKS / parts[2]
+        check(
+            f"{label} resolves to agy_bridge.py",
+            "ok" if bridge_target == bridge.resolve() else str(bridge_target),
+            "ok",
+        )
+        check(
+            f"{label} targets existing hook script",
+            "ok" if script_target.is_file() else str(script_target),
+            "ok",
+        )
+
+    for hook_name, spec in hooks_cfg.items():
+        if "PreToolUse" in spec:
+            groups = spec["PreToolUse"]
+            check(
+                f"{hook_name} PreToolUse is grouped list",
+                "ok"
+                if isinstance(groups, list)
+                and groups
+                and all(isinstance(g, dict) and "matcher" in g and isinstance(g.get("hooks"), list) for g in groups)
+                else "bad",
+                "ok",
+            )
+            for group in groups:
+                for handler in group["hooks"]:
+                    check_handler(f"{hook_name}.PreToolUse", handler)
+        if "Stop" in spec:
+            handlers = spec["Stop"]
+            check(
+                f"{hook_name} Stop is flat handler list",
+                "ok"
+                if isinstance(handlers, list)
+                and handlers
+                and all(isinstance(h, dict) and "command" in h and "hooks" not in h for h in handlers)
+                else "bad",
+                "ok",
+            )
+            for handler in handlers:
+                check_handler(f"{hook_name}.Stop", handler)
+
+    edit_matcher = hooks_cfg["block-main-edits"]["PreToolUse"][0]["matcher"]
+    check(
+        "block-main-edits matcher equals EDIT_TOOLS",
+        "ok" if frozenset(edit_matcher.split("|")) == agy_bridge.EDIT_TOOLS else edit_matcher,
+        "ok",
+    )
+
     res = run_bridge(
         "block_no_verify.py",
         {
@@ -528,10 +591,39 @@ def test_agy_bridge() -> None:
             {
                 "hookEventName": "PreToolUse",
                 "cwd": str(repo),
+                "toolCall": {
+                    "name": "replace_file_content",
+                    "args": {"Path": "", "TargetFile": str(tree / "a.txt")},
+                },
+            },
+        )
+        check("empty Path falls back to TargetFile", "allow" if res == {} else str(res), "allow")
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "cwd": str(repo),
                 "toolCall": {"name": "edit_file", "args": {}},
             },
         )
         check("edit_file missing Path falls back to payload cwd", res.get("decision", "allow"), "deny")
+
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "workspacePaths": [str(repo)],
+                "toolCall": {"name": "edit_file", "args": {}},
+            },
+        )
+        check("missing cwd falls back to workspacePaths", res.get("decision", "allow"), "deny")
+
+        check(
+            "missing cwd and workspacePaths falls back to REPO_ROOT",
+            agy_bridge._resolve_cwd({}),
+            str(agy_bridge.REPO_ROOT),
+        )
 
         bin_dir = root / "bin"
         bin_dir.mkdir()
@@ -566,6 +658,34 @@ def test_agy_bridge() -> None:
             "stop_checks.py",
             {
                 "hookEventName": "Stop",
+                "cwd": str(repo),
+                "terminationReason": "NO_TOOL_CALL",
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks from main checkout catches linked worktree failure", res.get("decision", ""), "continue")
+        check(
+            "stop_checks linked worktree reason names worktree",
+            "ok" if "[wt]" in res.get("reason", "") and "ty check" in res.get("reason", "") else "missing",
+            "ok",
+        )
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "cwd": str(tree),
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks missing terminationReason runs checks", res.get("decision", ""), "continue")
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
                 "cwd": str(tree),
                 "terminationReason": "NO_TOOL_CALL",
                 "continuationActive": True,
@@ -594,6 +714,10 @@ def test_agy_bridge() -> None:
     check("malformed JSON PreToolUse fails open", "allow" if res == {} else str(res), "allow")
     res = run_bridge("stop_checks.py", "not json")
     check("malformed JSON Stop fails open", res.get("decision", ""), "allow")
+    res = run_bridge("does_not_exist.py", {"hookEventName": "PreToolUse"})
+    check("unknown hook script fails open", "allow" if res == {} else str(res), "allow")
+    res = run_bridge("block_no_verify.py", {"hookEventName": "PreToolUse"})
+    check("missing toolCall fails open", "allow" if res == {} else str(res), "allow")
 
 
 if __name__ == "__main__":
