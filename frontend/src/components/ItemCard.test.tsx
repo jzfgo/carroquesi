@@ -734,6 +734,65 @@ describe('row gestures, undo state, and accessibility', () => {
     expect(onUndoDelete).toHaveBeenCalledTimes(1)
   })
 
+  test('a subsequent click on «Deshacer» still works after an earlier touch tap unmounted the button', () => {
+    const onUndoDelete = vi.fn()
+    const { rerender } = renderCard(BASE_ITEM, {
+      pendingDelete: true,
+      onUndoDelete,
+    })
+    const firstUndoBtn = screen.getByRole('button', {
+      name: /deshacer eliminación de leche entera/i,
+    })
+
+    fireEvent(
+      firstUndoBtn,
+      new PointerEvent('pointerdown', {
+        pointerId: 3,
+        clientX: 250,
+        clientY: 20,
+        pointerType: 'touch',
+        bubbles: true,
+      }),
+    )
+    fireEvent(
+      firstUndoBtn,
+      new PointerEvent('pointerup', {
+        pointerId: 3,
+        clientX: 251,
+        clientY: 20,
+        pointerType: 'touch',
+        bubbles: true,
+      }),
+    )
+    expect(onUndoDelete).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <ItemCard
+        item={BASE_ITEM}
+        onTogglePurchased={() => {}}
+        onOpenActions={() => {}}
+        pendingDelete={false}
+        onUndoDelete={onUndoDelete}
+      />,
+    )
+    rerender(
+      <ItemCard
+        item={BASE_ITEM}
+        onTogglePurchased={() => {}}
+        onOpenActions={() => {}}
+        pendingDelete
+        onUndoDelete={onUndoDelete}
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /deshacer eliminación de leche entera/i,
+      }),
+    )
+    expect(onUndoDelete).toHaveBeenCalledTimes(2)
+  })
+
   test('swiping the undo row past threshold calls onUndoDelete', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
       () => DOMRect.fromRect({ width: 320, height: 56 }),

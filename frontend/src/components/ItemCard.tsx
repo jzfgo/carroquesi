@@ -83,6 +83,11 @@ export function ItemCard({
   )
 
   useEffect(() => {
+    undoHandledByPointerRef.current = false
+    undoTapRef.current = null
+  }, [pendingDelete])
+
+  useEffect(() => {
     if (!pendingDelete || !autoFocusUndo) return
     undoButtonRef.current?.focus()
     onUndoFocused?.()

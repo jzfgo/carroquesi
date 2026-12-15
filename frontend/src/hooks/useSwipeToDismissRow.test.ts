@@ -351,3 +351,37 @@ test('cancel aborts an active pointer gesture', () => {
   expect(row.dataset.dismissing).toBe('false')
   expect(onDismiss).not.toHaveBeenCalled()
 })
+
+test('disabling mid-dismiss resets the row back to idle when re-enabled', () => {
+  const onDismiss = vi.fn()
+  function ToggleableRow({ disabled }: { disabled: boolean }) {
+    const { handlers, style, dismissing } = useSwipeToDismissRow(onDismiss, {
+      disabled,
+      resetOnDismiss: true,
+    })
+    return createElement('div', {
+      'data-testid': 'row',
+      'data-dismissing': dismissing,
+      style,
+      ...handlers,
+    })
+  }
+  const { getByTestId, rerender } = render(
+    createElement(ToggleableRow, { disabled: false }),
+  )
+  const row = getByTestId('row')
+
+  act(() => {
+    pointer(row, 'pointerdown', 200, 100)
+    pointer(row, 'pointermove', 90, 100)
+    pointer(row, 'pointerup', 90, 100)
+  })
+  expect(row.dataset.dismissing).toBe('true')
+
+  rerender(createElement(ToggleableRow, { disabled: true }))
+  rerender(createElement(ToggleableRow, { disabled: false }))
+
+  expect(row.dataset.dismissing).toBe('false')
+  expect(row.style.transform).toBe('')
+  expect(onDismiss).not.toHaveBeenCalled()
+})

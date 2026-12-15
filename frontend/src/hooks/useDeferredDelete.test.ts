@@ -274,3 +274,61 @@ test('flushes collapsing deletes on unmount when online', () => {
   expect(onCommit).toHaveBeenCalledTimes(1)
   expect(onCommit).toHaveBeenCalledWith(item)
 })
+
+test('skips the collapsing phase under prefers-reduced-motion', async () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+    })),
+  )
+  try {
+    const onCommit = vi.fn(async () => {})
+    const item = makeItem('i1')
+
+    const { result } = renderHook(() =>
+      useDeferredDelete({ listId: 'l1', onCommit, onOffline: vi.fn() }),
+    )
+
+    act(() => {
+      result.current.schedule(item)
+    })
+
+    await act(async () => {
+      vi.advanceTimersByTime(UNDO_DELETE_MS)
+    })
+    expect(result.current.pendingIds.has('i1')).toBe(false)
+    expect(result.current.collapsingIds.has('i1')).toBe(false)
+    expect(onCommit).toHaveBeenCalledTimes(1)
+    expect(onCommit).toHaveBeenCalledWith(item)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('undo is ignored once the row has entered the collapsing phase', async () => {
+  const onCommit = vi.fn(async () => {})
+  const item = makeItem('i1')
+
+  const { result } = renderHook(() =>
+    useDeferredDelete({ listId: 'l1', onCommit, onOffline: vi.fn() }),
+  )
+
+  act(() => {
+    result.current.schedule(item)
+    vi.advanceTimersByTime(UNDO_DELETE_MS)
+  })
+  expect(result.current.collapsingIds.has('i1')).toBe(true)
+
+  act(() => {
+    result.current.undo('i1')
+  })
+  expect(result.current.collapsingIds.has('i1')).toBe(true)
+
+  await act(async () => {
+    vi.advanceTimersByTime(COLLAPSE_DELETE_MS)
+  })
+  expect(result.current.collapsingIds.has('i1')).toBe(false)
+  expect(onCommit).toHaveBeenCalledTimes(1)
+})

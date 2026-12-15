@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 interface Options {
   disabled?: boolean
@@ -12,6 +12,14 @@ export function useSwipeToDismissRow(
   const { disabled = false, resetOnDismiss = false } = options
   const [phase, setPhase] = useState<'idle' | 'dragging' | 'dismissing'>('idle')
   const [deltaX, setDeltaXState] = useState(0)
+  const [prevDisabled, setPrevDisabled] = useState(disabled)
+  if (disabled !== prevDisabled) {
+    setPrevDisabled(disabled)
+    if (disabled) {
+      setDeltaXState(0)
+      setPhase('idle')
+    }
+  }
   const deltaXRef = useRef(0)
   const setDeltaX = useCallback((v: number) => {
     deltaXRef.current = v
@@ -32,6 +40,14 @@ export function useSwipeToDismissRow(
     setDeltaX(0)
     setPhase('idle')
   }, [setDeltaX])
+
+  useEffect(() => {
+    if (!disabled) return
+    axis.current = null
+    activePointer.current = null
+    deltaXRef.current = 0
+    moved.current = false
+  }, [disabled])
 
   const commitDismiss = () => {
     onDismiss()
