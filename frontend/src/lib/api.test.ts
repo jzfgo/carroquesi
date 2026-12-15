@@ -20,6 +20,7 @@ import {
   updateList,
 } from './api'
 import { isOnline, reportRequestOutcome } from './connectivity'
+import { BACKEND_URL } from './environment'
 
 const mockFetch = vi.fn()
 vi.stubGlobal('fetch', mockFetch)
@@ -327,7 +328,7 @@ describe('submitFeedback', () => {
     })
 
     expect(fetch).toHaveBeenCalledWith(
-      'http://localhost:8000/feedback',
+      `${BACKEND_URL}/feedback`,
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -346,7 +347,7 @@ describe('submitWaitlistSignup', () => {
     mockFetch.mockReturnValue(mockResponse({ status: 'ok' }))
     const result = await submitWaitlistSignup('test@example.com')
     expect(mockFetch).toHaveBeenCalledWith(
-      'http://localhost:8000/waitlist',
+      `${BACKEND_URL}/waitlist`,
       expect.objectContaining({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
