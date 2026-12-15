@@ -115,8 +115,8 @@ Absences future work must **not** fabricate:
 The maintainer has closed these. Do not propose them again unless the maintainer reopens one.
 
 - **One AI provider.** Gemini, through the Firebase AI SDK, is the only receipt parser ([ADR-004](docs/decisions/004-gemini-via-firebase-ai-sdk-for-receipt-scanning.md)). A second provider for retries was turned down: retry with backoff covers the need.
-- **No community prices.** Prices come only from the household's own purchases (principle 5). The Open Prices integration was removed, backend included.
-- **The app icon stays.** The current favicon and PWA icon set stay. New marks were drawn and rejected.
+- **No community prices.** Prices come only from the household's own purchases (principle 5). The app reads no third-party prices and has no backend for them.
+- **The app icon stays.** The current favicon and PWA icon set stay. Do not propose new marks.
 - **Orphaned receipt scans are kept.** A scan row or a stored file that no trip links to is not purged. Each one pairs the model's output with the paper it read, which makes it a test case for parse failures, and the list-delete purge already bounds its life ([ADR-015](docs/decisions/015-gcs-receipt-storage-signed-urls.md)).
 - **Store filter chips stay.** Frame 30a draws no chip row, but the list keeps its store chips on a row of their own. Their absence from the frame is an omission, not a decision.
 - **No offline write queue.** Offline is read-only (principle 3, [ADR-011](docs/decisions/011-offline-is-read-only.md)).

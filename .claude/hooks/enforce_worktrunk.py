@@ -47,9 +47,10 @@ def main() -> None:
             _deny(
                 "Creating worktrees natively skips this project's wt hooks "
                 "(direnv, deps, migrate, seed) and yields a worktree that "
-                "breaks on first use. Run `wt switch --create <branch> "
-                "--no-cd --format=json`, then EnterWorktree with the `path` "
-                "it reports."
+                "breaks on first use. Run `git fetch origin develop`, then "
+                "`wt switch --create <branch> --base origin/develop --no-cd "
+                "--yes --format=json`, then EnterWorktree with the `path` it "
+                "reports."
             )
         sys.exit(0)
 
