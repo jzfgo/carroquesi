@@ -13,9 +13,10 @@ A rule that needs full compliance has to be enforced, not read.
 ## Decision
 
 Each such rule is a Python script in `.claude/hooks/`, wired in
-`.claude/settings.json`. The scripts use only the standard library, so they
-run before `uv sync` and need no Node on PATH. A denial names its reason and
-its remedy.
+`.claude/settings.json` for Claude Code and in `.agents/hooks.json` for
+Antigravity through `agy_bridge.py`. The scripts use only the standard library,
+so they run before `uv sync` and need no Node on PATH. A denial names its
+reason and its remedy.
 
 **`block_main_edits.py` (PreToolUse, Edit|Write).** It denies a write whose
 target is on `main` or `develop`. `develop` is long-lived and takes only
@@ -93,7 +94,18 @@ substitution stays visible. `cat << EOF`, with a space, counts as a heredoc.
   output as context. When `stop_hook_active` is set, it has already forced
   one continuation, so it lets the turn end. Lefthook is the backstop.
 
-**`test_hooks.py`** tests all four with no pytest, so it runs in a bare
+**`agy_bridge.py` + `.agents/hooks.json`.** Antigravity discovers workspace
+hooks in `.agents/hooks.json`, runs commands with `.agents/` as cwd, and uses a
+camelCase protojson contract (`toolCall.name`/`args`, `decision`/`reason`,
+`continuationActive`, `terminationReason`). Rather than duplicating the guard
+logic, `agy_bridge.py` translates Antigravity payloads to the Claude Code shape,
+runs the matching script in `.claude/hooks/` with the payload's `cwd`, and
+translates denials (`{"decision": "deny", "reason": ...}`) and `Stop` exit-2
+continuations (`{"decision": "continue", "reason": ...}`) back. `Stop` runs
+checks only on `NO_TOOL_CALL` so user cancellations and errors are not forced
+to continue.
+
+**`test_hooks.py`** tests all hooks and the Antigravity bridge with no pytest, so it runs in a bare
 checkout. Each case is a bug that shipped, or the fix that caught it. The
 guarded strings are built at run time (`"git wor" + "ktree "`), so reading
 the file in a shell does not trip the guard. A case whose answer depends on
@@ -113,7 +125,7 @@ cases passed in a worktree and failed on `main`.
 
 ## Consequences
 
-- The hooks are Claude-only. Other agents still meet lefthook at commit time.
+- The hooks run in Claude Code and Antigravity. Other agents still meet lefthook at commit time.
 - A hook that cannot parse its payload allows the call, except where that
   would let a parsed call slip past the guard (a missing write path).
 - Prose stripping has to track bash quoting. A new prose-carrying flag goes
