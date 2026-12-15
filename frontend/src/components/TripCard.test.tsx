@@ -564,3 +564,45 @@ test('a load that never answers does not leave the card opening', async () => {
     vi.useRealTimers()
   }
 })
+
+test('hides lines whose ids are in committingDeleteIds', () => {
+  const a = makeLine({ id: 'i1', name: 'Yogur natural' })
+  const b = makeLine({ id: 'i2', name: 'Pan integral' })
+  render(
+    <TripCard
+      trip={makeTrip({ items: [a, b] })}
+      defaultExpanded
+      loadItems={noItems}
+      committingDeleteIds={new Set(['i1'])}
+    />,
+  )
+  expect(screen.queryByText('Yogur natural')).not.toBeInTheDocument()
+  expect(screen.getByText('Pan integral')).toBeInTheDocument()
+})
+
+test('passes line menu, pending delete, and undo actions to each ticket line', () => {
+  const a = makeLine({ id: 'i1', name: 'Yogur natural' })
+  const b = makeLine({ id: 'i2', name: 'Pan integral' })
+  const onOpenLineMenu = vi.fn()
+  const onUndoDeleteLine = vi.fn()
+  render(
+    <TripCard
+      trip={makeTrip({ id: 'p9', items: [a, b] })}
+      defaultExpanded
+      loadItems={noItems}
+      onOpenLineMenu={onOpenLineMenu}
+      pendingDeleteIds={new Set(['i2'])}
+      onUndoDeleteLine={onUndoDeleteLine}
+    />,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
+  expect(onOpenLineMenu).toHaveBeenCalledWith('p9', a)
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: /deshacer eliminación de pan integral/i,
+    }),
+  )
+  expect(onUndoDeleteLine).toHaveBeenCalledWith('i2')
+})

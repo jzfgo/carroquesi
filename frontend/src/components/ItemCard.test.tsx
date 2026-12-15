@@ -52,6 +52,8 @@ function renderCard(
     onDelete: (id: string) => void
     pendingDelete: boolean
     onUndoDelete: (id: string) => void
+    autoFocusUndo: boolean
+    onUndoFocused: () => void
   }> = {},
 ) {
   return render(
@@ -64,6 +66,8 @@ function renderCard(
       onDelete={handlers.onDelete}
       pendingDelete={handlers.pendingDelete}
       onUndoDelete={handlers.onUndoDelete}
+      autoFocusUndo={handlers.autoFocusUndo}
+      onUndoFocused={handlers.onUndoFocused}
     />,
   )
 }
@@ -642,18 +646,23 @@ describe('row gestures, undo state, and accessibility', () => {
     }
   })
 
-  test('pendingDelete replaces the row with centered «Deshacer» and a status announcement', () => {
+  test('pendingDelete replaces the row with centered «Deshacer» and focuses it when requested', () => {
     const onUndoDelete = vi.fn()
-    renderCard(BASE_ITEM, { pendingDelete: true, onUndoDelete })
+    const onUndoFocused = vi.fn()
+    renderCard(BASE_ITEM, {
+      pendingDelete: true,
+      onUndoDelete,
+      autoFocusUndo: true,
+      onUndoFocused,
+    })
 
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Leche Entera eliminado',
-    )
     const undoBtn = screen.getByRole('button', {
       name: /deshacer eliminación de leche entera/i,
     })
     expect(undoBtn).toHaveTextContent('Deshacer')
+    expect(undoBtn).toHaveFocus()
+    expect(onUndoFocused).toHaveBeenCalledTimes(1)
     fireEvent.click(undoBtn)
     expect(onUndoDelete).toHaveBeenCalledWith('i1')
   })

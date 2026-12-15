@@ -329,16 +329,42 @@ export function ListScreen({
   const handleOfflineDelete = useCallback(() => {
     setToast('Sin conexión')
   }, [setToast])
+  const [deleteAnnouncement, setDeleteAnnouncement] = useState('')
+  const [pendingUndoFocusId, setPendingUndoFocusId] = useState<string | null>(
+    null,
+  )
   const {
     pendingIds: pendingDeleteIds,
     committingIds: committingDeleteIds,
-    schedule: scheduleDelete,
-    undo: undoDelete,
+    schedule: scheduleRawDelete,
+    undo: undoRawDelete,
   } = useDeferredDelete({
     listId,
     onCommit: commitDelete,
     onOffline: handleOfflineDelete,
   })
+  const scheduleDelete = useCallback(
+    (item: ListItem): boolean => {
+      const scheduled = scheduleRawDelete(item)
+      if (scheduled) {
+        setDeleteAnnouncement(`${item.name} eliminado`)
+      }
+      return scheduled
+    },
+    [scheduleRawDelete],
+  )
+  const undoDelete = useCallback(
+    (itemId: string) => {
+      undoRawDelete(itemId)
+      setDeleteAnnouncement('')
+      setPendingUndoFocusId((prev) => (prev === itemId ? null : prev))
+    },
+    [undoRawDelete],
+  )
+  const clearPendingUndoFocus = useCallback(() => {
+    setPendingUndoFocusId(null)
+  }, [])
+  const focusUndoId = actionSheetTarget ? null : pendingUndoFocusId
 
   const handleRenameStore = useCallback(
     async (renamedKey: string, displayName: string) => {
@@ -1028,6 +1054,8 @@ export function ListScreen({
         onDeleteItem={handleDeleteById}
         pendingDeleteIds={pendingDeleteIds}
         onUndoDelete={undoDelete}
+        focusUndoId={focusUndoId}
+        onUndoFocused={clearPendingUndoFocus}
         onRetry={retry}
         onClone={handleCloneItem}
         pendingCost={pendingCost}
@@ -1043,6 +1071,8 @@ export function ListScreen({
             pendingDeleteIds={pendingDeleteIds}
             committingDeleteIds={committingDeleteIds}
             onUndoDeleteLine={undoDelete}
+            focusUndoId={focusUndoId}
+            onUndoFocused={clearPendingUndoFocus}
             onCloseTrip={handleCloseTrip}
             onSaveTicket={handleSaveTicket}
             query={filterQuery}
@@ -1119,10 +1149,18 @@ export function ListScreen({
                 }
               : undefined
           }
-          onDelete={() => scheduleDelete(actionSheetTarget.item)}
+          onDelete={() => {
+            if (scheduleDelete(actionSheetTarget.item)) {
+              setPendingUndoFocusId(actionSheetTarget.item.id)
+            }
+          }}
           onClose={() => setActionSheetTarget(null)}
         />
       )}
+
+      <span className="sr-only" role="status" aria-live="polite">
+        {deleteAnnouncement}
+      </span>
 
       {menuOpen && (
         <ListActionSheet

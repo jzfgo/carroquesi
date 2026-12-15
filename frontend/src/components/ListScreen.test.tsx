@@ -342,6 +342,8 @@ describe('ListScreen', () => {
       const undoBtn = screen.getByRole('button', {
         name: /deshacer eliminación de pan/i,
       })
+      expect(screen.getByRole('status')).toHaveTextContent('Pan eliminado')
+      expect(undoBtn).toHaveFocus()
       fireEvent.click(undoBtn)
 
       act(() => {
@@ -353,6 +355,37 @@ describe('ListScreen', () => {
 
     expect(removeItem).not.toHaveBeenCalled()
     expect(screen.getByText('Pan')).toBeInTheDocument()
+  })
+
+  it('re-buys a stack ticket line through the action sheet via rebuyPurchaseItem', async () => {
+    const bought = boughtInStack()
+    const retry = vi.fn()
+    vi.mocked(api.rebuyPurchaseItem).mockResolvedValueOnce(bought)
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [bought],
+      retry,
+    })
+    render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
+
+    const actionsBtn = await screen.findByRole('button', {
+      name: 'Más opciones',
+    })
+    fireEvent.click(actionsBtn)
+    const dialog = screen.getByRole('dialog', { name: 'Leche' })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Volver a comprar' }),
+    )
+
+    await waitFor(() =>
+      expect(api.rebuyPurchaseItem).toHaveBeenCalledWith(
+        expect.any(Function),
+        'list1',
+        'p1',
+        'b1',
+      ),
+    )
+    expect(retry).toHaveBeenCalled()
   })
 
   it('offers «Volver a comprar» in the action sheet for an in-cart item and clones it', async () => {

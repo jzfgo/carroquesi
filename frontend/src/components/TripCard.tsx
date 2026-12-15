@@ -27,6 +27,8 @@ interface Props {
   pendingDeleteIds?: ReadonlySet<string>
   committingDeleteIds?: ReadonlySet<string>
   onUndoDeleteLine?: (itemId: string) => void
+  focusUndoId?: string | null
+  onUndoFocused?: () => void
   onCloseTrip?: (purchaseId: string, initialDate?: string) => void
   matchingLines?: ListItem[]
   receiptScan?: boolean
@@ -63,6 +65,8 @@ export function TripCard({
   pendingDeleteIds,
   committingDeleteIds,
   onUndoDeleteLine,
+  focusUndoId,
+  onUndoFocused,
   onCloseTrip,
   matchingLines,
   receiptScan = false,
@@ -323,6 +327,8 @@ export function TripCard({
                   onDelete={onDeleteLine ? () => onDeleteLine(item) : undefined}
                   pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
                   onUndoDelete={onUndoDeleteLine}
+                  autoFocusUndo={focusUndoId === item.id}
+                  onUndoFocused={onUndoFocused}
                   onClone={onRebuy ? (id) => onRebuy(trip.id, id) : undefined}
                 />
               ))}

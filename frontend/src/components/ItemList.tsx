@@ -23,6 +23,8 @@ interface Props {
   onDeleteItem?: (itemId: string) => void
   pendingDeleteIds?: ReadonlySet<string>
   onUndoDelete?: (itemId: string) => void
+  focusUndoId?: string | null
+  onUndoFocused?: () => void
   onRetry: () => void
   onClone?: (itemId: string) => void
   pendingCost?: CostSummary | null
@@ -65,6 +67,8 @@ export function ItemList({
   onDeleteItem,
   pendingDeleteIds,
   onUndoDelete,
+  focusUndoId,
+  onUndoFocused,
   onRetry,
   onClone,
   pendingCost,
@@ -256,6 +260,8 @@ export function ItemList({
                     onDelete={onDeleteItem}
                     pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
                     onUndoDelete={onUndoDelete}
+                    autoFocusUndo={focusUndoId === item.id}
+                    onUndoFocused={onUndoFocused}
                     onClone={onClone}
                   />
                 ))}
@@ -301,6 +307,8 @@ export function ItemList({
                 onDelete={onDeleteItem}
                 pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
                 onUndoDelete={onUndoDelete}
+                autoFocusUndo={focusUndoId === item.id}
+                onUndoFocused={onUndoFocused}
                 onClone={onClone}
               />
             ))}

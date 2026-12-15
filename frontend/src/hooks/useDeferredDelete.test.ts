@@ -203,20 +203,23 @@ test('flushes pending deletes on unmount when online', () => {
   expect(onCommit).toHaveBeenCalledTimes(1)
 })
 
-test('does not flush pending deletes on unmount when offline', () => {
+test('does not flush pending deletes on unmount when offline and calls onOffline once', () => {
   const onCommit = vi.fn()
+  const onOffline = vi.fn()
 
   const { result, unmount } = renderHook(() =>
-    useDeferredDelete({ listId: 'l1', onCommit, onOffline: vi.fn() }),
+    useDeferredDelete({ listId: 'l1', onCommit, onOffline }),
   )
 
   act(() => {
     result.current.schedule(makeItem('i1'))
+    result.current.schedule(makeItem('i2'))
   })
   mockIsOnline.mockReturnValue(false)
   unmount()
 
   expect(onCommit).not.toHaveBeenCalled()
+  expect(onOffline).toHaveBeenCalledTimes(1)
 })
 
 test('flushes and resets state when listId changes', () => {

@@ -28,6 +28,8 @@ interface Props {
   pendingDeleteIds?: ReadonlySet<string>
   committingDeleteIds?: ReadonlySet<string>
   onUndoDeleteLine?: (itemId: string) => void
+  focusUndoId?: string | null
+  onUndoFocused?: () => void
   onCloseTrip?: (purchaseId: string, initialDate?: string) => void
   onSaveTicket?: () => void
   query?: string
@@ -52,6 +54,8 @@ export function Stack({
   pendingDeleteIds,
   committingDeleteIds,
   onUndoDeleteLine,
+  focusUndoId,
+  onUndoFocused,
   onCloseTrip,
   onSaveTicket,
   query = '',
@@ -82,13 +86,12 @@ export function Stack({
   const [searchResults, setSearchResults] = useState<PurchaseSearchTrip[]>([])
   const refetchAll = useCallback(async () => {
     if (searchActive) {
-      try {
-        const r = await searchPurchases(getToken, listId, trimmed)
-        setSearchResults(r.results)
-        onSearchResults?.(r.results.length)
-      } catch {
-        setSearchResults((prev) => prev)
-      }
+      await searchPurchases(getToken, listId, trimmed)
+        .then((r) => {
+          setSearchResults(r.results)
+          onSearchResults?.(r.results.length)
+        })
+        .catch(() => {})
     }
     await refetch()
   }, [searchActive, getToken, listId, trimmed, onSearchResults, refetch])
@@ -150,6 +153,8 @@ export function Stack({
             pendingDeleteIds={pendingDeleteIds}
             committingDeleteIds={committingDeleteIds}
             onUndoDeleteLine={onUndoDeleteLine}
+            focusUndoId={focusUndoId}
+            onUndoFocused={onUndoFocused}
           />
         ))}
       </section>
@@ -165,6 +170,8 @@ export function Stack({
     pendingDeleteIds,
     committingDeleteIds,
     onUndoDeleteLine,
+    focusUndoId,
+    onUndoFocused,
     onCloseTrip,
     receiptScan,
     onScanReceipt,

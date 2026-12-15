@@ -95,11 +95,17 @@ export function useDeferredDelete({
       if (entries.size === 0) return
       const pending = [...entries.values()]
       entries.clear()
+      let offline = false
       for (const entry of pending) {
         window.clearTimeout(entry.timer)
         if (isOnline()) {
           void onCommitRef.current(entry.item)
+        } else {
+          offline = true
         }
+      }
+      if (offline) {
+        onOfflineRef.current()
       }
       setPendingIds(new Set())
       setCommittingIds(new Set())

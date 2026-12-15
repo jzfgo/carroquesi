@@ -1,5 +1,5 @@
 import { Check, ChevronRight, RotateCcw, ShoppingCart, Tag } from 'lucide-react'
-import { Fragment } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { useLongPress } from '../hooks/useLongPress'
 import { useOnline } from '../hooks/useOnline'
 import { useSwipeToDismissRow } from '../hooks/useSwipeToDismissRow'
@@ -26,6 +26,8 @@ interface Props {
   onDelete?: (itemId: string) => void
   pendingDelete?: boolean
   onUndoDelete?: (itemId: string) => void
+  autoFocusUndo?: boolean
+  onUndoFocused?: () => void
 }
 
 function purchasedToday(purchasedAt: string | null): boolean {
@@ -48,8 +50,11 @@ export function ItemCard({
   onDelete,
   pendingDelete = false,
   onUndoDelete,
+  autoFocusUndo = false,
+  onUndoFocused,
 }: Props) {
   const online = useOnline()
+  const undoButtonRef = useRef<HTMLButtonElement>(null)
   const swipe = useSwipeToDismissRow(() => onDelete?.(item.id), {
     disabled: pendingDelete || !onDelete,
     resetOnDismiss: true,
@@ -62,13 +67,17 @@ export function ItemCard({
     { disabled: pendingDelete || !onOpenMenu },
   )
 
+  useEffect(() => {
+    if (!pendingDelete || !autoFocusUndo) return
+    undoButtonRef.current?.focus()
+    onUndoFocused?.()
+  }, [pendingDelete, autoFocusUndo, onUndoFocused])
+
   if (pendingDelete) {
     return (
       <div className="item-card item-card--undo">
-        <span className="item-card__sr" role="status">
-          {item.name} eliminado
-        </span>
         <button
+          ref={undoButtonRef}
           type="button"
           className="item-card__undo"
           onClick={() => onUndoDelete?.(item.id)}

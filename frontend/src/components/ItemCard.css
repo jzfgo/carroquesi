@@ -40,7 +40,6 @@
   cursor: pointer;
 }
 
-.item-card__sr,
 .item-card__sr-action {
   position: absolute;
   width: 1px;
