@@ -158,15 +158,6 @@ for (const width of [360, 412]) {
     await expect(ficha.getByRole('button', { name: 'Cancelar' })).toHaveCount(0)
     await page.keyboard.press('Escape')
 
-    await ficha.getByRole('button', { name: 'Eliminar producto' }).click()
-    for (const selector of ['.ficha__confirm-btn', '.ficha__cancel-btn']) {
-      const b = await boxOf(ficha.locator(selector))
-      expect(b.x).toBeCloseTo(GUTTER, 0)
-      expect(right(b)).toBeCloseTo(edge, 0)
-      expect(b.height).toBeCloseTo(HIT_TAP, 0)
-    }
-    await ficha.locator('.ficha__cancel-btn').click()
-
     await ficha.getByRole('button', { name: /formato/i }).click()
     const formatDone = await boxOf(ficha.locator('.ficha__done-btn'))
     expect(formatDone.x).toBeCloseTo(GUTTER, 0)

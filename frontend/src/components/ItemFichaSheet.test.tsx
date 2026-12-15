@@ -82,8 +82,6 @@ function renderSheet(
       ...filled,
     })),
     onToast: vi.fn(),
-    onDelete: vi.fn(),
-    onClone: vi.fn(),
     onClose: vi.fn(),
   }
   const getToken = vi.fn(() => Promise.resolve('t'))
@@ -289,12 +287,11 @@ test('a new own brand shows its store before the save', () => {
   expect(stores()).not.toHaveTextContent('Mercadona')
 })
 
-test('«Guardar» takes the place of «Volver a comprar» while there are edits', () => {
+test('«Guardar» appears only while there are edits', () => {
   renderSheet({ purchased: true })
   expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
   editBrand('Pascual')
   expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /volver a comprar/i })).toBeNull()
 })
 
 test('an edit put back as it was leaves nothing to save', () => {
@@ -302,9 +299,6 @@ test('an edit put back as it was leaves nothing to save', () => {
   editBrand('Pascual')
   editBrand('Puleva')
   expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
-  expect(
-    screen.getByRole('button', { name: /volver a comprar/i }),
-  ).toBeInTheDocument()
 })
 
 test('a save closes the sheet; a failed one keeps the edits', async () => {
@@ -433,25 +427,14 @@ test('renaming a pending line says nothing about prices', () => {
   expect(screen.queryByText(/historial de precios/i)).toBeNull()
 })
 
-test('the footer clone action calls onClone on a purchased record', () => {
-  const { onClone } = renderSheet({ purchased: true })
-  fireEvent.click(screen.getByRole('button', { name: /volver a comprar/i }))
-  expect(onClone).toHaveBeenCalled()
-})
-
-test('«Volver a comprar» is hidden on a pending item', () => {
-  renderSheet({ purchased: false })
+test('does not render «Volver a comprar» or «Eliminar producto» inside the ficha', () => {
+  renderSheet({ purchased: true })
   expect(
     screen.queryByRole('button', { name: /volver a comprar/i }),
   ).not.toBeInTheDocument()
-})
-
-test('deleting confirms in a sub-state before calling onDelete', () => {
-  const { onDelete } = renderSheet()
-  fireEvent.click(screen.getByRole('button', { name: /eliminar producto/i }))
-  expect(screen.getByText(/no se puede deshacer/i)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
-  expect(onDelete).toHaveBeenCalled()
+  expect(
+    screen.queryByRole('button', { name: /eliminar producto/i }),
+  ).not.toBeInTheDocument()
 })
 
 const water = {

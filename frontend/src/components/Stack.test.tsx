@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
+import { createRef } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { getPurchaseItems, getPurchases, searchPurchases } from '../lib/api'
 import type {
@@ -7,7 +8,7 @@ import type {
   PurchaseSearchTrip,
   PurchaseSummary,
 } from '../types'
-import { Stack } from './Stack'
+import { Stack, type StackHandle } from './Stack'
 
 vi.mock('../lib/api', () => ({
   getPurchases: vi.fn(),
@@ -311,4 +312,43 @@ test('a failed search read reports zero, not a stuck in-flight', async () => {
     />,
   )
   await waitFor(() => expect(onSearchResults).toHaveBeenCalledWith(0))
+})
+
+test('refetch re-runs the active search and updates results', async () => {
+  vi.mocked(getPurchases).mockResolvedValue(page([trip('a')], 1))
+  vi.mocked(searchPurchases)
+    .mockResolvedValueOnce({
+      results: [
+        searchTrip('a', [
+          line('la', 'Leche entera'),
+          line('lb', 'Leche desnatada'),
+        ]),
+      ],
+    })
+    .mockResolvedValueOnce({
+      results: [searchTrip('a', [line('lb', 'Leche desnatada')])],
+    })
+  const stackRef = createRef<StackHandle>()
+  const onSearchResults = vi.fn()
+  render(
+    <Stack
+      ref={stackRef}
+      listId="l1"
+      getToken={getToken}
+      searching
+      query="leche"
+      onSearchResults={onSearchResults}
+    />,
+  )
+
+  await waitFor(() =>
+    expect(screen.getByText('Leche entera')).toBeInTheDocument(),
+  )
+  await act(async () => {
+    await stackRef.current?.refetch()
+  })
+
+  expect(screen.queryByText('Leche entera')).not.toBeInTheDocument()
+  expect(screen.getByText('Leche desnatada')).toBeInTheDocument()
+  expect(searchPurchases).toHaveBeenCalledTimes(2)
 })

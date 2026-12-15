@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { vi } from 'vitest'
+import { LONG_PRESS_MS } from '../hooks/useLongPress'
 import type { ListItem } from '../types'
 import { ItemCard } from './ItemCard'
 
@@ -47,6 +48,13 @@ function renderCard(
     onTogglePurchased: (id: string) => void
     onOpenActions: (id: string) => void
     onClone: (id: string) => void
+    onOpenMenu: (id: string) => void
+    onDelete: (id: string) => void
+    pendingDelete: boolean
+    collapsingDelete: boolean
+    onUndoDelete: (id: string) => void
+    autoFocusUndo: boolean
+    onUndoFocused: () => void
   }> = {},
 ) {
   return render(
@@ -55,6 +63,13 @@ function renderCard(
       onTogglePurchased={handlers.onTogglePurchased ?? (() => {})}
       onOpenActions={handlers.onOpenActions ?? (() => {})}
       onClone={handlers.onClone}
+      onOpenMenu={handlers.onOpenMenu}
+      onDelete={handlers.onDelete}
+      pendingDelete={handlers.pendingDelete}
+      collapsingDelete={handlers.collapsingDelete}
+      onUndoDelete={handlers.onUndoDelete}
+      autoFocusUndo={handlers.autoFocusUndo}
+      onUndoFocused={handlers.onUndoFocused}
     />,
   )
 }
@@ -540,4 +555,308 @@ test('a container alone gives no price per litre', () => {
   expect(container.querySelector('.item-card__amount-unit')).toHaveTextContent(
     '1,45 €/UD',
   )
+})
+
+describe('row gestures, undo state, and accessibility', () => {
+  test('long-pressing the row calls onOpenMenu without opening the ficha', () => {
+    vi.useFakeTimers()
+    try {
+      const onOpenMenu = vi.fn()
+      const onOpenActions = vi.fn()
+      const { container } = renderCard(BASE_ITEM, { onOpenMenu, onOpenActions })
+      const row = container.querySelector('.item-card')!
+      const body = screen.getByRole('button', { name: /leche entera/i })
+
+      fireEvent(
+        body,
+        new PointerEvent('pointerdown', {
+          pointerId: 1,
+          clientX: 100,
+          clientY: 100,
+          pointerType: 'touch',
+          bubbles: true,
+        }),
+      )
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_MS)
+      })
+      fireEvent(
+        body,
+        new PointerEvent('pointerup', {
+          pointerId: 1,
+          clientX: 100,
+          clientY: 100,
+          pointerType: 'touch',
+          bubbles: true,
+        }),
+      )
+      fireEvent.click(body)
+
+      expect(onOpenMenu).toHaveBeenCalledWith('i1')
+      expect(onOpenActions).not.toHaveBeenCalled()
+      expect(row).toHaveClass('item-card--pressable')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('swiping the row past threshold calls onDelete', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => DOMRect.fromRect({ width: 320, height: 56 }),
+    )
+    HTMLElement.prototype.setPointerCapture = vi.fn()
+    try {
+      const onDelete = vi.fn()
+      const { container } = renderCard(BASE_ITEM, { onDelete })
+      const row = container.querySelector('.item-card')!
+
+      act(() => {
+        fireEvent(
+          row,
+          new PointerEvent('pointerdown', {
+            pointerId: 1,
+            clientX: 200,
+            clientY: 100,
+            bubbles: true,
+          }),
+        )
+        fireEvent(
+          row,
+          new PointerEvent('pointermove', {
+            pointerId: 1,
+            clientX: 90,
+            clientY: 100,
+            bubbles: true,
+          }),
+        )
+        fireEvent(
+          row,
+          new PointerEvent('pointerup', {
+            pointerId: 1,
+            clientX: 90,
+            clientY: 100,
+            bubbles: true,
+          }),
+        )
+      })
+      fireEvent.transitionEnd(row)
+
+      expect(onDelete).toHaveBeenCalledWith('i1')
+    } finally {
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture')
+    }
+  })
+
+  test('pendingDelete replaces the row with item name, «Deshacer», and focuses it when requested', () => {
+    const onUndoDelete = vi.fn()
+    const onUndoFocused = vi.fn()
+    const { container } = renderCard(BASE_ITEM, {
+      pendingDelete: true,
+      onUndoDelete,
+      autoFocusUndo: true,
+      onUndoFocused,
+    })
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(container.querySelector('.item-card__undo-msg')).toHaveTextContent(
+      'Has eliminado Leche Entera.',
+    )
+    const undoBtn = screen.getByRole('button', {
+      name: /deshacer eliminación de leche entera/i,
+    })
+    expect(undoBtn).toHaveTextContent('Deshacer')
+    expect(undoBtn).toHaveFocus()
+    expect(onUndoFocused).toHaveBeenCalledTimes(1)
+    fireEvent.click(undoBtn)
+    expect(onUndoDelete).toHaveBeenCalledWith('i1')
+  })
+
+  test('collapsingDelete applies the collapse modifier and hides the row from interaction', () => {
+    const { container } = renderCard(BASE_ITEM, { collapsingDelete: true })
+    const wrap = container.querySelector('.item-card-undo-wrap')
+    expect(wrap).toHaveClass('item-card-undo-wrap--collapsing')
+    expect(wrap).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('.item-card--undo')).toHaveAttribute('inert')
+  })
+
+  test('animates the row back in when pendingDelete is undone', () => {
+    const { container, rerender } = renderCard(BASE_ITEM, {
+      pendingDelete: true,
+    })
+
+    rerender(
+      <ItemCard
+        item={BASE_ITEM}
+        onTogglePurchased={() => {}}
+        onOpenActions={() => {}}
+        pendingDelete={false}
+      />,
+    )
+    const row = container.querySelector('.item-card')!
+    expect(row).toHaveClass('item-card--restoring')
+
+    fireEvent.animationEnd(row)
+    expect(row).not.toHaveClass('item-card--restoring')
+  })
+
+  test('touch tap on «Deshacer» triggers undo on pointerup without double-firing on click', () => {
+    const onUndoDelete = vi.fn()
+    renderCard(BASE_ITEM, { pendingDelete: true, onUndoDelete })
+    const undoBtn = screen.getByRole('button', {
+      name: /deshacer eliminación de leche entera/i,
+    })
+
+    fireEvent(
+      undoBtn,
+      new PointerEvent('pointerdown', {
+        pointerId: 3,
+        clientX: 250,
+        clientY: 20,
+        pointerType: 'touch',
+        bubbles: true,
+      }),
+    )
+    fireEvent(
+      undoBtn,
+      new PointerEvent('pointerup', {
+        pointerId: 3,
+        clientX: 252,
+        clientY: 21,
+        pointerType: 'touch',
+        bubbles: true,
+      }),
+    )
+    expect(onUndoDelete).toHaveBeenCalledTimes(1)
+    expect(onUndoDelete).toHaveBeenCalledWith('i1')
+
+    fireEvent.click(undoBtn)
+    expect(onUndoDelete).toHaveBeenCalledTimes(1)
+  })
+
+  test('a subsequent click on «Deshacer» still works after an earlier touch tap unmounted the button', () => {
+    const onUndoDelete = vi.fn()
+    const { rerender } = renderCard(BASE_ITEM, {
+      pendingDelete: true,
+      onUndoDelete,
+    })
+    const firstUndoBtn = screen.getByRole('button', {
+      name: /deshacer eliminación de leche entera/i,
+    })
+
+    fireEvent(
+      firstUndoBtn,
+      new PointerEvent('pointerdown', {
+        pointerId: 3,
+        clientX: 250,
+        clientY: 20,
+        pointerType: 'touch',
+        bubbles: true,
+      }),
+    )
+    fireEvent(
+      firstUndoBtn,
+      new PointerEvent('pointerup', {
+        pointerId: 3,
+        clientX: 251,
+        clientY: 20,
+        pointerType: 'touch',
+        bubbles: true,
+      }),
+    )
+    expect(onUndoDelete).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <ItemCard
+        item={BASE_ITEM}
+        onTogglePurchased={() => {}}
+        onOpenActions={() => {}}
+        pendingDelete={false}
+        onUndoDelete={onUndoDelete}
+      />,
+    )
+    rerender(
+      <ItemCard
+        item={BASE_ITEM}
+        onTogglePurchased={() => {}}
+        onOpenActions={() => {}}
+        pendingDelete
+        onUndoDelete={onUndoDelete}
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /deshacer eliminación de leche entera/i,
+      }),
+    )
+    expect(onUndoDelete).toHaveBeenCalledTimes(2)
+  })
+
+  test('swiping the undo row past threshold calls onUndoDelete', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => DOMRect.fromRect({ width: 320, height: 56 }),
+    )
+    HTMLElement.prototype.setPointerCapture = vi.fn()
+    try {
+      const onUndoDelete = vi.fn()
+      const { container } = renderCard(BASE_ITEM, {
+        pendingDelete: true,
+        onUndoDelete,
+      })
+      const row = container.querySelector('.item-card--undo')!
+
+      act(() => {
+        fireEvent(
+          row,
+          new PointerEvent('pointerdown', {
+            pointerId: 4,
+            clientX: 100,
+            clientY: 20,
+            bubbles: true,
+          }),
+        )
+        fireEvent(
+          row,
+          new PointerEvent('pointermove', {
+            pointerId: 4,
+            clientX: 220,
+            clientY: 20,
+            bubbles: true,
+          }),
+        )
+        fireEvent(
+          row,
+          new PointerEvent('pointerup', {
+            pointerId: 4,
+            clientX: 220,
+            clientY: 20,
+            bubbles: true,
+          }),
+        )
+      })
+      fireEvent.transitionEnd(row)
+
+      expect(onUndoDelete).toHaveBeenCalledWith('i1')
+    } finally {
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture')
+    }
+  })
+
+  test('exposes row actions to screen readers and keyboard via button and ContextMenu key', () => {
+    const onOpenMenu = vi.fn()
+    const { container } = renderCard(BASE_ITEM, { onOpenMenu })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
+    expect(onOpenMenu).toHaveBeenCalledTimes(1)
+    expect(onOpenMenu).toHaveBeenCalledWith('i1')
+
+    const row = container.querySelector('.item-card')!
+    fireEvent.keyDown(row, { key: 'ContextMenu' })
+    expect(onOpenMenu).toHaveBeenCalledTimes(2)
+
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true })
+    expect(onOpenMenu).toHaveBeenCalledTimes(3)
+  })
 })

@@ -22,6 +22,14 @@ interface Props {
   loadItems: (purchaseId: string) => Promise<ListItem[]>
   onRebuy?: (purchaseId: string, itemId: string) => void
   onOpenLine?: (itemId: string) => void
+  onOpenLineMenu?: (purchaseId: string, item: ListItem) => void
+  onDeleteLine?: (item: ListItem) => void
+  pendingDeleteIds?: ReadonlySet<string>
+  collapsingDeleteIds?: ReadonlySet<string>
+  committingDeleteIds?: ReadonlySet<string>
+  onUndoDeleteLine?: (itemId: string) => void
+  focusUndoId?: string | null
+  onUndoFocused?: () => void
   onCloseTrip?: (purchaseId: string, initialDate?: string) => void
   matchingLines?: ListItem[]
   receiptScan?: boolean
@@ -53,6 +61,14 @@ export function TripCard({
   loadItems,
   onRebuy,
   onOpenLine,
+  onOpenLineMenu,
+  onDeleteLine,
+  pendingDeleteIds,
+  collapsingDeleteIds,
+  committingDeleteIds,
+  onUndoDeleteLine,
+  focusUndoId,
+  onUndoFocused,
   onCloseTrip,
   matchingLines,
   receiptScan = false,
@@ -186,131 +202,169 @@ export function TripCard({
 
   const isExpanded = !emptyClosed && (search || expanded)
   const showLines = isExpanded || (!emptyClosed && motion === 'closing')
-  const shownLines = search ? matchingLines : lines
+  const rawLines = search ? matchingLines : lines
+  const cardCollapsing =
+    (proto || search) &&
+    rawLines != null &&
+    rawLines.length > 0 &&
+    rawLines.every(
+      (item) =>
+        (collapsingDeleteIds?.has(item.id) ?? false) ||
+        (committingDeleteIds?.has(item.id) ?? false),
+    )
+  const shownLines =
+    rawLines && committingDeleteIds && committingDeleteIds.size > 0
+      ? rawLines.filter((item) => !committingDeleteIds.has(item.id))
+      : rawLines
 
   if (search && matchingLines.length === 0) return null
 
   return (
-    <article
-      ref={cardRef}
-      className={`paper paper--settled trip-card${proto ? ' trip-card--proto' : ''}${
-        isExpanded ? ' trip-card--open' : ''
-      }${search ? ' trip-card--search' : ''}${
-        motion ? ` trip-card--${motion}` : ''
-      }`}
+    <div
+      className={`trip-card-wrap${cardCollapsing ? ' trip-card-wrap--collapsing' : ''}`}
+      aria-hidden={cardCollapsing || undefined}
     >
-      {search ? (
-        <div className="trip-card__header">
-          <div className="trip-card__header-static">
-            <span className="trip-card__label">
-              {store} · {date}
-            </span>
-            <span className="trip-card__count">
-              {matchingLines.length} de {trip.line_count}
-            </span>
-          </div>
-        </div>
-      ) : emptyClosed ? (
-        <div
-          className={`trip-card__header${
-            showThumb ? ' trip-card__header--thumbed' : ''
-          }${correct ? ' trip-card__header--correctable' : ''}`}
+      <div className="trip-card-wrap__inner">
+        <article
+          ref={cardRef}
+          inert={cardCollapsing}
+          className={`paper paper--settled trip-card${proto ? ' trip-card--proto' : ''}${
+            isExpanded ? ' trip-card--open' : ''
+          }${search ? ' trip-card--search' : ''}${
+            motion ? ` trip-card--${motion}` : ''
+          }`}
         >
-          {thumb}
-          <div className="trip-card__header-static">
-            {titles(ticketLine)}
-            {trip.total != null && (
-              <span className="trip-card__total">
-                {formatAmount(trip.total)}
-              </span>
-            )}
-          </div>
-          {correct}
-        </div>
-      ) : (
-        <div
-          className={`trip-card__header${
-            showThumb ? ' trip-card__header--thumbed' : ''
-          }${closedRecord && expanded && correct ? ' trip-card__header--correctable' : ''}`}
-        >
-          {thumb}
-          <button
-            type="button"
-            className="trip-card__toggle"
-            aria-expanded={expanded}
-            onClick={toggle}
-          >
-            {titles(ticketLine)}
-            <span className="trip-card__meta">
-              {!proto && trip.total != null && (
-                <span className="trip-card__total">
-                  {formatAmount(trip.total)}
+          {search ? (
+            <div className="trip-card__header">
+              <div className="trip-card__header-static">
+                <span className="trip-card__label">
+                  {store} · {date}
                 </span>
-              )}
-              {showFolded && (
-                <span
-                  className="trip-card__folded"
-                  inert={motion === 'opening'}
-                >
-                  {proto && trip.items_total != null && (
-                    <span className="trip-card__total trip-card__total--provisional">
-                      ≈ {formatAmount(trip.items_total)}
-                    </span>
-                  )}
-                  {proto && (
-                    <span
-                      className="trip-card__seal-mark"
-                      aria-label="Sin cerrar"
-                    >
-                      <Stamp size={13} strokeWidth={1.8} aria-hidden />
-                    </span>
-                  )}
-                  <ChevronDown
-                    size={14}
-                    strokeWidth={1.8}
-                    className="trip-card__chevron"
-                    aria-hidden
-                  />
+                <span className="trip-card__count">
+                  {matchingLines.length} de {trip.line_count}
                 </span>
-              )}
-            </span>
-          </button>
-          {closedRecord && showOpen && correct}
-          {proto && showOpen && (
-            <button
-              type="button"
-              className="trip-card__seal talon__seal"
-              inert={leaving}
-              onClick={() =>
-                onCloseTrip?.(trip.id, tripDateInput(trip.opened_at))
-              }
-            >
-              <span className="stamp">Cerrar compra</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {showLines && shownLines != null && shownLines.length > 0 && (
-        <div className="trip-card__fold" inert={leaving}>
-          <div className="trip-card__fold-inner">
-            <div className="trip-card__lines">
-              {shownLines.map((item) => (
-                <ItemCard
-                  key={item.id}
-                  item={item}
-                  onTogglePurchased={noop}
-                  onOpenActions={(id) => onOpenLine?.(id)}
-                  onClone={onRebuy ? (id) => onRebuy(trip.id, id) : undefined}
-                />
-              ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
-      {viewer && (
-        <ReceiptFileViewer {...viewer} onClose={() => setViewer(null)} />
-      )}
-    </article>
+          ) : emptyClosed ? (
+            <div
+              className={`trip-card__header${
+                showThumb ? ' trip-card__header--thumbed' : ''
+              }${correct ? ' trip-card__header--correctable' : ''}`}
+            >
+              {thumb}
+              <div className="trip-card__header-static">
+                {titles(ticketLine)}
+                {trip.total != null && (
+                  <span className="trip-card__total">
+                    {formatAmount(trip.total)}
+                  </span>
+                )}
+              </div>
+              {correct}
+            </div>
+          ) : (
+            <div
+              className={`trip-card__header${
+                showThumb ? ' trip-card__header--thumbed' : ''
+              }${closedRecord && expanded && correct ? ' trip-card__header--correctable' : ''}`}
+            >
+              {thumb}
+              <button
+                type="button"
+                className="trip-card__toggle"
+                aria-expanded={expanded}
+                onClick={toggle}
+              >
+                {titles(ticketLine)}
+                <span className="trip-card__meta">
+                  {!proto && trip.total != null && (
+                    <span className="trip-card__total">
+                      {formatAmount(trip.total)}
+                    </span>
+                  )}
+                  {showFolded && (
+                    <span
+                      className="trip-card__folded"
+                      inert={motion === 'opening'}
+                    >
+                      {proto && trip.items_total != null && (
+                        <span className="trip-card__total trip-card__total--provisional">
+                          ≈ {formatAmount(trip.items_total)}
+                        </span>
+                      )}
+                      {proto && (
+                        <span
+                          className="trip-card__seal-mark"
+                          aria-label="Sin cerrar"
+                        >
+                          <Stamp size={13} strokeWidth={1.8} aria-hidden />
+                        </span>
+                      )}
+                      <ChevronDown
+                        size={14}
+                        strokeWidth={1.8}
+                        className="trip-card__chevron"
+                        aria-hidden
+                      />
+                    </span>
+                  )}
+                </span>
+              </button>
+              {closedRecord && showOpen && correct}
+              {proto && showOpen && (
+                <button
+                  type="button"
+                  className="trip-card__seal talon__seal"
+                  inert={leaving}
+                  onClick={() =>
+                    onCloseTrip?.(trip.id, tripDateInput(trip.opened_at))
+                  }
+                >
+                  <span className="stamp">Cerrar compra</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {showLines && shownLines != null && shownLines.length > 0 && (
+            <div className="trip-card__fold" inert={leaving}>
+              <div className="trip-card__fold-inner">
+                <div className="trip-card__lines">
+                  {shownLines.map((item) => (
+                    <ItemCard
+                      key={item.id}
+                      item={item}
+                      onTogglePurchased={noop}
+                      onOpenActions={(id) => onOpenLine?.(id)}
+                      onOpenMenu={
+                        onOpenLineMenu
+                          ? () => onOpenLineMenu(trip.id, item)
+                          : undefined
+                      }
+                      onDelete={
+                        onDeleteLine ? () => onDeleteLine(item) : undefined
+                      }
+                      pendingDelete={pendingDeleteIds?.has(item.id) ?? false}
+                      collapsingDelete={
+                        collapsingDeleteIds?.has(item.id) ?? false
+                      }
+                      onUndoDelete={onUndoDeleteLine}
+                      autoFocusUndo={focusUndoId === item.id}
+                      onUndoFocused={onUndoFocused}
+                      onClone={
+                        onRebuy ? (id) => onRebuy(trip.id, id) : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          {viewer && (
+            <ReceiptFileViewer {...viewer} onClose={() => setViewer(null)} />
+          )}
+        </article>
+      </div>
+    </div>
   )
 }

@@ -137,6 +137,20 @@ for (const { name: themeName, colorScheme } of THEMES) {
       )
       await expect(
         ficha.getByRole('button', { name: 'Volver a comprar' }),
+      ).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(ficha).toBeHidden()
+
+      const moreBtn = card.getByRole('button', { name: /Más opciones/i })
+      await moreBtn.focus()
+      await page.keyboard.press('Enter')
+      const actions = page.getByRole('dialog', { name: ITEM_CAFE.name })
+      await expect(actions).toBeVisible()
+      await expect(
+        actions.getByRole('button', { name: 'Volver a comprar' }),
+      ).toBeVisible()
+      await expect(
+        actions.getByRole('button', { name: 'Eliminar' }),
       ).toBeVisible()
       await page.keyboard.press('Escape')
     })

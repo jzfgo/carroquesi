@@ -1,14 +1,20 @@
 import { ChevronRight, Receipt } from 'lucide-react'
-import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { useStack } from '../hooks/useStack'
 import { searchPurchases } from '../lib/api'
-import type { PurchaseSearchTrip, PurchaseSummary } from '../types'
+import type { ListItem, PurchaseSearchTrip, PurchaseSummary } from '../types'
 import type { ReceiptScanTarget } from './ReceiptScanSheet'
 import './Stack.css'
 import { TripCard } from './TripCard'
 
 export interface StackHandle {
-  refetch: () => void
+  refetch: () => Promise<void>
 }
 
 interface Props {
@@ -17,6 +23,14 @@ interface Props {
   ref?: React.Ref<StackHandle>
   onRebuy?: (purchaseId: string, itemId: string) => void
   onOpenLine?: (itemId: string) => void
+  onOpenLineMenu?: (purchaseId: string, item: ListItem) => void
+  onDeleteLine?: (item: ListItem) => void
+  pendingDeleteIds?: ReadonlySet<string>
+  collapsingDeleteIds?: ReadonlySet<string>
+  committingDeleteIds?: ReadonlySet<string>
+  onUndoDeleteLine?: (itemId: string) => void
+  focusUndoId?: string | null
+  onUndoFocused?: () => void
   onCloseTrip?: (purchaseId: string, initialDate?: string) => void
   onSaveTicket?: () => void
   query?: string
@@ -36,6 +50,14 @@ export function Stack({
   ref,
   onRebuy,
   onOpenLine,
+  onOpenLineMenu,
+  onDeleteLine,
+  pendingDeleteIds,
+  collapsingDeleteIds,
+  committingDeleteIds,
+  onUndoDeleteLine,
+  focusUndoId,
+  onUndoFocused,
   onCloseTrip,
   onSaveTicket,
   query = '',
@@ -58,13 +80,24 @@ export function Stack({
     loadReceiptFileUrl,
     loadReceiptThumbUrl,
   } = useStack(listId, getToken)
-  useImperativeHandle(ref, () => ({ refetch }), [refetch])
   const [unfolded, setUnfolded] = useState(false)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
 
   const trimmed = query.trim()
   const searchActive = searching && trimmed !== ''
   const [searchResults, setSearchResults] = useState<PurchaseSearchTrip[]>([])
+  const refetchAll = useCallback(async () => {
+    if (searchActive) {
+      await searchPurchases(getToken, listId, trimmed)
+        .then((r) => {
+          setSearchResults(r.results)
+          onSearchResults?.(r.results.length)
+        })
+        .catch(() => {})
+    }
+    await refetch()
+  }, [searchActive, getToken, listId, trimmed, onSearchResults, refetch])
+  useImperativeHandle(ref, () => ({ refetch: refetchAll }), [refetchAll])
   useEffect(() => {
     if (!searchActive) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale results when leaving search
@@ -117,6 +150,14 @@ export function Stack({
             loadItems={loadItems}
             onRebuy={onRebuy}
             onOpenLine={onOpenLine}
+            onOpenLineMenu={onOpenLineMenu}
+            onDeleteLine={onDeleteLine}
+            pendingDeleteIds={pendingDeleteIds}
+            collapsingDeleteIds={collapsingDeleteIds}
+            committingDeleteIds={committingDeleteIds}
+            onUndoDeleteLine={onUndoDeleteLine}
+            focusUndoId={focusUndoId}
+            onUndoFocused={onUndoFocused}
           />
         ))}
       </section>
@@ -127,6 +168,14 @@ export function Stack({
     loadItems,
     onRebuy,
     onOpenLine,
+    onOpenLineMenu,
+    onDeleteLine,
+    pendingDeleteIds,
+    collapsingDeleteIds,
+    committingDeleteIds,
+    onUndoDeleteLine,
+    focusUndoId,
+    onUndoFocused,
     onCloseTrip,
     receiptScan,
     onScanReceipt,
