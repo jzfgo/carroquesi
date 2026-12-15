@@ -112,7 +112,16 @@ def _record_edited_worktree(data: dict, file_path: str, cwd: str) -> None:
         state[conv_id] = paths
         try:
             state_path.parent.mkdir(parents=True, exist_ok=True)
-            state_path.write_text(json.dumps(state))
+            fd, tmp_name = tempfile.mkstemp(dir=state_path.parent, prefix=".agy_bridge_")
+            try:
+                with os.fdopen(fd, "w") as handle:
+                    json.dump(state, handle)
+                os.replace(tmp_name, state_path)
+            except OSError:
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
         except OSError:
             pass
 

@@ -708,6 +708,36 @@ def test_agy_bridge() -> None:
         )
         check("stop_checks skips unrelated dirty worktrees", res.get("decision", ""), "allow")
 
+        res = run_bridge(
+            "block_main_edits.py",
+            {
+                "hookEventName": "PreToolUse",
+                "conversationId": "conv-denied",
+                "artifactDirectoryPath": str(artifacts),
+                "cwd": str(repo),
+                "toolCall": {"name": "write_file", "args": {"Path": str(repo / "a.txt")}},
+            },
+        )
+        check("denied edit on main returns deny", res.get("decision", "allow"), "deny")
+        state_data = json.loads((artifacts / "scratch" / ".agy_bridge_worktrees.json").read_text())
+        check(
+            "denied edit records nothing",
+            "ok" if "conv-denied" not in state_data else str(state_data["conv-denied"]),
+            "ok",
+        )
+
+        res = run_bridge(
+            "stop_checks.py",
+            {
+                "hookEventName": "Stop",
+                "cwd": str(repo),
+                "terminationReason": "NO_TOOL_CALL",
+                "continuationActive": False,
+            },
+            env=stop_env,
+        )
+        check("stop_checks without conversationId checks cwd only", res.get("decision", ""), "allow")
+
         run_git("worktree", "remove", "--force", str(other_tree), cwd=repo)
 
         res = run_bridge(
