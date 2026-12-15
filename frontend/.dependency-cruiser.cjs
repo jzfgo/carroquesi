@@ -26,6 +26,17 @@ module.exports = {
       },
     },
     {
+      name: 'sw-worker-deps-leaf',
+      comment:
+        'Modules imported by sw.ts must stay leaf modules so transitive imports cannot pull non-worker code into the service worker',
+      severity: 'error',
+      from: { path: '^src/lib/(environment|pushCopy)\\.ts$' },
+      to: {
+        path: '^src/',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
       name: 'generated-schema-via-types',
       severity: 'error',
       from: { pathNot: '^src/types\\.ts$' },
