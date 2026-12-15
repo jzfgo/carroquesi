@@ -64,7 +64,7 @@ PWA uses `vite-plugin-pwa` with `strategies: 'injectManifest'`; the service work
 
 The worker is **`frontend/src/sw.ts`** — real source, linted and typechecked via `tsconfig.worker.json` — not a generated artifact. It handles precaching, the backend `NetworkOnly` route, and Web Push (display + tap routing). It carries **no Firebase SDK**: `getToken({serviceWorkerRegistration})` subscribes it to standard Web Push, so data messages arrive as ordinary `push` events. `dist/sw.js` is build output; never edit it.
 
-Anything imported by `sw.ts` must stay DOM-free and WebWorker-safe, and must be listed in `tsconfig.worker.json`'s `include` (currently `sw.ts` and `lib/pushCopy.ts`).
+Anything imported by `sw.ts` must stay DOM-free and WebWorker-safe, and must be listed in `tsconfig.worker.json`'s `include` (currently `sw.ts`, `lib/environment.ts` and `lib/pushCopy.ts`).
 
 `injectManifest.globPatterns` is pinned to the workbox default plus `woff2` (`**/*.{js,css,html,woff2}`) so the self-hosted fonts render offline — do not widen it. The PWA icons and `manifest.webmanifest` are injected from `manifest.icons` via `includeManifestIcons`, not globbed — a broader pattern triples the precache instead of protecting it. Diff the precache manifest before and after any worker config change; a successful build proves nothing. See [ADR-009](../docs/decisions/009-single-service-worker.md).
 

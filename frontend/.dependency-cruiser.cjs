@@ -21,7 +21,7 @@ module.exports = {
       from: { path: '^src/sw\\.ts$' },
       to: {
         path: '^src/',
-        pathNot: '^src/lib/pushCopy\\.ts$',
+        pathNot: '^src/lib/(environment|pushCopy)\\.ts$',
         dependencyTypesNot: ['type-only'],
       },
     },

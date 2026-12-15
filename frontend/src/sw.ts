@@ -7,15 +7,12 @@ import {
 } from 'workbox-precaching'
 import { registerRoute } from 'workbox-routing'
 import { NetworkOnly } from 'workbox-strategies'
+import { BACKEND_URL } from './lib/environment'
 import { buildNotification, type PushPayload } from './lib/pushCopy'
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: (string | PrecacheEntry)[]
 }
-
-const BACKEND_URL = (
-  import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'
-).replace(/\/$/, '')
 
 function escapeRegex(str: string) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
