@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
-import pkg from './package.json'
+import pkg from './package.json' with { type: 'json' }
 
 const environmentLabel = process.env.VITE_ENVIRONMENT_LABEL
 
@@ -56,9 +56,9 @@ export default defineConfig({
     }),
   ],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        advancedChunks: {
+        codeSplitting: {
           groups: [{ name: 'pdfjs', test: /node_modules\/pdfjs-dist\// }],
         },
       },
