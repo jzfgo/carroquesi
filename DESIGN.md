@@ -412,10 +412,11 @@ screen, sheet and sheet-like surface shares one grid:
   every width, with no cap that pulls it in on a wide phone.
 - **Leading column.** A row's leading column (for the status circle, an
   icon, a list's emoji, a ticket's thumbnail) starts on the gutter. A
-  product row's leading column is the thumbnail's 34px, in «Por comprar»
-  and in the tickets alike. The 24px circle centres in it, so a ticket's
-  thumbnail and the circles below it share one centre line, and the text
-  starts with a ticket's title. Stacked sheets share both columns.
+  product row's leading column is the thumbnail's 34px, in «Por comprar»,
+  «Sueles comprar» and the tickets alike. The 24px circle, solid or
+  dashed, centres in it, so a ticket's thumbnail and the circles below it
+  share one centre line, and the text starts with a ticket's title.
+  Stacked sheets share both columns.
 - **Text column.** Text that follows a leading element starts at one
   x-position per surface, whatever the size of the element in a given row.
   A heading with no leading element starts on the gutter.

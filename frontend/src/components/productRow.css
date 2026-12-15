@@ -1,0 +1,13 @@
+.product-row__circle {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-inline: 5px;
+  border-radius: 50%;
+}
+
+.product-row__chevron {
+  flex-shrink: 0;
+  margin: 0 -1px 0 -3px;
+  color: var(--ink-3);
+}
