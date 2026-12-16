@@ -1,8 +1,8 @@
 import html
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlmodel import Session
+from sqlmodel import Session, col, func, select
 
 from app.core.config import get_settings
 from app.db.models import FeedbackSubmission, List, ListInvite, User
@@ -14,6 +14,8 @@ from app.services.mailer import Email
 logger = logging.getLogger(__name__)
 
 NOTIFY_TIMEOUT_SECONDS = 5.0
+WAITLIST_NOTIFY_WINDOW = timedelta(hours=1)
+WAITLIST_NOTIFY_MAX = 10
 
 
 def recipients() -> list[str]:
@@ -110,6 +112,39 @@ def _send_to_admins(
         )
 
 
+def _recent_signups(session: Session, *, before: datetime | None = None) -> int:
+    since = datetime.now(UTC) - WAITLIST_NOTIFY_WINDOW
+    query = (
+        select(func.count())
+        .select_from(WaitlistSignup)
+        .where(col(WaitlistSignup.created_at) >= since)
+    )
+    if before is not None:
+        query = query.where(col(WaitlistSignup.created_at) < before)
+    return session.exec(query).one()
+
+
+def _signups_with_token(session: Session, token: str) -> int:
+    return session.exec(
+        select(func.count()).select_from(WaitlistSignup).where(WaitlistSignup.invite_token == token)
+    ).one()
+
+
+def _send_pause_alert(targets: list[str]) -> None:
+    title = "Avisos de la lista de espera en pausa"
+    message = (
+        f"Más de {WAITLIST_NOTIFY_MAX} altas en la última hora. "
+        "No llegarán más avisos de altas hasta que baje el ritmo. "
+        "Las altas se siguen guardando: revísalas en el panel de administración."
+    )
+    _send_to_admins(
+        targets,
+        subject=title,
+        text=_render_text(title, [], message=message),
+        html_body=_render_html(title, [], message=message),
+    )
+
+
 def notify_waitlist_signup(
     session: Session, signup: WaitlistSignup, *, invite_added: bool = False
 ) -> None:
@@ -117,6 +152,25 @@ def notify_waitlist_signup(
     try:
         targets = recipients()
         if not targets or not mailer.is_configured():
+            return
+        if invite_added and (
+            signup.invite_token is None
+            or session.get(ListInvite, signup.invite_token) is None
+            or _signups_with_token(session, signup.invite_token) > 1
+        ):
+            return
+        recent = _recent_signups(session)
+        if recent > WAITLIST_NOTIFY_MAX:
+            logger.warning(
+                "Admin waitlist notification skipped for signup %s: %d signups in the last hour",
+                signup_id,
+                recent,
+            )
+            if (
+                not invite_added
+                and _recent_signups(session, before=signup.created_at) == WAITLIST_NOTIFY_MAX
+            ):
+                _send_pause_alert(targets)
             return
         if invite_added:
             title = "Invitación añadida en lista de espera"
