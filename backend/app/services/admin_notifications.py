@@ -113,20 +113,21 @@ def _send_to_admins(
 def notify_waitlist_signup(
     session: Session, signup: WaitlistSignup, *, invite_added: bool = False
 ) -> None:
+    signup_id = signup.id
     try:
         targets = recipients()
         if not targets or not mailer.is_configured():
             return
-        clean_email = _single_line(signup.email)
         if invite_added:
             title = "Invitación añadida en lista de espera"
-            subject = f"{title}: {clean_email}"
+            date_label = "Alta original"
         else:
             title = "Nueva alta en la lista de espera"
-            subject = f"{title}: {clean_email}"
+            date_label = "Fecha"
+        subject = f"{title}: {_single_line(signup.email)}"
         rows = [
             ("Correo", signup.email),
-            ("Fecha", _format_timestamp(signup.created_at)),
+            (date_label, _format_timestamp(signup.created_at)),
         ]
         if signup.invite_token:
             rows.append(("Invitación", _invite_summary(session, signup.invite_token)))
@@ -138,7 +139,7 @@ def notify_waitlist_signup(
         )
     except Exception:
         session.rollback()
-        logger.exception("Admin waitlist notification failed for %s", signup.email)
+        logger.exception("Admin waitlist notification failed for signup %s", signup_id)
 
 
 def notify_feedback(feedback: FeedbackSubmission, user: User) -> None:

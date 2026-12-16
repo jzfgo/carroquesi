@@ -171,6 +171,8 @@ def test_waitlist_notification_invite_added_subject(
 
     ((email, _),) = sent
     assert email.subject == "Invitación añadida en lista de espera: ana@example.com"
+    assert "Alta original: 16/12/2026 12:05" in email.text
+    assert "Fecha:" not in email.text
 
 
 def test_feedback_notification_includes_reply_to_and_details(
@@ -360,6 +362,39 @@ def test_waitlist_notification_swallows_unexpected_errors_and_rolls_back(
     admin_notifications.notify_waitlist_signup(session, signup)
 
     assert rolled_back is True
+    assert sent == []
+
+
+def test_waitlist_notification_guard_survives_a_real_rollback_on_a_dead_connection(
+    session: Session, monkeypatch, sent: list[tuple[Email, float]]
+):
+    signup = WaitlistSignup(
+        email="ana@example.com",
+        invite_token="inv-dead-db",
+        created_at=datetime(2026, 12, 16, 11, 5, tzinfo=UTC),
+    )
+    session.add(signup)
+    session.commit()
+    session.refresh(signup)
+
+    real_rollback = session.rollback
+
+    def fake_get(*args, **kwargs):
+        raise RuntimeError("db vanished")
+
+    def rollback_then_lose_connection():
+        real_rollback()
+
+        def dead_execute(*args, **kwargs):
+            raise RuntimeError("connection lost")
+
+        monkeypatch.setattr(session, "execute", dead_execute)
+
+    monkeypatch.setattr(session, "get", fake_get)
+    monkeypatch.setattr(session, "rollback", rollback_then_lose_connection)
+
+    admin_notifications.notify_waitlist_signup(session, signup)
+
     assert sent == []
 
 

@@ -22,7 +22,7 @@ Send an email to the configured admin inbox whenever someone joins the waitlist 
 
 ## Constraints
 
-- Cloud Run scales to zero and throttles CPU after a response returns ([ADR-010](../../decisions/010-web-push-via-fcm.md)), so `BackgroundTasks` cannot be trusted for delivery. Emails send synchronously after the database commit with a short SMTP timeout (`5s`), catching every failure.
+- Cloud Run scales to zero and throttles CPU after a response returns ([ADR-010](../../decisions/010-web-push-via-fcm.md)), so `BackgroundTasks` cannot be trusted for delivery. Emails send synchronously after the database commit with a short SMTP socket timeout (`5s` per operation, so one send can take longer), catching every failure.
 - Email goes through `app/services/mailer.py` over plain SMTP ([ADR-020](../../decisions/020-email-over-plain-smtp.md)), so `EMAIL_REDIRECT_TO` and the empty-SMTP kill switch apply automatically.
 - No schema migrations and no API contract changes (`openapi.json` stays untouched).
 
@@ -35,7 +35,7 @@ Send an email to the configured admin inbox whenever someone joins the waitlist 
 ## Design
 
 - **Configuration:** new `ADMIN_NOTIFICATION_EMAIL` setting (`Settings.admin_notification_email`, default `""`). Accepts one email address or a comma-separated list of addresses. Empty or whitespace-only disables admin notifications. Wired into `.github/workflows/deploy-backend.yml` and documented in `backend/.env.example` and `AGENTS.md`.
-- **Timeout:** `mailer.send(email, *, timeout=TIMEOUT_SECONDS)` accepts an optional timeout so interactive notification paths cap SMTP waits at `5s` while scheduled reports keep `15s`.
+- **Timeout:** `mailer.send(email, *, timeout=TIMEOUT_SECONDS)` accepts an optional timeout so interactive notification paths cap each SMTP socket operation at `5s` while scheduled reports keep `15s`. It is a per-operation bound, not a deadline for the whole send.
 - **Recipient resolution:** split `admin_notification_email` on commas, trim whitespace, drop empty entries, and send one `Email` per recipient so `EMAIL_REDIRECT_TO` works cleanly for each.
 - **Format:** plain text and clean HTML (with HTML escaping and preserved message line breaks), in Spanish, formatted in `REPORT_DEFAULT_TIMEZONE` (falling back to UTC). Any dynamic text placed into an email header (`Subject`, `Reply-To`) is flattened onto a single line so line breaks never cause `mailer.send()` to drop the email.
 - **Waitlist notification (`POST /waitlist`):**
