@@ -8,7 +8,7 @@ name: Deploy Backend
 #   ALLOWED_ORIGINS         e.g. ["https://your-app.web.app"]
 #   FRONTEND_URL            e.g. https://your-app.web.app
 #   RECEIPT_STORAGE_BUCKET  e.g. your-app.firebasestorage.app
-#   SMTP_HOST, SMTP_PORT, SMTP_USER, EMAIL_FROM, EMAIL_REDIRECT_TO  (email; empty host = off)
+#   SMTP_HOST, SMTP_PORT, SMTP_USER, EMAIL_FROM, EMAIL_REDIRECT_TO, ADMIN_NOTIFICATION_EMAIL  (email; empty host = off)
 #   Secrets: SMTP_PASSWORD, EMAIL_TOKEN_SECRET, REPORT_TRIGGER_TOKEN
 #   (the same names exist in both the Production and Staging environments)
 
@@ -83,5 +83,6 @@ jobs:
             EMAIL_FROM=${{ vars.EMAIL_FROM }}
             EMAIL_REDIRECT_TO=${{ vars.EMAIL_REDIRECT_TO }}
             EMAIL_TOKEN_SECRET=${{ secrets.EMAIL_TOKEN_SECRET }}
+            ADMIN_NOTIFICATION_EMAIL=${{ vars.ADMIN_NOTIFICATION_EMAIL }}
           secrets: |
             /secrets/firebase-credentials=firebase-credentials:latest

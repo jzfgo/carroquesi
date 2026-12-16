@@ -27,12 +27,12 @@ def is_configured() -> bool:
     return bool(settings.smtp_host and settings.email_from)
 
 
-def send(email: Email) -> bool:
+def send(email: Email, *, timeout: float = TIMEOUT_SECONDS) -> bool:
     if not is_configured():
         logger.warning("Email not sent: SMTP is not configured")
         return False
     try:
-        _deliver(_build(email))
+        _deliver(_build(email), timeout=timeout)
     except smtplib.SMTPException, OSError, ValueError:
         logger.exception("Email failed: %s", email.subject)
         return False
@@ -60,15 +60,15 @@ def _build(email: Email) -> EmailMessage:
     return msg
 
 
-def _deliver(msg: EmailMessage) -> None:
+def _deliver(msg: EmailMessage, *, timeout: float = TIMEOUT_SECONDS) -> None:
     settings = get_settings()
     context = ssl.create_default_context()
     if settings.smtp_port == IMPLICIT_TLS_PORT:
         server: smtplib.SMTP = smtplib.SMTP_SSL(
-            settings.smtp_host, settings.smtp_port, timeout=TIMEOUT_SECONDS, context=context
+            settings.smtp_host, settings.smtp_port, timeout=timeout, context=context
         )
     else:
-        server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=TIMEOUT_SECONDS)
+        server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=timeout)
     try:
         server.ehlo()
         encrypted = settings.smtp_port == IMPLICIT_TLS_PORT
