@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from app.core.config import get_settings
-from app.db.models import User
+from app.db.models import List, ListInvite, User
 from app.db.session import get_session
 from app.db.waitlist_models import WaitlistSignup
 from app.services import mailer
@@ -337,6 +337,25 @@ def test_waitlist_signup_notifies_admin_on_new_signup(
     assert response.status_code == 200
     assert len(sent_admin_emails) == 1
     assert sent_admin_emails[0].subject == "Nueva alta en la lista de espera: new@example.com"
+
+
+def test_waitlist_signup_with_invite_includes_list_and_inviter_in_email(
+    client: TestClient, session: Session, user: User, sent_admin_emails: list[Email]
+):
+    lst = List(name="Compra casa", owner_id=user.id)
+    session.add(lst)
+    session.flush()
+    session.add(ListInvite(id="inv-live", list_id=lst.id, invited_by=user.id))
+    session.commit()
+
+    response = client.post(
+        "/waitlist", json={"email": "invited@example.com", "invite_token": "inv-live"}
+    )
+
+    assert response.status_code == 200
+    assert len(sent_admin_emails) == 1
+    assert "Compra casa" in sent_admin_emails[0].text
+    assert user.email in sent_admin_emails[0].text
 
 
 def test_waitlist_signup_does_not_notify_on_silent_duplicate(
