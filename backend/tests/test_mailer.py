@@ -16,6 +16,7 @@ class FakeSMTP:
 
     def __init__(self, host, port, timeout=None, context=None):
         self.host, self.port = host, port
+        self.timeout = timeout
         self.started_tls = False
         self.logged_in: tuple[str, str] | None = None
         self.sent: list[EmailMessage] = []
@@ -203,3 +204,18 @@ def test_a_subject_with_a_line_break_fails_the_send_instead_of_raising():
 
     assert mailer.send(bad) is False
     assert FakeSMTP.instances == []
+
+
+def test_default_timeout_is_passed_to_smtp():
+    assert mailer.send(EMAIL) is True
+    (server,) = FakeSMTP.instances
+    assert server.timeout == mailer.TIMEOUT_SECONDS
+
+
+@pytest.mark.parametrize("port", [587, 465])
+def test_custom_timeout_is_passed_to_smtp(smtp, port):
+    smtp.smtp_port = port
+
+    assert mailer.send(EMAIL, timeout=5.0) is True
+    (server,) = FakeSMTP.instances
+    assert server.timeout == 5.0

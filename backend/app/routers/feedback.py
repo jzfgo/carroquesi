@@ -5,6 +5,7 @@ from fastapi import APIRouter, Header
 from app.db.models import FeedbackSubmission
 from app.dependencies import CurrentSession, CurrentUser
 from app.schemas.feedback import FeedbackCreate, FeedbackRead
+from app.services.admin_notifications import notify_feedback
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
 
@@ -25,6 +26,7 @@ def create_feedback(
     session.add(feedback)
     session.commit()
     session.refresh(feedback)
+    notify_feedback(feedback, current_user)
     return feedback
 
 
