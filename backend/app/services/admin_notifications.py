@@ -112,12 +112,21 @@ def _send_to_admins(
         )
 
 
-def _recent_signups(session: Session) -> int:
+def _recent_signups(session: Session, *, before: datetime | None = None) -> int:
     since = datetime.now(UTC) - WAITLIST_NOTIFY_WINDOW
-    return session.exec(
+    query = (
         select(func.count())
         .select_from(WaitlistSignup)
         .where(col(WaitlistSignup.created_at) >= since)
+    )
+    if before is not None:
+        query = query.where(col(WaitlistSignup.created_at) < before)
+    return session.exec(query).one()
+
+
+def _signups_with_token(session: Session, token: str) -> int:
+    return session.exec(
+        select(func.count()).select_from(WaitlistSignup).where(WaitlistSignup.invite_token == token)
     ).one()
 
 
@@ -145,7 +154,9 @@ def notify_waitlist_signup(
         if not targets or not mailer.is_configured():
             return
         if invite_added and (
-            signup.invite_token is None or session.get(ListInvite, signup.invite_token) is None
+            signup.invite_token is None
+            or session.get(ListInvite, signup.invite_token) is None
+            or _signups_with_token(session, signup.invite_token) > 1
         ):
             return
         recent = _recent_signups(session)
@@ -155,7 +166,10 @@ def notify_waitlist_signup(
                 signup_id,
                 recent,
             )
-            if recent == WAITLIST_NOTIFY_MAX + 1 and not invite_added:
+            if (
+                not invite_added
+                and _recent_signups(session, before=signup.created_at) == WAITLIST_NOTIFY_MAX
+            ):
                 _send_pause_alert(targets)
             return
         if invite_added:

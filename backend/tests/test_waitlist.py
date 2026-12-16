@@ -481,6 +481,46 @@ def test_waitlist_invite_added_stays_silent_past_the_hourly_cap(
     assert sent_admin_emails == []
 
 
+def test_waitlist_invite_added_alerts_once_per_invite_across_old_signups(
+    client: TestClient, session: Session, user: User, sent_admin_emails: list[Email]
+):
+    _add_invite(session, user, "inv-shared")
+    old = datetime.now(UTC) - admin_notifications.WAITLIST_NOTIFY_WINDOW - timedelta(minutes=1)
+    count = admin_notifications.WAITLIST_NOTIFY_MAX * 2
+    for i in range(count):
+        session.add(WaitlistSignup(email=f"old{i}@example.com", created_at=old))
+    session.commit()
+
+    for i in range(count):
+        response = client.post(
+            "/waitlist", json={"email": f"old{i}@example.com", "invite_token": "inv-shared"}
+        )
+        assert response.status_code == 200
+
+    assert [e.subject for e in sent_admin_emails] == [
+        "Invitación añadida en lista de espera: old0@example.com"
+    ]
+
+
+def test_waitlist_pause_alert_goes_out_when_later_signups_committed_first(
+    session: Session, sent_admin_emails: list[Email]
+):
+    now = datetime.now(UTC)
+    for i in range(admin_notifications.WAITLIST_NOTIFY_MAX):
+        session.add(WaitlistSignup(email=f"early{i}@example.com", created_at=now))
+    crossing = WaitlistSignup(email="crossing@example.com", created_at=now + timedelta(seconds=1))
+    later = WaitlistSignup(email="later@example.com", created_at=now + timedelta(seconds=2))
+    session.add(crossing)
+    session.add(later)
+    session.commit()
+
+    admin_notifications.notify_waitlist_signup(session, later)
+    assert sent_admin_emails == []
+
+    admin_notifications.notify_waitlist_signup(session, crossing)
+    assert [e.subject for e in sent_admin_emails] == ["Avisos de la lista de espera en pausa"]
+
+
 def test_waitlist_signup_does_not_notify_on_concurrent_race(
     client: TestClient, session: Session, lose_commit_race, sent_admin_emails: list[Email]
 ):

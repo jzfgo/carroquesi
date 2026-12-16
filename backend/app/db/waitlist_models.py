@@ -17,6 +17,6 @@ class WaitlistSignup(SQLModel, table=True):
 
     id: str = Field(default_factory=_uuid, primary_key=True)
     email: str = Field(unique=True, index=True)
-    created_at: datetime = Field(default_factory=_now)
+    created_at: datetime = Field(default_factory=_now, index=True)
     allowed_at: datetime | None = Field(default=None, nullable=True)
     invite_token: str | None = Field(default=None, nullable=True)
