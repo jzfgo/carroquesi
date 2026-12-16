@@ -83,6 +83,6 @@ jobs:
             EMAIL_FROM=${{ vars.EMAIL_FROM }}
             EMAIL_REDIRECT_TO=${{ vars.EMAIL_REDIRECT_TO }}
             EMAIL_TOKEN_SECRET=${{ secrets.EMAIL_TOKEN_SECRET }}
-            ADMIN_NOTIFICATION_EMAIL=${{ vars.ADMIN_NOTIFICATION_EMAIL }}
+            ADMIN_NOTIFICATION_EMAIL="${{ vars.ADMIN_NOTIFICATION_EMAIL }}"
           secrets: |
             /secrets/firebase-credentials=firebase-credentials:latest

@@ -1,4 +1,5 @@
 import html
+import logging
 from datetime import UTC, datetime
 
 from sqlmodel import Session
@@ -9,6 +10,8 @@ from app.db.waitlist_models import WaitlistSignup
 from app.services import mailer
 from app.services.client_day import parse_timezone
 from app.services.mailer import Email
+
+logger = logging.getLogger(__name__)
 
 NOTIFY_TIMEOUT_SECONDS = 5.0
 
@@ -110,50 +113,57 @@ def _send_to_admins(
 def notify_waitlist_signup(
     session: Session, signup: WaitlistSignup, *, invite_added: bool = False
 ) -> None:
-    targets = recipients()
-    if not targets or not mailer.is_configured():
-        return
-    clean_email = _single_line(signup.email)
-    if invite_added:
-        title = "Invitación añadida en lista de espera"
-        subject = f"{title}: {clean_email}"
-    else:
-        title = "Nueva alta en la lista de espera"
-        subject = f"{title}: {clean_email}"
-    rows = [
-        ("Correo", signup.email),
-        ("Fecha", _format_timestamp(signup.created_at)),
-    ]
-    if signup.invite_token:
-        rows.append(("Invitación", _invite_summary(session, signup.invite_token)))
-    _send_to_admins(
-        targets,
-        subject=subject,
-        text=_render_text(title, rows),
-        html_body=_render_html(title, rows),
-    )
+    try:
+        targets = recipients()
+        if not targets or not mailer.is_configured():
+            return
+        clean_email = _single_line(signup.email)
+        if invite_added:
+            title = "Invitación añadida en lista de espera"
+            subject = f"{title}: {clean_email}"
+        else:
+            title = "Nueva alta en la lista de espera"
+            subject = f"{title}: {clean_email}"
+        rows = [
+            ("Correo", signup.email),
+            ("Fecha", _format_timestamp(signup.created_at)),
+        ]
+        if signup.invite_token:
+            rows.append(("Invitación", _invite_summary(session, signup.invite_token)))
+        _send_to_admins(
+            targets,
+            subject=subject,
+            text=_render_text(title, rows),
+            html_body=_render_html(title, rows),
+        )
+    except Exception:
+        session.rollback()
+        logger.exception("Admin waitlist notification failed for %s", signup.email)
 
 
 def notify_feedback(feedback: FeedbackSubmission, user: User) -> None:
-    targets = recipients()
-    if not targets or not mailer.is_configured():
-        return
-    author = _single_line(user.display_name or "") or _single_line(user.email)
-    title = f"Nuevo feedback de {author}"
-    contact = _single_line(feedback.email) if feedback.email else ""
-    headers = {"Reply-To": contact} if contact else {}
-    rows = [
-        ("Cuenta", _format_user(user)),
-        ("Correo de contacto", contact or "No indicado"),
-        ("Origen", feedback.source),
-        ("Fecha", _format_timestamp(feedback.created_at)),
-    ]
-    if feedback.user_agent:
-        rows.append(("Dispositivo", feedback.user_agent))
-    _send_to_admins(
-        targets,
-        subject=title,
-        text=_render_text(title, rows, message=feedback.message),
-        html_body=_render_html(title, rows, message=feedback.message),
-        headers=headers,
-    )
+    try:
+        targets = recipients()
+        if not targets or not mailer.is_configured():
+            return
+        author = _single_line(user.display_name or "") or _single_line(user.email)
+        title = f"Nuevo feedback de {author}"
+        contact = _single_line(feedback.email) if feedback.email else ""
+        headers = {"Reply-To": contact} if contact else {}
+        rows = [
+            ("Cuenta", _format_user(user)),
+            ("Correo de contacto", contact or "No indicado"),
+            ("Origen", feedback.source),
+            ("Fecha", _format_timestamp(feedback.created_at)),
+        ]
+        if feedback.user_agent:
+            rows.append(("Dispositivo", feedback.user_agent))
+        _send_to_admins(
+            targets,
+            subject=title,
+            text=_render_text(title, rows, message=feedback.message),
+            html_body=_render_html(title, rows, message=feedback.message),
+            headers=headers,
+        )
+    except Exception:
+        logger.exception("Admin feedback notification failed for %s", feedback.id)

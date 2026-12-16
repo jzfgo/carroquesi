@@ -53,7 +53,7 @@ def test_waitlist_notification_sends_plain_and_html_with_timeout(
     email, timeout = sent[0]
     assert email.to == "admin@example.com"
     assert email.subject == "Nueva alta en la lista de espera: ana@example.com"
-    assert timeout == admin_notifications.NOTIFY_TIMEOUT_SECONDS
+    assert timeout == 5.0
     assert "ana@example.com" in email.text
     assert "16/12/2026 12:05 CET" in email.text
     assert "ana@example.com" in email.html
@@ -111,6 +111,53 @@ def test_waitlist_notification_falls_back_to_raw_token_when_invite_missing(
     assert "missing-tok" in email.html
 
 
+def test_waitlist_notification_handles_dangling_invite_list_or_inviter(
+    session: Session, sent: list[tuple[Email, float]]
+):
+    inviter = User(firebase_uid="uid-only-inviter", display_name="Bob", email="bob@example.com")
+    session.add(inviter)
+    session.flush()
+    lst = List(name="Solo lista", owner_id=inviter.id)
+    session.add(lst)
+    session.flush()
+    session.add(ListInvite(id="inv-no-list", list_id="missing-list", invited_by=inviter.id))
+    session.add(ListInvite(id="inv-no-user", list_id=lst.id, invited_by="missing-user"))
+    session.add(
+        ListInvite(id="inv-both-missing", list_id="missing-list", invited_by="missing-user")
+    )
+    session.commit()
+
+    admin_notifications.notify_waitlist_signup(
+        session,
+        WaitlistSignup(
+            email="a@example.com",
+            invite_token="inv-no-list",
+            created_at=datetime(2026, 12, 16, 11, 5, tzinfo=UTC),
+        ),
+    )
+    admin_notifications.notify_waitlist_signup(
+        session,
+        WaitlistSignup(
+            email="b@example.com",
+            invite_token="inv-no-user",
+            created_at=datetime(2026, 12, 16, 11, 5, tzinfo=UTC),
+        ),
+    )
+    admin_notifications.notify_waitlist_signup(
+        session,
+        WaitlistSignup(
+            email="c@example.com",
+            invite_token="inv-both-missing",
+            created_at=datetime(2026, 12, 16, 11, 5, tzinfo=UTC),
+        ),
+    )
+
+    assert len(sent) == 3
+    assert "Bob (bob@example.com)" in sent[0][0].text
+    assert "Solo lista" in sent[1][0].text
+    assert "inv-both-missing" in sent[2][0].text
+
+
 def test_waitlist_notification_invite_added_subject(
     session: Session, sent: list[tuple[Email, float]]
 ):
@@ -150,7 +197,7 @@ def test_feedback_notification_includes_reply_to_and_details(
     assert email.to == "admin@example.com"
     assert email.subject == "Nuevo feedback de Ana García"
     assert email.headers == {"Reply-To": "contacto@example.com"}
-    assert timeout == admin_notifications.NOTIFY_TIMEOUT_SECONDS
+    assert timeout == 5.0
     for part in (email.text, email.html):
         assert "Me encanta la app" in part
         assert "Ana García" in part
@@ -184,6 +231,8 @@ def test_feedback_notification_omits_reply_to_when_contact_email_missing(
     assert "Reply-To" not in email.headers
     assert "No indicado" in email.text
     assert "No indicado" in email.html
+    assert "Dispositivo" not in email.text
+    assert "Dispositivo" not in email.html
     assert "ana@example.com" in email.text
 
 
@@ -266,3 +315,64 @@ def test_sends_one_email_per_recipient_and_skips_when_disabled(
     monkeypatch.setattr(settings, "smtp_host", "")
     admin_notifications.notify_waitlist_signup(session, signup)
     assert sent == []
+
+
+def test_feedback_notification_skips_when_disabled(monkeypatch, sent: list[tuple[Email, float]]):
+    user = User(firebase_uid="uid-dis", display_name="Ana", email="ana@example.com")
+    feedback = FeedbackSubmission(
+        user_id=user.id,
+        message="Hola",
+        created_at=datetime(2026, 12, 16, 11, 5, tzinfo=UTC),
+    )
+    settings = get_settings()
+
+    monkeypatch.setattr(settings, "admin_notification_email", "")
+    admin_notifications.notify_feedback(feedback, user)
+    assert sent == []
+
+    monkeypatch.setattr(settings, "admin_notification_email", "admin@example.com")
+    monkeypatch.setattr(settings, "smtp_host", "")
+    admin_notifications.notify_feedback(feedback, user)
+    assert sent == []
+
+
+def test_waitlist_notification_swallows_unexpected_errors_and_rolls_back(
+    session: Session, monkeypatch, sent: list[tuple[Email, float]]
+):
+    rolled_back = False
+
+    def fake_get(*args, **kwargs):
+        raise RuntimeError("db vanished")
+
+    def fake_rollback():
+        nonlocal rolled_back
+        rolled_back = True
+
+    monkeypatch.setattr(session, "get", fake_get)
+    monkeypatch.setattr(session, "rollback", fake_rollback)
+
+    signup = WaitlistSignup(
+        email="ana@example.com",
+        invite_token="inv-boom",
+        created_at=datetime(2026, 12, 16, 11, 5, tzinfo=UTC),
+    )
+
+    admin_notifications.notify_waitlist_signup(session, signup)
+
+    assert rolled_back is True
+    assert sent == []
+
+
+def test_feedback_notification_swallows_unexpected_errors(monkeypatch, sent):
+    def boom(*args, **kwargs):
+        raise RuntimeError("unexpected mailer failure")
+
+    monkeypatch.setattr(mailer, "send", boom)
+    user = User(firebase_uid="uid-err", display_name="Ana", email="ana@example.com")
+    feedback = FeedbackSubmission(
+        user_id=user.id,
+        message="Hola",
+        created_at=datetime(2026, 12, 16, 11, 5, tzinfo=UTC),
+    )
+
+    admin_notifications.notify_feedback(feedback, user)
