@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.db.models import List, ListInvite, User
 from app.db.session import get_session
 from app.db.waitlist_models import WaitlistSignup
-from app.services import mailer
+from app.services import admin_notifications, mailer
 from app.services.mailer import Email
 from tests.conftest import _make_client
 
@@ -427,3 +427,46 @@ def test_waitlist_signup_succeeds_when_email_delivery_fails(
     assert response.status_code == 200
     assert attempts == 1
     assert session.exec(select(WaitlistSignup)).one().email == "resilient@example.com"
+
+
+@pytest.fixture(name="notifier_db_dies")
+def notifier_db_dies_fixture(session: Session, monkeypatch, sent_admin_emails: list[Email]):
+    real_rollback = session.rollback
+
+    def lookup_fails(*args, **kwargs):
+        raise RuntimeError("db vanished")
+
+    def rollback_then_lose_connection():
+        real_rollback()
+
+        def dead_execute(*args, **kwargs):
+            raise RuntimeError("connection lost")
+
+        monkeypatch.setattr(session, "execute", dead_execute)
+
+    monkeypatch.setattr(admin_notifications, "_invite_summary", lookup_fails)
+    monkeypatch.setattr(session, "rollback", rollback_then_lose_connection)
+
+
+def test_waitlist_signup_answers_when_the_notifier_loses_the_database(
+    client: TestClient, notifier_db_dies
+):
+    response = client.post("/waitlist", json={"email": "new@example.com", "invite_token": "inv-x"})
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "new@example.com"
+    assert response.json()["invite_token"] == "inv-x"
+
+
+def test_waitlist_invite_added_answers_when_the_notifier_loses_the_database(
+    client: TestClient, session: Session, request: pytest.FixtureRequest
+):
+    session.add(WaitlistSignup(email="user@example.com"))
+    session.commit()
+    request.getfixturevalue("notifier_db_dies")
+
+    response = client.post("/waitlist", json={"email": "user@example.com", "invite_token": "inv-x"})
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "user@example.com"
+    assert response.json()["invite_token"] == "inv-x"
