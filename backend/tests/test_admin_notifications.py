@@ -161,6 +161,14 @@ def test_waitlist_notification_handles_dangling_invite_list_or_inviter(
 def test_waitlist_notification_invite_added_subject(
     session: Session, sent: list[tuple[Email, float]]
 ):
+    inviter = User(firebase_uid="uid-tok", display_name="Bea", email="bea@example.com")
+    session.add(inviter)
+    session.flush()
+    lst = List(name="Casa", owner_id=inviter.id)
+    session.add(lst)
+    session.flush()
+    session.add(ListInvite(id="tok-1", list_id=lst.id, invited_by=inviter.id))
+    session.commit()
     signup = WaitlistSignup(
         email="ana@example.com",
         invite_token="tok-1",

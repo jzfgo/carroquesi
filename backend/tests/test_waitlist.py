@@ -1,5 +1,5 @@
 import smtplib
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -370,9 +370,19 @@ def test_waitlist_signup_does_not_notify_on_silent_duplicate(
     assert sent_admin_emails == []
 
 
+def _add_invite(session: Session, owner: User, token: str) -> None:
+    lst = List(name=f"Lista {token}", owner_id=owner.id)
+    session.add(lst)
+    session.flush()
+    session.add(ListInvite(id=token, list_id=lst.id, invited_by=owner.id))
+    session.commit()
+
+
 def test_waitlist_signup_notifies_when_first_invite_token_is_added_to_existing(
-    client: TestClient, sent_admin_emails: list[Email]
+    client: TestClient, session: Session, user: User, sent_admin_emails: list[Email]
 ):
+    _add_invite(session, user, "inv-1")
+    _add_invite(session, user, "inv-2")
     client.post("/waitlist", json={"email": "user@example.com"})
     sent_admin_emails.clear()
 
@@ -388,6 +398,86 @@ def test_waitlist_signup_notifies_when_first_invite_token_is_added_to_existing(
         "/waitlist", json={"email": "user@example.com", "invite_token": "inv-2"}
     )
     assert resp_second.status_code == 200
+    assert sent_admin_emails == []
+
+
+def test_waitlist_signup_does_not_notify_when_added_invite_token_names_no_invite(
+    client: TestClient, session: Session, sent_admin_emails: list[Email]
+):
+    client.post("/waitlist", json={"email": "user@example.com"})
+    sent_admin_emails.clear()
+
+    response = client.post(
+        "/waitlist", json={"email": "user@example.com", "invite_token": "made-up"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["invite_token"] == "made-up"
+    assert sent_admin_emails == []
+
+
+def _fill_last_hour(session: Session, count: int) -> None:
+    now = datetime.now(UTC)
+    for i in range(count):
+        session.add(WaitlistSignup(email=f"flood{i}@example.com", created_at=now))
+    session.commit()
+
+
+def test_waitlist_signup_pauses_admin_emails_past_the_hourly_cap(
+    client: TestClient, session: Session, sent_admin_emails: list[Email]
+):
+    _fill_last_hour(session, admin_notifications.WAITLIST_NOTIFY_MAX - 1)
+
+    client.post("/waitlist", json={"email": "last@example.com"})
+    assert [e.subject for e in sent_admin_emails] == [
+        "Nueva alta en la lista de espera: last@example.com"
+    ]
+    sent_admin_emails.clear()
+
+    first_over = client.post("/waitlist", json={"email": "over1@example.com"})
+
+    assert first_over.status_code == 200
+    (pause,) = sent_admin_emails
+    assert pause.subject == "Avisos de la lista de espera en pausa"
+    assert f"Más de {admin_notifications.WAITLIST_NOTIFY_MAX} altas" in pause.text
+    assert "se siguen guardando" in pause.text
+    assert "se siguen guardando" in pause.html
+    sent_admin_emails.clear()
+
+    second_over = client.post("/waitlist", json={"email": "over2@example.com"})
+
+    assert second_over.status_code == 200
+    assert sent_admin_emails == []
+    stored = session.exec(select(WaitlistSignup)).all()
+    assert len(stored) == admin_notifications.WAITLIST_NOTIFY_MAX + 2
+
+
+def test_waitlist_signup_cap_ignores_signups_older_than_the_window(
+    client: TestClient, session: Session, sent_admin_emails: list[Email]
+):
+    old = datetime.now(UTC) - admin_notifications.WAITLIST_NOTIFY_WINDOW - timedelta(minutes=1)
+    for i in range(admin_notifications.WAITLIST_NOTIFY_MAX * 2):
+        session.add(WaitlistSignup(email=f"old{i}@example.com", created_at=old))
+    session.commit()
+
+    client.post("/waitlist", json={"email": "fresh@example.com"})
+
+    assert [e.subject for e in sent_admin_emails] == [
+        "Nueva alta en la lista de espera: fresh@example.com"
+    ]
+
+
+def test_waitlist_invite_added_stays_silent_past_the_hourly_cap(
+    client: TestClient, session: Session, user: User, sent_admin_emails: list[Email]
+):
+    _add_invite(session, user, "inv-capped")
+    _fill_last_hour(session, admin_notifications.WAITLIST_NOTIFY_MAX + 1)
+
+    response = client.post(
+        "/waitlist", json={"email": "flood0@example.com", "invite_token": "inv-capped"}
+    )
+
+    assert response.status_code == 200
     assert sent_admin_emails == []
 
 
@@ -459,8 +549,9 @@ def test_waitlist_signup_answers_when_the_notifier_loses_the_database(
 
 
 def test_waitlist_invite_added_answers_when_the_notifier_loses_the_database(
-    client: TestClient, session: Session, request: pytest.FixtureRequest
+    client: TestClient, session: Session, user: User, request: pytest.FixtureRequest
 ):
+    _add_invite(session, user, "inv-x")
     session.add(WaitlistSignup(email="user@example.com"))
     session.commit()
     request.getfixturevalue("notifier_db_dies")
