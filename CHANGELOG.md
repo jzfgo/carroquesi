@@ -7,6 +7,85 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.33.0] — 2026-12-17
+
+### Added
+- Home rows show only the emoji, the name and the last activity (JAV-335) (#657)
+
+- «Nueva lista» becomes a floating button (JAV-336) (#658)
+
+- Rows and sections part by space, not lines (JAV-337) (#660)
+
+- Animate a ticket folding and unfolding (JAV-349) (#663)
+
+- Per-worktree dev servers from Claude Code (devserver mod) (#668)
+
+- Drop sheet Cancelar links, move primary CTAs down, and add field clear button (JAV-353, JAV-354) (#673)
+
+- **items:** Move item actions to long-press sheet and add swipe-to-delete with undo (JAV-355) (#681)
+
+- **backend:** Email admin on waitlist signups and in-app feedback (#686)
+
+
+### Changed
+- Read BACKEND_URL from lib/environment in sw.ts (JAV-356) (#679)
+
+
+### Fixed
+- One ground behind every list, fused with the system bars (JAV-332) (#652)
+
+- Sheets bleed to the screen edge (JAV-333) (#653)
+
+- The home header names the screen, not the app (JAV-334) (#655)
+
+- Drop the list's progress bar (JAV-347) (#661)
+
+- Put the ticket card on the grid (#662)
+
+- Put the home on the grid (#664)
+
+- Put the item ficha on the grid (#665)
+
+- Keep sheets on the keyboard (JAV-352) (#666)
+
+- Put the close sheet on the grid (#667)
+
+- Let dev scan receipts with an App Check debug token (#670)
+
+- Put the receipt review on the grid (#669)
+
+- Expand list header button touch targets to 44px (JAV-350) (#672)
+
+- Let search take the whole list header (JAV-348) (#671)
+
+- Put «Sueles comprar» on the grid (#674)
+
+- **dashboard:** Fix mobile drag-to-reorder on home list rows (JAV-343) (#680)
+
+- Put settings and members on the grid (#682)
+
+- Put the minor sheets on the grid (#683)
+
+- **backend:** Cap waitlist admin alerts per hour (JAV-360) (#687)
+
+- A 16px gutter, with icons centred in mirrored columns (#688)
+
+- The camera scanner says so when there is no camera API (JAV-364) (#689)
+
+- A near-neutral ground, paper and surface (JAV-361) (#690)
+
+- Back from a list is an arrow, title centred between the icons (JAV-362) (#691)
+
+- Type in rem, geometry in px (JAV-363) (#692)
+
+- Match list header back arrow size to search and menu icons (#693)
+
+- Leave the Android navigation bar to the system theme (#694)
+
+- Bring the item row and the Impeccable sidecar back in line with DESIGN.md (#695)
+
+
+---
 ## [0.32.0] — 2026-12-13
 
 ### Added
