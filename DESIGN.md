@@ -53,19 +53,19 @@ typography:
     fontFamily: "Patrick Hand SC, Bradley Hand, cursive"
     fontSize: "18.9px"
     fontWeight: 400
-    lineHeight: 1.25
+    lineHeight: 1.3
     letterSpacing: "0.045em"
   written-sm:
     fontFamily: "Patrick Hand SC, Bradley Hand, cursive"
     fontSize: "13.5px"
     fontWeight: 400
-    lineHeight: 1.25
+    lineHeight: 1.3
     letterSpacing: "0.05em"
   data:
     fontFamily: "JetBrains Mono, ui-monospace, SF Mono, Consolas, monospace"
     fontSize: "17.5px"
     fontWeight: 600
-    lineHeight: 1.2
+    lineHeight: 1.3
     letterSpacing: "0.02em"
 rounded:
   xs: "4px"
@@ -365,7 +365,9 @@ itself against those five.
   meta.
 - **Data** (600, 17.5px from `--fs-17-5`, 0.02em, uppercase, tabular):
   printed content. Its meta step is 12.5px (`--fs-12-5`), matched to written
-  meta by cap height. Covers all prices, EANs, totals. Money is `5,34 €` — comma decimal, the sign after
+  meta by cap height. The unit price under a row's amount is `--fs-13`: a
+  second figure in the amount column, not meta. Covers all prices, EANs,
+  totals. Money is `5,34 €` — comma decimal, the sign after
   the figure, joined by a no-break space; thousands group with a dot from
   four digits (`1.234,50 €`). Unit prices carry the sign and the
   unit: `8,82 €/kg`, `0,89 €/ud` (`€/KG`, `€/UD` in the caps voice). Never a
