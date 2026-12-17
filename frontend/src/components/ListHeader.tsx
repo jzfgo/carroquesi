@@ -2,6 +2,8 @@ import { ArrowLeft, Menu, Search } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import './ListHeader.css'
 
+const ICON_SIZE = 20
+
 interface Props {
   title: string
   emoji: string | null
@@ -42,7 +44,7 @@ export function ListHeader({
               onClick={onBack}
               aria-label="Volver a las listas"
             >
-              <ArrowLeft size={22} aria-hidden />
+              <ArrowLeft size={ICON_SIZE} aria-hidden />
             </button>
           ) : (
             <div className="list-header__back" aria-hidden />
@@ -63,7 +65,7 @@ export function ListHeader({
                 onClick={onSearch}
                 aria-label="Buscar en la lista"
               >
-                <Search size={20} />
+                <Search size={ICON_SIZE} />
               </button>
             )}
             <button
@@ -72,7 +74,7 @@ export function ListHeader({
               onClick={onMenuOpen}
               aria-label="Abrir menú"
             >
-              <Menu size={20} />
+              <Menu size={ICON_SIZE} />
             </button>
           </div>
         </>

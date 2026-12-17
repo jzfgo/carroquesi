@@ -74,3 +74,16 @@ test('back is an arrow alone, named for where it goes', () => {
   fireEvent.click(back)
   expect(onBack).toHaveBeenCalledOnce()
 })
+
+test('header icons share the 20px size', () => {
+  render(<ListHeader {...baseProps} onBack={vi.fn()} onSearch={vi.fn()} />)
+  for (const name of [
+    'Volver a las listas',
+    'Buscar en la lista',
+    'Abrir menú',
+  ]) {
+    const svg = screen.getByRole('button', { name }).querySelector('svg')
+    expect(svg).toHaveAttribute('width', '20')
+    expect(svg).toHaveAttribute('height', '20')
+  }
+})
