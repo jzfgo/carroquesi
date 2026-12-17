@@ -140,7 +140,7 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 2px solid var(--border);
+  border: 2px solid var(--border-strong);
   background: none;
   cursor: pointer;
 }
@@ -213,10 +213,10 @@
 
 .item-card__name {
   font-family: var(--font-written);
-  font-size: calc(var(--fs-24) * var(--written-scale));
+  font-size: calc(var(--fs-21) * var(--written-scale));
   font-weight: 400;
   line-height: var(--lh-snug);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.045em;
   text-transform: uppercase;
   color: var(--ink-0);
   overflow-wrap: anywhere;
@@ -225,9 +225,9 @@
 .item-card__qty {
   flex-shrink: 0;
   font-family: var(--font-written);
-  font-size: calc(var(--fs-24) * var(--written-scale));
+  font-size: calc(var(--fs-21) * var(--written-scale));
   line-height: var(--lh-snug);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.045em;
   text-transform: uppercase;
   color: var(--ink-0);
   white-space: nowrap;
@@ -235,9 +235,9 @@
 
 .item-card__meta {
   font-family: var(--font-written);
-  font-size: calc(var(--fs-18) * var(--written-scale));
+  font-size: calc(var(--fs-15) * var(--written-scale));
   line-height: var(--lh-snug);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-1);
 }
@@ -251,11 +251,11 @@
 
 .item-card__amount-total {
   font-family: var(--font-mono);
-  font-size: var(--fs-20);
+  font-size: var(--fs-17-5);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: var(--lh-snug);
-  color: var(--ink-0);
+  color: var(--ink-1);
   white-space: nowrap;
 }
 
@@ -281,16 +281,16 @@
 
 .item-card--bought .item-card__name {
   font-family: var(--font-mono);
-  font-size: var(--fs-20);
-  font-weight: 500;
-  letter-spacing: var(--tracking-wide);
+  font-size: var(--fs-17-5);
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--ink-1);
 }
 
 .item-card--bought .item-card__meta {
   font-family: var(--font-mono);
-  font-size: var(--fs-15);
-  letter-spacing: var(--tracking-wide);
+  font-size: var(--fs-12-5);
+  letter-spacing: 0.02em;
   color: var(--ink-2);
 }
 

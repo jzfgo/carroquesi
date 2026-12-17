@@ -38,10 +38,10 @@
 
 .suggestion-row__name {
   font-family: var(--font-written);
-  font-size: calc(var(--fs-24) * var(--written-scale));
+  font-size: calc(var(--fs-21) * var(--written-scale));
   font-weight: 400;
   line-height: var(--lh-snug);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.045em;
   text-transform: uppercase;
   color: var(--ink-2);
   overflow-wrap: anywhere;
@@ -49,9 +49,9 @@
 
 .suggestion-row__meta {
   font-family: var(--font-written);
-  font-size: var(--fs-15);
+  font-size: calc(var(--fs-15) * var(--written-scale));
   line-height: var(--lh-snug);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-2);
 }
