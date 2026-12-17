@@ -131,12 +131,10 @@ components:
 
 # Design System: CarroQueSí
 
-> **This file is the system.** It describes CarroQueSí's visual world as
-> decided in the 2026-08 redesign and changed by the 2026-12 polish (JAV-331):
-> one ground instead of boards, sheets that bleed to the screen edge, and
-> separation by space instead of lines. Where this file and the current UI
-> disagree, **this file wins** and the UI is what needs to change. The
-> alignment work of the polish is tracked in Linear (JAV-338), not here.
+> **This file is the system.** It describes CarroQueSí's visual world. Where
+> this file and the current UI disagree, **this file wins** and the UI is what
+> needs to change. It also wins over the design handoff where it names a frame
+> it overrides, and on the 2026-12 polish points AGENTS.md lists.
 >
 > The frontmatter carries light-mode values; every colour has a hand-authored
 > dark counterpart in `colorsAndType.css`, noted in prose below. When you
@@ -167,8 +165,7 @@ carry the state, so colour has nothing left to do there.
 `16c`). Sheet, perforation and handwriting are the language of an _open list_;
 everywhere else — dashboard, sign-up, settings, search — is the same ground
 with flat interface on it. So entering a list means something. That
-confinement is the single most load-bearing decision in the system; several
-otherwise-good designs were rejected to keep it.
+confinement is the single most load-bearing decision in the system.
 
 **Key characteristics:**
 
@@ -209,8 +206,7 @@ browser accepts a modern colour there.
 
 ### The ground
 
-One ground (`--ground`, `#efeff0` / `#09090a`) replaces the six per-list
-boards of the 2026-08 redesign. It sits behind every screen: the list view,
+One ground (`--ground`, `#efeff0` / `#09090a`) sits behind every screen: the list view,
 the space between sheets, the list header and the dashboard. Its reference is
 the background of the GitHub and Claude apps for Android, in Linear's
 near-neutral tone: a soft grey in light, close to black in dark, with the
@@ -226,11 +222,11 @@ none.
 parte_). The ground may become a personal choice only if the choice reaches
 every surface it covers, the system bars included. A colour that stops at the
 header, or that only some screens take, breaks the one-surface reading the
-ground exists for. Until that holds, the ground is the one value above, and
-the per-list boards (`--board-*`, `UserListPref`, ADR-021) are withdrawn.
+ground exists for. Until that holds, the ground is the one value above
+(ADR-021).
 
 A list's emoji and name are its identity and stay shared with the whole
-household (rule 20). Without boards, nothing about a list's look is personal.
+household (rule 20). Nothing about a list's look is personal.
 
 ### Semantic
 
@@ -272,9 +268,8 @@ The paper rungs below share the paper's chroma and hue:
 - **Dashed stroke**: `--rule-dashed` (`#b9b9ba` / `#444445`) draws what is not
   real yet (_The Dashed-Means-Not-Yet Rule_): an empty slot, an unconfirmed
   price. It is a step stronger than a solid stroke, because dashes have half
-  the pixels (rule 19). It no longer divides sections. The solid row divider
-  `--rule` is withdrawn: rows and sections separate by space (_The
-  Space-Not-Lines Rule_).
+  the pixels (rule 19). It never divides: rows and sections separate by
+  space (_The Space-Not-Lines Rule_).
 - **Ink ramp**: `--ink-0` (`#15161b` / `#f0f1f5`) → `--ink-1` (`#353742` /
   `#c9cbd3`) → `--ink-2` (`#666976` / `#92959f`) → `--ink-3` (`#94969f` /
   `#7b7e88`). Only the first three carry text; `--ink-3` is for borders and
@@ -439,7 +434,7 @@ of the screen (of `#root`, on a wide window), with no side margin. Stacked
 sheets are parted by `--space-6` (32px) of ground, never by a line. The gap is
 wide on purpose: it is how the ground shows between the tickets.
 
-**The implicit grid.** Alignment does the work hairlines used to do. Every
+**The implicit grid.** Alignment does the work a line would do. Every
 screen, sheet and sheet-like surface shares one grid:
 
 - **Gutter, 16px, both sides** (`--gutter`). Content starts 16px from the
@@ -485,7 +480,7 @@ screen, sheet and sheet-like surface shares one grid:
   height. Groups part with `--space-5` (24px) and a label in the group's own
   ink. The space between groups is always larger than the space inside one.
 
-Measured geometry, final in the handoff:
+Measured geometry:
 
 - **Rows**: list rows 46px short, 54px with meta; home list rows 52px;
   settings rows 52px; item-detail rows 48px; the seal row 48px.
@@ -503,9 +498,8 @@ sheet rows and large CTAs. The `.hit` pattern (transparent padding plus
 negative margin) grows the target without moving anything, and
 `box-sizing: border-box` goes on every bordered control. The list header is
 56px and sticky; the Smart Input bar is fixed to the bottom; bottom sheets and
-toasts respect `env(safe-area-inset-bottom)`. The status bar takes `--ground`
-through the `theme-color` meta tag, in both lights. The installed app's
-navigation bar follows the system theme.
+toasts respect `env(safe-area-inset-bottom)`. The system bars are covered in
+_The ground_.
 
 ### Named Rules
 
@@ -677,8 +671,8 @@ nothing behind it (_la mascota, una vez por sesión como mucho_). "All bought"
 keeps the sheet: the "Por comprar" head stays at zero — over the blank-sheet
 message when the cart is empty too, or straight over the die-cut and the
 talón (one cut, nothing above it). No ¡listo! line, no day
-total. This overrides the handoff's fourth-state prose (maintainer decision,
-2026-08-19), which had the sheet disappear behind the day's ticket. The full
+total. This overrides the handoff's fourth-state prose, where the sheet
+disappeared behind the day's ticket. The full
 no-results search card is likewise reserved for when both reads are empty —
 pending sheet _and_ the stack's history search; over history results, nothing
 paints above them.
@@ -710,16 +704,16 @@ contract, since no stylesheet enforces them.
   the action is the sheet's primary confirm.
 - **Disabled:** `--border` ground or 40–50% opacity, plus
   `cursor: not-allowed` — never a dimmed row (_The Dim-By-Ink Rule_).
-- **Floating button (extended FAB):** «Nueva lista» on the dashboard, in
-  place of the «Crear lista» card at the end of the list (JAV-336), after the
-  «New project» button of the Claude app. A `+` glyph and the label, Geist
+- **Floating button (extended FAB):** «Nueva lista» on the dashboard,
+  modelled on the «New project» button of the Claude app. A `+` glyph and the label, Geist
   600 at `--fs-15`, `--tinta-0` ground, `--accent-fg` text, `--r-pill`,
   48px tall (`--hit-tap`), 16px inset before the glyph and 20px after the
   label. It floats bottom-right, on the right gutter, above
   `env(safe-area-inset-bottom)`, and casts `--shadow-md`: it has genuinely
   left the page. Scrolling down the list folds it to a 48px circle with the
   glyph alone, and scrolling up unfolds the label, over 200 ms (none under
-  reduced motion); at the top of the page it is always unfolded. Press is scale 0.97 like any button. It is the dashboard's
+  reduced motion); at the top of the page it is always unfolded. Press is
+  scale 0.97 like any button. It is the dashboard's
   one primary; there is no second way to create a list (_The One-Path
   Rule_). The empty dashboard has no list to float over: its «Crear la
   primera lista» call stands in for the button, which does not show.
@@ -735,8 +729,8 @@ contract, since no stylesheet enforces them.
 in «Cerrar compra», «Registrar compra» and «Guardar un ticket» are a styled
 native `<select>` — chips wrapped to two rows from the third store on and
 broke the row's height against the date control. The «+ otra» entry is the
-last option; where the store is optional, «Sin tienda» is the first. Decided
-2026-08-17 (JAV-196), superseding the chip rows in frames 10b/26a.
+last option; where the store is optional, «Sin tienda» is the first. This
+overrides the chip rows in frames 10b/26a.
 
 ### Cards / Containers
 
@@ -766,23 +760,23 @@ last option; where the store is optional, «Sin tienda» is the first. Decided
 
 The list header is 56px, sticky, on the `--ground`, with no bottom hairline:
 it is the same surface as the screen and the status bar above it. Back
-is an accent-coloured arrow alone on the left, named «Volver a las listas»
-(JAV-362). Its 32px column mirrors the menu's, and its 44px hit area spills
+is an accent-coloured arrow alone on the left, named «Volver a las listas».
+Its 32px column mirrors the menu's, and its 44px hit area spills
 over that column. The title is Bree Serif at the headline size, centred in
 the space between back and the actions and truncated there, so it keeps the
 same distance from the icons on both sides. The actions are on the right.
 Back inside a sheet stays a chevron with the name of the step it returns to:
 in a stack of sheets the way back is not obvious.
 
-**Searching takes the whole header** (JAV-348, superseding `21b` / `5c`, where
-back stayed beside the pill and read as a way out of search): the pill replaces
+**Searching takes the whole header** (overriding `21b` / `5c`, where back
+beside the pill read as a way out of search): the pill takes the place of
 back, the title and the action cluster inside the same 56px row, flush to the
 16px side gutters and centred vertically in the header row. Exiting search is
 the close disc inside the pill or `Escape`, returning focus to the search
 button. The pill is `--surface` with the 1.5px accent as a shadow ring (a
 fractional border renders unevenly). It eases in over `--dur-base`; closing
 returns the store chips, their row growing over `--dur-base` and their fade
-over `--dur-fast`. Originally implemented per JAV-190 (2026-08).
+over `--dur-fast`.
 
 ### Item Row
 
@@ -812,10 +806,10 @@ in the cart detaches along the die-cut and falls into the previous-purchase
 area as a receipt with gaps — a real purchase missing data, not a reminder.
 Nothing is asked of the user, and the date already says how old it is.
 
-**The stack shows its last ten trips expanded** (JAV-187, 2026-08,
-superseding frame `18a`'s one-expanded-two-folded — most shops ended up as
-headers or behind the door). The «Compras anteriores» door keeps everything
-older than the tenth; «Guardar un ticket» is unchanged. The stack's first
+**The stack shows its last ten trips expanded** (overriding frame `18a`,
+which folded all but one, so most shops ended up as headers or behind the
+door). The «Compras anteriores» door keeps everything older than the tenth.
+The stack's first
 page carries its lines in one batched read (`include_items`), so ten open
 receipts cost one request, not ten.
 
@@ -823,8 +817,8 @@ receipts cost one request, not ten.
 _not_ change — the product's identity — while giving no acknowledgement to
 the fields that did, and it makes re-buying feel like undoing something dead,
 when re-buying is a primary function. The state is carried by the circle, the
-sheet, the typeface and the amount column. `--ink-strike` and `.t-strike` were
-deleted; do not reintroduce them.
+sheet, the typeface and the amount column. No token or class draws a
+strike.
 
 ### Paper Sheet
 
@@ -836,12 +830,11 @@ receipt's cut edge in light, the **perforation** and the receipt's miniature.
 Both sheets share one face (`--paper-0`) and one relief (cast in light, edge
 in dark — _The Same-Relief Rule_). Those read one-handed in an aisle.
 
-The crease — a static treatment for the live product and a full procedural
-generator for marketing surfaces — is **out of scope of the 2026-08
-redesign**; the apparatus and its analysis are kept on record in
-[docs/design/crease-archive.md](docs/design/crease-archive.md), and its tokens
-(`--paper-facet-*`, `--paper-relief-*`, `--paper-seed`, `--paper-amp`) still
-ship, descoped rather than deleted.
+The crease (a static treatment for the live product, a procedural generator
+for marketing surfaces) is **not built**. Its analysis is on record in
+[docs/design/crease-archive.md](docs/design/crease-archive.md); its tokens
+(`--paper-facet-*`, `--paper-relief-*`, `--paper-seed`, `--paper-amp`) ship
+unused.
 
 ### Bottom Sheets
 
@@ -868,8 +861,8 @@ time the unmount.
 **Set-only switch** (list options sheet, `21a`). The default-list switch has
 no off gesture — the default moves by marking _another_ list (ADR-007). While
 on, it renders dimmed (opacity 0.5, `aria-disabled`); the tap still lands and
-is answered with a toast naming the way out. Decided 2026-08-17 (JAV-195),
-superseding the plain switch in frame `21a`.
+is answered with a toast naming the way out. This overrides the plain switch
+in frame `21a`.
 
 ## Do's and Don'ts
 
@@ -945,11 +938,7 @@ superseding the plain switch in frame `21a`.
 
 ---
 
-A rule 21 ("the board may leave the list as colour, never as material") was
-proposed and withdrawn; it and the redesign's decided-against list (aisle
-mode, the floating close-trip pill, a shared board, the board outside the
-list, ticket stitching) are on record in the design handoff (claude.ai design
-project `dfaf3276`), not restated here. The 2026-12 polish (JAV-331) then
-withdrew the per-list boards altogether, let the sheets bleed, dropped
-dividers, and replaced the dashed «Nueva lista» card with a floating button.
-On those points this file supersedes the handoff's frames.
+Options decided against (aisle mode, the floating close-trip pill, per-list
+or shared boards, ticket stitching) are on record in the design handoff
+(claude.ai design project `dfaf3276`). Don't propose them again without new
+evidence.
