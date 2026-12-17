@@ -588,7 +588,7 @@
   position: absolute;
   z-index: 2;
   top: calc(100% + 2px);
-  left: 116px;
+  left: calc(var(--gutter) + 100px);
   right: var(--gutter);
   display: flex;
   flex-direction: column;

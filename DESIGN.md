@@ -430,7 +430,9 @@ screen, sheet and sheet-like surface shares one grid:
   pencil. Amounts end on one line, a row's amount where the ticket's total
   ends, at twice the distance from the edge to the pencil's centre
   (`2 × gutter + 14px`). The pencil and each chevron then have the same space
-  on both sides.
+  on both sides. A row with its own action icon (the ficha's scan, Open Food
+  Facts bulb or undo) shows the icon in place of the chevron, on the same
+  column. Its value still ends on the amount line.
 - **Fold without moving.** Folding or opening a ticket moves nothing in its
   header: the thumbnail, the titles and the total keep their place, and the
   fold chevron yields its spot to the pencil.
