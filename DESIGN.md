@@ -404,9 +404,10 @@ sheets are parted by `--space-3` (12px) of ground, never by a line.
 **The implicit grid.** Alignment does the work hairlines used to do. Every
 screen, sheet and sheet-like surface shares one grid:
 
-- **Gutter, 20px, both sides.** Content starts 20px from the left edge and
-  ends 20px from the right edge: the header's back button, a sheet's title,
-  its rows, a ticket's header, the stack's doors. The gutter is the inset of
+- **Gutter, 16px, both sides** (`--gutter`). Content starts 16px from the
+  left edge and ends 16px from the right edge: the header's back button, a
+  sheet's title, its rows, a ticket's header, the stack's doors, the filter
+  chips and the input bar. The gutter is the inset of
   the content, not a margin around the paper. A full-width button, such as
   the empty home's «Crear la primera lista», runs from gutter to gutter at
   every width, with no cap that pulls it in on a wide phone.
@@ -414,15 +415,22 @@ screen, sheet and sheet-like surface shares one grid:
   icon, a list's emoji, a ticket's thumbnail) starts on the gutter. A
   product row's leading column is the thumbnail's 34px, in «Por comprar»,
   «Sueles comprar» and the tickets alike. The 24px circle, solid or
-  dashed, centres in it, so a ticket's thumbnail and the circles below it
-  share one centre line, and the text starts with a ticket's title.
-  Stacked sheets share both columns.
+  dashed, and the re-buy icon centre in it, so a ticket's thumbnail and the
+  icons below it share one centre line, and the text starts with a ticket's
+  title. Stacked sheets share both columns.
 - **Text column.** Text that follows a leading element starts at one
   x-position per surface, whatever the size of the element in a given row.
-  A heading with no leading element starts on the gutter.
-- **Trailing column.** Amounts end on one line: a row's amount ends where
-  the ticket's total ends. Chevrons and the edit pencil share one icon
-  column at the right gutter, centred on each other.
+  In a product row and a ticket's header, the space between the leading
+  column and the text equals the gutter, so
+  the thumbnail has the same space on both sides, and any icon centred in
+  the column does too (16 · 34 · 16: text at 66px). A heading with no leading
+  element starts on the gutter.
+- **Trailing column.** The edit pencil's glyph ends on the right gutter.
+  Chevrons, the fold chevron and the sheet's item count centre on the
+  pencil. Amounts end on one line, a row's amount where the ticket's total
+  ends, at twice the distance from the edge to the pencil's centre
+  (`2 × gutter + 14px`). The pencil and each chevron then have the same space
+  on both sides.
 - **Fold without moving.** Folding or opening a ticket moves nothing in its
   header: the thumbnail, the titles and the total keep their place, and the
   fold chevron yields its spot to the pencil.
@@ -722,7 +730,7 @@ phone a percentage still overlaps.
 **Searching takes the whole header** (JAV-348, superseding `21b` / `5c`, where
 back stayed beside the pill and read as a way out of search): the pill replaces
 back, the title and the action cluster inside the same 56px row, flush to the
-20px side gutters and centred vertically in the header row. Exiting search is
+16px side gutters and centred vertically in the header row. Exiting search is
 the close disc inside the pill or `Escape`, returning focus to the search
 button. The pill is paper-0 with the 1.5px accent as a shadow ring (a
 fractional border renders unevenly). It eases in over `--dur-base`; closing
@@ -840,7 +848,7 @@ superseding the plain switch in frame `21a`.
 - **Do** add tracking whenever setting uppercase.
 - **Do** keep the accent rare — it marks what is interactive, not what is
   present.
-- **Do** put content on the grid: the 20px gutter on both sides, one leading
+- **Do** put content on the grid: the 16px gutter on both sides, one leading
   edge, one text column, one trailing edge.
 
 ### Don't:

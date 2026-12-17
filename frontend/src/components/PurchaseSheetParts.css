@@ -1,7 +1,7 @@
 .psheet-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gutter);
   padding: 0 var(--gutter) 14px;
   flex-shrink: 0;
 }
@@ -141,13 +141,14 @@
 }
 
 .psheet-table {
-  --psheet-trail: 16px;
+  --psheet-trail: calc(var(--gutter) + 14px - var(--psheet-gap));
   --psheet-gap: 8px;
   --psheet-cols: minmax(0, 1fr) 64px 72px var(--psheet-trail);
 }
 
 .psheet-table--checks {
-  --psheet-cols: 34px minmax(0, 1fr) 64px 72px var(--psheet-trail);
+  --psheet-cols: calc(34px + var(--gutter) - var(--psheet-gap)) minmax(0, 1fr)
+    64px 72px var(--psheet-trail);
 }
 
 .psheet-grid {

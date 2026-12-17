@@ -76,10 +76,10 @@
 
 .rss-selectall {
   flex-shrink: 0;
-  justify-self: center;
+  justify-self: start;
   width: 20px;
   height: 20px;
-  margin: calc((1lh - 20px) / 2) 0;
+  margin: calc((1lh - 20px) / 2) 7px;
   font: inherit;
   padding: 0;
   overflow: visible;
@@ -127,7 +127,7 @@
 }
 
 .rss-row__hit {
-  justify-self: center;
+  justify-self: start;
   display: flex;
   align-items: center;
   justify-content: center;
