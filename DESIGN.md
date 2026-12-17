@@ -482,8 +482,9 @@ screen, sheet and sheet-like surface shares one grid:
 
 Measured geometry:
 
-- **Rows**: list rows 46px short, 54px with meta; home list rows 52px;
-  settings rows 52px; item-detail rows 48px; the seal row 48px.
+- **Rows**: list rows 44px short (the `--hit-min` floor), 59px with meta
+  (56px once bought, in mono); home list rows 52px; settings rows 52px;
+  item-detail rows 48px; the seal row 48px.
 - **A home list row** shows the emoji, the name and, at the right edge, the
   date of the list's last activity in `--ink-2`, with an accent star before
   it on the default list. Nothing else: no counts, no members, no menu. The
