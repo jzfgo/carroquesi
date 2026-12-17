@@ -19,7 +19,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 1.25rem 0.75rem;
+  padding: 1.25rem var(--gutter) 0.75rem;
   background: var(--bg);
 }
 
@@ -82,7 +82,7 @@
   flex-direction: column;
   flex: 1;
   justify-content: center;
-  padding: 0 1.25rem 3rem;
+  padding: 0 var(--gutter) 3rem;
 }
 
 .dashboard-screen__spinner {
@@ -97,7 +97,7 @@
 
 .dashboard-screen__retry {
   min-height: var(--hit-tap);
-  padding: 0 1.25rem;
+  padding: 0 var(--gutter);
   border-radius: var(--r-sm);
   background: var(--accent);
   color: var(--accent-fg);

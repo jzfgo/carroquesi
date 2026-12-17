@@ -8,7 +8,7 @@ import {
 } from './fixtures'
 
 const LIST_ID = SEED_LISTS[0].id
-const GUTTER = 20
+const GUTTER = 16
 const GROUP_GAP = 24
 const BTN_GAP = 8
 const HIT_MIN = 44

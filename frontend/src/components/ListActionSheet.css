@@ -272,7 +272,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: calc(100% - 40px);
+  width: calc(100% - 2 * var(--gutter));
   min-height: var(--hit-tap);
   margin: 0 var(--gutter) var(--space-2);
   padding: 0 16px;
@@ -291,7 +291,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: calc(100% - 40px);
+  width: calc(100% - 2 * var(--gutter));
   min-height: var(--hit-min);
   margin: 0 var(--gutter);
   padding: 0 16px;

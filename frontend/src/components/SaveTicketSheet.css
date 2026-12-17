@@ -157,7 +157,7 @@
   justify-content: center;
   gap: 8px;
   box-sizing: border-box;
-  width: calc(100% - 40px);
+  width: calc(100% - 2 * var(--gutter));
   min-height: 48px;
   margin: var(--space-5) var(--gutter) 0;
   border: 1px solid var(--paper-edge);
