@@ -21,7 +21,7 @@
 }
 
 .list-screen .push-priming {
-  margin: 10px 12px 0;
+  margin: 10px var(--gutter) 0;
 }
 
 .list-screen .filter-bar__chip {
@@ -53,8 +53,8 @@
 
 .receipt-source-picker {
   gap: 8px;
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
 }
 
 .receipt-source-picker__btn {

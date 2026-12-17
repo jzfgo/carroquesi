@@ -1,6 +1,6 @@
 .create-list-fab {
   position: fixed;
-  right: 20px;
+  right: var(--gutter);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
   z-index: 10;
   display: flex;

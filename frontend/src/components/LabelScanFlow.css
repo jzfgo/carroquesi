@@ -6,7 +6,7 @@
 }
 
 .label-read__head {
-  padding: 0 20px 12px;
+  padding: 0 var(--gutter) 12px;
 }
 
 .label-read__title {
@@ -41,7 +41,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 16px 20px 0;
+  padding: 16px var(--gutter) 0;
 }
 
 .label-figs {
@@ -126,7 +126,7 @@
 }
 
 .label-read__text {
-  margin: 16px 20px 0;
+  margin: 16px var(--gutter) 0;
   font-family: var(--font-sans);
   font-size: var(--fs-14);
   line-height: 1.45;
@@ -142,7 +142,7 @@
 }
 
 .label-read__small--foot {
-  margin: 2px 20px 0;
+  margin: 2px var(--gutter) 0;
   text-align: center;
 }
 
@@ -150,7 +150,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 20px 20px 0;
+  padding: 20px var(--gutter) 0;
 }
 
 .label-read__primary {

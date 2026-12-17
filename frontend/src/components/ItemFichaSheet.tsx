@@ -261,9 +261,8 @@ function ProductField({
   ]
     .filter(Boolean)
     .join(' ')
-  const withAction = action ? ' ficha__field--with-action' : ''
   const row = undo ? (
-    <div className={`ficha__field${withAction}`}>
+    <div className="ficha__field">
       <span className="ficha__field-label">{label}</span>
       <span className="ficha__field-values">
         <button
@@ -285,21 +284,20 @@ function ProductField({
         </button>
         {note && <span className="ficha__field-note">{note}</span>}
       </span>
-      <button
-        type="button"
-        className="ficha__field-hit ficha__field-chevron"
-        tabIndex={-1}
-        aria-hidden="true"
-        onClick={onEdit}
-      >
-        <ChevronRight size={14} />
-      </button>
+      {!action && (
+        <button
+          type="button"
+          className="ficha__field-hit ficha__field-chevron"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={onEdit}
+        >
+          <ChevronRight size={14} />
+        </button>
+      )}
     </div>
   ) : (
-    <button
-      className={`ficha__field ficha__field--tappable${withAction}`}
-      onClick={onEdit}
-    >
+    <button className="ficha__field ficha__field--tappable" onClick={onEdit}>
       <span className="ficha__field-label">{label}</span>
       <span className="ficha__field-values">
         <span className={valueClass}>{value ?? empty}</span>
@@ -310,7 +308,7 @@ function ProductField({
           <span className="ficha__field-note">{note}</span>
         )}
       </span>
-      <ChevronRight size={14} className="ficha__field-chevron" />
+      {!action && <ChevronRight size={14} className="ficha__field-chevron" />}
     </button>
   )
   if (!action) return row

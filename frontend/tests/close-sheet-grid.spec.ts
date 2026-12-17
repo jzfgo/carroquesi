@@ -9,8 +9,8 @@ import {
 
 const LIST_ID = SEED_LISTS[0].id
 const CART = SEED_ITEMS[LIST_ID].filter((i) => !i.purchased).slice(0, 2)
-const GUTTER = 20
-const AMOUNT_END = GUTTER + 16 + 8
+const GUTTER = 16
+const AMOUNT_END = 2 * GUTTER + 14
 const FIELD_TEXT = GUTTER + 1.5 + 12
 const GROUP_GAP = 24
 const BUTTON_GAP = 8

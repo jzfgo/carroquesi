@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, hidePrimingCard, SEED_LISTS, test } from './fixtures'
 
 const LIST_ID = SEED_LISTS[0].id
-const GUTTER = 20
+const GUTTER = 16
 const GROUP_GAP = 24
 const BUTTON_GAP = 8
 const HIT_MIN = 44

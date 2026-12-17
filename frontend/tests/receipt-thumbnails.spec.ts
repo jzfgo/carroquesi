@@ -164,10 +164,17 @@ test('a ticket sits on the grid, folded or open', async ({ page }) => {
   const chevron = await box('.item-card__chevron')
 
   expect(midX(lead)).toBe(midX(thumb))
+  expect(midX(await box('.item-card__rebuy svg'))).toBe(midX(thumb))
+  expect(titles.x - (thumb.x + thumb.width)).toBe(thumb.x)
   expect(name.x).toBe(titles.x)
   expect(midX(chevron)).toBe(midX(pencil))
   const amount = await box('.item-card__amount-total')
   expect(amount.x + amount.width).toBe(total.x + total.width)
+  const width = page.viewportSize()?.width ?? 0
+  expect(width - (total.x + total.width)).toBeCloseTo(
+    2 * (width - midX(pencil)),
+    0,
+  )
   expect(midX(fold)).toBe(midX(pencil))
   expect(Math.abs(midY(titles) - midY(thumb))).toBeLessThanOrEqual(0.5)
   expect(Math.abs(midY(pencil) - midY(total))).toBeLessThanOrEqual(0.5)
@@ -177,6 +184,9 @@ test('a ticket sits on the grid, folded or open', async ({ page }) => {
   const pendingName = await pending.locator('.item-card__name').boundingBox()
   expect(circle && midX(circle)).toBe(midX(lead))
   expect(pendingName?.x).toBe(name.x)
+
+  const count = await page.locator('.paper__title-count').first().boundingBox()
+  expect(count && midX(count)).toBe(midX(pencil))
 })
 
 test('an open trip folds without moving its header', async ({ page }) => {

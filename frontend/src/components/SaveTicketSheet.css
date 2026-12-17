@@ -1,5 +1,5 @@
 .save-sheet__head {
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .save-sheet__title {
@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 20px 0;
+  padding: 14px var(--gutter) 0;
 }
 
 .save-sheet__head + .save-sheet__field-block,
@@ -102,7 +102,7 @@
 }
 
 .save-sheet__body {
-  padding: 14px 20px 0;
+  padding: 14px var(--gutter) 0;
 }
 
 .save-field {
@@ -131,7 +131,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .save-sheet__save {
@@ -157,9 +157,9 @@
   justify-content: center;
   gap: 8px;
   box-sizing: border-box;
-  width: calc(100% - 40px);
+  width: calc(100% - 2 * var(--gutter));
   min-height: 48px;
-  margin: var(--space-5) 20px 0;
+  margin: var(--space-5) var(--gutter) 0;
   border: 1px solid var(--paper-edge);
   border-radius: var(--r-md);
   background: none;

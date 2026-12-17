@@ -18,9 +18,9 @@ const RECEIPT_IMAGE = path.join(
   import.meta.dirname,
   '../public/transparent.png',
 )
-const GUTTER = 20
+const GUTTER = 16
 const LEAD = 34
-const AMOUNT_END = GUTTER + 16 + 8
+const AMOUNT_END = 2 * GUTTER + 14
 const GROUP_GAP = 24
 const BUTTON_GAP = 8
 const HIT_MIN = 44
@@ -134,6 +134,7 @@ for (const width of [360, 412]) {
     const title = await boxOf(sheet.locator('.psheet-title'))
     const head = await boxOf(sheet.locator('.psheet-head__main'))
     nearPixel(middle(head), middle(thumb))
+    nearPixel(title.x, GUTTER + LEAD + GUTTER)
 
     const leadCentre = GUTTER + LEAD / 2
     nearPixel(centre(await boxOf(sheet.locator('.rss-selectall'))), leadCentre)

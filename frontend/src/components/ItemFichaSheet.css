@@ -1,4 +1,6 @@
 .item-ficha-sheet {
+  --ficha-gap: 10px;
+  --ficha-trail: calc(var(--gutter) + 14px - var(--ficha-gap));
   --chart-ink: var(--ink-1);
   --chart-band: color-mix(in srgb, var(--ink-1) 10%, transparent);
 
@@ -27,7 +29,7 @@
 }
 
 .ficha__header {
-  padding: 0 20px 16px;
+  padding: 0 var(--gutter) 16px;
 }
 
 .ficha__title {
@@ -48,7 +50,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 20px 6px;
+  padding: 8px var(--gutter) 6px;
 }
 
 .ficha__last-figures {
@@ -104,13 +106,13 @@
 }
 
 .phb {
-  padding: 6px 20px 0;
+  padding: 6px var(--gutter) 0;
 }
 
 .phb__store-row {
   display: grid;
-  grid-template-columns: 1fr auto 14px;
-  gap: 10px;
+  grid-template-columns: 1fr auto var(--ficha-trail);
+  gap: var(--ficha-gap);
   align-items: center;
   width: 100%;
   min-height: 48px;
@@ -151,11 +153,12 @@
 }
 
 .phb__chevron {
+  justify-self: end;
   color: var(--ink-3);
 }
 
 .phb__expand {
-  padding: 6px 24px 10px 0;
+  padding: 6px calc(var(--ficha-trail) + var(--ficha-gap)) 10px 0;
 }
 
 .phb__curve {
@@ -294,17 +297,17 @@
 }
 
 .ficha__section-eyebrow {
-  padding: 0 20px 4px;
+  padding: 0 var(--gutter) 4px;
 }
 
 .ficha__field {
   display: grid;
-  grid-template-columns: 1fr auto 14px;
-  gap: 10px;
+  grid-template-columns: 1fr auto var(--ficha-trail);
+  gap: var(--ficha-gap);
   align-items: center;
   width: 100%;
   min-height: 48px;
-  padding: 4px 20px;
+  padding: 4px var(--gutter);
   background: none;
   text-align: left;
   font-family: inherit;
@@ -334,6 +337,7 @@
 }
 
 .ficha__field-chevron {
+  justify-self: end;
   color: var(--ink-3);
 }
 
@@ -341,7 +345,7 @@
   font-size: 12px;
   line-height: 1.6;
   color: var(--ink-1);
-  padding: 0 20px;
+  padding: 0 var(--gutter);
   margin: 8px 0 0;
 }
 
@@ -354,7 +358,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .ficha__save {
@@ -381,7 +385,7 @@
 .ficha__input-row {
   display: flex;
   gap: 8px;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .ficha__input {
@@ -399,7 +403,7 @@
 
 .ficha__rename-note {
   margin: 8px 0 0;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
   font-size: 0.8rem;
   color: var(--ink-2);
 }
@@ -407,7 +411,7 @@
 .ficha__suggestions {
   list-style: none;
   margin: 8px 0 0;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .ficha__suggestion {
@@ -432,11 +436,11 @@
 }
 
 .ficha--format .pack-field {
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .ficha__done-btn {
-  margin: 16px 20px 0;
+  margin: 16px var(--gutter) 0;
   min-height: var(--hit-tap);
   padding: 0 16px;
   background: var(--accent);
@@ -518,17 +522,13 @@
   position: relative;
 }
 
-.ficha__field--with-action .ficha__field-values {
-  padding-right: 44px;
-}
-
 .ficha__icon-btn,
 .ficha__badge {
   position: absolute;
   top: 2px;
-  right: 34px;
-  width: 44px;
-  height: 44px;
+  right: calc(var(--gutter) + (14px - var(--hit-min)) / 2);
+  width: var(--hit-min);
+  height: var(--hit-min);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -588,28 +588,25 @@
   position: absolute;
   z-index: 2;
   top: calc(100% + 2px);
-  left: 116px;
-  right: 20px;
+  left: calc(var(--gutter) + 100px);
+  right: var(--gutter);
   display: flex;
   flex-direction: column;
   padding: 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ink-1) 88%, transparent);
-  backdrop-filter: blur(10px);
+  border-radius: 12px 0 12px 12px;
+  background: color-mix(in srgb, var(--ink-1) 88%, var(--paper-lift));
   color: var(--paper-0);
   box-shadow: var(--shadow-lg);
 }
 
 .ficha__tip-arrow {
   position: absolute;
-  top: -6px;
-  right: 30px;
-  width: 12px;
-  height: 12px;
+  top: -7px;
+  right: 0;
+  width: 14px;
+  height: 8px;
   background: inherit;
-  transform: rotate(45deg);
-  border-radius: 2px 0 0;
-  clip-path: polygon(0 0, 100% 0, 0 100%);
+  clip-path: polygon(50% 0, 100% 87.5%, 100% 100%, 0 100%, 0 87.5%);
 }
 
 .ficha__tip-text {
@@ -680,7 +677,7 @@
 }
 
 .ficha__code {
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .ficha__code-label {
@@ -741,7 +738,7 @@
 .ficha__choice {
   display: flex;
   gap: 8px;
-  padding: 18px 20px 0;
+  padding: 18px var(--gutter) 0;
 }
 
 .ficha__choice-no,

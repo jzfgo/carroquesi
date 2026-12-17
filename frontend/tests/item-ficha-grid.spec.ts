@@ -9,8 +9,8 @@ import {
 
 const LIST_ID = SEED_LISTS[0].id
 const CAFE = SEED_ITEMS[LIST_ID][1]
-const GUTTER = 20
-const AMOUNT_END = GUTTER + 14 + 10
+const GUTTER = 16
+const AMOUNT_END = 2 * GUTTER + 14
 const GROUP_GAP = 24
 const HIT_TAP = 48
 
@@ -98,6 +98,14 @@ for (const width of [360, 412]) {
     expect(
       right(await boxOf(ficha.locator('.ficha__field-chevron'))),
     ).toBeCloseTo(width - GUTTER, 0)
+    const scan = await boxOf(ficha.locator('.ficha__icon-btn'))
+    expect(scan.x + scan.width / 2).toBeCloseTo(width - GUTTER - 7, 0)
+    const code = ficha.locator('.ficha__field-wrap:has(.ficha__icon-btn)')
+    expect(right(await boxOf(code.locator('.ficha__field-value')))).toBeCloseTo(
+      amountEnd,
+      0,
+    )
+    await expect(code.locator('.ficha__field-chevron')).toHaveCount(0)
 
     const subtitle = await boxOf(ficha.locator('.ficha__subtitle'))
     const lastEyebrow = await boxOf(

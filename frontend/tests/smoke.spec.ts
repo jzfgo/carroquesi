@@ -152,7 +152,7 @@ test('home rows show the emoji, the name and the last activity, nothing more', a
   }
 })
 
-const GUTTER = 20
+const GUTTER = 16
 const HIT_MIN = 44
 const HIT_TAP = 48
 
@@ -345,7 +345,7 @@ test('«Nueva lista» floats bottom-right over the home list', async ({
   const box = await fab.boundingBox()
   const viewport = page.viewportSize()
   expect(box && viewport).toBeTruthy()
-  expect(viewport!.width - (box!.x + box!.width)).toBeCloseTo(20, 0)
+  expect(viewport!.width - (box!.x + box!.width)).toBeCloseTo(GUTTER, 0)
   expect(viewport!.height - (box!.y + box!.height)).toBeCloseTo(20, 0)
 
   await expect(page.locator('.dashboard-screen__header')).toHaveCSS(
@@ -357,7 +357,7 @@ test('«Nueva lista» floats bottom-right over the home list', async ({
   await expect(page.getByRole('dialog', { name: 'Nueva lista' })).toBeVisible()
 })
 
-test('searching takes the whole list header on the 20px grid and returns focus on close', async ({
+test('searching takes the whole list header on the grid and returns focus on close', async ({
   page,
 }) => {
   await assertListScreenLoaded(page)

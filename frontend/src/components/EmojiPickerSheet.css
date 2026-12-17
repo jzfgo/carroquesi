@@ -1,5 +1,5 @@
 .emoji-picker-sheet {
-  padding-inline: 1.25rem;
+  padding-inline: var(--gutter);
   max-height: 60vh;
   overflow-y: auto;
 }

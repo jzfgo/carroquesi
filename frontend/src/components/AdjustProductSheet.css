@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 14px 20px 0;
+  padding: 14px var(--gutter) 0;
 }
 
 .adjust-field {
@@ -114,7 +114,7 @@ input.adjust-field__box:focus {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .adjust-sheet__remove {
