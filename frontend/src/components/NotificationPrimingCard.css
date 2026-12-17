@@ -1,12 +1,12 @@
 .push-priming {
   display: flex;
   align-items: flex-start;
-  gap: 0.625rem;
+  gap: 10px;
   background: var(--surface);
   color: var(--ink-1);
   border-radius: var(--r-lg, 14px);
-  padding: 0.75rem;
-  font-size: 13.5px;
+  padding: 12px;
+  font-size: var(--fs-13-5);
   box-shadow: var(--shadow-sm);
 }
 
@@ -26,7 +26,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 8px;
   align-items: flex-start;
 }
 
@@ -44,10 +44,10 @@
 
 .push-priming__cta {
   min-height: 40px;
-  padding: 0.4rem 1rem;
+  padding: 6.4px 16px;
   align-self: flex-start;
   font-family: inherit;
-  font-size: var(--fs-14, 14px);
+  font-size: var(--fs-14);
   font-weight: 700;
   color: var(--accent-fg);
   cursor: pointer;
@@ -63,7 +63,7 @@
   justify-content: center;
   min-width: var(--hit-min, 44px);
   min-height: var(--hit-min, 44px);
-  margin: -0.5rem -0.5rem -0.5rem 0;
+  margin: -8px -8px -8px 0;
   color: var(--ink-2);
   cursor: pointer;
   background: none;

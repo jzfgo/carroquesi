@@ -33,7 +33,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--fs-28);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
+  font-size: 28px;
   line-height: 1;
 }
 

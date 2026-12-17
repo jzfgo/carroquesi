@@ -65,7 +65,7 @@ export function ListRoute() {
             background: 'none',
             border: 'none',
             cursor: 'pointer',
-            fontSize: 14,
+            fontSize: 'var(--fs-14)',
           }}
         >
           Volver al inicio

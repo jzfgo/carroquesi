@@ -14,6 +14,7 @@
   height: 48px;
   border: 1.5px solid var(--border-strong);
   border-radius: 12px;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
   font-size: 24px;
   line-height: 1;
 }
@@ -26,7 +27,7 @@
   border: 1.5px solid var(--border-strong);
   border-radius: 12px;
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--fs-16);
   font-weight: 500;
   color: var(--ink-0);
   background: var(--paper-0);
@@ -52,6 +53,7 @@
   border: none;
   border-radius: 10px;
   background: none;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
@@ -59,6 +61,7 @@
 }
 
 .list-options__emoji--none {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
   font-size: 20px;
   color: var(--ink-2);
 }
@@ -102,7 +105,7 @@
 
 .list-options__row-sub {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-13);
   line-height: 1.3;
   color: var(--ink-2);
 }
@@ -113,7 +116,7 @@
 
 .list-options__row-label {
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 500;
   line-height: 1.3;
   color: var(--ink-0);
@@ -128,7 +131,7 @@
 
 .list-options__count {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-weight: 600;
   line-height: 1;
   color: var(--ink-2);
@@ -191,7 +194,7 @@
   border: none;
   background: none;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--fs-14);
   font-weight: 500;
   color: var(--tomate-0);
   cursor: pointer;
@@ -201,7 +204,7 @@
   margin: 0;
   padding: 0 var(--gutter) var(--space-3);
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--fs-22);
   line-height: 1.2;
   color: var(--ink-0);
 }
@@ -228,7 +231,7 @@
 
 .list-options__store-name {
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 500;
   line-height: 1.3;
   color: var(--ink-0);
@@ -251,7 +254,7 @@
   border: 1.5px solid var(--accent);
   border-radius: 12px;
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 500;
   color: var(--ink-0);
   background: var(--paper-0);

@@ -1,7 +1,7 @@
 .close-sheet__table {
   padding: 0 var(--gutter);
   overflow-y: auto;
-  max-height: 52vh;
+  max-height: 52dvh;
 }
 
 .close-row__name {
@@ -14,7 +14,7 @@
 
 .close-row__sub {
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   line-height: 1.3;
   color: var(--ink-2);
 }

@@ -66,7 +66,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: var(--fs-17);
   font-weight: 400;
   line-height: var(--lh-snug);
   color: var(--ink-0);
@@ -187,7 +187,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -247,13 +247,13 @@
   align-items: center;
   justify-content: center;
   min-width: 16px;
-  height: 16px;
+  min-height: 16px;
   padding: 0 4px;
   border: 1px solid var(--border);
   border-radius: var(--r-pill);
   background: var(--paper-0);
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: var(--fs-9);
   font-weight: 700;
   line-height: 1;
   color: var(--ink-1);

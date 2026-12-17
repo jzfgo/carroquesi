@@ -350,8 +350,8 @@ itself against those five.
 ### Hierarchy
 
 - **Display** (400, 56px, 1.15): sign-in and waitlist screens only.
-- **Headline** (400, 20–24px, 1.15): screen titles in the list header and
-  dashboard, from the `--fs-20` / `--fs-24` steps.
+- **Headline** (400, 20–26px, 1.15): screen titles in the list header and
+  dashboard, from the `--fs-20` to `--fs-26` steps.
 - **Title** (600, 24px, 1.3): section titles inside sheets.
 - **Body** (400, 16px, 1.5): the default. **15px (`--fs-15`) is the floor for
   content text** — anything a person reads to decide something. Labels and
@@ -399,6 +399,17 @@ wider than the mono despite setting larger — so each role carries its own
 figure in its frontmatter entry and this rule names none of them. Negative
 tracking belongs to large lowercase type only and never appears on caps: a
 negative value on an uppercase role is always a sign error, not a choice.
+
+**The Type-In-Rem Rule.** Type is set in `rem` and geometry in `px`. Every
+`font-size` resolves through the `--fs-*` scale, whose steps are in `rem`,
+and the root stays at `100%`, so type follows the text size the person picks
+in the browser or, through `<meta name="text-scale">`, in the phone's
+settings. Spacing, margins, icons, borders, radii and touch areas stay in
+`px`: the implicit grid depends on them. An emoji in a fixed tile is an icon
+and keeps its size in `px`. A box that holds text takes `min-height`, never
+`height`, so the text is not cut when it grows. A sheet's height is a share
+of `dvh`, the visible screen, not of `vh`. Stylelint refuses any other
+`font-size`. The px values on this page are the size at the default 16px.
 
 **The Provisional Face Rule.** The written face is not settled and an
 appearance section in settings is planned, so no face is hard-coded in a
@@ -461,6 +472,8 @@ screen, sheet and sheet-like surface shares one grid:
   block on the thumbnail.
 - **Equal insets.** A box insets its content by the same amount on opposite
   sides; a thumbnail's frame is as wide at the sides as at the top and bottom.
+- **Geometry in px.** The grid is measured in `px` and does not grow with
+  the text size; only type does (see _The Type-In-Rem Rule_).
 - **Grouping by space.** Rows in a group touch, separated only by their own
   height. Groups part with `--space-5` (24px) and a label in the group's own
   ink. The space between groups is always larger than the space inside one.

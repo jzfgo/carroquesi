@@ -38,7 +38,7 @@
 
 .suggestion-row__name {
   font-family: var(--font-written);
-  font-size: calc(24px * var(--written-scale));
+  font-size: calc(var(--fs-24) * var(--written-scale));
   font-weight: 400;
   line-height: var(--lh-snug);
   letter-spacing: 0.02em;

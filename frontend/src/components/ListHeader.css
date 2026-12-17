@@ -1,7 +1,7 @@
 .list-header {
   --action-size: 32px;
 
-  height: 56px;
+  min-height: max(56px, calc(var(--fs-26) * var(--lh-base)));
   display: flex;
   align-items: center;
   padding: 0 var(--gutter);
@@ -32,7 +32,7 @@
   min-width: 0;
   margin: 0 8px;
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: var(--fs-26);
   font-weight: 400;
   color: var(--ink-0);
   text-align: center;
