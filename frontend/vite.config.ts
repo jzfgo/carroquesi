@@ -31,7 +31,7 @@ export default defineConfig({
         short_name: environmentLabel ? `CQS ${environmentLabel}` : 'Carroquesí',
         description: 'Lista de compra colaborativa',
         lang: 'es',
-        theme_color: '#efeff0',
+        theme_color: undefined,
         background_color: '#efeff0',
         display: 'standalone',
         start_url: '/',

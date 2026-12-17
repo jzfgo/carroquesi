@@ -9,7 +9,7 @@
         "displayName": "Ground",
         "canonical": "#eef1f5",
         "dark": "#0b0c0f",
-        "note": "The one background behind every screen, the list header and the space between sheets, and the colour of the status and navigation bars. Replaces the per-list boards (JAV-331). May become a personal choice only if the choice reaches every surface, system bars included.",
+        "note": "The one background behind every screen, the list header and the space between sheets, and the colour of the status bar. Replaces the per-list boards (JAV-331). May become a personal choice only if the choice reaches every surface, system bars included.",
         "tonalRamp": [
           "#0b0c0f",
           "#1d2027",
