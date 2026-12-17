@@ -100,6 +100,8 @@ for (const { name: themeName, colorScheme } of THEMES) {
 const LIGHT_GROUND = 'rgb(239, 239, 240)'
 const LIGHT_PAPER = 'rgb(249, 249, 250)'
 const LIGHT_SURFACE = 'rgb(255, 255, 255)'
+const DARK_PAPER = 'rgb(24, 24, 25)'
+const DARK_SURFACE = 'rgb(32, 32, 33)'
 
 function paintedBackground(locator: Locator) {
   return locator.evaluate((el) => {
@@ -137,7 +139,7 @@ test.describe('appearance override', () => {
 
 const PAPER_AND_SURFACE = {
   light: { paper: LIGHT_PAPER, surface: LIGHT_SURFACE },
-  dark: { paper: 'rgb(24, 24, 25)', surface: 'rgb(32, 32, 33)' },
+  dark: { paper: DARK_PAPER, surface: DARK_SURFACE },
 } as const
 
 for (const [scheme, { paper, surface }] of Object.entries(PAPER_AND_SURFACE)) {

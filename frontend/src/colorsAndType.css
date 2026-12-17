@@ -45,10 +45,10 @@
   --edge-cast-1: transparent;
   --edge-cast-2: transparent;
   --edge-cast-3: transparent;
-  --sheet-cast-list:
+  --sheet-cast:
     0 1px 1.5px oklch(22.7% 0.036 271deg / 16%),
     0 4px 9px -4px oklch(22.7% 0.036 271deg / 30%);
-  --sheet-cast-receipt:
+  --paper-cast:
     0 1px 1px oklch(22.7% 0.036 271deg / 16%),
     0 2px 5px -3px oklch(22.7% 0.036 271deg / 30%);
   --sheet-rim: linear-gradient(
@@ -204,10 +204,10 @@
     --edge-cast-1: oklch(0% 0 0deg / 55%);
     --edge-cast-2: oklch(0% 0 0deg / 45%);
     --edge-cast-3: oklch(0% 0 0deg / 30%);
-    --sheet-cast-list:
+    --sheet-cast:
       0 3px 0 -1px oklch(0% 0 0deg / 60%),
       0 8px 16px -7px oklch(0% 0 0deg / 80%);
-    --sheet-cast-receipt: 0 3px 0 -1px oklch(0% 0 0deg / 60%);
+    --paper-cast: 0 3px 0 -1px oklch(0% 0 0deg / 60%);
     --sheet-rim: none;
     --scrim: oklch(0% 0 0deg / 45%);
     --void: oklch(13.5% 0.0013 283deg);
@@ -285,10 +285,10 @@
   --edge-cast-1: transparent;
   --edge-cast-2: transparent;
   --edge-cast-3: transparent;
-  --sheet-cast-list:
+  --sheet-cast:
     0 1px 1.5px oklch(22.7% 0.036 271deg / 16%),
     0 4px 9px -4px oklch(22.7% 0.036 271deg / 30%);
-  --sheet-cast-receipt:
+  --paper-cast:
     0 1px 1px oklch(22.7% 0.036 271deg / 16%),
     0 2px 5px -3px oklch(22.7% 0.036 271deg / 30%);
   --sheet-rim: linear-gradient(
@@ -367,9 +367,9 @@
   --edge-cast-1: oklch(0% 0 0deg / 55%);
   --edge-cast-2: oklch(0% 0 0deg / 45%);
   --edge-cast-3: oklch(0% 0 0deg / 30%);
-  --sheet-cast-list:
+  --sheet-cast:
     0 3px 0 -1px oklch(0% 0 0deg / 60%), 0 8px 16px -7px oklch(0% 0 0deg / 80%);
-  --sheet-cast-receipt: 0 3px 0 -1px oklch(0% 0 0deg / 60%);
+  --paper-cast: 0 3px 0 -1px oklch(0% 0 0deg / 60%);
   --sheet-rim: none;
   --scrim: oklch(0% 0 0deg / 45%);
   --void: oklch(13.5% 0.0013 283deg);

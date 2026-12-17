@@ -525,14 +525,16 @@ dibuja_, rule 17). The sheet is always above the ground. In light, relief is
 shadow; in dark, it is the edge — because a dark shadow on a dark ground is
 taken on trust, and **if you can't see it, it isn't there**. The sheet's CSS
 is identical in both modes: it always carries `border-top` (`--edge-lit-*`),
-`border-bottom` (`--edge-cast-*`) _and_ `box-shadow` (`--sheet-cast-*`), and
-each mode switches off what it doesn't use through the tokens.
+`border-bottom` (`--edge-cast-*`) _and_ `box-shadow` (`--paper-cast` or
+`--sheet-cast`), and each mode switches off what it doesn't use through the
+tokens.
 
 - **Light**: the edges are `transparent`; the list sheet and the receipts
-  cast the same `--sheet-cast-receipt`. It is subtle and fine — a sheet that
-  bleeds has no side edges to carry it, so the cast only marks where the paper
-  starts and stops. `--sheet-cast-list` is the deeper cast of the bottom
-  sheets and the add bar, not of paper on the ground. The receipt's cut edge
+  cast the same `--paper-cast` (the handoff's `--sheet-cast-receipt`). It is
+  subtle and fine — a sheet that bleeds has no side edges to carry it, so the
+  cast only marks where the paper starts and stops. `--sheet-cast` (the
+  handoff's `--sheet-cast-list`) is the deeper cast of the bottom sheets and
+  the add bar, not of paper on the ground. The receipt's cut edge
   carries `--sheet-rim`, a **1.5px** light rim — 58% white over the first pixel, 22%
   over the remaining half, then nothing. The falloff is the point: a flat band
   reads as a drawn line, not a lit edge. Do not round it to 2px to match
@@ -544,8 +546,8 @@ each mode switches off what it doesn't use through the tokens.
   The list sheet and the receipts share the second rung.
   The 4% rung ships untested on OLED/cheap-LCD hardware by decision (2 Aug 2026) — accepted risk, on record in the handoff; don't re-flag it.
 - **One shipped exception, on purpose**: dark sheets **keep a cast shadow**
-  (`--sheet-cast-list: 0 3px 0 -1px…, 0 8px 16px -7px…`;
-  `--sheet-cast-receipt: 0 3px 0 -1px…`). The handoff README says dark
+  (`--sheet-cast: 0 3px 0 -1px…, 0 8px 16px -7px…`;
+  `--paper-cast: 0 3px 0 -1px…`). The handoff README says dark
   switches the shadow off, but the approved dark canonical screen (`33a`)
   carries it, and the document beats the README. The tokens follow the
   document.

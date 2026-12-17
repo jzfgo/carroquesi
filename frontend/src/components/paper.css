@@ -3,7 +3,7 @@
   background: var(--paper-0);
   border-top: 1px solid var(--edge-lit-2);
   border-bottom: 1px solid var(--edge-cast-2);
-  box-shadow: var(--sheet-cast-receipt);
+  box-shadow: var(--paper-cast);
 }
 
 .paper--pending {

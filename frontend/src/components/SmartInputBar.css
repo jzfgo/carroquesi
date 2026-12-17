@@ -112,7 +112,7 @@
 
 @media (prefers-color-scheme: dark) {
   .smart-input__row {
-    --pill-cast: var(--sheet-cast-list);
+    --pill-cast: var(--sheet-cast);
   }
 }
 
@@ -122,7 +122,7 @@
 }
 
 .theme-dark .smart-input__row {
-  --pill-cast: var(--sheet-cast-list);
+  --pill-cast: var(--sheet-cast);
 }
 
 .smart-input__row:focus-within {

@@ -36,7 +36,7 @@
     0 12vh 0 0 var(--surface),
     0 20vh 0 0 var(--surface),
     0 28vh 0 0 var(--surface),
-    var(--sheet-cast-list);
+    var(--sheet-cast);
   padding-bottom: max(env(safe-area-inset-bottom), 16px);
   outline: none;
   animation: modal-sheet-enter var(--dur-slow) var(--ease-spring);
