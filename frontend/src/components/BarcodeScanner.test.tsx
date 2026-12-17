@@ -101,6 +101,25 @@ describe('BarcodeScanner', () => {
     ).toBeInTheDocument()
   })
 
+  it('says the camera is unavailable when getUserMedia is missing', () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {},
+      configurable: true,
+    })
+    render(
+      <BarcodeScanner
+        getToken={mockGetToken}
+        onResult={vi.fn()}
+        onNotFound={vi.fn()}
+        onError={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByText('No se pudo acceder a la cámara.'),
+    ).toBeInTheDocument()
+  })
+
   it('calls onResult with product when barcode found', async () => {
     vi.stubGlobal(
       'BarcodeDetector',
