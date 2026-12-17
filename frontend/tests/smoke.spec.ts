@@ -135,22 +135,29 @@ test.describe('appearance override', () => {
   })
 })
 
-test.describe('paper and surface', () => {
-  test.use({ colorScheme: 'light' })
+const PAPER_AND_SURFACE = {
+  light: { paper: LIGHT_PAPER, surface: LIGHT_SURFACE },
+  dark: { paper: 'rgb(24, 24, 25)', surface: 'rgb(32, 32, 33)' },
+} as const
 
-  test('a ticket is paper and a sheet is surface', async ({ page }) => {
-    await assertListScreenLoaded(page)
-    await expect
-      .poll(() => paintedBackground(page.locator('.paper--pending')))
-      .toBe(LIGHT_PAPER)
+for (const [scheme, { paper, surface }] of Object.entries(PAPER_AND_SURFACE)) {
+  test.describe(`paper and surface (${scheme})`, () => {
+    test.use({ colorScheme: scheme as 'light' | 'dark' })
 
-    await assertDashboardLoaded(page)
-    await page.getByRole('button', { name: 'Ajustes' }).click()
-    const sheet = page.locator('.modal-sheet')
-    await expect(sheet).toBeVisible()
-    await expect.poll(() => paintedBackground(sheet)).toBe(LIGHT_SURFACE)
+    test('a ticket is paper and a sheet is surface', async ({ page }) => {
+      await assertListScreenLoaded(page)
+      await expect
+        .poll(() => paintedBackground(page.locator('.paper--pending')))
+        .toBe(paper)
+
+      await assertDashboardLoaded(page)
+      await page.getByRole('button', { name: 'Ajustes' }).click()
+      const sheet = page.locator('.modal-sheet')
+      await expect(sheet).toBeVisible()
+      await expect.poll(() => paintedBackground(sheet)).toBe(surface)
+    })
   })
-})
+}
 
 test('the home header is separated by space, not a line', async ({ page }) => {
   await page.goto('/')

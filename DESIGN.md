@@ -550,7 +550,7 @@ each mode switches off what it doesn't use through the tokens.
   carries it, and the document beats the README. The tokens follow the
   document.
 - The **die-cut hole** shows `--void`: `transparent` in light (the ground
-  shows through), `#08080b` in dark — deeper than the ground.
+  shows through), `#080809` in dark — deeper than the ground.
 - The **scrim** (`--scrim`) behind a modal sheet is near-black in both
   themes: it must always darken, so it never rides a token that inverts with
   the theme. It deepens in dark: 10% in light, 45% in dark.
