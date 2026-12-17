@@ -404,7 +404,9 @@ test('searching takes the whole list header on the grid and returns focus on clo
   const searchBtn = page.getByRole('button', { name: 'Buscar en la lista' })
   await searchBtn.click()
 
-  await expect(page.getByRole('button', { name: 'Volver' })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Volver a las listas' }),
+  ).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Abrir menú' })).toHaveCount(0)
 
   const header = page.locator('.list-header')
@@ -441,7 +443,9 @@ test('searching takes the whole list header on the grid and returns focus on clo
 
   await page.keyboard.press('Escape')
   await expect(pill).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Volver' })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Volver a las listas' }),
+  ).toBeVisible()
   await expect(searchBtn).toBeFocused()
 
   await searchBtn.click()

@@ -1,4 +1,4 @@
-import { Menu, Search } from 'lucide-react'
+import { ArrowLeft, Menu, Search } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import './ListHeader.css'
 
@@ -40,9 +40,9 @@ export function ListHeader({
             <button
               className="list-header__back"
               onClick={onBack}
-              aria-label="Volver"
+              aria-label="Volver a las listas"
             >
-              <span aria-hidden>‹</span> Listas
+              <ArrowLeft size={22} aria-hidden />
             </button>
           ) : (
             <div className="list-header__back" aria-hidden />

@@ -31,7 +31,7 @@ test('the search slot takes the whole header: back, title and actions give way',
   expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Buscar en la lista')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Abrir menú')).not.toBeInTheDocument()
-  expect(screen.queryByLabelText('Volver')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Volver a las listas')).not.toBeInTheDocument()
 })
 
 test('closing the search slot returns focus to the search button', () => {
@@ -63,4 +63,14 @@ test('closing the search slot focuses the menu when the search button is gone', 
 test('mounting without search does not steal focus to the search button', () => {
   render(<ListHeader {...baseProps} onSearch={vi.fn()} />)
   expect(screen.getByLabelText('Buscar en la lista')).not.toHaveFocus()
+})
+
+test('back is an arrow alone, named for where it goes', () => {
+  const onBack = vi.fn()
+  render(<ListHeader {...baseProps} onBack={onBack} />)
+  const back = screen.getByRole('button', { name: 'Volver a las listas' })
+  expect(back).toHaveTextContent('')
+  expect(back.querySelector('svg')).toBeInTheDocument()
+  fireEvent.click(back)
+  expect(onBack).toHaveBeenCalledOnce()
 })
