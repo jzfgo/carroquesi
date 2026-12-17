@@ -2,7 +2,7 @@
   margin: 0;
   padding: 0 var(--gutter);
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--fs-22);
   line-height: 1.2;
   color: var(--ink-0);
 }
@@ -23,6 +23,7 @@
   height: 48px;
   border-radius: 12px;
   background: var(--paper-1);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
   font-size: 24px;
   line-height: 1;
 }
@@ -35,7 +36,7 @@
   border: 1.5px solid var(--accent);
   border-radius: 12px;
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--fs-16);
   font-weight: 500;
   color: var(--ink-0);
   background: var(--paper-0);
@@ -61,7 +62,7 @@
   background: var(--accent);
   color: var(--accent-fg);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 600;
   line-height: 1;
   cursor: pointer;

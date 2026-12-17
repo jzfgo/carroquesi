@@ -65,7 +65,7 @@ export function WaitlistScreen({
     return (
       <div className="waitlist" role="status">
         <h1 className="waitlist__title">
-          <Wordmark size={56} />
+          <Wordmark />
         </h1>
         <span className="waitlist__hand">¡bienvenid@!</span>
         <h2 className="waitlist__success-headline">¡Ya tienes acceso!</h2>
@@ -121,7 +121,7 @@ export function WaitlistScreen({
     return (
       <div className="waitlist" role="status">
         <h1 className="waitlist__title">
-          <Wordmark size={56} />
+          <Wordmark />
         </h1>
         <span className="waitlist__hand">¡apuntad@!</span>
         <h2 className="waitlist__success-headline">Ya estás en la lista</h2>
@@ -152,7 +152,7 @@ export function WaitlistScreen({
   return (
     <div className="waitlist">
       <h1 className="waitlist__title">
-        <Wordmark size={56} />
+        <Wordmark />
       </h1>
       <p className="waitlist__tag">Juntos compramos mejor</p>
 

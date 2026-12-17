@@ -83,7 +83,7 @@ input.adjust-field__box:focus {
 .adjust-suggest__q {
   flex: 1;
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   line-height: 1.5;
   color: var(--ink-1);
 }

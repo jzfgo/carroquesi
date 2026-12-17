@@ -63,7 +63,7 @@
   border: none;
   background: var(--paper-1);
   color: var(--ink-0);
-  font-size: 1rem;
+  font-size: var(--fs-16);
   font-weight: 500;
   cursor: pointer;
   text-align: left;
@@ -89,7 +89,7 @@
   padding: 24px 32px;
   box-shadow: 0 4px 24px rgb(0 0 0 / 18%);
   color: var(--ink-0);
-  font-size: 0.95rem;
+  font-size: var(--fs-15);
 }
 
 .receipt-uploading-indicator__spinner {

@@ -213,7 +213,7 @@
 
 .item-card__name {
   font-family: var(--font-written);
-  font-size: calc(24px * var(--written-scale));
+  font-size: calc(var(--fs-24) * var(--written-scale));
   font-weight: 400;
   line-height: var(--lh-snug);
   letter-spacing: 0.02em;
@@ -225,7 +225,7 @@
 .item-card__qty {
   flex-shrink: 0;
   font-family: var(--font-written);
-  font-size: calc(24px * var(--written-scale));
+  font-size: calc(var(--fs-24) * var(--written-scale));
   line-height: var(--lh-snug);
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -235,7 +235,7 @@
 
 .item-card__meta {
   font-family: var(--font-written);
-  font-size: calc(18px * var(--written-scale));
+  font-size: calc(var(--fs-18) * var(--written-scale));
   line-height: var(--lh-snug);
   letter-spacing: 0.02em;
   text-transform: uppercase;

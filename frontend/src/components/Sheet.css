@@ -32,10 +32,10 @@
   border-bottom: 1px solid transparent;
   border-radius: 16px 16px 0 0;
   box-shadow:
-    0 4vh 0 0 var(--surface),
-    0 12vh 0 0 var(--surface),
-    0 20vh 0 0 var(--surface),
-    0 28vh 0 0 var(--surface),
+    0 4lvh 0 0 var(--surface),
+    0 12lvh 0 0 var(--surface),
+    0 20lvh 0 0 var(--surface),
+    0 28lvh 0 0 var(--surface),
     var(--sheet-cast);
   padding-bottom: max(env(safe-area-inset-bottom), 16px);
   outline: none;
@@ -98,14 +98,14 @@
 .modal-sheet__discard-title {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 18px;
+  font-size: var(--fs-18);
   font-weight: 600;
   color: var(--ink-0);
 }
 
 .modal-sheet__discard-body {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--fs-14);
   color: var(--ink-1);
 }
 
@@ -125,13 +125,13 @@
   border-radius: 10px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 600;
 }
 
 .modal-sheet__discard-btn--drop {
   min-height: 44px;
   color: var(--ink-1);
-  font-size: 13.5px;
+  font-size: var(--fs-13-5);
   font-weight: 500;
 }

@@ -30,7 +30,7 @@
   margin: 0;
   padding: 14px var(--gutter) 8px;
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: var(--fs-17);
   font-weight: 400;
   line-height: var(--lh-snug);
   color: var(--ink-0);
@@ -147,12 +147,12 @@
 .talon__seal .stamp {
   display: inline-flex;
   align-items: center;
-  height: 26px;
+  min-height: 26px;
   padding: 0 11px;
   border: 1.5px solid var(--tinta-0);
   border-radius: var(--r-pill);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.09em;

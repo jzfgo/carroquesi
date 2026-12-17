@@ -1,31 +1,32 @@
 .emoji-picker-sheet {
   padding-inline: var(--gutter);
-  max-height: 60vh;
+  max-height: 60dvh;
   overflow-y: auto;
 }
 
 .emoji-picker-sheet__title {
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--fs-14);
   color: var(--ink-2);
-  margin: 0 0 0.75rem;
+  margin: 0 0 12px;
   text-align: center;
 }
 
 .emoji-picker-sheet__grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .emoji-picker-sheet__item {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 0.5rem;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
+  font-size: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
   background: none;
   border: 2px solid transparent;
   cursor: pointer;
@@ -42,6 +43,7 @@
 }
 
 .emoji-picker-sheet__item--none {
-  font-size: 1.25rem;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
+  font-size: 20px;
   color: var(--ink-2);
 }

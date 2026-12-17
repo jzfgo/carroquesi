@@ -13,7 +13,7 @@ export function SignInScreen() {
       <span className="signin__hand">¡a por ello!</span>
       <Mascot size={160} />
       <h1 className="signin__title">
-        <Wordmark size={56} />
+        <Wordmark />
       </h1>
       <p className="signin__tag">
         Lista de la compra compartida.

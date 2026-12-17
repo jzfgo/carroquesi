@@ -31,7 +31,7 @@
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: var(--fs-17);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -61,7 +61,7 @@
 
 .qtyprice__euro {
   font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: var(--fs-17);
   font-weight: 600;
   color: var(--ink-1);
 }
@@ -74,7 +74,7 @@
   outline: none;
   text-align: right;
   font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: var(--fs-17);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-0);
@@ -106,13 +106,13 @@
 .qtyprice-help {
   margin: 8px 0 0;
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   line-height: 1.55;
   color: var(--ink-2);
 }
 
 .qtyprice-help code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--ink-1);
 }

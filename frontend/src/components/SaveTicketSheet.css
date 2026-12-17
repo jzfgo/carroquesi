@@ -5,7 +5,7 @@
 .save-sheet__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--fs-22);
   line-height: 1.2;
   color: var(--ink-0);
 }
@@ -42,7 +42,7 @@
 
 .save-field__label {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
