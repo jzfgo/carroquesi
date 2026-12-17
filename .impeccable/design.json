@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-17T19:48:34Z",
+  "generatedAt": "2026-12-17T19:54:44Z",
   "title": "Design System: CarroQueSí",
   "extensions": {
     "colorMeta": {
@@ -344,9 +344,11 @@
           "--fs-15",
           "--fs-16",
           "--fs-17",
+          "--fs-17-5",
           "--fs-18",
           "--fs-19",
           "--fs-20",
+          "--fs-21",
           "--fs-22",
           "--fs-24",
           "--fs-26",
@@ -586,7 +588,7 @@
       "refersTo": "row-item",
       "description": "TARGET. An instruction: how many, which brand, which shop. Hand face, uppercase, no price.",
       "html": "<div class=\"ds-row\"><span class=\"ds-lead\"><span class=\"ds-box\"></span></span><div class=\"ds-body\"><div class=\"ds-name\">LECHE ENTERA ×6</div><div class=\"ds-meta\"><span>HACENDADO</span><span>·</span><span>CARREFOUR</span></div></div></div>",
-      "css": ".ds-row { display: flex; gap: 16px; align-items: center; padding: 0 16px; } .ds-lead { width: 34px; display: flex; justify-content: center; flex-shrink: 0; } .ds-box { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--border, #b9b9ba); } .ds-body { flex: 1; min-width: 0; min-height: 44px; padding: 8px 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; } .ds-name { font-family: var(--font-written, 'Patrick Hand SC', cursive); font-size: calc(1.3125rem * 0.9); font-weight: 700; letter-spacing: 0.045em; text-transform: uppercase; color: var(--ink-0, #15161b); line-height: 1.25; } .ds-meta { display: flex; gap: 5px; margin-top: 1px; font-family: var(--font-written, 'Patrick Hand SC', cursive); font-size: calc(0.9375rem * 0.9); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-1, #353742); }"
+      "css": ".ds-row { display: flex; gap: 16px; align-items: center; padding: 0 16px; } .ds-lead { width: 34px; display: flex; justify-content: center; flex-shrink: 0; } .ds-box { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--border-strong, #a2a2a3); } .ds-body { flex: 1; min-width: 0; min-height: 44px; padding: 8px 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; } .ds-name { font-family: var(--font-written, 'Patrick Hand SC', cursive); font-size: calc(var(--fs-21, 1.3125rem) * 0.9); font-weight: 400; letter-spacing: 0.045em; text-transform: uppercase; color: var(--ink-0, #15161b); line-height: 1.25; } .ds-meta { display: flex; gap: 5px; margin-top: 1px; font-family: var(--font-written, 'Patrick Hand SC', cursive); font-size: calc(var(--fs-15, 0.9375rem) * 0.9); font-weight: 400; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-1, #353742); }"
     },
     {
       "name": "Item Row — Purchased",
@@ -594,7 +596,7 @@
       "refersTo": "row-item",
       "description": "TARGET. A record: what was actually bought and what it cost. Monospace, uppercase, amount right-aligned. No strikethrough.",
       "html": "<div class=\"ds-prow\"><span class=\"ds-plead\"><span class=\"ds-pbox\"></span></span><div class=\"ds-pbody\"><div class=\"ds-pname\">CAFÉ MOLIDO</div><div class=\"ds-pmeta\">500 G · LIDL</div></div><span class=\"ds-pamt\"><span class=\"ds-pmain\">5,00 €</span><span class=\"ds-psub\">10,00 €/KG</span></span></div>",
-      "css": ".ds-prow { display: flex; gap: 16px; align-items: center; padding: 0 16px; } .ds-plead { width: 34px; display: flex; justify-content: center; flex-shrink: 0; } .ds-pbox { width: 24px; height: 24px; border-radius: 50%; background: var(--verde-0, #2f7a4a); position: relative; } .ds-pbox::after { content: ''; position: absolute; top: 50%; left: 50%; width: 9px; height: 5px; border-left: 2px solid var(--accent-fg, #efeff0); border-bottom: 2px solid var(--accent-fg, #efeff0); transform: translate(-50%, -62%) rotate(-45deg); } .ds-pbody { flex: 1; min-width: 0; padding: 8px 0; } .ds-pname { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 1.09375rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-1, #353742); } .ds-pmeta { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: var(--fs-13, 0.8125rem); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-2, #666976); margin-top: 1px; } .ds-pamt { display: flex; flex-direction: column; align-items: flex-end; margin-right: 14px; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums; } .ds-pmain { font-size: var(--fs-20, 1.25rem); font-weight: 600; color: var(--ink-1, #353742); } .ds-psub { font-size: var(--fs-13, 0.8125rem); color: var(--ink-2, #666976); }"
+      "css": ".ds-prow { display: flex; gap: 16px; align-items: center; padding: 0 16px; } .ds-plead { width: 34px; display: flex; justify-content: center; flex-shrink: 0; } .ds-pbox { width: 24px; height: 24px; border-radius: 50%; background: var(--verde-0, #2f7a4a); position: relative; } .ds-pbox::after { content: ''; position: absolute; top: 50%; left: 50%; width: 9px; height: 5px; border-left: 2px solid var(--accent-fg, #efeff0); border-bottom: 2px solid var(--accent-fg, #efeff0); transform: translate(-50%, -62%) rotate(-45deg); } .ds-pbody { flex: 1; min-width: 0; padding: 8px 0; } .ds-pname { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: var(--fs-17-5, 1.0938rem); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-1, #353742); } .ds-pmeta { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: var(--fs-12-5, 0.7813rem); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-2, #666976); margin-top: 1px; } .ds-pamt { display: flex; flex-direction: column; align-items: flex-end; margin-right: 14px; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums; } .ds-pmain { font-size: var(--fs-17-5, 1.0938rem); font-weight: 600; color: var(--ink-1, #353742); } .ds-psub { font-size: var(--fs-13, 0.8125rem); color: var(--ink-2, #666976); }"
     },
     {
       "name": "Pre-printed Sheet Title",

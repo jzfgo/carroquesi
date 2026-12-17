@@ -52,13 +52,13 @@ typography:
   written:
     fontFamily: "Patrick Hand SC, Bradley Hand, cursive"
     fontSize: "18.9px"
-    fontWeight: 700
+    fontWeight: 400
     lineHeight: 1.25
     letterSpacing: "0.045em"
   written-sm:
     fontFamily: "Patrick Hand SC, Bradley Hand, cursive"
     fontSize: "13.5px"
-    fontWeight: 700
+    fontWeight: 400
     lineHeight: 1.25
     letterSpacing: "0.05em"
   data:
@@ -363,11 +363,14 @@ itself against those five.
   declared exception: `.stamp`, 11px uppercase at 0.09em, because the stamp is
   a mark and the 48px row containing it is the target.
 - **Label** (600, 12px, 0.1em, uppercase): eyebrows and section headers.
-- **Written** (700, `calc(21px * var(--written-scale))` = 18.9px, 0.045em,
-  uppercase): content the household wrote. The small step is
-  `calc(15px * var(--written-scale))` = 13.5px for written meta.
-- **Data** (600, 17.5px, 0.02em, uppercase, tabular): printed content — all
-  prices, EANs, totals. Money is `5,34 €` — comma decimal, the sign after
+- **Written** (400, `calc(var(--fs-21) * var(--written-scale))` = 18.9px,
+  0.045em, uppercase): content the household wrote. The face ships one
+  weight, so it is never bolded. The small step is
+  `calc(var(--fs-15) * var(--written-scale))` = 13.5px, 0.05em, for written
+  meta.
+- **Data** (600, 17.5px from `--fs-17-5`, 0.02em, uppercase, tabular):
+  printed content. Its meta step is 12.5px (`--fs-12-5`), matched to written
+  meta by cap height. Covers all prices, EANs, totals. Money is `5,34 €` — comma decimal, the sign after
   the figure, joined by a no-break space; thousands group with a dot from
   four digits (`1.234,50 €`). Unit prices carry the sign and the
   unit: `8,82 €/kg`, `0,89 €/ud` (`€/KG`, `€/UD` in the caps voice). Never a
