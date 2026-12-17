@@ -1,27 +1,13 @@
 .paper {
-  --paper-lit: var(--edge-lit-1);
-  --paper-cast-edge: var(--edge-cast-1);
-  --paper-cast: var(--sheet-cast-list);
-
   position: relative;
   background: var(--paper-0);
-  border-top: 1px solid var(--paper-lit);
-  border-bottom: 1px solid var(--paper-cast-edge);
-  box-shadow: var(--paper-cast);
+  border-top: 1px solid var(--edge-lit-2);
+  border-bottom: 1px solid var(--edge-cast-2);
+  box-shadow: var(--sheet-cast-receipt);
 }
 
 .paper--pending {
-  --paper-lit: var(--edge-lit-1);
-  --paper-cast-edge: var(--edge-cast-1);
-  --paper-cast: var(--sheet-cast-list);
-
   padding-bottom: 10px;
-}
-
-.paper--settled {
-  --paper-lit: var(--edge-lit-2);
-  --paper-cast-edge: var(--edge-cast-2);
-  --paper-cast: var(--sheet-cast-receipt);
 }
 
 .paper--settled::after {

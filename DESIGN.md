@@ -172,7 +172,7 @@ otherwise-good designs were rejected to keep it.
 
 **Key characteristics:**
 
-- One full-bleed sheet on the ground; the receipt stack below it is thinner
+- One full-bleed sheet on the ground, the receipt stack below it, all of one
   stock
 - Handwriting for intent, monospace for record, serif for pre-printed
 - Grayscale ink on the paper; one neutral ground behind everything, fused with
@@ -528,11 +528,11 @@ is identical in both modes: it always carries `border-top` (`--edge-lit-*`),
 `border-bottom` (`--edge-cast-*`) _and_ `box-shadow` (`--sheet-cast-*`), and
 each mode switches off what it doesn't use through the tokens.
 
-- **Light**: the edges are `transparent`; the list sheet casts
-  `--sheet-cast-list` and the receipt `--sheet-cast-receipt`. Both are
-  subtle and fine — a sheet that bleeds has no side edges to carry it, so the
-  cast only marks where the paper starts and stops. The list's is still a
-  little deeper than the receipt's (thicker stock). The receipt's cut edge
+- **Light**: the edges are `transparent`; the list sheet and the receipts
+  cast the same `--sheet-cast-receipt`. It is subtle and fine — a sheet that
+  bleeds has no side edges to carry it, so the cast only marks where the paper
+  starts and stops. `--sheet-cast-list` is the deeper cast of the bottom
+  sheets and the add bar, not of paper on the ground. The receipt's cut edge
   carries `--sheet-rim`, a **1.5px** light rim — 58% white over the first pixel, 22%
   over the remaining half, then nothing. The falloff is the point: a flat band
   reads as a drawn line, not a lit edge. Do not round it to 2px to match
@@ -540,7 +540,8 @@ each mode switches off what it doesn't use through the tokens.
   background layer, not a border.
 - **Dark**: the rim is `none` and relief moves to the edges — `--edge-lit-1/2/3`
   at **15 / 8 / 4%** white on top, `--edge-cast-1/2/3` at **55 / 45 / 30%**
-  black below, by height rung (the list sheet down to inline paper scraps).
+  black below, by height rung (bottom sheets down to inline paper scraps).
+  The list sheet and the receipts share the second rung.
   The 4% rung ships untested on OLED/cheap-LCD hardware by decision (2 Aug 2026) — accepted risk, on record in the handoff; don't re-flag it.
 - **One shipped exception, on purpose**: dark sheets **keep a cast shadow**
   (`--sheet-cast-list: 0 3px 0 -1px…, 0 8px 16px -7px…`;
@@ -563,10 +564,10 @@ the «Nueva lista» floating button, and the sheets on the ground.
 genuinely separate physical objects, so each casts real relief — onto the
 **ground**, not onto each other. They bleed to the screen edge, so the relief
 is only the thin cast below and the lit edge above, and the ground between
-two sheets does the rest. The thicker list stock casts deeper than the thin
-till roll; the grammage difference is carried by the casts, the perforation
-and the receipt's miniature. A closed ticket has the same face as the live
-sheet: no layer dims it. This
+two sheets does the rest. The list sheet and the receipts cast the same
+relief: what tells them apart is the perforation, the rim light on the
+receipt's cut edge and its miniature. A closed ticket has the same face and
+the same cast as the live sheet: no layer dims it. This
 is the **only** sanctioned in-page relief and it does not generalise to cards,
 rows, or sections.
 
@@ -803,13 +804,13 @@ deleted; do not reintroduce them.
 
 ### Paper Sheet
 
-One sheet on the ground, thinner receipts below, each spanning the full
+One sheet on the ground, the receipts below, each spanning the full
 width of the screen and parted by 32px of ground. The sheet's title sits on
 the gutter with no underline beneath it. What tells them apart at a
-glance — and carries the paper metaphor — is the **relief** (cast in light,
-edge in dark — _The Same-Relief Rule_), the **rim light** on the receipt's cut
-edge in light, the **perforation** and the receipt's miniature, and the
-grammage those imply. Both sheets share one face (`--paper-0`). Those read one-handed in an aisle.
+glance — and carries the paper metaphor — is the **rim light** on the
+receipt's cut edge in light, the **perforation** and the receipt's miniature.
+Both sheets share one face (`--paper-0`) and one relief (cast in light, edge
+in dark — _The Same-Relief Rule_). Those read one-handed in an aisle.
 
 The crease — a static treatment for the live product and a full procedural
 generator for marketing surfaces — is **out of scope of the 2026-08
