@@ -125,8 +125,8 @@ components:
   row-item:
     backgroundColor: "transparent"
     textColor: "{colors.ink-0}"
-    padding: "9px 14px"
-    height: "46px"
+    padding: "8px 16px"
+    height: "44px"
 ---
 
 # Design System: CarroQueSí
@@ -373,7 +373,7 @@ itself against those five.
   unit: `8,82 €/kg`, `0,89 €/ud` (`€/KG`, `€/UD` in the caps voice). Never a
   bare amount, never the unit in words. A range names the unit once, at the
   end (`entre 11,95 y 12,60 €/kg`). Over a caption, the unit moves to the
-  caption (`Precio / kg` over `8,82 €`). `lib/formatPrice.ts` holds the
+  caption (`Precio / kg` over `8,82 €`). `frontend/src/lib/formatPrice.ts` holds the
   formatters.
 
 ### Named Rules
