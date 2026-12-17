@@ -23,7 +23,6 @@ from app.db.models import (
 )
 from app.dependencies import CurrentSession, CurrentUser, MemberDep, OwnerDep
 from app.schemas.lists import (
-    BoardPrefUpdate,
     ListCreate,
     ListMemberBrief,
     ListRead,
@@ -32,7 +31,6 @@ from app.schemas.lists import (
 )
 from app.services import feature_flags, receipt_storage
 from app.services.default_list import ensure_default, set_default
-from app.services.list_board import ensure_board, get_board, set_board
 from app.services.public_name import public_name
 from app.services.report_opt_out import is_opted_out, opt_in, opt_out
 from app.services.trips import in_cart_predicate, in_scope_predicate
@@ -47,16 +45,13 @@ def _bump(lst: List, session: Session) -> None:
     session.add(lst)
 
 
-def _read_with_default(
-    lst: List, session: Session, user_id: str, board: str | None = None
-) -> ListRead:
+def _read_with_default(lst: List, session: Session, user_id: str) -> ListRead:
     membership = session.exec(
         select(ListMember).where(ListMember.list_id == lst.id, ListMember.user_id == user_id)
     ).first()
     return ListRead(
         **lst.model_dump(),
         is_default=bool(membership and membership.is_default),
-        board=board,
     )
 
 
@@ -176,9 +171,7 @@ def _list_by_create_key(session: Session, owner_id: str, key: str) -> List | Non
 
 def get_list(list_and_user: MemberDep, session: CurrentSession):
     lst, current_user = list_and_user
-    board = ensure_board(session, current_user.id, lst.id)
-    session.commit()
-    return _read_with_default(lst, session, current_user.id, board=board)
+    return _read_with_default(lst, session, current_user.id)
 
 
 router.get("/{list_id}", response_model=ListRead)(get_list)
@@ -197,9 +190,7 @@ def update_list(
     _bump(lst, session)
     session.commit()
     session.refresh(lst)
-    return _read_with_default(
-        lst, session, current_user.id, board=get_board(session, current_user.id, lst.id)
-    )
+    return _read_with_default(lst, session, current_user.id)
 
 
 router.patch("/{list_id}", response_model=ListRead)(update_list)
@@ -215,19 +206,6 @@ def set_default_list(
 
 
 router.put("/{list_id}/default", status_code=status.HTTP_204_NO_CONTENT)(set_default_list)
-
-
-def set_board_pref(
-    body: BoardPrefUpdate,
-    list_and_user: MemberDep,
-    session: CurrentSession,
-):
-    lst, current_user = list_and_user
-    set_board(session, current_user.id, lst.id, body.board)
-    session.commit()
-
-
-router.put("/{list_id}/prefs/board", status_code=status.HTTP_204_NO_CONTENT)(set_board_pref)
 
 
 def get_report_pref(list_and_user: OwnerDep, session: CurrentSession):

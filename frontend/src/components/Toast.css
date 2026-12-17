@@ -1,8 +1,8 @@
 .toast {
   position: fixed;
   bottom: calc(max(env(safe-area-inset-bottom), 0px) + 80px);
-  left: 16px;
-  right: 16px;
+  left: var(--gutter);
+  right: var(--gutter);
   border-radius: 14px;
   overflow: hidden;
   box-shadow: var(--shadow-lg);
@@ -45,7 +45,7 @@
 }
 
 .toast__body {
-  background: var(--paper-0);
+  background: var(--surface);
   border: 1px solid var(--verde-border);
   border-top: none;
   padding: 11px 14px;
@@ -79,7 +79,7 @@
 }
 
 .toast__dismiss {
-  font-size: 16px;
+  font-size: var(--fs-16);
   color: var(--ink-2);
   padding: 4px 0 4px 6px;
   cursor: pointer;

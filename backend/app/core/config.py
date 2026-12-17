@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     email_from: str = ""
     email_redirect_to: str = ""
     email_token_secret: str = ""
+    admin_notification_email: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

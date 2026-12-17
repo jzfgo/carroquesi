@@ -1,95 +1,55 @@
-import { ChevronRight, MoreHorizontal, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { listSubtitle } from '../lib/listSubtitle'
+import { parseServerInstant } from '../lib/serverInstant'
 import type { ApiList } from '../types'
 import './ListCard.css'
 
 interface Props {
   list: ApiList
-  currentUserId: string
-  isOwner: boolean
   onClick: () => void
-  onMenuOpen: () => void
-  onEmojiTap?: () => void
   dragHandleProps?: Record<string, unknown>
   style?: CSSProperties
   isDragging?: boolean
 }
 
+function lastActivityLabel(updatedAt: string): string {
+  return parseServerInstant(updatedAt).toLocaleDateString('es', {
+    day: 'numeric',
+    month: 'short',
+  })
+}
+
 export function ListCard({
   list,
-  currentUserId,
-  isOwner,
   onClick,
-  onMenuOpen,
-  onEmojiTap,
   dragHandleProps,
   style,
   isDragging,
 }: Props) {
-  const { name, emoji, item_count, purchased_count, is_default } = list
-
-  const subtitle = listSubtitle(list, currentUserId)
-  const pending = Math.max(item_count - purchased_count, 0)
-
-  const emojiSlot = isOwner ? (
-    <button
-      className={`list-card__emoji${!emoji ? ' list-card__emoji--placeholder' : ''}`}
-      onClick={(e) => {
-        e.stopPropagation()
-        onEmojiTap?.()
-      }}
-      aria-label={emoji ? 'Cambiar emoji' : 'Añadir emoji'}
-    >
-      {emoji ?? '＋'}
-    </button>
-  ) : (
-    <span className="list-card__emoji" aria-hidden>
-      {emoji}
-    </span>
-  )
+  const { name, emoji, is_default, updated_at } = list
+  const date = lastActivityLabel(updated_at)
 
   return (
-    <div
-      className={`list-card${isDragging ? ' list-card--dragging' : ''}${subtitle ? ' list-card--subtitled' : ''}`}
+    <button
+      className={`list-card${isDragging ? ' list-card--dragging' : ''}`}
       style={style}
+      onClick={onClick}
+      aria-label={`${name}${is_default ? ', lista predeterminada' : ''}, ${date}`}
       {...dragHandleProps}
     >
-      {emojiSlot}
-      <button
-        className="list-card__main"
-        onClick={onClick}
-        aria-label={is_default ? `${name} (lista predeterminada)` : name}
-      >
-        <span className="list-card__text">
-          <span className="list-card__name">
-            {is_default && (
-              <Star
-                size={13}
-                fill="currentColor"
-                className="list-card__default-star"
-                aria-hidden
-              />
-            )}
-            {name}
-          </span>
-          {subtitle && <span className="list-card__subtitle">{subtitle}</span>}
-        </span>
-        <span className="list-card__pending">{pending}</span>
-        <ChevronRight
+      <span className="list-card__emoji" aria-hidden>
+        {emoji}
+      </span>
+      <span className="list-card__name">{name}</span>
+      {is_default && (
+        <Star
           size={14}
-          strokeWidth={1.8}
-          className="list-card__chevron"
+          fill="currentColor"
+          className="list-card__default-star"
           aria-hidden
         />
-      </button>
-      <button
-        className="list-card__menu-btn"
-        onClick={onMenuOpen}
-        aria-label="Opciones"
-      >
-        <MoreHorizontal size={18} />
-      </button>
-    </div>
+      )}
+      <span className="list-card__date">{date}</span>
+    </button>
   )
 }

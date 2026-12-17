@@ -1,5 +1,5 @@
 import { Info, Plus } from 'lucide-react'
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import { containerSuggestions } from '../lib/containers'
 import { formatFigure } from '../lib/formatPrice'
 import { type PackFormat, unitPrice } from '../lib/itemCost'
@@ -10,6 +10,7 @@ import {
   readPackCount,
   readPackWeight,
 } from '../lib/packFormat'
+import { ClearField } from './ClearField'
 import './PackFormatField.css'
 import './SmartInputBar.css'
 
@@ -59,6 +60,8 @@ export function PackFormatField({
   )
   const [weightText, setWeightText] = useState(packWeightText(initial))
   const [containerText, setContainerText] = useState(initial?.container ?? '')
+  const weightRef = useRef<HTMLInputElement>(null)
+  const containerRef = useRef<HTMLInputElement>(null)
   const [touched, setTouched] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
 
@@ -125,15 +128,25 @@ export function PackFormatField({
           <span className="pack-field__cap">
             Peso <span className="pack-field__opt">· opcional</span>
           </span>
-          <input
-            className="pack-field__box pack-field__box--weight"
-            aria-label="Peso de cada unidad"
-            aria-invalid={badWeight || undefined}
-            aria-describedby={`${id}-help`}
-            value={weightText}
-            onChange={(e) => update(countText, e.target.value, containerText)}
-            placeholder="ej. 500 ml"
-          />
+          <ClearField
+            label="peso"
+            hasValue={weightText.length > 0}
+            onClear={() => {
+              update(countText, '', containerText)
+              weightRef.current?.focus()
+            }}
+          >
+            <input
+              ref={weightRef}
+              className="pack-field__box pack-field__box--weight"
+              aria-label="Peso de cada unidad"
+              aria-invalid={badWeight || undefined}
+              aria-describedby={`${id}-help`}
+              value={weightText}
+              onChange={(e) => update(countText, e.target.value, containerText)}
+              placeholder="ej. 500 ml"
+            />
+          </ClearField>
         </label>
       </div>
       {badWeight ? (
@@ -179,20 +192,31 @@ export function PackFormatField({
               ))}
             </div>
           )}
-          <input
-            className="pack-field__box"
-            aria-label="Envase"
-            value={containerText}
-            onChange={(e) => {
-              update(countText, weightText, e.target.value)
+          <ClearField
+            label="envase"
+            hasValue={containerText.length > 0}
+            onClear={() => {
+              update(countText, weightText, '')
               setSuggesting(true)
+              containerRef.current?.focus()
             }}
-            onFocus={() => setSuggesting(true)}
-            onBlur={() => setSuggesting(false)}
-            placeholder="ej. brik, botella, lata"
-            autoComplete="off"
-            maxLength={40}
-          />
+          >
+            <input
+              ref={containerRef}
+              className="pack-field__box"
+              aria-label="Envase"
+              value={containerText}
+              onChange={(e) => {
+                update(countText, weightText, e.target.value)
+                setSuggesting(true)
+              }}
+              onFocus={() => setSuggesting(true)}
+              onBlur={() => setSuggesting(false)}
+              placeholder="ej. brik, botella, lata"
+              autoComplete="off"
+              maxLength={40}
+            />
+          </ClearField>
         </div>
       </div>
       {pack && (

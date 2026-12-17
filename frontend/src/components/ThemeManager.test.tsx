@@ -46,7 +46,7 @@ beforeEach(() => {
   document.documentElement.classList.remove('theme-light', 'theme-dark')
   const meta = document.createElement('meta')
   meta.setAttribute('name', 'theme-color')
-  meta.setAttribute('content', '#EEF1F5')
+  meta.setAttribute('content', '#EFEFF0')
   document.head.appendChild(meta)
 })
 
@@ -62,7 +62,7 @@ describe('ThemeManager', () => {
     const root = document.documentElement
     expect(root.classList.contains('theme-light')).toBe(false)
     expect(root.classList.contains('theme-dark')).toBe(false)
-    expect(metaColor()).toBe('#252731')
+    expect(metaColor()).toBe('#09090A')
   })
 
   it('applies the stored preference to <html> on mount', () => {
@@ -70,15 +70,15 @@ describe('ThemeManager', () => {
     stubMatchMedia(false)
     render(<ThemeManager>x</ThemeManager>)
     expect(document.documentElement.classList.contains('theme-dark')).toBe(true)
-    expect(metaColor()).toBe('#252731')
+    expect(metaColor()).toBe('#09090A')
   })
 
   it('follows an OS flip live while the preference is system', () => {
     const media = stubMatchMedia(false)
     render(<ThemeManager>x</ThemeManager>)
-    expect(metaColor()).toBe('#EEF1F5')
+    expect(metaColor()).toBe('#EFEFF0')
     media.setSystemDark(true)
-    expect(metaColor()).toBe('#252731')
+    expect(metaColor()).toBe('#09090A')
     expect(document.documentElement.classList.contains('theme-dark')).toBe(
       false,
     )
@@ -92,7 +92,7 @@ describe('ThemeManager', () => {
     expect(document.documentElement.classList.contains('theme-light')).toBe(
       true,
     )
-    expect(metaColor()).toBe('#EEF1F5')
+    expect(metaColor()).toBe('#EFEFF0')
   })
 
   it('reacts to setPreference: class and meta move together', () => {
@@ -101,10 +101,10 @@ describe('ThemeManager', () => {
     setPreference('dark')
     const root = document.documentElement
     expect(root.classList.contains('theme-dark')).toBe(true)
-    expect(metaColor()).toBe('#252731')
+    expect(metaColor()).toBe('#09090A')
     setPreference('system')
     expect(root.classList.contains('theme-dark')).toBe(false)
-    expect(metaColor()).toBe('#EEF1F5')
+    expect(metaColor()).toBe('#EFEFF0')
   })
 
   it('stops listening after unmount', () => {

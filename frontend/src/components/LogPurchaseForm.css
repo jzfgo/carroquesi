@@ -1,28 +1,22 @@
 .lps__title {
-  font-size: 16px;
+  font-size: var(--fs-16);
   font-weight: 700;
   color: var(--ink-0);
-  padding: 6px 16px 4px;
+  padding: 6px var(--gutter) 4px;
 }
 
 .lps__subtitle {
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--ink-2);
-  padding: 0 16px 12px;
-  border-bottom: 1px solid var(--border);
+  padding: 0 var(--gutter) 12px;
 }
 
 .lps__field {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.lps__field--last {
-  border-bottom: none;
+  padding: 12px var(--gutter);
 }
 
 .lps__field-label {
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 700;
   color: var(--ink-2);
   letter-spacing: 0.06em;
@@ -37,7 +31,7 @@
 }
 
 .lps__euro {
-  font-size: 20px;
+  font-size: var(--fs-20);
   font-weight: 700;
   color: var(--ink-2);
 }
@@ -49,7 +43,7 @@
   border: none;
   border-radius: 10px;
   padding: 10px 12px;
-  font-size: 20px;
+  font-size: var(--fs-20);
   font-weight: 700;
   color: var(--ink-0);
   outline: none;
@@ -59,13 +53,13 @@
 
 .lps__unit-suffix {
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-weight: 600;
   color: var(--ink-2);
 }
 
 .lps__legend {
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--ink-2);
   margin-top: 8px;
   line-height: 1.5;
@@ -82,7 +76,7 @@
   border: none;
   border-radius: 10px;
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: var(--fs-14);
   color: var(--ink-0);
   outline: none;
   margin-top: 8px;
@@ -90,19 +84,19 @@
 }
 
 .lps__offline-msg {
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--ink-2);
   text-align: center;
-  margin: 8px 16px 0;
+  margin: 8px var(--gutter) 0;
 }
 
 .lps__save {
   display: block;
-  width: calc(100% - 32px);
-  margin: 14px 16px 8px;
+  width: calc(100% - 2 * var(--gutter));
+  margin: 14px var(--gutter) 0;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 700;
   padding: 14px;
   border-radius: 12px;
@@ -128,7 +122,7 @@
   border: none;
   border-radius: 10px;
   padding: 8px 10px;
-  font-size: 1rem;
+  font-size: var(--fs-16);
   font-weight: 700;
   color: var(--ink-0);
   text-align: right;
@@ -141,7 +135,7 @@
 }
 
 .lps__sep {
-  font-size: 0.875rem;
+  font-size: var(--fs-14);
   color: var(--ink-2);
   flex-shrink: 0;
 }
@@ -155,7 +149,7 @@
 }
 
 .lps__live-cost {
-  font-size: 11px;
+  font-size: var(--fs-11);
   background: var(--verde-bg);
   color: var(--verde-0);
   padding: 2px 8px;

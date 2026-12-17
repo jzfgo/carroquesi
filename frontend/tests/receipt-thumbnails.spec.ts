@@ -76,6 +76,23 @@ for (const { name: themeName, colorScheme } of THEMES) {
         'dashed',
       )
 
+      await expect(withFile).toHaveCSS('border-top-left-radius', '0px')
+      await expect(withFile).toHaveCSS('margin-bottom', '32px')
+      const relief = await withFile.evaluate((el) => {
+        const cs = el.ownerDocument.defaultView!.getComputedStyle(el)
+        return [cs.boxShadow, cs.borderTopColor, cs.borderBottomColor]
+      })
+      const pending = page.locator('.paper--pending').first()
+      await expect(pending).toHaveCSS('box-shadow', relief[0])
+      await expect(pending).toHaveCSS('border-top-color', relief[1])
+      await expect(pending).toHaveCSS('border-bottom-color', relief[2])
+      const ticket = await withFile.boundingBox()
+      const root = await page.locator('#root').boundingBox()
+      expect(ticket).not.toBeNull()
+      expect(root).not.toBeNull()
+      expect(ticket?.x).toBe(root?.x)
+      expect(ticket?.width).toBe(root?.width)
+
       await expectScreenshot(page, `receipt-thumbnails-${themeName}.png`)
     })
 
@@ -121,4 +138,137 @@ test('the dashed thumb launches the scan flow', async ({ page }) => {
     .getByRole('button', { name: 'Escanear el ticket' })
     .click()
   await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeVisible()
+})
+
+test('a ticket sits on the grid, folded or open', async ({ page }) => {
+  const card = tripCard(page, TRIP_WITH_FILE.store ?? '')
+  const toggle = card.locator('.trip-card__toggle')
+
+  const box = async (selector: string) => {
+    const b = await card.locator(selector).first().boundingBox()
+    expect(b).not.toBeNull()
+    return b ?? { x: 0, y: 0, width: 0, height: 0 }
+  }
+  const midX = (b: { x: number; width: number }) => b.x + b.width / 2
+  const midY = (b: { y: number; height: number }) => b.y + b.height / 2
+  const header = ['.trip-thumb', '.trip-card__titles', '.trip-card__total']
+
+  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const folded = await Promise.all(header.map(box))
+  const fold = await box('.trip-card__chevron')
+
+  await toggle.click()
+  await expect(card.locator('.item-card').first()).toBeVisible()
+  const open = await Promise.all(header.map(box))
+  expect(open).toEqual(folded)
+
+  const [thumb, titles, total] = open
+  const pencil = await box('.trip-card__correct svg')
+  const lead = await box('.item-card__rebuy')
+  const name = await box('.item-card__name')
+  const chevron = await box('.item-card__chevron')
+
+  expect(midX(lead)).toBe(midX(thumb))
+  expect(midX(await box('.item-card__rebuy svg'))).toBe(midX(thumb))
+  expect(titles.x - (thumb.x + thumb.width)).toBe(thumb.x)
+  expect(name.x).toBe(titles.x)
+  expect(midX(chevron)).toBe(midX(pencil))
+  const amount = await box('.item-card__amount-total')
+  expect(amount.x + amount.width).toBe(total.x + total.width)
+  const width = page.viewportSize()?.width ?? 0
+  expect(width - (total.x + total.width)).toBeCloseTo(
+    2 * (width - midX(pencil)),
+    0,
+  )
+  expect(midX(fold)).toBe(midX(pencil))
+  expect(Math.abs(midY(titles) - midY(thumb))).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(midY(pencil) - midY(total))).toBeLessThanOrEqual(0.5)
+
+  const pending = page.locator('.item-card--pending').first()
+  const circle = await pending.locator('.item-card__circle').boundingBox()
+  const pendingName = await pending.locator('.item-card__name').boundingBox()
+  expect(circle && midX(circle)).toBe(midX(lead))
+  expect(pendingName?.x).toBe(name.x)
+
+  const count = await page.locator('.paper__title-count').first().boundingBox()
+  expect(count && midX(count)).toBe(midX(pencil))
+})
+
+test('an open trip folds without moving its header', async ({ page }) => {
+  const openTrip = {
+    ...TRIP_WITHOUT,
+    id: 'trip-sin-cerrar',
+    store: 'Sin cerrar',
+    opened_at: '2026-07-15T09:00:00Z',
+    tears_off_at: '2026-07-16T00:00:00Z',
+    closed_at: null,
+    total: null,
+    items_total: 4.2,
+  }
+  await page.route(/\/purchases(\?|$)/, (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...SEED_TRIPS,
+        purchases: [openTrip, ...SEED_TRIPS.purchases],
+      }),
+    }),
+  )
+  await page.reload()
+
+  const card = page.locator('.trip-card--proto')
+  const toggle = card.locator('.trip-card__toggle')
+  const boxes = () =>
+    Promise.all(
+      ['.trip-card__header', '.trip-card__titles'].map((s) =>
+        card.locator(s).boundingBox(),
+      ),
+    )
+
+  if ((await toggle.getAttribute('aria-expanded')) === 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const folded = await boxes()
+
+  await toggle.click()
+  await expect(card.locator('.trip-card__seal')).toBeVisible()
+  expect(await boxes()).toEqual(folded)
+})
+
+test('a ticket folds its lines over time, at once with reduced motion', async ({
+  page,
+}) => {
+  const card = tripCard(page, TRIP_WITH_FILE.store ?? '')
+  const toggle = card.locator('.trip-card__toggle')
+  const fold = card.locator('.trip-card__fold')
+
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click()
+  }
+  await expect(card).not.toHaveClass(/trip-card--opening/)
+  await expect(fold).toHaveCSS('transition-property', 'grid-template-rows')
+  await expect(fold).toHaveCSS('transition-duration', '0.32s')
+
+  const folding = await toggle.evaluate(async (el) => {
+    el.click()
+    await new Promise((r) => setTimeout(r))
+    const c = el.closest('.trip-card')
+    return {
+      closing: c?.classList.contains('trip-card--closing'),
+      mounted: c?.querySelector('.trip-card__fold') != null,
+    }
+  })
+  expect(folding).toEqual({ closing: true, mounted: true })
+  await expect(fold).toHaveCount(0)
+  await expect(card).not.toHaveClass(/trip-card--closing/)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await toggle.click()
+  await expect(fold).toHaveCSS('transition-duration', '0s')
+  await toggle.click()
+  await expect(fold).toHaveCount(0)
 })

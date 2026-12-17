@@ -1,18 +1,17 @@
 .create-list-sheet__title {
   margin: 0;
-  padding: 0 20px 14px;
-  border-bottom: 1px solid var(--border-strong);
+  padding: 0 var(--gutter);
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--fs-22);
   line-height: 1.2;
   color: var(--ink-0);
 }
 
 .create-list-sheet__identity {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 18px 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .create-list-sheet__emoji-tile {
@@ -24,6 +23,7 @@
   height: 48px;
   border-radius: 12px;
   background: var(--paper-1);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
   font-size: 24px;
   line-height: 1;
 }
@@ -36,7 +36,7 @@
   border: 1.5px solid var(--accent);
   border-radius: 12px;
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--fs-16);
   font-weight: 500;
   color: var(--ink-0);
   background: var(--paper-0);
@@ -54,15 +54,15 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: calc(100% - 40px);
+  width: calc(100% - 2 * var(--gutter));
   min-height: var(--hit-tap);
-  margin: 16px 20px 0;
+  margin: var(--space-5) var(--gutter) 0;
   border: none;
   border-radius: var(--r-md);
   background: var(--accent);
   color: var(--accent-fg);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 600;
   line-height: 1;
   cursor: pointer;

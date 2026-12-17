@@ -2,6 +2,7 @@ import { Camera, Image } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFeatureFlags } from '../contexts/FeatureFlagsContext'
+import { useDeferredDelete } from '../hooks/useDeferredDelete'
 import { filterItems } from '../hooks/useItemFilter'
 import { useListItems } from '../hooks/useListItems'
 import { useListSeen } from '../hooks/useListSeen'
@@ -18,13 +19,11 @@ import {
   getSuggestions,
   rebuyPurchaseItem,
   renameStore,
-  setBoardPref,
   setDefaultList,
   submitParsedReceipt,
   submitReceiptPrices,
   updateList,
 } from '../lib/api'
-import { asBoardName, type BoardName } from '../lib/boards'
 import { recentContainers } from '../lib/containers'
 import { isDismissed, writeDismissal } from '../lib/dismissedSuggestions'
 import { FLAGS } from '../lib/featureFlags'
@@ -42,6 +41,7 @@ import type {
   BarcodeRead,
   DueSuggestion,
   ElsewhereMatch,
+  ListItem,
   NameMapping,
   NewPurchasedItem,
   ParsedInput,
@@ -54,13 +54,13 @@ import type {
 import { BarcodeScanner } from './BarcodeScanner'
 import { CloseTripSheet } from './CloseTripSheet'
 import { FilterBar } from './FilterBar'
+import { ItemActionSheet } from './ItemActionSheet'
 import { ItemFichaSheet } from './ItemFichaSheet'
 import { ItemList } from './ItemList'
 import { ListActionSheet } from './ListActionSheet'
 import { ListHeader } from './ListHeader'
 import './ListScreen.css'
 import { NotificationPrimingCard } from './NotificationPrimingCard'
-import { ProgressBar } from './ProgressBar'
 import {
   ReceiptConsentSheet,
   type ReceiptConsentSheetHandle,
@@ -82,7 +82,6 @@ interface Props {
   listName: string
   listEmoji?: string | null
   listOwnerId: string
-  board?: string | null
   isDefault?: boolean
   onRename?: (newName: string) => void
   onSetDefault?: (isDefault: boolean) => void
@@ -109,7 +108,6 @@ export function ListScreen({
   listName,
   listEmoji = null,
   listOwnerId,
-  board = null,
   isDefault = false,
   onRename,
   onSetDefault,
@@ -117,11 +115,6 @@ export function ListScreen({
   onListGone,
 }: Props) {
   const { getToken, user, recordReceiptConsent } = useAuth()
-  const [localBoard, setLocalBoard] = useState(asBoardName(board))
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: resets optimistic board when the route's list data refreshes
-    setLocalBoard(asBoardName(board))
-  }, [board])
   const [localListName, setLocalListName] = useState(listName)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: resets optimistic local title when polling confirms external rename
@@ -154,12 +147,15 @@ export function ListScreen({
   const [menuOpen, setMenuOpen] = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
   const [searching, setSearching] = useState(false)
-  const [everSearched, setEverSearched] = useState(false)
   const [elsewhereMatch, setElsewhereMatch] = useState<ElsewhereMatch | null>(
     null,
   )
   const [stackHits, setStackHits] = useState<number | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
+  const [actionSheetTarget, setActionSheetTarget] = useState<{
+    item: ListItem
+    purchaseId?: string
+  } | null>(null)
   const [scanning, setScanning] = useState(false)
   const [dueSuggestions, setDueSuggestions] = useState<DueSuggestion[]>([])
 
@@ -231,24 +227,6 @@ export function ListScreen({
       }
     },
     [getToken, isOffline, listId, localEmoji, setToast],
-  )
-
-  const handleBoardChange = useCallback(
-    async (next: BoardName) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      const previous = localBoard
-      setLocalBoard(next)
-      try {
-        await setBoardPref(getToken, listId, next)
-      } catch {
-        setLocalBoard(previous)
-        setToast('No se pudo cambiar el tablero')
-      }
-    },
-    [getToken, isOffline, listId, localBoard, setToast],
   )
 
   const handleDelete = useCallback(
@@ -336,6 +314,58 @@ export function ListScreen({
     retry()
     void stackRef.current?.refetch()
   }, [retry])
+
+  const commitDelete = useCallback(
+    async (item: ListItem) => {
+      const write = removeItem(item.id)
+      if (item.purchased) {
+        await write.finally(() => stackRef.current?.refetch())
+      } else {
+        await write
+      }
+    },
+    [removeItem],
+  )
+  const handleOfflineDelete = useCallback(() => {
+    setToast('Sin conexión')
+  }, [setToast])
+  const [deleteAnnouncement, setDeleteAnnouncement] = useState('')
+  const [pendingUndoFocusId, setPendingUndoFocusId] = useState<string | null>(
+    null,
+  )
+  const {
+    pendingIds: pendingDeleteIds,
+    collapsingIds: collapsingDeleteIds,
+    committingIds: committingDeleteIds,
+    schedule: scheduleRawDelete,
+    undo: undoRawDelete,
+  } = useDeferredDelete({
+    listId,
+    onCommit: commitDelete,
+    onOffline: handleOfflineDelete,
+  })
+  const scheduleDelete = useCallback(
+    (item: ListItem): boolean => {
+      const scheduled = scheduleRawDelete(item)
+      if (scheduled) {
+        setDeleteAnnouncement(`${item.name} eliminado`)
+      }
+      return scheduled
+    },
+    [scheduleRawDelete],
+  )
+  const undoDelete = useCallback(
+    (itemId: string) => {
+      undoRawDelete(itemId)
+      setDeleteAnnouncement('')
+      setPendingUndoFocusId((prev) => (prev === itemId ? null : prev))
+    },
+    [undoRawDelete],
+  )
+  const clearPendingUndoFocus = useCallback(() => {
+    setPendingUndoFocusId(null)
+  }, [])
+  const focusUndoId = actionSheetTarget ? null : pendingUndoFocusId
 
   const handleRenameStore = useCallback(
     async (renamedKey: string, displayName: string) => {
@@ -626,6 +656,29 @@ export function ListScreen({
     setActiveItemId(itemId)
   }, [])
 
+  const handleOpenRowMenu = useCallback(
+    (itemId: string) => {
+      const target = items.find((i) => i.id === itemId)
+      if (target) setActionSheetTarget({ item: target })
+    },
+    [items],
+  )
+
+  const handleOpenLineMenu = useCallback(
+    (purchaseId: string, item: ListItem) => {
+      setActionSheetTarget({ item, purchaseId })
+    },
+    [],
+  )
+
+  const handleDeleteById = useCallback(
+    (itemId: string) => {
+      const target = items.find((i) => i.id === itemId)
+      if (target) scheduleDelete(target)
+    },
+    [items, scheduleDelete],
+  )
+
   const handleCloneItem = useCallback(
     (itemId: string) => {
       const activeItem = items.find((i) => i.id === itemId)
@@ -861,20 +914,6 @@ export function ListScreen({
     null,
   )
 
-  const { purchasedCount, totalCount } = useMemo(() => {
-    let purchased = 0
-    let total = 0
-    for (const i of items) {
-      if (!i.purchased) {
-        total++
-      } else if (isTripOpen(i.purchase_ends_at)) {
-        purchased++
-        total++
-      }
-    }
-    return { purchasedCount: purchased, totalCount: total }
-  }, [items])
-
   const stores = useMemo(() => {
     const seen = new Set<string>()
     const result: string[] = []
@@ -934,7 +973,6 @@ export function ListScreen({
 
   const openSearch = () => {
     setSearching(true)
-    setEverSearched(true)
     setFilterQuery('')
   }
   const closeSearch = () => {
@@ -956,7 +994,11 @@ export function ListScreen({
   }
 
   return (
-    <div className="list-screen" data-board={localBoard}>
+    <div
+      className={
+        searching ? 'list-screen list-screen--searching' : 'list-screen'
+      }
+    >
       <ListHeader
         title={localListName}
         emoji={localEmoji}
@@ -974,8 +1016,6 @@ export function ListScreen({
         }
       />
 
-      <ProgressBar purchased={purchasedCount} total={totalCount} />
-
       {isEnabled(FLAGS.PUSH_NOTIFICATIONS) && (
         <NotificationPrimingCard
           canReceive={canReceivePush({ isIOS, isInstalled })}
@@ -991,12 +1031,12 @@ export function ListScreen({
         />
       )}
 
-      {!searching && items.length > 0 && (
+      {items.length > 0 && (
         <FilterBar
           stores={stores}
           query={filterQuery}
           onChange={setFilterQuery}
-          entering={everSearched}
+          hidden={searching}
         />
       )}
 
@@ -1011,6 +1051,13 @@ export function ListScreen({
         stackHits={stackHits}
         onTogglePurchased={handleTogglePurchased}
         onOpenActions={handleItemMenuOpen}
+        onOpenMenu={handleOpenRowMenu}
+        onDeleteItem={handleDeleteById}
+        pendingDeleteIds={pendingDeleteIds}
+        collapsingDeleteIds={collapsingDeleteIds}
+        onUndoDelete={undoDelete}
+        focusUndoId={focusUndoId}
+        onUndoFocused={clearPendingUndoFocus}
         onRetry={retry}
         onClone={handleCloneItem}
         pendingCost={pendingCost}
@@ -1021,6 +1068,14 @@ export function ListScreen({
             getToken={getToken}
             onRebuy={handleStackRebuy}
             onOpenLine={handleItemMenuOpen}
+            onOpenLineMenu={handleOpenLineMenu}
+            onDeleteLine={scheduleDelete}
+            pendingDeleteIds={pendingDeleteIds}
+            collapsingDeleteIds={collapsingDeleteIds}
+            committingDeleteIds={committingDeleteIds}
+            onUndoDeleteLine={undoDelete}
+            focusUndoId={focusUndoId}
+            onUndoFocused={clearPendingUndoFocus}
             onCloseTrip={handleCloseTrip}
             onSaveTicket={handleSaveTicket}
             query={filterQuery}
@@ -1075,18 +1130,40 @@ export function ListScreen({
                   : undefined
               }
               onToast={(t) => setToastState(t)}
-              onDelete={() => {
-                void refreshLine(removeItem(activeItemId))
-                setActiveItemId(null)
-              }}
-              onClone={() => {
-                handleCloneItem(activeItemId)
-                setActiveItemId(null)
-              }}
               onClose={() => setActiveItemId(null)}
             />
           )
         })()}
+
+      {actionSheetTarget && (
+        <ItemActionSheet
+          item={actionSheetTarget.item}
+          onRebuy={
+            actionSheetTarget.item.purchased
+              ? () => {
+                  if (actionSheetTarget.purchaseId) {
+                    void handleStackRebuy(
+                      actionSheetTarget.purchaseId,
+                      actionSheetTarget.item.id,
+                    )
+                  } else {
+                    handleCloneItem(actionSheetTarget.item.id)
+                  }
+                }
+              : undefined
+          }
+          onDelete={() => {
+            if (scheduleDelete(actionSheetTarget.item)) {
+              setPendingUndoFocusId(actionSheetTarget.item.id)
+            }
+          }}
+          onClose={() => setActionSheetTarget(null)}
+        />
+      )}
+
+      <span className="sr-only" role="status" aria-live="polite">
+        {deleteAnnouncement}
+      </span>
 
       {menuOpen && (
         <ListActionSheet
@@ -1097,8 +1174,6 @@ export function ListScreen({
           ownerId={listOwnerId}
           isDefault={localIsDefault}
           memberCount={members.size}
-          board={localBoard}
-          onBoardChange={(b) => void handleBoardChange(b)}
           onRename={(newName) => void handleRename(listId, newName)}
           onEmojiChange={(emoji) => void handleEmojiChange(emoji)}
           onDelete={() => void handleDelete(listId)}
@@ -1118,7 +1193,7 @@ export function ListScreen({
           onRenameStore={(key, name) => void handleRenameStore(key, name)}
         />
       )}
-      {!menuOpen && !activeItemId && (
+      {!menuOpen && !activeItemId && !actionSheetTarget && (
         <div className="bottom-panel">
           <SmartInputBar
             value={inputValue}

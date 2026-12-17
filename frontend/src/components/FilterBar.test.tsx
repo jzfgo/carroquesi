@@ -96,4 +96,14 @@ describe('FilterBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
     expect(onChange).toHaveBeenCalledWith('')
   })
+
+  test('marks the bar hidden and inert when hidden is true', () => {
+    const { container } = render(
+      <FilterBar stores={['Mercadona']} query="" onChange={() => {}} hidden />,
+    )
+    const bar = container.querySelector('.filter-bar')
+    expect(bar).toHaveClass('filter-bar--hidden')
+    expect(bar).toHaveAttribute('aria-hidden', 'true')
+    expect(bar).toHaveAttribute('inert')
+  })
 })

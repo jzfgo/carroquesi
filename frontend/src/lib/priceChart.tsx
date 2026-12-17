@@ -208,7 +208,7 @@ function HollowPoint({ x, y }: { x: number; y: number }) {
       cx={x.toFixed(1)}
       cy={y.toFixed(1)}
       r="3"
-      fill="var(--paper-0)"
+      fill="var(--surface)"
       stroke="var(--ink-1)"
       strokeWidth="1.5"
     />

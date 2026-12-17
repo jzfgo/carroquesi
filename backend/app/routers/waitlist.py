@@ -5,6 +5,7 @@ from sqlmodel import col, select
 from app.db.waitlist_models import WaitlistSignup
 from app.dependencies import AdminUser, CurrentSession
 from app.schemas.waitlist import WaitlistSignupCreate, WaitlistSignupRead
+from app.services.admin_notifications import notify_waitlist_signup
 
 router = APIRouter(prefix="/waitlist", tags=["waitlist"])
 
@@ -23,6 +24,9 @@ def signup(
             session.add(existing)
             session.commit()
             session.refresh(existing)
+            response = WaitlistSignupRead.model_validate(existing)
+            notify_waitlist_signup(session, existing, invite_added=True)
+            return response
         return existing
 
     new_signup = WaitlistSignup(email=email_clean, invite_token=body.invite_token)
@@ -39,7 +43,9 @@ def signup(
         raise HTTPException(status_code=503, detail="Database write error") from None
 
     session.refresh(new_signup)
-    return new_signup
+    response = WaitlistSignupRead.model_validate(new_signup)
+    notify_waitlist_signup(session, new_signup)
+    return response
 
 
 router.post("", response_model=WaitlistSignupRead)(signup)

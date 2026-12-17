@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { useSwipeToDismissRow } from '../hooks/useSwipeToDismissRow'
 import { formatFrequency, formatLastPurchase } from '../lib/suggestions'
 import type { DueSuggestion } from '../types'
+import './productRow.css'
 import './SuggestionRow.css'
 
 interface Props {
@@ -30,14 +31,17 @@ export function SuggestionRow({ suggestion, onAdd, onDismiss }: Props) {
         onClick={() => onAdd(suggestion)}
         aria-label={`Añadir ${suggestion.name}`}
       >
-        <span className="suggestion-row__circle" aria-hidden />
+        <span
+          className="product-row__circle suggestion-row__circle"
+          aria-hidden
+        />
         <span className="suggestion-row__text">
           <span className="suggestion-row__name">{suggestion.name}</span>
           <span className="suggestion-row__meta">{meta}</span>
         </span>
         <ChevronRight
           size={16}
-          className="suggestion-row__chevron"
+          className="product-row__chevron suggestion-row__chevron"
           aria-hidden
         />
       </button>

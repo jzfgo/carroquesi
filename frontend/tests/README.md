@@ -1,6 +1,8 @@
 # E2E Tests (Playwright)
 
-Run: `just frontend test-e2e` (alias: `corepack pnpm test:e2e`). Runs against the **preview build**, not the dev server — if you've made frontend changes, build first (`just frontend build`) or just let Playwright's `webServer` config do it for you.
+Run: `just frontend test-e2e-container`. Runs against the **preview build**, not the dev server — if you've made frontend changes, build first (`just frontend build`) or just let Playwright's `webServer` config do it for you.
+
+The host recipe, `just frontend test-e2e` (alias: `corepack pnpm test:e2e`), is for Ubuntu 24.04 only, as in CI; on any other host a guardrail hook denies it. The container recipe runs the suite in the same Playwright image as `update-snapshots`, and passes its arguments to `playwright test` (`just frontend test-e2e-container --project=webkit tests/smoke.spec.ts`). WebKit needs system libraries at the exact versions Ubuntu ships (ICU 74, libjxl 0.8), so it cannot run on a rolling distribution such as Arch. The screenshots also pass there, because the fonts are the ones the baselines were made with.
 
 ## Fixtures
 
@@ -43,7 +45,7 @@ The suite runs against the production build, where CSS rule order can differ fro
 
 The dark baselines use the OS dark scheme with no stored preference, so they cover the media-query path. The appearance-override test in `smoke.spec.ts` covers the stored preference, which must beat the media query.
 
-Per-pixel colour sensitivity (`threshold`) is also lowered from Playwright's `0.2` default to `0.03` (JAV-236). Under `0.2` — and even `0.1` or `0.05` — a shift between close dark-mode tokens such as `--paper-0` (`#252731`) and `--paper-lift` (`#2e313b`, YIQ distance `0.0368`) counted as zero differing pixels, so `maxDiffPixels: 50` never applied and stale baselines kept passing. `0.03` was chosen specifically to clear that pair; even closer tokens still need computed-style assertions. Because CI now runs inside the same `mcr.microsoft.com/playwright` container as `update-snapshots`, lowering `threshold` to `0.03` introduced zero rendering failures across three `--retries=0` runs (74/74 passing each time). Keep asserting computed styles when a test specifically guards a colour or CSS rule, and keep `0.03` so close-token regressions cannot hide behind the pixel threshold.
+Per-pixel colour sensitivity (`threshold`) is also lowered from Playwright's `0.2` default to `0.03` (JAV-236). Under `0.2` — and even `0.1` or `0.05` — a shift between two close dark-mode tokens of that time, `#252731` and `#2e313b` (YIQ distance `0.0368`), counted as zero differing pixels, so `maxDiffPixels: 50` never applied and stale baselines kept passing. `0.03` was chosen specifically to clear that pair; even closer tokens still need computed-style assertions. The light `--paper-0` (`#f9f9fa`) and `--surface` (`#ffffff`) are such a pair (YIQ distance `0.022`), and the dark ones (`#181819`, `#202021`, `0.031`) sit right at the threshold: `smoke.spec.ts` asserts their painted colours in both themes instead. Because CI now runs inside the same `mcr.microsoft.com/playwright` container as `update-snapshots`, lowering `threshold` to `0.03` introduced zero rendering failures across three `--retries=0` runs (74/74 passing each time). Keep asserting computed styles when a test specifically guards a colour or CSS rule, and keep `0.03` so close-token regressions cannot hide behind the pixel threshold.
 
 A baseline that passes while depicting the wrong UI does not heal. It becomes the reference for every later run, so the missing element stays invisible and the next change near it is measured against a picture that was already wrong.
 
@@ -101,6 +103,8 @@ Two things are deliberately kept **out** of the `frontend/` bind mount, each via
 Only source files and the generated PNGs cross the bind mount; both volumes are cached across runs, so only the first invocation pays the full `pnpm install` cost. If either ever gets into a bad state, drop it: `docker volume rm carroquesi-playwright-node-modules carroquesi-playwright-pnpm-store`.
 
 `--update-snapshots` only rewrites a baseline whose comparison **failed**, so it cannot repair one that is passing but wrong. If you have reason to think a baseline is stale, delete it and re-run: a _missing_ snapshot is always written. Prefer that to `--update-snapshots=all`, which also rewrites every unrelated screen with whatever noise that one run happened to produce.
+
+The recipe passes its arguments after `--update-snapshots`, so a mode must come first: `just frontend update-snapshots changed tests/x.spec.ts`. A spec path in first place is read as the mode and fails. Mode `changed` skips a shift too small to fail the comparison. When such a shift is the change you made, use `all` with the spec path, so only that spec's screens are rewritten. `all` re-encodes screens whose pixels did not change: before committing, compare each rewritten PNG with `HEAD` on the decoded **RGB** pixels and revert the identical ones. Pillow's `getbbox()` on an RGBA difference looks only at alpha, so it reports real changes as identical.
 
 Commit the updated PNGs **in the same PR** as the UI change that caused them to change — a visual diff failing on an unrelated PR is a real regression signal, not noise to dismiss.
 

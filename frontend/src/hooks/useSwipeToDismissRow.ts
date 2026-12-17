@@ -1,13 +1,30 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-export function useSwipeToDismissRow(onDismiss: () => void) {
+interface Options {
+  disabled?: boolean
+  resetOnDismiss?: boolean
+}
+
+export function useSwipeToDismissRow(
+  onDismiss: () => void,
+  options: Options = {},
+) {
+  const { disabled = false, resetOnDismiss = false } = options
   const [phase, setPhase] = useState<'idle' | 'dragging' | 'dismissing'>('idle')
   const [deltaX, setDeltaXState] = useState(0)
+  const [prevDisabled, setPrevDisabled] = useState(disabled)
+  if (disabled !== prevDisabled) {
+    setPrevDisabled(disabled)
+    if (disabled) {
+      setDeltaXState(0)
+      setPhase('idle')
+    }
+  }
   const deltaXRef = useRef(0)
-  const setDeltaX = (v: number) => {
+  const setDeltaX = useCallback((v: number) => {
     deltaXRef.current = v
     setDeltaXState(v)
-  }
+  }, [])
 
   const startX = useRef(0)
   const startY = useRef(0)
@@ -17,15 +34,31 @@ export function useSwipeToDismissRow(onDismiss: () => void) {
   const activePointer = useRef<number | null>(null)
   const moved = useRef(false)
 
-  const reset = () => {
+  const reset = useCallback(() => {
     axis.current = null
     activePointer.current = null
     setDeltaX(0)
     setPhase('idle')
+  }, [setDeltaX])
+
+  useEffect(() => {
+    if (!disabled) return
+    axis.current = null
+    activePointer.current = null
+    deltaXRef.current = 0
+    moved.current = false
+  }, [disabled])
+
+  const commitDismiss = () => {
+    onDismiss()
+    if (resetOnDismiss) {
+      moved.current = false
+      reset()
+    }
   }
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (phase === 'dismissing') return
+    if (disabled || phase === 'dismissing' || e.button !== 0) return
     activePointer.current = e.pointerId
     startX.current = e.clientX
     startY.current = e.clientY
@@ -64,17 +97,21 @@ export function useSwipeToDismissRow(onDismiss: () => void) {
     const threshold = Math.min(widthRef.current * 0.4, 96)
     if (Math.abs(deltaXRef.current) >= threshold) {
       activePointer.current = null
-      setPhase('dismissing')
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        onDismiss()
+        if (!resetOnDismiss) setPhase('dismissing')
+        commitDismiss()
+      } else {
+        setPhase('dismissing')
       }
     } else {
       reset()
     }
   }
 
-  const onTransitionEnd = () => {
-    if (phase === 'dismissing') onDismiss()
+  const onTransitionEnd = (e: React.TransitionEvent) => {
+    if (phase === 'dismissing' && e.target === e.currentTarget) {
+      commitDismiss()
+    }
   }
 
   const onClickCapture = (e: React.MouseEvent) => {
@@ -90,8 +127,9 @@ export function useSwipeToDismissRow(onDismiss: () => void) {
       ? Math.max(0, 1 - Math.abs(deltaX) / width)
       : undefined
 
-  const style: React.CSSProperties =
-    phase === 'dragging'
+  const style: React.CSSProperties = disabled
+    ? {}
+    : phase === 'dragging'
       ? {
           transform: `translateX(${deltaX}px)`,
           opacity,
@@ -115,6 +153,7 @@ export function useSwipeToDismissRow(onDismiss: () => void) {
       onClickCapture,
     },
     style,
-    dismissing: phase === 'dismissing',
+    dismissing: !disabled && phase === 'dismissing',
+    cancel: reset,
   }
 }

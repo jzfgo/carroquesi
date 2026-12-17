@@ -1,7 +1,7 @@
 import type { DragEndEvent } from '@dnd-kit/core'
 import {
   DndContext,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   closestCenter,
   useSensor,
@@ -18,24 +18,14 @@ import { useAuth } from '../contexts/AuthContext'
 import { useOnline } from '../hooks/useOnline'
 import { usePageTitle } from '../hooks/usePageTitle'
 import type { FeedbackPayload } from '../lib/api'
-import {
-  createList,
-  deleteList,
-  getLists,
-  setDefaultList,
-  submitFeedback,
-  updateList,
-} from '../lib/api'
+import { createList, getLists, submitFeedback } from '../lib/api'
 import type { ApiList } from '../types'
-import { CreateListCard } from './CreateListCard'
+import { CreateList } from './CreateList'
 import './DashboardScreen.css'
-import { EmojiPickerSheet } from './EmojiPickerSheet'
 import { FeedbackSheet } from './FeedbackSheet'
-import { ListActionSheet } from './ListActionSheet'
 import { SettingsSheet } from './SettingsSheet'
 import { SortableListCard } from './SortableListCard'
 import { Toast } from './Toast'
-import { Wordmark } from './Wordmark'
 
 function loadOrder(userId: string): string[] | null {
   try {
@@ -82,8 +72,6 @@ export function DashboardScreen() {
   const [fetchError, setFetchError] = useState(false)
   const isOffline = !useOnline()
   usePageTitle(undefined)
-  const [activeList, setActiveList] = useState<ApiList | null>(null)
-  const [emojiList, setEmojiList] = useState<ApiList | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -159,9 +147,9 @@ export function DashboardScreen() {
   )
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, {
-      activationConstraint: { delay: 200, tolerance: 5 },
+      activationConstraint: { delay: 250, tolerance: 5 },
     }),
   )
 
@@ -186,93 +174,6 @@ export function DashboardScreen() {
       return true
     },
     [getToken, fetchLists, isOffline],
-  )
-
-  const handleRename = useCallback(
-    async (list: ApiList, newName: string) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      let snapshot: ApiList[] | null = null
-      setLists((prev) => {
-        snapshot = prev
-        return prev
-          ? prev.map((l) => (l.id === list.id ? { ...l, name: newName } : l))
-          : prev
-      })
-      try {
-        await updateList(getToken, list.id, { name: newName })
-      } catch {
-        setLists(snapshot)
-        setToast('No se pudo renombrar la lista')
-      }
-    },
-    [getToken, isOffline],
-  )
-
-  const handleEmojiChange = useCallback(
-    async (list: ApiList, emoji: string | null) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      let snapshot: ApiList[] | null = null
-      setLists((prev) => {
-        snapshot = prev
-        return prev
-          ? prev.map((l) => (l.id === list.id ? { ...l, emoji } : l))
-          : prev
-      })
-      setEmojiList(null)
-      try {
-        await updateList(getToken, list.id, { emoji })
-      } catch {
-        setLists(snapshot)
-        setToast('No se pudo cambiar el emoji')
-      }
-    },
-    [getToken, isOffline],
-  )
-
-  const handleSetDefault = useCallback(
-    async (list: ApiList) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      let snapshot: ApiList[] | null = null
-      setLists((prev) => {
-        snapshot = prev
-        return prev
-          ? prev.map((l) => ({ ...l, is_default: l.id === list.id }))
-          : prev
-      })
-      try {
-        await setDefaultList(getToken, list.id)
-      } catch {
-        setLists(snapshot)
-        setToast('No se pudo marcar como predeterminada')
-      }
-    },
-    [getToken, isOffline],
-  )
-
-  const handleDelete = useCallback(
-    async (list: ApiList) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      setActiveList(null)
-      try {
-        await deleteList(getToken, list.id)
-        setLists((prev) => (prev ? prev.filter((l) => l.id !== list.id) : prev))
-      } catch {
-        setToast('No se pudo eliminar la lista')
-      }
-    },
-    [getToken, isOffline],
   )
 
   if (fetchError) {
@@ -306,9 +207,7 @@ export function DashboardScreen() {
   return (
     <div className="dashboard-screen">
       <header className="dashboard-screen__header">
-        <h1 className="dashboard-screen__title">
-          <Wordmark size={26} />
-        </h1>
+        <h1 className="dashboard-screen__title">Tus listas</h1>
         <button
           className="dashboard-screen__avatar"
           onClick={() => setSettingsOpen(true)}
@@ -325,16 +224,10 @@ export function DashboardScreen() {
       <main className="dashboard-screen__lists">
         {lists.length === 0 ? (
           <div className="dashboard-screen__empty">
-            <CreateListCard isFirst onCreate={handleCreate} />
+            <CreateList isFirst onCreate={handleCreate} />
           </div>
         ) : (
           <section className="dashboard-screen__panel">
-            <div className="dashboard-screen__eyebrow">
-              <h2 className="dashboard-screen__eyebrow-label">Tus listas</h2>
-              <span className="dashboard-screen__eyebrow-count">
-                {lists.length}
-              </span>
-            </div>
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
@@ -348,56 +241,15 @@ export function DashboardScreen() {
                   <SortableListCard
                     key={list.id}
                     list={list}
-                    currentUserId={user?.id ?? ''}
-                    isOwner={list.owner_id === (user?.id ?? '')}
-                    onClick={() => {
-                      navigate(`/lists/${list.id}`)
-                      setActiveList(null)
-                    }}
-                    onMenuOpen={() => {
-                      setActiveList(list)
-                    }}
-                    onEmojiTap={() => {
-                      setEmojiList(list)
-                    }}
+                    onClick={() => navigate(`/lists/${list.id}`)}
                   />
                 ))}
               </SortableContext>
             </DndContext>
-            <CreateListCard onCreate={handleCreate} />
+            <CreateList onCreate={handleCreate} />
           </section>
         )}
       </main>
-      {activeList &&
-        (() => {
-          const liveList =
-            lists?.find((l) => l.id === activeList.id) ?? activeList
-          return (
-            <ListActionSheet
-              listId={liveList.id}
-              listName={liveList.name}
-              listEmoji={liveList.emoji}
-              currentUserId={user?.id ?? ''}
-              ownerId={liveList.owner_id}
-              isDefault={liveList.is_default}
-              onRename={(newName) => void handleRename(liveList, newName)}
-              onEmojiChange={(emoji) => void handleEmojiChange(liveList, emoji)}
-              onDelete={() => void handleDelete(liveList)}
-              onSetDefault={() => void handleSetDefault(liveList)}
-              onDefaultLocked={() =>
-                setToast('Para cambiarla, marca otra lista como predeterminada')
-              }
-              onClose={() => setActiveList(null)}
-            />
-          )
-        })()}
-      {emojiList && (
-        <EmojiPickerSheet
-          current={emojiList.emoji}
-          onSelect={(emoji) => void handleEmojiChange(emojiList, emoji)}
-          onClose={() => setEmojiList(null)}
-        />
-      )}
       {feedbackOpen && (
         <FeedbackSheet
           defaultEmail={user?.email}

@@ -3,16 +3,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100dvh;
-  gap: 1rem;
-  padding: 2rem;
-  background: var(--paper-0);
+  min-height: 100dvh;
+  gap: 16px;
+  padding: 32px;
+  background: var(--bg);
   box-sizing: border-box;
 }
 
 .waitlist__title {
   margin: 0;
-  font-size: 56px;
+  font-size: var(--fs-56);
   letter-spacing: normal;
 }
 
@@ -28,18 +28,18 @@
   background: var(--tinta-bg);
   color: var(--tinta-0);
   border: 1px solid var(--tinta-border);
-  padding: 0.25rem 0.75rem;
+  padding: 4px 12px;
   border-radius: var(--r-pill);
   font-size: var(--fs-13);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  margin-top: 0.5rem;
+  margin-top: 8px;
 }
 
 .waitlist__copy {
   color: var(--ink-1);
-  margin: 0.5rem 0 1.5rem;
+  margin: 8px 0 24px;
   text-align: center;
   font-size: var(--fs-15);
   line-height: var(--lh-base);
@@ -49,13 +49,13 @@
 .waitlist__form {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 12px;
   width: 100%;
   max-width: 320px;
 }
 
 .waitlist__input {
-  padding: 0.75rem 1rem;
+  padding: 12px 16px;
   border-radius: var(--r-lg);
   border: 1.5px solid var(--border);
   background: var(--paper-1);
@@ -78,7 +78,7 @@
 }
 
 .waitlist__cta {
-  padding: 0.75rem;
+  padding: 12px;
   min-height: 44px;
   border-radius: var(--r-md);
   border: none;
@@ -116,7 +116,7 @@
   align-items: center;
   width: 100%;
   max-width: 320px;
-  margin: 0.5rem 0;
+  margin: 8px 0;
 }
 
 .waitlist__divider::before,
@@ -127,7 +127,7 @@
 }
 
 .waitlist__divider span {
-  padding: 0 0.75rem;
+  padding: 0 12px;
   color: var(--ink-2);
   font-size: var(--fs-14);
 }
@@ -136,14 +136,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 12px;
   width: 100%;
   max-width: 320px;
-  padding: 0.75rem;
+  padding: 12px;
   min-height: 44px;
   border-radius: var(--r-md);
   border: 1.5px solid var(--border);
-  background: var(--paper-0);
+  background: var(--surface);
   box-sizing: border-box;
   cursor: pointer;
   font-size: var(--fs-15);
@@ -168,7 +168,7 @@
   color: var(--ink-2);
   font-size: var(--fs-14);
   cursor: pointer;
-  margin-top: 1rem;
+  margin-top: 16px;
   text-decoration: underline;
 }
 
@@ -178,18 +178,18 @@
 
 .waitlist__hand {
   font-family: var(--font-hand);
-  font-size: 32px;
+  font-size: var(--fs-32);
   font-weight: 600;
   color: var(--verde-0);
   transform: rotate(-5deg);
   display: inline-block;
   line-height: 1;
-  margin: 1.5rem 0 0.5rem;
+  margin: 24px 0 8px;
 }
 
 .waitlist__success-headline {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--fs-24);
   font-weight: 600;
   color: var(--ink-0);
 }

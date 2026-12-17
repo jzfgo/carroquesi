@@ -63,8 +63,9 @@ def main() -> None:
                     "permissionDecisionReason": (
                         "That path is on a protected branch (main/develop). Per AGENTS.md: run /worktrunk before "
                         "touching any file — no exceptions for quick fixes, docs, or "
-                        "config. Create one with `wt switch --create <branch> --no-cd "
-                        "--format=json`, then write to the path it reports."
+                        "config. Run `git fetch origin develop`, then create one with "
+                        "`wt switch --create <branch> --base origin/develop --no-cd "
+                        "--yes --format=json`, then write to the path it reports."
                     ),
                 }
             }

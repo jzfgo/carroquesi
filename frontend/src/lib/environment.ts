@@ -15,6 +15,9 @@ export const FIREBASE_VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY
 
 export const RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY ?? ''
 
+export const APPCHECK_DEBUG_TOKEN =
+  import.meta.env.VITE_APPCHECK_DEBUG_TOKEN ?? ''
+
 export const BACKEND_URL = (
   import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'
 ).replace(/\/$/, '')

@@ -20,6 +20,10 @@ interface Props {
   onClose: () => void
 }
 
+function hasCamera() {
+  return typeof navigator.mediaDevices?.getUserMedia === 'function'
+}
+
 export function CameraScanner({
   formats,
   hint,
@@ -31,7 +35,7 @@ export function CameraScanner({
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const scanningRef = useRef(true)
-  const [cameraError, setCameraError] = useState(false)
+  const [cameraError, setCameraError] = useState(() => !hasCamera())
 
   function stopStream() {
     streamRef.current?.getTracks().forEach((t) => t.stop())
@@ -39,6 +43,7 @@ export function CameraScanner({
   }
 
   useEffect(() => {
+    if (!hasCamera()) return
     scanningRef.current = true
     const g = globalThis as unknown as {
       BarcodeDetector?: DetectorConstructor

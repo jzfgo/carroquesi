@@ -75,13 +75,13 @@
 .rfv__error {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 0.95rem;
+  font-size: var(--fs-15);
   color: #fff;
 }
 
 .rfv__loading {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 0.95rem;
+  font-size: var(--fs-15);
   color: rgb(255 255 255 / 65%);
 }

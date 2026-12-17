@@ -13,7 +13,6 @@ import {
   getListUpdatedAt,
   issueApiKey,
   regenerateApiKey,
-  setBoardPref,
   shortcutFileUrl,
   submitFeedback,
   submitWaitlistSignup,
@@ -21,6 +20,7 @@ import {
   updateList,
 } from './api'
 import { isOnline, reportRequestOutcome } from './connectivity'
+import { BACKEND_URL } from './environment'
 
 const mockFetch = vi.fn()
 vi.stubGlobal('fetch', mockFetch)
@@ -165,20 +165,6 @@ describe('updateList', () => {
       expect.objectContaining({
         method: 'PATCH',
         body: JSON.stringify({ name: 'Nuevo nombre' }),
-      }),
-    )
-  })
-})
-
-describe('setBoardPref', () => {
-  it('PUT /lists/{id}/prefs/board with the board body', async () => {
-    mockFetch.mockReturnValue(mockResponse(null, 204))
-    await setBoardPref(mockGetToken, 'l1', 'salvia')
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('/lists/l1/prefs/board'),
-      expect.objectContaining({
-        method: 'PUT',
-        body: JSON.stringify({ board: 'salvia' }),
       }),
     )
   })
@@ -342,7 +328,7 @@ describe('submitFeedback', () => {
     })
 
     expect(fetch).toHaveBeenCalledWith(
-      'http://localhost:8000/feedback',
+      `${BACKEND_URL}/feedback`,
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -361,7 +347,7 @@ describe('submitWaitlistSignup', () => {
     mockFetch.mockReturnValue(mockResponse({ status: 'ok' }))
     const result = await submitWaitlistSignup('test@example.com')
     expect(mockFetch).toHaveBeenCalledWith(
-      'http://localhost:8000/waitlist',
+      `${BACKEND_URL}/waitlist`,
       expect.objectContaining({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -2,7 +2,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 0 20px 12px;
+  padding: 0 var(--gutter) 12px;
 }
 
 .list-members-sheet__title {
@@ -16,7 +16,7 @@
 
 .list-members-sheet__count {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--fs-12-5);
   font-weight: 600;
   line-height: 1;
   color: var(--ink-2);
@@ -30,8 +30,7 @@
   align-items: center;
   min-height: 56px;
   box-sizing: border-box;
-  padding: 4px 20px;
-  border-top: 1px solid var(--rule);
+  padding: 4px var(--gutter);
 }
 
 .list-members-sheet__avatar {
@@ -43,7 +42,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
+  font-size: var(--fs-13-5);
   font-weight: 600;
   flex-shrink: 0;
   overflow: hidden;
@@ -81,10 +80,17 @@
 }
 
 .list-members-sheet__remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: var(--hit-min);
+  min-height: var(--hit-min);
   background: none;
   border: none;
-  padding: 8px 0;
+  padding: 0 8px;
+  margin: 0 -8px;
   cursor: pointer;
+  font-family: inherit;
   font-size: var(--fs-13);
   font-weight: 500;
   color: var(--tomate-0);
@@ -94,7 +100,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .list-members-sheet__invite-btn {
@@ -102,13 +108,14 @@
   align-items: center;
   justify-content: center;
   gap: 9px;
-  min-height: 48px;
+  min-height: var(--hit-tap);
   box-sizing: border-box;
   width: 100%;
   border: 1.5px solid var(--tinta-0);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--tinta-0);
+  font-family: inherit;
   font-size: var(--fs-15);
   font-weight: 600;
   cursor: pointer;
@@ -128,26 +135,26 @@
 
 .list-members-sheet__capacity {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   line-height: 1.45;
   color: var(--ink-2);
 }
 
 .list-members-sheet__fallback-input {
   width: 100%;
+  min-height: var(--hit-min);
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 0.8rem;
+  border-radius: var(--r-md);
+  font-family: inherit;
+  font-size: var(--fs-16);
   color: var(--ink-0);
   background: var(--paper-0);
   box-sizing: border-box;
 }
 
 .list-members-sheet__leave {
-  margin-top: 8px;
-  border-top: 1px solid var(--rule);
-  padding: 10px 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .list-members-sheet__leave-btn {
@@ -155,10 +162,11 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--hit-min);
   background: none;
   border: none;
   cursor: pointer;
+  font-family: inherit;
   font-size: var(--fs-14);
   font-weight: 500;
   color: var(--tomate-0);
@@ -168,11 +176,11 @@
 .list-members-sheet__transfer {
   display: flex;
   flex-direction: column;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .list-members-sheet__confirm-title {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-5);
   font-family: var(--font-display);
   font-size: var(--fs-20);
   font-weight: 400;
@@ -180,30 +188,36 @@
   color: var(--ink-0);
 }
 
+.list-members-sheet__transfer .list-members-sheet__confirm-title {
+  margin-bottom: var(--space-2);
+}
+
 .list-members-sheet__confirm-btn {
-  min-height: 48px;
-  margin-bottom: 8px;
+  min-height: var(--hit-tap);
+  margin-bottom: var(--space-2);
   border: none;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--tomate-0);
   color: var(--accent-fg);
+  font-family: inherit;
   font-size: var(--fs-15);
   font-weight: 600;
   cursor: pointer;
 }
 
 .list-members-sheet__cancel-btn {
-  min-height: 44px;
+  min-height: var(--hit-min);
   background: none;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-md);
+  font-family: inherit;
   font-size: var(--fs-15);
   color: var(--ink-2);
   cursor: pointer;
 }
 
 .list-members-sheet__transfer-hint {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   font-size: var(--fs-14);
   line-height: 1.45;
   color: var(--ink-2);
@@ -220,9 +234,9 @@
   padding: 4px 0;
   background: none;
   border: none;
-  border-top: 1px solid var(--rule);
   text-align: left;
   cursor: pointer;
+  font-family: inherit;
   font-size: var(--fs-15);
   font-weight: 500;
   color: var(--ink-0);
@@ -231,10 +245,6 @@
 .list-members-sheet__transfer-option:disabled {
   opacity: 0.5;
   cursor: default;
-}
-
-.list-members-sheet__transfer .list-members-sheet__cancel-btn {
-  margin-top: 12px;
 }
 
 .list-members-sheet__spinner {
@@ -256,19 +266,25 @@
 
 .list-members-sheet__error {
   text-align: center;
-  padding: 16px 0;
+  padding: 16px var(--gutter);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
 .list-members-sheet__retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hit-min);
   background: none;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 16px;
+  border-radius: var(--r-md);
+  padding: 0 16px;
   cursor: pointer;
-  font-size: 0.85rem;
+  font-family: inherit;
+  font-size: var(--fs-14);
+  font-weight: 500;
   color: var(--ink-0);
 }

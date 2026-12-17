@@ -4,11 +4,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
-  margin-left: 10px;
+  min-height: 44px;
   padding: 0 8px 0 14px;
   box-sizing: border-box;
-  background: var(--paper-0);
+  background: var(--surface);
   box-shadow: 0 0 0 1.5px var(--accent);
   border-radius: var(--r-pill);
   animation: search-pill-in var(--dur-base) var(--ease-out);
@@ -18,6 +17,25 @@
   from {
     opacity: 0;
     transform: scale(0.97);
+  }
+}
+
+.search-pill--closing {
+  animation: search-pill-out var(--dur-fast) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+@keyframes search-pill-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-pill,
+  .search-pill--closing {
+    animation: none;
   }
 }
 

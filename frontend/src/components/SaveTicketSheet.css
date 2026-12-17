@@ -1,12 +1,11 @@
 .save-sheet__head {
-  padding: 0 20px 12px;
-  border-bottom: 1px solid var(--paper-edge);
+  padding: 0 var(--gutter);
 }
 
 .save-sheet__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--fs-22);
   line-height: 1.2;
   color: var(--ink-0);
 }
@@ -23,7 +22,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 20px 0;
+  padding: 14px var(--gutter) 0;
+}
+
+.save-sheet__head + .save-sheet__field-block,
+.save-sheet__scan + .save-sheet__field-block {
+  padding-top: var(--space-5);
 }
 
 .save-sheet__row {
@@ -38,7 +42,7 @@
 
 .save-field__label {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -84,8 +88,10 @@
 .save-sheet__back {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 16px 12px;
+  gap: 2px;
+  height: var(--hit-min);
+  margin-left: 12px;
+  padding: 0 6px 0 0;
   border: none;
   background: none;
   color: var(--ink-1);
@@ -96,7 +102,7 @@
 }
 
 .save-sheet__body {
-  padding: 8px 20px 0;
+  padding: 14px var(--gutter) 0;
 }
 
 .save-field {
@@ -107,7 +113,7 @@
 
 .save-field__box {
   min-height: 48px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1.5px solid var(--paper-edge);
   border-radius: var(--r-md);
   background: var(--paper-1);
@@ -124,8 +130,8 @@
 .save-sheet__footer {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 20px 20px 0;
+  gap: 8px;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .save-sheet__save {
@@ -150,8 +156,10 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--gutter));
   min-height: 48px;
-  margin: 14px 20px 0;
+  margin: var(--space-5) var(--gutter) 0;
   border: 1px solid var(--paper-edge);
   border-radius: var(--r-md);
   background: none;

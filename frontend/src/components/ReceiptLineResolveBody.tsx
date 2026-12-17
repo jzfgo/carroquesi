@@ -1,5 +1,5 @@
 import { ScanBarcode } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { recentContainers } from '../lib/containers'
 import { foldText } from '../lib/foldText'
 import {
@@ -29,6 +29,7 @@ import {
   unitPriceToTotal,
 } from '../lib/receiptReview'
 import type { Suggestion } from '../types'
+import { ClearField } from './ClearField'
 import { PackFormatField } from './PackFormatField'
 import { PrimaryButton, SheetBackButton } from './PurchaseSheetParts'
 import { QuantityPriceRow } from './QuantityPriceRow'
@@ -145,6 +146,7 @@ export function ReceiptLineResolveBody({
   const total = effectiveLineTotal(line, state)
   const corrected = total !== lineTotal(line)
   const [helpOpen, setHelpOpen] = useState(false)
+  const createInputRef = useRef<HTMLInputElement>(null)
   const parsed = parseInput(createText)
   const previewName = parsed.name.trim()
   const canAssign = radioId != null || previewName.length > 0
@@ -286,13 +288,24 @@ export function ReceiptLineResolveBody({
             </div>
           )}
           <div className="rss-create__bar">
-            <input
-              className="rss-create__input"
-              type="text"
-              value={createText}
-              placeholder="Nombre del producto  #marca"
-              onChange={(e) => onChangeCreateText(e.target.value)}
-            />
+            <ClearField
+              label="nombre"
+              hasValue={createText.length > 0}
+              onClear={() => {
+                onChangeCreateText('')
+                createInputRef.current?.focus()
+              }}
+            >
+              <input
+                ref={createInputRef}
+                className="rss-create__input"
+                type="text"
+                value={createText}
+                placeholder="Nombre del producto  #marca"
+                aria-label="Nombre del producto"
+                onChange={(e) => onChangeCreateText(e.target.value)}
+              />
+            </ClearField>
             {onRequestScan && (
               <button
                 type="button"

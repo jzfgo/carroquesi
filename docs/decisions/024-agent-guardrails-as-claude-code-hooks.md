@@ -13,9 +13,10 @@ A rule that needs full compliance has to be enforced, not read.
 ## Decision
 
 Each such rule is a Python script in `.claude/hooks/`, wired in
-`.claude/settings.json`. The scripts use only the standard library, so they
-run before `uv sync` and need no Node on PATH. A denial names its reason and
-its remedy.
+`.claude/settings.json` for Claude Code and in `.agents/hooks.json` for
+Antigravity through `agy_bridge.py`. The scripts use only the standard library,
+so they run before `uv sync` and need no Node on PATH. A denial names its
+reason and its remedy.
 
 **`block_main_edits.py` (PreToolUse, Edit|Write).** It denies a write whose
 target is on `main` or `develop`. `develop` is long-lived and takes only
@@ -35,10 +36,24 @@ squash-merged PRs, so a direct edit there is the same mistake.
   this check's business.
 
 **`block_no_verify.py` (PreToolUse, Bash).** It denies `--no-verify`,
-`git commit -n`, `LEFTHOOK=0` and `LEFTHOOK_EXCLUDE=`. Heredoc bodies and
-`-m` messages are removed first, so a commit message that mentions the flag
-passes. Each heredoc block is removed on its own; cutting at the first `<<`
-would also hide commands chained after it.
+`git commit -n`, `LEFTHOOK=0` and `LEFTHOOK_EXCLUDE=`. Text that only
+mentions them is blanked first, with the same rule as `enforce_worktrunk.py`
+below (`prose.py`), so a commit message that mentions the flag passes. Each
+heredoc block is removed on its own; cutting at the first `<<` would also
+hide commands chained after it. A flag counts as a word when it sits next to
+`(`, `)`, a backtick or a shell operator too, so `"$(git commit --no-verify)"`
+is caught.
+
+**`block_host_e2e.py` (PreToolUse, Bash).** Off Ubuntu 24.04 it denies
+`playwright test`, `test:e2e` and `test-e2e`, and names
+`just frontend test-e2e-container` as the remedy. On another host WebKit does
+not start and the screenshots fail on fonts, so a host run reports failures
+that are not the change's. The docs already said this, and a session still
+ran `npx playwright test` directly, past every recipe the docs name. The
+host is read from `/etc/os-release`; a missing file counts as another host.
+Ubuntu 24.04 is allowed because CI and the container run there. Text that
+only mentions the commands is blanked first, with the same rule as
+`enforce_worktrunk.py` below, imported from `prose.py`.
 
 **`enforce_worktrunk.py` (PreToolUse, EnterWorktree|ExitWorktree|Bash).**
 Worktree *lifecycle* goes through `wt`; *navigation* is free.
@@ -79,12 +94,29 @@ substitution stays visible. `cat << EOF`, with a space, counts as a heredoc.
   output as context. When `stop_hook_active` is set, it has already forced
   one continuation, so it lets the turn end. Lefthook is the backstop.
 
-**`test_hooks.py`** tests all four with no pytest, so it runs in a bare
-checkout. Each case is a bug that shipped, or the fix that caught it. The
-guarded strings are built at run time (`"git wor" + "ktree "`), so reading
-the file in a shell does not trip the guard. A case whose answer depends on
-cwd passes `cwd` explicitly: left implicit, the `block_main_edits` fallback
-cases passed in a worktree and failed on `main`.
+**`agy_bridge.py` + `.agents/hooks.json`.** Antigravity discovers workspace
+hooks in `.agents/hooks.json` and runs commands with `.agents/` as cwd. Its
+hook payloads use a camelCase protojson contract (`toolCall.name`/`args`,
+`decision`/`reason`, `continuationActive`, `terminationReason`,
+`conversationId`, `artifactDirectoryPath`). To avoid duplicating the guard
+logic, `agy_bridge.py` translates each payload into the Claude Code shape and
+invokes the matching script in `.claude/hooks/`. It then translates denials
+(`{"decision": "deny", "reason": ...}`) and `Stop` exit-2 continuations
+(`{"decision": "continue", "reason": ...}`) back. `Stop` runs checks only on
+`NO_TOOL_CALL` so user cancellations and errors are not forced to continue.
+Because Antigravity has no `EnterWorktree`, allowed edit tool calls record
+their worktree root under the conversation's `conversationId`, and `Stop`
+checks `cwd` plus only the worktrees that conversation edited (shell-only
+edits without an edit tool call rely on `cwd` or lefthook).
+
+**`test_hooks.py`** tests all hooks and the Antigravity bridge with no pytest,
+so it runs in a bare checkout. Each guard case is a bug that shipped, or the
+fix that caught it; the bridge cases cover the Antigravity contract and
+`.agents/hooks.json` wiring. The guarded strings are built at run time
+(`"git wor" + "ktree "`), so reading the file in a shell does not trip the
+guard. A case whose answer depends on cwd passes `cwd` explicitly: left
+implicit, the `block_main_edits` fallback cases passed in a worktree and
+failed on `main`.
 
 ## Alternatives considered
 
@@ -99,7 +131,7 @@ cases passed in a worktree and failed on `main`.
 
 ## Consequences
 
-- The hooks are Claude-only. Other agents still meet lefthook at commit time.
+- The hooks run in Claude Code and Antigravity. Other agents still meet lefthook at commit time.
 - A hook that cannot parse its payload allows the call, except where that
   would let a parsed call slip past the guard (a missing write path).
 - Prose stripping has to track bash quoting. A new prose-carrying flag goes

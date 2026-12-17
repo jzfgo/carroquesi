@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { tripDateLabel } from '../lib/itemCost'
 import type { ListItem, PurchaseSummary } from '../types'
@@ -457,8 +457,11 @@ test('shows the pencil in place of the chevron once expanded, and passes the tri
     <TripCard trip={trip} loadItems={noItems} onCorrect={onCorrect} />,
   )
   fireEvent.click(screen.getByRole('button', { expanded: false }))
-  await waitFor(() => expect(pencil()).toBeInTheDocument())
-  expect(container.querySelector('.trip-card__chevron')).not.toBeInTheDocument()
+  await waitFor(() =>
+    expect(
+      container.querySelector('.trip-card__chevron'),
+    ).not.toBeInTheDocument(),
+  )
   fireEvent.click(pencil()!)
   expect(onCorrect).toHaveBeenCalledWith(trip)
 })
@@ -501,4 +504,147 @@ test('never shows the pencil on a search result', () => {
 test('shows no pencil without onCorrect', () => {
   render(<TripCard trip={makeTrip()} defaultExpanded loadItems={noItems} />)
   expect(pencil()).not.toBeInTheDocument()
+})
+
+function stallTransitions() {
+  class StalledTransition {
+    finished = new Promise(() => {})
+  }
+  vi.stubGlobal('CSSTransition', StalledTransition)
+  Object.defineProperty(Element.prototype, 'getAnimations', {
+    configurable: true,
+    value: () => [new StalledTransition()],
+  })
+  return () => {
+    Reflect.deleteProperty(Element.prototype, 'getAnimations')
+    vi.unstubAllGlobals()
+  }
+}
+
+test('a fold whose transitions never finish still unmounts, and is inert meanwhile', async () => {
+  vi.useFakeTimers()
+  const restore = stallTransitions()
+  try {
+    const { container } = render(
+      <TripCard
+        trip={makeTrip({ items: [makeLine()] })}
+        defaultExpanded
+        loadItems={noItems}
+        onCorrect={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { expanded: true }))
+    const fold = container.querySelector('.trip-card__fold')
+    expect(fold).toHaveAttribute('inert')
+    expect(pencil()).toHaveAttribute('inert')
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(container.querySelector('.trip-card__fold')).not.toBeInTheDocument()
+    expect(container.querySelector('.trip-card--closing')).toBeNull()
+  } finally {
+    restore()
+    vi.useRealTimers()
+  }
+})
+
+test('a load that never answers does not leave the card opening', async () => {
+  vi.useFakeTimers()
+  try {
+    const { container } = render(
+      <TripCard trip={makeTrip()} loadItems={() => new Promise(() => {})} />,
+    )
+    fireEvent.click(screen.getByRole('button', { expanded: false }))
+    expect(container.querySelector('.trip-card--opening')).not.toBeNull()
+    expect(container.querySelector('.trip-card__folded')).toHaveAttribute(
+      'inert',
+    )
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(container.querySelector('.trip-card--opening')).toBeNull()
+    expect(container.querySelector('.trip-card__folded')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('hides lines whose ids are in committingDeleteIds', () => {
+  const a = makeLine({ id: 'i1', name: 'Yogur natural' })
+  const b = makeLine({ id: 'i2', name: 'Pan integral' })
+  render(
+    <TripCard
+      trip={makeTrip({ items: [a, b] })}
+      defaultExpanded
+      loadItems={noItems}
+      committingDeleteIds={new Set(['i1'])}
+    />,
+  )
+  expect(screen.queryByText('Yogur natural')).not.toBeInTheDocument()
+  expect(screen.getByText('Pan integral')).toBeInTheDocument()
+})
+
+test('passes line menu, pending delete, and undo actions to each ticket line', () => {
+  const a = makeLine({ id: 'i1', name: 'Yogur natural' })
+  const b = makeLine({ id: 'i2', name: 'Pan integral' })
+  const onOpenLineMenu = vi.fn()
+  const onUndoDeleteLine = vi.fn()
+  render(
+    <TripCard
+      trip={makeTrip({ id: 'p9', items: [a, b] })}
+      defaultExpanded
+      loadItems={noItems}
+      onOpenLineMenu={onOpenLineMenu}
+      pendingDeleteIds={new Set(['i2'])}
+      onUndoDeleteLine={onUndoDeleteLine}
+    />,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
+  expect(onOpenLineMenu).toHaveBeenCalledWith('p9', a)
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: /deshacer eliminación de pan integral/i,
+    }),
+  )
+  expect(onUndoDeleteLine).toHaveBeenCalledWith('i2')
+})
+
+test('collapses the whole proto-ticket when its only line is collapsing or committing', () => {
+  const only = makeLine({ id: 'i1', name: 'Yogur natural' })
+  const { container, rerender } = render(
+    <TripCard
+      trip={makeTrip({ closed_at: null, total: null, items: [only] })}
+      defaultExpanded
+      loadItems={noItems}
+      collapsingDeleteIds={new Set(['i1'])}
+    />,
+  )
+  expect(container.querySelector('.trip-card-wrap')).toHaveClass(
+    'trip-card-wrap--collapsing',
+  )
+
+  rerender(
+    <TripCard
+      trip={makeTrip({ closed_at: null, total: null, items: [only] })}
+      defaultExpanded
+      loadItems={noItems}
+      committingDeleteIds={new Set(['i1'])}
+    />,
+  )
+  expect(container.querySelector('.trip-card-wrap')).toHaveClass(
+    'trip-card-wrap--collapsing',
+  )
+})
+
+test('does not collapse a closed trip when its only line is collapsing', () => {
+  const only = makeLine({ id: 'i1', name: 'Yogur natural' })
+  const { container } = render(
+    <TripCard
+      trip={makeTrip({ items: [only] })}
+      defaultExpanded
+      loadItems={noItems}
+      collapsingDeleteIds={new Set(['i1'])}
+    />,
+  )
+  expect(container.querySelector('.trip-card-wrap')).not.toHaveClass(
+    'trip-card-wrap--collapsing',
+  )
 })

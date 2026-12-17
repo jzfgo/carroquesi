@@ -46,6 +46,11 @@ export default defineConfig([
           message:
             'vi.fn().mockX(value) is wiped by mockReset when evaluated at module load. Bake the implementation in: vi.fn(() => value).',
         },
+        {
+          selector:
+            "Property[key.name='fontSize'][value.type=/^(Literal|TemplateLiteral)$/]:not([value.value=/^var\\(--fs-[0-9-]+\\)$/])",
+          message: 'Type sizes come from the --fs-* scale, in rem.',
+        },
       ],
     },
   },

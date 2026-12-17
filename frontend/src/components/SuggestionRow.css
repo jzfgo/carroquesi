@@ -13,11 +13,11 @@
 .suggestion-row__accept {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--gutter);
   box-sizing: border-box;
   width: 100%;
   min-height: var(--hit-min);
-  padding: 8px 20px;
+  padding: 8px var(--gutter);
   border: none;
   background: none;
   text-align: left;
@@ -25,12 +25,7 @@
 }
 
 .suggestion-row__circle {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  box-sizing: border-box;
   border: 2px dashed var(--border);
-  border-radius: 50%;
 }
 
 .suggestion-row__text {
@@ -43,10 +38,10 @@
 
 .suggestion-row__name {
   font-family: var(--font-written);
-  font-size: calc(24px * var(--written-scale));
+  font-size: calc(var(--fs-21) * var(--written-scale));
   font-weight: 400;
   line-height: var(--lh-snug);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.045em;
   text-transform: uppercase;
   color: var(--ink-2);
   overflow-wrap: anywhere;
@@ -54,17 +49,11 @@
 
 .suggestion-row__meta {
   font-family: var(--font-written);
-  font-size: var(--fs-15);
+  font-size: calc(var(--fs-15) * var(--written-scale));
   line-height: var(--lh-snug);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-2);
-}
-
-.suggestion-row__chevron {
-  flex-shrink: 0;
-  margin-left: -4px;
-  color: var(--ink-3);
 }
 
 .suggestion-row__dismiss-sr {

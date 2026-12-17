@@ -1,0 +1,63 @@
+{
+  "block-no-verify": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../.claude/hooks/agy_bridge.py block_no_verify.py"
+          }
+        ]
+      }
+    ]
+  },
+  "block-host-e2e": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../.claude/hooks/agy_bridge.py block_host_e2e.py"
+          }
+        ]
+      }
+    ]
+  },
+  "block-main-edits": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../.claude/hooks/agy_bridge.py block_main_edits.py"
+          }
+        ]
+      }
+    ]
+  },
+  "enforce-worktrunk": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../.claude/hooks/agy_bridge.py enforce_worktrunk.py"
+          }
+        ]
+      }
+    ]
+  },
+  "stop-checks": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ../.claude/hooks/agy_bridge.py stop_checks.py",
+        "timeout": 300
+      }
+    ]
+  }
+}

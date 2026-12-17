@@ -1,12 +1,9 @@
 .list-screen {
-  --board: var(--board-kraft);
-  --board-ink: var(--board-ink-kraft);
-
   width: 100%;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  background: var(--board);
+  background: var(--bg);
   position: relative;
   isolation: isolate;
 }
@@ -16,52 +13,27 @@
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: var(--board);
+  background: var(--bg);
 }
 
-.list-screen[data-board='lino'] {
-  --board: var(--board-lino);
-  --board-ink: var(--board-ink-lino);
-}
-
-.list-screen[data-board='salvia'] {
-  --board: var(--board-salvia);
-  --board-ink: var(--board-ink-salvia);
-}
-
-.list-screen[data-board='niebla'] {
-  --board: var(--board-niebla);
-  --board-ink: var(--board-ink-niebla);
-}
-
-.list-screen[data-board='barro'] {
-  --board: var(--board-barro);
-  --board-ink: var(--board-ink-barro);
-}
-
-.list-screen[data-board='pizarra'] {
-  --board: var(--board-pizarra);
-  --board-ink: var(--board-ink-pizarra);
-}
-
-.list-screen .progress-bar {
-  background: color-mix(in srgb, var(--board-ink) 18%, transparent);
+.list-screen--searching .item-list {
+  padding-top: 0;
 }
 
 .list-screen .push-priming {
-  margin: 10px 12px 0;
+  margin: 10px var(--gutter) 0;
 }
 
 .list-screen .filter-bar__chip {
   background: transparent;
-  border-color: color-mix(in srgb, var(--board-ink) 40%, transparent);
-  color: var(--board-ink);
+  border-color: color-mix(in srgb, var(--ink-0) 40%, transparent);
+  color: var(--ink-0);
 }
 
 .list-screen .filter-bar__chip--active {
-  background: var(--board-ink);
-  border-color: var(--board-ink);
-  color: var(--board);
+  background: var(--ink-0);
+  border-color: var(--ink-0);
+  color: var(--bg);
 }
 
 .bottom-panel {
@@ -81,8 +53,8 @@
 
 .receipt-source-picker {
   gap: 8px;
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
 }
 
 .receipt-source-picker__btn {
@@ -91,7 +63,7 @@
   border: none;
   background: var(--paper-1);
   color: var(--ink-0);
-  font-size: 1rem;
+  font-size: var(--fs-16);
   font-weight: 500;
   cursor: pointer;
   text-align: left;
@@ -112,12 +84,12 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  background: var(--paper-0);
+  background: var(--surface);
   border-radius: 16px;
   padding: 24px 32px;
   box-shadow: 0 4px 24px rgb(0 0 0 / 18%);
   color: var(--ink-0);
-  font-size: 0.95rem;
+  font-size: var(--fs-15);
 }
 
 .receipt-uploading-indicator__spinner {

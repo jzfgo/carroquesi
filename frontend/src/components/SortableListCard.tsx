@@ -5,21 +5,10 @@ import { ListCard } from './ListCard'
 
 interface Props {
   list: ApiList
-  currentUserId: string
-  isOwner: boolean
   onClick: () => void
-  onMenuOpen: () => void
-  onEmojiTap?: () => void
 }
 
-export function SortableListCard({
-  list,
-  currentUserId,
-  isOwner,
-  onClick,
-  onMenuOpen,
-  onEmojiTap,
-}: Props) {
+export function SortableListCard({ list, onClick }: Props) {
   const { listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({
       id: list.id,
@@ -34,11 +23,7 @@ export function SortableListCard({
     <div ref={setNodeRef}>
       <ListCard
         list={list}
-        currentUserId={currentUserId}
-        isOwner={isOwner}
         onClick={onClick}
-        onMenuOpen={onMenuOpen}
-        onEmojiTap={onEmojiTap}
         dragHandleProps={listeners}
         style={style}
         isDragging={isDragging}

@@ -1,15 +1,27 @@
 .filter-bar {
   flex-shrink: 0;
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--dur-base) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
-.filter-bar--enter {
-  animation: filter-bar-in var(--dur-base) var(--ease-out);
+.filter-bar--hidden {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
 }
 
-@keyframes filter-bar-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
+.filter-bar__inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-bar {
+    transition: none;
   }
 }
 
@@ -17,7 +29,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px 10px;
+  padding: 6px var(--gutter) 10px;
   overflow-x: auto;
   scrollbar-width: none;
 }

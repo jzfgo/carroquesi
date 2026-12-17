@@ -125,6 +125,12 @@ This runs both servers via overmind (URLs are customizable in `.envrc`):
 | Backend  | http://localhost:8000      |
 | API docs | http://localhost:8000/docs |
 
+#### One server per worktree: `devctl` and `/dev`
+
+`just devctl up` starts the servers of the worktree you are in, on the first free port pair from 5173/8000. Each service runs in its own process group, listed in a registry under `$XDG_RUNTIME_DIR/carroquesi-dev/` (on macOS, `$TMPDIR`). `just devctl down` stops it, `status` lists every server and the dev ports something else holds, and `logs --id <id>` tails one. When Tailscale has an address, it binds to `0.0.0.0` and sets `VITE_BACKEND_URL` and `ALLOWED_ORIGINS` for it, so a phone on the tailnet can open it with no `.env` change. Without one it binds to `127.0.0.1`. Binding to `0.0.0.0` also exposes the servers to the local network: with `DEV_AUTH_BYPASS=true`, anyone on the same Wi-Fi can act as a seed user. Outside Claude Code each worktree gets its own server, and `just devctl down` stops the one of the worktree you are in. It only ever stops servers in its registry.
+
+In Claude Code, the `devserver` mod (`.agents/skills/devserver/`) puts this behind `/dev`, a pane, and a row in the desktop and mobile apps. A session's server follows it across worktrees and stops when the session ends.
+
 ## Commands
 
 Run `just` (no arguments) to list all available recipes.

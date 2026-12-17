@@ -6,7 +6,7 @@ import {
   type ThemePreference,
 } from '../lib/theme'
 
-const META_THEME_COLOR = { light: '#EEF1F5', dark: '#252731' } as const
+const META_THEME_COLOR = { light: '#EFEFF0', dark: '#09090A' } as const
 
 function apply(pref: ThemePreference, systemDark: boolean) {
   const root = document.documentElement

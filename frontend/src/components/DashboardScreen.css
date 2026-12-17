@@ -2,52 +2,65 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  background: var(--paper-0);
+  background: var(--bg);
 }
 
 .dashboard-screen--centered {
   align-items: center;
   justify-content: center;
-  gap: 1rem;
-  padding: 2rem;
+  gap: 16px;
+  padding: 32px;
 }
 
 .dashboard-screen__header {
+  position: sticky;
+  top: var(--environment-band-height, 0);
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 1.25rem 0.75rem;
-  background: var(--paper-0);
-  border-bottom: 1px solid var(--border);
+  padding: 20px var(--gutter) 12px;
+  background: var(--bg);
 }
 
 .dashboard-screen__title {
   margin: 0;
-  line-height: 1;
-  font-size: 26px;
+  font-family: var(--font-display);
+  font-size: var(--fs-26);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--ink-0);
   letter-spacing: normal;
 }
 
 .dashboard-screen__avatar {
-  width: 2rem;
-  height: 2rem;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: none;
   background: var(--tinta-0);
   color: var(--accent-fg);
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--fs-14);
+  line-height: 1;
   cursor: pointer;
-  overflow: hidden;
   padding: 0;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.dashboard-screen__avatar::before {
+  content: '';
+  position: absolute;
+  inset: calc((32px - var(--hit-min)) / 2);
+}
+
 .dashboard-screen__avatar img {
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   object-fit: cover;
 }
 
@@ -60,32 +73,9 @@
 .dashboard-screen__panel {
   display: flex;
   flex-direction: column;
-}
-
-.dashboard-screen__eyebrow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 14px 20px 8px;
-}
-
-.dashboard-screen__eyebrow-label {
-  margin: 0;
-  font-size: var(--fs-12);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-.dashboard-screen__eyebrow-count {
-  font-family: var(--font-mono);
-  font-size: var(--fs-12);
-  font-weight: 600;
-  line-height: 1;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
+  padding-bottom: calc(
+    env(safe-area-inset-bottom, 0px) + var(--hit-tap) + 40px
+  );
 }
 
 .dashboard-screen__empty {
@@ -93,7 +83,7 @@
   flex-direction: column;
   flex: 1;
   justify-content: center;
-  padding: 0 1.25rem 3rem;
+  padding: 0 var(--gutter) 48px;
 }
 
 .dashboard-screen__spinner {
@@ -107,7 +97,8 @@
 }
 
 .dashboard-screen__retry {
-  padding: 0.5rem 1.25rem;
+  min-height: var(--hit-tap);
+  padding: 0 var(--gutter);
   border-radius: var(--r-sm);
   background: var(--accent);
   color: var(--accent-fg);

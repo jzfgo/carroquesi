@@ -2,11 +2,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 20px;
+  padding: 9px var(--gutter);
   background: var(--paper-1);
-  border-top: 1px solid var(--paper-2);
   color: var(--ink-1);
-  font-size: 12.5px;
+  font-size: var(--fs-12-5);
   font-weight: 500;
   line-height: 1.35;
 }

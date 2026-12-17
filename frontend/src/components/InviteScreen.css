@@ -3,21 +3,21 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.5rem;
+  gap: 24px;
   min-height: 100dvh;
-  padding: 1.5rem;
-  background: var(--paper-0);
+  padding: 24px;
+  background: var(--bg);
 }
 
 .invite-screen__card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: 16px;
   width: 100%;
   max-width: 360px;
-  padding: 2rem 1.5rem;
-  background: var(--paper-0);
+  padding: 32px 24px;
+  background: var(--surface);
   border-radius: var(--r-lg);
   border: 1px solid var(--border);
   text-align: center;
@@ -25,7 +25,8 @@
 }
 
 .invite-screen__icon {
-  font-size: 3rem;
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- an emoji in a fixed tile is an icon, sized in px */
+  font-size: 48px;
   line-height: 1;
 }
 
@@ -45,7 +46,7 @@
 .invite-screen__btn {
   width: 100%;
   min-height: 44px;
-  padding: 0.75rem 1.5rem;
+  padding: 12px 24px;
   background: var(--accent);
   color: var(--accent-fg);
   border: none;
@@ -54,7 +55,7 @@
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  margin-top: 0.5rem;
+  margin-top: 8px;
   transition: background 0.2s;
   box-sizing: border-box;
 }

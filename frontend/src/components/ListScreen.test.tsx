@@ -206,7 +206,6 @@ afterEach(() => {
 
 const TODAY = new Date().toISOString().slice(0, 19)
 const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString().slice(0, 19)
-const TOMORROW = new Date(Date.now() + 86_400_000).toISOString().slice(0, 19)
 
 function makeItem(overrides: Partial<ListItem>): ListItem {
   return {
@@ -288,7 +287,7 @@ describe('ListScreen', () => {
     await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(2))
   })
 
-  it('reads the stack again once a bought line is deleted', async () => {
+  it('reads the stack again once a bought line is deleted after the undo window', async () => {
     const bought = boughtInStack()
     const removeItem = vi.fn(async () => {})
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
@@ -298,14 +297,149 @@ describe('ListScreen', () => {
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
 
-    fireEvent.click(await screen.findByText('Leche'))
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Eliminar producto' }),
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }))
+    const actionsBtn = await screen.findByRole('button', {
+      name: 'Más opciones',
+    })
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(actionsBtn)
+      fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+      expect(
+        screen.getByRole('button', { name: /deshacer eliminación de leche/i }),
+      ).toBeInTheDocument()
+      expect(removeItem).not.toHaveBeenCalled()
+
+      await act(async () => {
+        vi.advanceTimersByTime(3200)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
 
     expect(removeItem).toHaveBeenCalledWith('b1')
     await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(2))
+  })
+
+  it('replaces a deleted pending row with «Deshacer» and restores it on tap without calling removeItem', async () => {
+    const pan = makeItem({ id: 'i1', name: 'Pan' })
+    const removeItem = vi.fn(async () => {})
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [pan],
+      removeItem,
+    })
+    render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
+      expect(
+        screen.queryByRole('button', { name: 'Volver a comprar' }),
+      ).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+      const undoBtn = screen.getByRole('button', {
+        name: /deshacer eliminación de pan/i,
+      })
+      expect(screen.getByRole('status')).toHaveTextContent('Pan eliminado')
+      expect(undoBtn).toHaveFocus()
+      fireEvent.click(undoBtn)
+
+      act(() => {
+        vi.advanceTimersByTime(5000)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(removeItem).not.toHaveBeenCalled()
+    expect(screen.getByText('Pan')).toBeInTheDocument()
+  })
+
+  it('re-buys a stack ticket line through the action sheet via rebuyPurchaseItem', async () => {
+    const bought = boughtInStack()
+    const retry = vi.fn()
+    vi.mocked(api.rebuyPurchaseItem).mockResolvedValueOnce(bought)
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [bought],
+      retry,
+    })
+    render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
+
+    const actionsBtn = await screen.findByRole('button', {
+      name: 'Más opciones',
+    })
+    fireEvent.click(actionsBtn)
+    const dialog = screen.getByRole('dialog', { name: 'Leche' })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Volver a comprar' }),
+    )
+
+    await waitFor(() =>
+      expect(api.rebuyPurchaseItem).toHaveBeenCalledWith(
+        expect.any(Function),
+        'list1',
+        'p1',
+        'b1',
+      ),
+    )
+    expect(retry).toHaveBeenCalled()
+  })
+
+  it('offers «Volver a comprar» in the action sheet for an in-cart item and clones it', async () => {
+    const cartItem = makeItem({
+      id: 'c1',
+      name: 'Huevos',
+      brand: 'Camperos',
+      quantity: '12',
+      purchased: true,
+      purchased_at: new Date().toISOString(),
+      purchase_ends_at: new Date(Date.now() + 3600_000).toISOString(),
+    })
+    const addItem = vi.fn(async () => cartItem)
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [cartItem],
+      addItem,
+    })
+    render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a comprar' }))
+
+    expect(addItem).toHaveBeenCalledWith({
+      name: 'Huevos',
+      brand: 'Camperos',
+      stores: [],
+      quantity: '12',
+      ean: null,
+    })
+  })
+
+  it('re-buys a ticket line via its row action sheet using rebuyPurchaseItem', async () => {
+    const bought = boughtInStack()
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [bought],
+    })
+    render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Más opciones' }))
+    const dialog = screen.getByRole('dialog', { name: 'Leche' })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Volver a comprar' }),
+    )
+
+    await waitFor(() =>
+      expect(api.rebuyPurchaseItem).toHaveBeenCalledWith(
+        expect.any(Function),
+        'list1',
+        'p1',
+        'b1',
+      ),
+    )
   })
 
   it('leaves the stack alone after a ficha edit on a pending line', async () => {
@@ -464,6 +598,51 @@ describe('ListScreen', () => {
     )
   })
 
+  it('hides the back button while searching and returns focus to the search button on Escape or clear', () => {
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [makeItem({ id: 'i1', name: 'Manzanas', stores: ['Mercadona'] })],
+    })
+
+    render(
+      <ListScreen
+        listId="l1"
+        listName="Test"
+        listOwnerId="u1"
+        onBack={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByLabelText('Volver a las listas')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en la lista' }))
+    expect(
+      screen.queryByLabelText('Volver a las listas'),
+    ).not.toBeInTheDocument()
+    const filterBar = document.querySelector('.filter-bar')
+    expect(filterBar).toHaveAttribute('inert')
+    expect(filterBar).toHaveAttribute('aria-hidden', 'true')
+    const input = screen.getByRole('textbox', { name: 'Buscar en la lista' })
+    expect(input).toHaveFocus()
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.animationEnd(screen.getByRole('search'))
+    expect(screen.getByLabelText('Volver a las listas')).toBeInTheDocument()
+    expect(filterBar).not.toHaveAttribute('inert')
+    expect(filterBar).not.toHaveAttribute('aria-hidden')
+    expect(filterBar).not.toHaveClass('filter-bar--hidden')
+    expect(
+      screen.getByRole('button', { name: 'Buscar en la lista' }),
+    ).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en la lista' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar búsqueda' }))
+    fireEvent.animationEnd(screen.getByRole('search'))
+    expect(
+      screen.getByRole('button', { name: 'Buscar en la lista' }),
+    ).toHaveFocus()
+  })
+
   it('opens the stores editor inside the ficha → Tiendas and saves it with «Guardar»', async () => {
     const correctItemMock = vi.fn(async () => null)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
@@ -563,8 +742,8 @@ describe('ListScreen', () => {
     })
   })
 
-  it('opens the product ficha when the row is tapped and handles delete', async () => {
-    const removeItemMock = vi.fn()
+  it('opens the row action sheet and deletes after the 3s undo window', async () => {
+    const removeItemMock = vi.fn(async () => {})
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [makeItem({ id: 'i1', name: 'Manzanas' })],
@@ -573,12 +752,23 @@ describe('ListScreen', () => {
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
 
-    fireEvent.click(screen.getByRole('button', { name: /manzanas/i }))
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
 
-    expect(screen.getByRole('dialog', { name: 'Manzanas' })).toBeInTheDocument()
+      expect(
+        screen.getByRole('dialog', { name: 'Manzanas' }),
+      ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /eliminar producto/i }))
-    fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+      expect(removeItemMock).not.toHaveBeenCalled()
+
+      await act(async () => {
+        vi.advanceTimersByTime(3200)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
 
     expect(removeItemMock).toHaveBeenCalledWith('i1')
   })
@@ -887,7 +1077,7 @@ describe('ListScreen', () => {
     expect(isDismissed('Yogur')).toBe(true)
   })
 
-  it('handles cloning a purchased item', async () => {
+  it('handles cloning a purchased item from the row action sheet', async () => {
     const addItemMock = vi.fn()
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
@@ -904,7 +1094,7 @@ describe('ListScreen', () => {
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
 
-    fireEvent.click(screen.getByRole('button', { name: /manzanas/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }))
 
     fireEvent.click(screen.getByRole('button', { name: /volver a comprar/i }))
 
@@ -949,75 +1139,6 @@ describe('ListScreen', () => {
     expect(
       screen.queryByRole('button', { name: /registrar precio/i }),
     ).not.toBeInTheDocument()
-  })
-})
-
-describe('ProgressBar scoping', () => {
-  function renderWithItems(items: ListItem[]) {
-    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
-      ...emptyHookResult,
-      items,
-    })
-    render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
-  }
-
-  it('hides the bar when there are no in-scope items', () => {
-    renderWithItems([])
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-  })
-
-  it('counts only unpurchased items when nothing is purchased yet', () => {
-    renderWithItems([makeItem({ id: '1' }), makeItem({ id: '2' })])
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '0',
-    )
-  })
-
-  it('shows 100% when every bought item is on an open trip', () => {
-    renderWithItems([
-      makeItem({ id: '1', purchased: true, purchase_ends_at: TOMORROW }),
-      makeItem({ id: '2', purchased: true, purchase_ends_at: TOMORROW }),
-    ])
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '100',
-    )
-  })
-
-  it('excludes items on a closed trip from both numerator and denominator', () => {
-    renderWithItems([
-      makeItem({ id: '1' }),
-      makeItem({ id: '2', purchased: true, purchase_ends_at: TOMORROW }),
-      makeItem({ id: '3', purchased: true, purchase_ends_at: YESTERDAY }),
-    ])
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '50',
-    )
-  })
-
-  it('counts a purchase made just after local midnight, a UTC day earlier', () => {
-    renderWithItems([
-      makeItem({ id: '1' }),
-      makeItem({
-        id: '2',
-        purchased: true,
-        purchased_at: YESTERDAY,
-        purchase_ends_at: TOMORROW,
-      }),
-    ])
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '50',
-    )
-  })
-
-  it('hides the bar when every bought item is on a closed trip and none are pending', () => {
-    renderWithItems([
-      makeItem({ id: '1', purchased: true, purchase_ends_at: YESTERDAY }),
-    ])
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 })
 
@@ -2023,45 +2144,6 @@ describe('notification priming card', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se pudieron activar los avisos',
-    )
-  })
-})
-
-describe('the board under the paper', () => {
-  it('maps the list board onto the screen', () => {
-    const { container } = render(
-      <ListScreen
-        listId="l1"
-        listName="Mercado"
-        listOwnerId="u1"
-        board="salvia"
-      />,
-    )
-    expect(container.querySelector('.list-screen')).toHaveAttribute(
-      'data-board',
-      'salvia',
-    )
-  })
-
-  it('lands unknown and absent boards on kraft', () => {
-    const { container } = render(
-      <ListScreen
-        listId="l1"
-        listName="Mercado"
-        listOwnerId="u1"
-        board="terrazo"
-      />,
-    )
-    expect(container.querySelector('.list-screen')).toHaveAttribute(
-      'data-board',
-      'kraft',
-    )
-    const { container: second } = render(
-      <ListScreen listId="l2" listName="Otra" listOwnerId="u1" />,
-    )
-    expect(second.querySelector('.list-screen')).toHaveAttribute(
-      'data-board',
-      'kraft',
     )
   })
 })

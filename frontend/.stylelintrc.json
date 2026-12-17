@@ -16,6 +16,20 @@
       {
         "ignoreKeywords": ["Georgia", "Consolas", "optimizeLegibility"]
       }
+    ],
+    "declaration-property-value-allowed-list": [
+      {
+        "font-size": [
+          "/^var\\(--fs-[0-9-]+\\)$/",
+          "/^calc\\(var\\(--fs-[0-9-]+\\) \\* var\\(--written-scale\\)\\)$/",
+          "inherit",
+          "100%"
+        ],
+        "font": ["inherit"]
+      },
+      {
+        "message": "Type sizes come from the --fs-* scale, in rem"
+      }
     ]
   },
   "ignoreFiles": ["dist/**", "dev-dist/**"]

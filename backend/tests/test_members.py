@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
-from app.db.models import List, ListMember, UserListPref
+from app.db.models import List, ListMember
 
 
 def _create_list(client, name="Test List"):
@@ -290,22 +290,3 @@ def test_removing_a_non_member_leaves_their_other_memberships(
     response = client.delete(f"/lists/{lst['id']}/members/{other_user.id}")
     assert response.status_code == 404
     assert session.exec(select(ListMember).where(ListMember.user_id == other_user.id)).one()
-
-
-def test_leaving_a_list_keeps_the_board_on_other_lists(
-    client: TestClient, other_user, session: Session
-):
-    lst = _create_list(client)
-    other = _create_list(client, "Otra")
-    _add_member(session, lst["id"], other_user.id)
-    _add_member(session, other["id"], other_user.id)
-    session.add(
-        UserListPref(id="pref-a", user_id=other_user.id, list_id=other["id"], board="kraft")
-    )
-    session.add(UserListPref(id="pref-b", user_id=other_user.id, list_id=lst["id"], board="kraft"))
-    session.commit()
-
-    assert client.delete(f"/lists/{lst['id']}/members/{other_user.id}").status_code == 204
-
-    prefs = session.exec(select(UserListPref).where(UserListPref.user_id == other_user.id)).all()
-    assert [p.list_id for p in prefs] == [other["id"]]

@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
-import pkg from './package.json'
+import pkg from './package.json' with { type: 'json' }
 
 const environmentLabel = process.env.VITE_ENVIRONMENT_LABEL
 
@@ -31,8 +31,8 @@ export default defineConfig({
         short_name: environmentLabel ? `CQS ${environmentLabel}` : 'Carroquesí',
         description: 'Lista de compra colaborativa',
         lang: 'es',
-        theme_color: '#1a3fa0',
-        background_color: '#eef1f5',
+        theme_color: undefined,
+        background_color: '#efeff0',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -56,9 +56,9 @@ export default defineConfig({
     }),
   ],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        advancedChunks: {
+        codeSplitting: {
           groups: [{ name: 'pdfjs', test: /node_modules\/pdfjs-dist\// }],
         },
       },

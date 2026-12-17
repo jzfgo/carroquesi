@@ -1,6 +1,7 @@
 .wordmark {
   font-family: var(--font-hand);
   font-weight: 700;
+  font-size: var(--fs-56);
   line-height: 1;
   letter-spacing: 0.01em;
   display: inline-flex;
@@ -15,6 +16,8 @@
 }
 
 .wordmark__tick {
+  width: 0.55em;
+  height: 0.55em;
   color: var(--verde-0);
   transform: rotate(-6deg) translateY(0.04em);
   align-self: center;

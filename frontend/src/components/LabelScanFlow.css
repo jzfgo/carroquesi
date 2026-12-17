@@ -6,14 +6,13 @@
 }
 
 .label-read__head {
-  padding: 0 20px 12px;
-  border-bottom: 1px solid var(--paper-edge);
+  padding: 0 var(--gutter) 12px;
 }
 
 .label-read__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--fs-22);
   font-weight: 400;
   line-height: 1.2;
   color: var(--ink-0);
@@ -42,7 +41,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 16px 20px 0;
+  padding: 16px var(--gutter) 0;
 }
 
 .label-figs {
@@ -66,7 +65,7 @@
 
 .label-figs__cap {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;
@@ -85,7 +84,7 @@
 
 .label-figs__fig small {
   margin-left: 3px;
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 500;
   color: var(--ink-2);
 }
@@ -127,7 +126,7 @@
 }
 
 .label-read__text {
-  margin: 16px 20px 0;
+  margin: 16px var(--gutter) 0;
   font-family: var(--font-sans);
   font-size: var(--fs-14);
   line-height: 1.45;
@@ -137,13 +136,13 @@
 .label-read__small {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   line-height: 1.4;
   color: var(--ink-2);
 }
 
 .label-read__small--foot {
-  margin: 2px 20px 0;
+  margin: 2px var(--gutter) 0;
   text-align: center;
 }
 
@@ -151,7 +150,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 20px 20px 0;
+  padding: 20px var(--gutter) 0;
 }
 
 .label-read__primary {
@@ -205,7 +204,7 @@
 
 .label-before__label {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;
@@ -231,7 +230,7 @@
   background: var(--paper-1);
   box-sizing: border-box;
   font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: var(--fs-17);
   font-weight: 600;
   color: var(--ink-1);
 }
@@ -257,7 +256,7 @@
   gap: 6px;
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   line-height: 1.55;
   color: var(--ink-1);
 }
@@ -282,7 +281,7 @@
 
 .label-before__fig {
   font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: var(--fs-17);
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;

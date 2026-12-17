@@ -56,13 +56,13 @@ h2 {
 }
 
 h1 {
-  font-size: 56px;
+  font-size: var(--fs-56);
   letter-spacing: -1.68px;
   margin: 32px 0;
 }
 
 h2 {
-  font-size: 24px;
+  font-size: var(--fs-24);
   line-height: 118%;
   letter-spacing: -0.24px;
   margin: 0 0 8px;
@@ -81,7 +81,7 @@ code,
 }
 
 code {
-  font-size: 15px;
+  font-size: var(--fs-15);
   line-height: 135%;
   padding: 4px 8px;
   background: var(--paper-1);
@@ -101,15 +101,17 @@ code {
   z-index: 140;
   background: #9a3412;
   color: #fff;
-  font-size: 0.75rem;
-  line-height: 18px;
+  font-size: var(--fs-12);
+  line-height: var(--lh-base);
   text-align: center;
   padding: 4px 8px;
   padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
 }
 
 body.has-environment-band {
-  --environment-band-height: calc(env(safe-area-inset-top, 0px) + 26px);
+  --environment-band-height: calc(
+    env(safe-area-inset-top, 0px) + var(--fs-12) * var(--lh-base) + 8px
+  );
 }
 
 body.has-environment-band #root {

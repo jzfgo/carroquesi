@@ -1,9 +1,8 @@
 .psheet-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 20px 14px;
-  border-bottom: 1px solid var(--paper-edge);
+  gap: var(--gutter);
+  padding: 0 var(--gutter) 14px;
   flex-shrink: 0;
 }
 
@@ -17,7 +16,7 @@
 .psheet-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--fs-22);
   font-weight: 400;
   line-height: 1.2;
   color: var(--ink-0);
@@ -36,7 +35,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 32px;
+  min-height: 32px;
   padding: 0 11px;
   border: 1px solid var(--paper-edge);
   border-radius: 999px;
@@ -75,9 +74,7 @@
 
 .psheet-pill__date {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: calc((32px - var(--hit-min)) / 2 - 1px) -1px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -89,16 +86,34 @@
   border-color: var(--tinta-0);
 }
 
-.psheet-storepill .store-select__control {
-  height: 32px;
-  min-height: 32px;
-  padding: 0 28px 0 29px;
+.psheet-storepill {
+  isolation: isolate;
+}
+
+.psheet-storepill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-sizing: border-box;
   border: 1px solid var(--paper-edge);
   border-radius: 999px;
   background: var(--paper-1);
+}
+
+.psheet-storepill .store-select__control {
+  min-height: var(--hit-min);
+  margin: calc((32px - var(--hit-min)) / 2) 0;
+  padding: 0 29px 0 30px;
+  border: none;
+  background: transparent;
   color: var(--ink-1);
   font-size: var(--fs-13);
   font-weight: 500;
+}
+
+.psheet-storepill:has(.store-select__control:focus-visible)::before {
+  border-color: var(--accent);
 }
 
 .psheet-storepill .store-select__icon {
@@ -109,10 +124,13 @@
   right: 10px;
 }
 
-.psheet-storepill--empty .store-select__control {
+.psheet-storepill--empty::before {
   border-style: dashed;
   border-color: var(--tinta-border);
   background: transparent;
+}
+
+.psheet-storepill--empty .store-select__control {
   color: var(--tinta-0);
 }
 
@@ -122,24 +140,27 @@
 }
 
 .psheet-table {
-  --psheet-cols: minmax(0, 1fr) 64px 72px 16px;
+  --psheet-trail: calc(var(--gutter) + 14px - var(--psheet-gap));
+  --psheet-gap: 8px;
+  --psheet-cols: minmax(0, 1fr) 64px 72px var(--psheet-trail);
 }
 
 .psheet-table--checks {
-  --psheet-cols: 22px minmax(0, 1fr) 64px 72px 16px;
+  --psheet-cols: calc(34px + var(--gutter) - var(--psheet-gap)) minmax(0, 1fr)
+    64px 72px var(--psheet-trail);
 }
 
 .psheet-grid {
   display: grid;
   grid-template-columns: var(--psheet-cols);
-  column-gap: 8px;
+  column-gap: var(--psheet-gap);
   align-items: center;
 }
 
 .psheet-tablehead {
-  padding: 14px 0 8px;
+  padding: 10px 0 8px;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;
@@ -153,7 +174,6 @@
 
 .psheet-row {
   min-height: 54px;
-  border-top: 1px solid var(--rule);
 }
 
 .psheet-row__open {
@@ -188,6 +208,7 @@
 }
 
 .psheet-row__chevron {
+  justify-self: end;
   color: var(--ink-3);
 }
 
@@ -248,14 +269,12 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-top: 6px;
-  padding: 14px 0 4px;
-  border-top: 1px solid var(--paper-edge);
+  padding: var(--space-5) calc(var(--psheet-trail) + var(--psheet-gap)) 4px 0;
 }
 
 .psheet-total__label {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;
@@ -280,9 +299,9 @@
 
 .psheet-help {
   margin: 0;
-  padding: 6px 0 4px;
+  padding: 6px 0 0;
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   line-height: 1.55;
   color: var(--ink-2);
 }
@@ -313,7 +332,7 @@
 .psheet-notice__title {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-12-5);
   font-weight: 600;
   line-height: 1.35;
   color: var(--ink-0);
@@ -326,7 +345,7 @@
 .psheet-notice__detail {
   margin: 3px 0 0;
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   line-height: 1.45;
   color: var(--ink-1);
 }
@@ -353,8 +372,8 @@
 .psheet-foot {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 14px 20px 0;
+  gap: 8px;
+  padding: var(--space-5) var(--gutter) 0;
   flex-shrink: 0;
 }
 
@@ -399,7 +418,6 @@
   display: flex;
   align-items: center;
   padding: 0 12px;
-  border-bottom: 1px solid var(--paper-edge);
   flex-shrink: 0;
 }
 
@@ -421,7 +439,7 @@
 .psheet-label {
   display: block;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;

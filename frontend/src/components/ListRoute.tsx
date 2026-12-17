@@ -65,7 +65,7 @@ export function ListRoute() {
             background: 'none',
             border: 'none',
             cursor: 'pointer',
-            fontSize: 14,
+            fontSize: 'var(--fs-14)',
           }}
         >
           Volver al inicio
@@ -107,7 +107,6 @@ export function ListRoute() {
       listName={list.name}
       listEmoji={list.emoji}
       listOwnerId={list.owner_id}
-      board={list.board}
       isDefault={list.is_default}
       onRename={(newName) =>
         setList((prev) => (prev ? { ...prev, name: newName } : null))
