@@ -211,10 +211,12 @@ browser accepts a modern colour there.
 
 One ground (`--ground`, `#efeff0` / `#09090a`) replaces the six per-list
 boards of the 2026-08 redesign. It sits behind every screen: the list view,
-the space between sheets, the list header and the dashboard. The theme colour
-the browser and the installed app paint into the status and navigation bars
-is the same value, so the bars and the app read as one surface. Its reference
-is the background of the GitHub and Claude apps for Android, in Linear's
+the space between sheets, the list header and the dashboard. The status bar
+takes the same value through the `theme-color` meta tag, so the bar and the
+app read as one surface. In the installed Android app the navigation bar
+follows the system theme instead: Chrome paints it from the manifest's
+`theme_color`, which has no dark variant, so the manifest sets none. Its
+reference is the background of the GitHub and Claude apps for Android, in Linear's
 near-neutral tone: a soft grey in light, close to black in dark, with the
 paper one step lighter on top. In dark it stops short of pure black.
 
@@ -496,9 +498,9 @@ sheet rows and large CTAs. The `.hit` pattern (transparent padding plus
 negative margin) grows the target without moving anything, and
 `box-sizing: border-box` goes on every bordered control. The list header is
 56px and sticky; the Smart Input bar is fixed to the bottom; bottom sheets and
-toasts respect `env(safe-area-inset-bottom)`. The status and navigation bars
-take `--ground`, through the `theme-color` meta tag and the web app manifest,
-in both lights.
+toasts respect `env(safe-area-inset-bottom)`. The status bar takes `--ground`
+through the `theme-color` meta tag, in both lights. The installed app's
+navigation bar follows the system theme.
 
 ### Named Rules
 

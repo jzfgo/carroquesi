@@ -374,6 +374,14 @@ test('declares Spanish on both documents it serves', async ({ page }) => {
   expect((await manifest.json()).lang).toBe('es')
 })
 
+test('the manifest leaves the Android navigation bar to the system theme', async ({
+  page,
+}) => {
+  const manifest = await page.request.get('/manifest.webmanifest')
+  expect(manifest.ok()).toBe(true)
+  expect(await manifest.json()).not.toHaveProperty('theme_color')
+})
+
 test('the viewport meta lets the keyboard resize the page', async ({
   page,
 }) => {
