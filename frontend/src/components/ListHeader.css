@@ -1,8 +1,9 @@
 .list-header {
+  --action-size: 32px;
+
   height: 56px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 0 var(--gutter);
   background: var(--bg);
   position: sticky;
@@ -12,8 +13,6 @@
 }
 
 .list-header__back {
-  --action-size: 32px;
-
   display: flex;
   align-items: center;
   justify-content: center;
@@ -45,7 +44,6 @@
 
 .list-header__actions {
   --actions-gap: 6px;
-  --action-size: 32px;
 
   display: flex;
   align-items: center;

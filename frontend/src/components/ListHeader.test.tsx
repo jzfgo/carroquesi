@@ -69,7 +69,7 @@ test('back is an arrow alone, named for where it goes', () => {
   const onBack = vi.fn()
   render(<ListHeader {...baseProps} onBack={onBack} />)
   const back = screen.getByRole('button', { name: 'Volver a las listas' })
-  expect(back).toHaveTextContent('')
+  expect(back.textContent).toBe('')
   expect(back.querySelector('svg')).toBeInTheDocument()
   fireEvent.click(back)
   expect(onBack).toHaveBeenCalledOnce()

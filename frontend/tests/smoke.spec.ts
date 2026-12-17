@@ -286,10 +286,21 @@ test('list header buttons meet the touch floor without overlapping', async ({
   const back = await boxOf(page, '.list-header__back')
   const search = await boxOf(page, '.list-header__action')
   const menu = await boxOf(page, '.list-header__menu')
+  const title = await boxOf(page, '.list-header__title')
+  const actions = await boxOf(page, '.list-header__actions')
   const half = HIT_MIN / 2 - 1
 
   expect(back.width).toBeGreaterThanOrEqual(HIT_MIN)
   expect(back.height).toBeGreaterThanOrEqual(HIT_MIN)
+
+  const backColumnEnd = back.x + back.width / 2 + search.width / 2
+  const gapAfterBack = title.x - backColumnEnd
+  const gapBeforeActions = actions.x - (title.x + title.width)
+  expect(Math.abs(gapAfterBack - gapBeforeActions)).toBeLessThanOrEqual(1)
+  await expect(page.locator('.list-header__title')).toHaveCSS(
+    'text-align',
+    'center',
+  )
 
   const midActions = (search.x + search.width + menu.x) / 2
   await page.mouse.click(
