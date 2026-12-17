@@ -894,7 +894,7 @@ superseding the plain switch in frame `21a`.
 ### Don't:
 
 - **Don't** write a raw `font-size` in px in a component; sizes come from the
-  scale.
+  scale. The one exception is an emoji in a fixed tile (The Type-In-Rem Rule).
 - **Don't** add a second name for a token. Components read the canonical
   tokens in `colorsAndType.css`; an alias lets a theme change miss one name.
 - **Don't** strike through purchased items — no strikethrough anywhere.

@@ -42,6 +42,7 @@
   color: var(--accent-fg);
   font-weight: 600;
   font-size: var(--fs-14);
+  line-height: 1;
   cursor: pointer;
   padding: 0;
   position: relative;

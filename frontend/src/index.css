@@ -102,14 +102,16 @@ code {
   background: #9a3412;
   color: #fff;
   font-size: var(--fs-12);
-  line-height: 18px;
+  line-height: var(--lh-base);
   text-align: center;
   padding: 4px 8px;
   padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
 }
 
 body.has-environment-band {
-  --environment-band-height: calc(env(safe-area-inset-top, 0px) + 26px);
+  --environment-band-height: calc(
+    env(safe-area-inset-top, 0px) + var(--fs-12) * var(--lh-base) + 8px
+  );
 }
 
 body.has-environment-band #root {

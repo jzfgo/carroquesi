@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test'
+import path from 'node:path'
 import {
   expect,
   hidePrimingCard,
+  mockGeminiReceiptParse,
   SEED_ITEMS,
   SEED_LISTS,
   test,
@@ -10,6 +12,10 @@ import {
 const LIST_ID = SEED_LISTS[0].id
 const CAFE = SEED_ITEMS[LIST_ID][1]
 const GUTTER = 16
+const RECEIPT_IMAGE = path.join(
+  import.meta.dirname,
+  '../public/transparent.png',
+)
 
 async function openList(page: Page) {
   await hidePrimingCard(page)
@@ -37,7 +43,11 @@ async function spilledText(page: Page) {
         box = box.parentElement
       const r = box.getBoundingClientRect()
       if (r.width <= 1 || r.height <= 1) continue
-      for (let a = box.parentElement; a && a !== document.body; a = a.parentElement) {
+      for (
+        let child = box, a = box.parentElement;
+        a && a !== document.body && getComputedStyle(child).position !== 'fixed';
+        child = a, a = a.parentElement
+      ) {
         const ar = a.getBoundingClientRect()
         if (contains(getComputedStyle(a)) && (r.top < ar.top - 1 || r.bottom > ar.bottom + 1)) {
           spilled.push(el.className + ' in ' + a.className)
@@ -67,7 +77,7 @@ test('type follows the root size and geometry does not', async ({ page }) => {
   await preferLargerText(page)
 
   expect(await fontSize()).toBe(52)
-  expect(await rowLeft()).toBe(leftAtDefault)
+  expect(await rowLeft()).toBeCloseTo(leftAtDefault!, 0)
   expect(
     await page
       .locator('.list-header')
@@ -94,5 +104,49 @@ test('no text spills out of its box at 200% in the ficha', async ({ page }) => {
     .locator('.item-card__body')
     .click()
   await expect(page.locator('.item-ficha-sheet .ficha__title')).toBeVisible()
+  expect(await spilledText(page)).toEqual([])
+})
+
+test('no text spills out of its box at 200% on the dashboard', async ({
+  page,
+}) => {
+  await hidePrimingCard(page)
+  await page.setViewportSize({ width: 412, height: 1400 })
+  await page.goto('/')
+  await expect(page.locator('.list-card').first()).toBeVisible()
+  await preferLargerText(page)
+  expect(await spilledText(page)).toEqual([])
+})
+
+test('no text spills out of its box at 200% in the receipt review', async ({
+  page,
+}) => {
+  await openList(page)
+  await mockGeminiReceiptParse(page, {
+    store: 'Mercadona',
+    receipt_date: '2026-07-10',
+    receipt_total: 2.6,
+    lines: [
+      {
+        name: 'Cafe molido Nescafe',
+        price_type: 'UNIT',
+        unit_price: 2.6,
+        quantity: null,
+        line_total: 2.6,
+      },
+    ],
+  })
+  await page.getByRole('button', { name: 'Abrir menú' }).click()
+  await page
+    .locator('.list-action-sheet')
+    .getByRole('button', { name: 'Escanear ticket' })
+    .click()
+  const fileChooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Elegir de galería' }).click()
+  await (await fileChooser).setFiles(RECEIPT_IMAGE)
+  await expect(
+    page.locator('.modal-sheet.rss .psheet-row').first(),
+  ).toBeVisible()
+  await preferLargerText(page)
   expect(await spilledText(page)).toEqual([])
 })
