@@ -522,15 +522,11 @@
   position: relative;
 }
 
-.ficha__field--with-action .ficha__field-values {
-  padding-right: var(--hit-min);
-}
-
 .ficha__icon-btn,
 .ficha__badge {
   position: absolute;
   top: 2px;
-  right: calc(var(--gutter) + var(--ficha-trail) + var(--ficha-gap));
+  right: calc(var(--gutter) + (14px - var(--hit-min)) / 2);
   width: var(--hit-min);
   height: var(--hit-min);
   display: flex;
@@ -597,7 +593,7 @@
   display: flex;
   flex-direction: column;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 12px 0 12px 12px;
   background: color-mix(in srgb, var(--ink-1) 88%, transparent);
   backdrop-filter: blur(10px);
   color: var(--paper-0);
@@ -606,14 +602,12 @@
 
 .ficha__tip-arrow {
   position: absolute;
-  top: -6px;
-  right: 30px;
-  width: 12px;
-  height: 12px;
+  top: -7px;
+  right: 0;
+  width: 14px;
+  height: 7px;
   background: inherit;
-  transform: rotate(45deg);
-  border-radius: 2px 0 0;
-  clip-path: polygon(0 0, 100% 0, 0 100%);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .ficha__tip-text {

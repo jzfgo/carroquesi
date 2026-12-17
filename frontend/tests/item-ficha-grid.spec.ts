@@ -99,7 +99,13 @@ for (const width of [360, 412]) {
       right(await boxOf(ficha.locator('.ficha__field-chevron'))),
     ).toBeCloseTo(width - GUTTER, 0)
     const scan = await boxOf(ficha.locator('.ficha__icon-btn'))
-    expect(right(scan)).toBeCloseTo(amountEnd, 0)
+    expect(scan.x + scan.width / 2).toBeCloseTo(width - GUTTER - 7, 0)
+    const code = ficha.locator('.ficha__field-wrap:has(.ficha__icon-btn)')
+    expect(right(await boxOf(code.locator('.ficha__field-value')))).toBeCloseTo(
+      amountEnd,
+      0,
+    )
+    await expect(code.locator('.ficha__field-chevron')).toHaveCount(0)
 
     const subtitle = await boxOf(ficha.locator('.ficha__subtitle'))
     const lastEyebrow = await boxOf(
