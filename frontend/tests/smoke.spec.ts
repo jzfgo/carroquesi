@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import {
   awaitPrimingCard,
   expect,
@@ -97,7 +97,21 @@ for (const { name: themeName, colorScheme } of THEMES) {
   })
 }
 
-const LIGHT_GROUND = 'rgb(238, 241, 245)'
+const LIGHT_GROUND = 'rgb(239, 239, 240)'
+const LIGHT_PAPER = 'rgb(249, 249, 250)'
+const LIGHT_SURFACE = 'rgb(255, 255, 255)'
+
+function paintedBackground(locator: Locator) {
+  return locator.evaluate((el) => {
+    const doc = el.ownerDocument
+    const ctx = doc.createElement('canvas').getContext('2d')
+    if (!ctx) throw new Error('no 2d canvas')
+    ctx.fillStyle = doc.defaultView!.getComputedStyle(el).backgroundColor
+    ctx.fillRect(0, 0, 1, 1)
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+    return `rgb(${r}, ${g}, ${b})`
+  })
+}
 
 test.describe('appearance override', () => {
   test.use({ colorScheme: 'dark' })
@@ -112,12 +126,29 @@ test.describe('appearance override', () => {
 
     const html = page.locator('html')
     await expect(html).toHaveClass(/theme-light/)
-    await expect(html).toHaveCSS('background-color', LIGHT_GROUND)
+    await expect.poll(() => paintedBackground(html)).toBe(LIGHT_GROUND)
 
     await page.reload()
     await expect(page.getByLabel(SEED_LISTS[0].name)).toBeVisible()
     await expect(html).toHaveClass(/theme-light/)
-    await expect(html).toHaveCSS('background-color', LIGHT_GROUND)
+    await expect.poll(() => paintedBackground(html)).toBe(LIGHT_GROUND)
+  })
+})
+
+test.describe('paper and surface', () => {
+  test.use({ colorScheme: 'light' })
+
+  test('a ticket is paper and a sheet is surface', async ({ page }) => {
+    await assertListScreenLoaded(page)
+    await expect
+      .poll(() => paintedBackground(page.locator('.paper--pending')))
+      .toBe(LIGHT_PAPER)
+
+    await assertDashboardLoaded(page)
+    await page.getByRole('button', { name: 'Ajustes' }).click()
+    const sheet = page.locator('.modal-sheet')
+    await expect(sheet).toBeVisible()
+    await expect.poll(() => paintedBackground(sheet)).toBe(LIGHT_SURFACE)
   })
 })
 

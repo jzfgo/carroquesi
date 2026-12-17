@@ -41,7 +41,7 @@
   padding: 0.75rem 1.5rem;
   border-radius: var(--r-md);
   border: 1px solid var(--border);
-  background: var(--paper-0);
+  background: var(--surface);
   cursor: pointer;
   font-size: var(--fs-16);
   font-weight: 500;

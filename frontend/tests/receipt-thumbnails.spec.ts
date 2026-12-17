@@ -77,7 +77,7 @@ for (const { name: themeName, colorScheme } of THEMES) {
       )
 
       await expect(withFile).toHaveCSS('border-top-left-radius', '0px')
-      await expect(withFile).toHaveCSS('margin-bottom', '12px')
+      await expect(withFile).toHaveCSS('margin-bottom', '32px')
       const ticket = await withFile.boundingBox()
       const root = await page.locator('#root').boundingBox()
       expect(ticket).not.toBeNull()

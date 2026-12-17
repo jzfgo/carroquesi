@@ -24,16 +24,6 @@
   --paper-cast: var(--sheet-cast-receipt);
 }
 
-.paper--settled::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: var(--veil);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-
 .paper--settled::after {
   content: '';
   position: absolute;
