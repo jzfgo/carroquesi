@@ -1,8 +1,9 @@
 .list-header {
+  --action-size: 32px;
+
   height: 56px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 0 var(--gutter);
   background: var(--bg);
   position: sticky;
@@ -14,11 +15,12 @@
 .list-header__back {
   display: flex;
   align-items: center;
-  gap: 2px;
-  min-height: var(--hit-min);
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  margin-inline: calc((var(--action-size) - var(--hit-min)) / 2);
   color: var(--accent);
-  font-size: var(--fs-16);
-  font-weight: 500;
   background: none;
   border: none;
   cursor: pointer;
@@ -26,24 +28,22 @@
 }
 
 .list-header__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0 8px;
   font-family: var(--font-display);
   font-size: 26px;
   font-weight: 400;
   color: var(--ink-0);
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: calc(100% - 180px);
-  margin: 0;
   letter-spacing: normal;
 }
 
 .list-header__actions {
   --actions-gap: 6px;
-  --action-size: 32px;
 
   display: flex;
   align-items: center;

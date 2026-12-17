@@ -746,11 +746,13 @@ last option; where the store is optional, «Sin tienda» is the first. Decided
 
 The list header is 56px, sticky, on the `--ground`, with no bottom hairline:
 it is the same surface as the screen and the status bar above it. Back
-is an accent-coloured text button on the left; the title is Bree Serif at the
-headline size, absolutely centred and truncated; the menu is on the right.
-The side clusters reserve a fixed width, not a percentage, so the title
-truncates before it reaches them: the icons are fixed-width, and on a narrow
-phone a percentage still overlaps.
+is an accent-coloured arrow alone on the left, named «Volver a las listas»
+(JAV-362). Its 32px column mirrors the menu's, and its 44px hit area spills
+over that column. The title is Bree Serif at the headline size, centred in
+the space between back and the actions and truncated there, so it keeps the
+same distance from the icons on both sides. The actions are on the right.
+Back inside a sheet stays a chevron with the name of the step it returns to:
+in a stack of sheets the way back is not obvious.
 
 **Searching takes the whole header** (JAV-348, superseding `21b` / `5c`, where
 back stayed beside the pill and read as a way out of search): the pill replaces

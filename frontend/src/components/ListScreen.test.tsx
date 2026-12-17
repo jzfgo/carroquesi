@@ -613,10 +613,12 @@ describe('ListScreen', () => {
       />,
     )
 
-    expect(screen.getByLabelText('Volver')).toBeInTheDocument()
+    expect(screen.getByLabelText('Volver a las listas')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Buscar en la lista' }))
-    expect(screen.queryByLabelText('Volver')).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('Volver a las listas'),
+    ).not.toBeInTheDocument()
     const filterBar = document.querySelector('.filter-bar')
     expect(filterBar).toHaveAttribute('inert')
     expect(filterBar).toHaveAttribute('aria-hidden', 'true')
@@ -625,7 +627,7 @@ describe('ListScreen', () => {
 
     fireEvent.keyDown(input, { key: 'Escape' })
     fireEvent.animationEnd(screen.getByRole('search'))
-    expect(screen.getByLabelText('Volver')).toBeInTheDocument()
+    expect(screen.getByLabelText('Volver a las listas')).toBeInTheDocument()
     expect(filterBar).not.toHaveAttribute('inert')
     expect(filterBar).not.toHaveAttribute('aria-hidden')
     expect(filterBar).not.toHaveClass('filter-bar--hidden')
