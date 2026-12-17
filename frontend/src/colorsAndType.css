@@ -1,59 +1,64 @@
 :root {
-  --ground: #eef1f5;
-  --paper-0: #fbfcfd;
-  --paper-1: #e3e7ed;
-  --paper-2: #d5dae2;
-  --paper-edge: #b4bac4;
-  --ink-0: #15161b;
-  --ink-1: #353742;
-  --ink-2: #6a6d7a;
-  --ink-3: #94969f;
-  --tinta-0: #1a3fa0;
-  --tinta-1: #2c56c1;
-  --tinta-bg: rgb(26 63 160 / 8%);
-  --tinta-border: rgb(26 63 160 / 28%);
-  --verde-0: #2f7a4a;
-  --verde-1: #459362;
-  --verde-bg: rgb(47 122 74 / 10%);
-  --verde-border: rgb(47 122 74 / 32%);
-  --tomate-0: #c0392b;
-  --tomate-1: #d14538;
-  --tomate-bg: rgb(192 57 43 / 9%);
-  --tomate-border: rgb(192 57 43 / 30%);
-  --miel-0: #c9941f;
-  --miel-1: #e0a92d;
-  --miel-bg: rgb(201 148 31 / 14%);
-  --miel-border: rgb(201 148 31 / 38%);
-  --highlight-yellow: rgb(245 213 71 / 55%);
-  --highlight-green: rgb(123 198 139 / 40%);
+  --ground: oklch(95.2% 0.0013 283deg);
+  --paper-0: oklch(98.2% 0.0013 283deg);
+  --paper-1: oklch(92.5% 0.0013 283deg);
+  --paper-2: oklch(88.6% 0.0013 283deg);
+  --paper-edge: oklch(78.6% 0.0013 283deg);
+  --ink-0: oklch(20.1% 0.01 277deg);
+  --ink-1: oklch(33.9% 0.019 277deg);
+  --ink-2: oklch(52.3% 0.021 275deg);
+  --ink-3: oklch(67.4% 0.013 276deg);
+  --tinta-0: oklch(40.7% 0.163 264.3deg);
+  --tinta-1: oklch(48.8% 0.175 264.5deg);
+  --tinta-bg: oklch(40.7% 0.163 264.3deg / 8%);
+  --tinta-border: oklch(40.7% 0.163 264.3deg / 28%);
+  --verde-0: oklch(52% 0.106 152.6deg);
+  --verde-1: oklch(60% 0.108 154deg);
+  --verde-bg: oklch(52% 0.106 152.6deg / 10%);
+  --verde-border: oklch(52% 0.106 152.6deg / 32%);
+  --tomate-0: oklch(54.3% 0.174 29.7deg);
+  --tomate-1: oklch(58.6% 0.178 29deg);
+  --tomate-bg: oklch(54.3% 0.174 29.7deg / 9%);
+  --tomate-border: oklch(54.3% 0.174 29.7deg / 30%);
+  --miel-0: oklch(70% 0.1364 81deg);
+  --miel-1: oklch(76.6% 0.145 82.6deg);
+  --miel-bg: oklch(70% 0.1364 81deg / 14%);
+  --miel-border: oklch(70% 0.1364 81deg / 38%);
+  --highlight-yellow: oklch(87.6% 0.1575 96deg / 55%);
+  --highlight-green: oklch(76.2% 0.113 150deg / 40%);
   --shadow-sm:
-    0 1px 1px rgb(30 35 55 / 10%), 0 2px 4px -2px rgb(30 35 55 / 14%);
+    0 1px 1px oklch(26.1% 0.038 273deg / 10%),
+    0 2px 4px -2px oklch(26.1% 0.038 273deg / 14%);
   --shadow-md:
-    0 1px 2px rgb(30 35 55 / 12%), 0 6px 14px -4px rgb(30 35 55 / 18%);
+    0 1px 2px oklch(26.1% 0.038 273deg / 12%),
+    0 6px 14px -4px oklch(26.1% 0.038 273deg / 18%);
   --shadow-lg:
-    0 2px 4px rgb(30 35 55 / 14%), 0 16px 32px -8px rgb(30 35 55 / 24%);
+    0 2px 4px oklch(26.1% 0.038 273deg / 14%),
+    0 16px 32px -8px oklch(26.1% 0.038 273deg / 24%);
   --shadow-sheet:
-    0 -2px 4px rgb(30 35 55 / 10%), 0 -16px 40px -6px rgb(30 35 55 / 22%);
-  --focus-ring: 0 0 0 3px rgb(26 63 160 / 30%);
+    0 -2px 4px oklch(26.1% 0.038 273deg / 10%),
+    0 -16px 40px -6px oklch(26.1% 0.038 273deg / 22%);
+  --focus-ring: 0 0 0 3px oklch(40.7% 0.163 264.3deg / 30%);
   --edge-lit-1: transparent;
   --edge-lit-2: transparent;
   --edge-lit-3: transparent;
   --edge-cast-1: transparent;
   --edge-cast-2: transparent;
   --edge-cast-3: transparent;
-  --sheet-cast-list:
-    0 1px 1.5px rgb(22 27 45 / 16%), 0 4px 9px -4px rgb(22 27 45 / 30%);
-  --sheet-cast-receipt:
-    0 1px 1px rgb(22 27 45 / 16%), 0 2px 5px -3px rgb(22 27 45 / 30%);
+  --sheet-cast:
+    0 1px 1.5px oklch(22.7% 0.036 271deg / 16%),
+    0 4px 9px -4px oklch(22.7% 0.036 271deg / 30%);
+  --paper-cast:
+    0 1px 1px oklch(22.7% 0.036 271deg / 16%),
+    0 2px 5px -3px oklch(22.7% 0.036 271deg / 30%);
   --sheet-rim: linear-gradient(
     to bottom,
-    rgb(255 255 255 / 58%) 0 1px,
-    rgb(255 255 255 / 22%) 1px 1.5px
+    oklch(100% 0 0deg / 58%) 0 1px,
+    oklch(100% 0 0deg / 22%) 1px 1.5px
   );
-  --veil: rgb(21 22 27 / 4%);
-  --scrim: rgb(21 22 27 / 10%);
+  --scrim: oklch(20.1% 0.01 277deg / 10%);
   --void: transparent;
-  --paper-lift: var(--paper-0);
+  --surface: oklch(100% 0 0deg);
   --series: var(--paper-2);
   --paper-facet-list: 80px;
   --paper-facet-receipt: 16px;
@@ -70,13 +75,13 @@
   --fg-subtle: var(--ink-2);
   --fg-placeholder: var(--ink-3);
   --border: var(--paper-edge);
-  --border-strong: #9ca3ae;
-  --rule-dashed: #b4bac4;
+  --border-strong: oklch(71.3% 0.0013 283deg);
+  --rule-dashed: oklch(78.6% 0.0013 283deg);
   --accent: var(--tinta-0);
   --accent-hover: var(--tinta-1);
   --accent-bg: var(--tinta-bg);
   --accent-border: var(--tinta-border);
-  --accent-fg: #eef1f5;
+  --accent-fg: oklch(95.2% 0.0013 283deg);
   --success: var(--verde-0);
   --success-bg: var(--verde-bg);
   --success-border: var(--verde-border);
@@ -153,57 +158,61 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #0b0c0f;
-    --paper-0: #17181c;
-    --paper-1: #2e313b;
-    --paper-2: #3c4050;
-    --paper-edge: #4c4f5a;
-    --ink-0: #f0f1f5;
-    --ink-1: #c9cbd3;
-    --ink-2: #92959f;
-    --ink-3: #7b7e88;
-    --tinta-0: #93aaff;
-    --tinta-1: #b0c0ff;
-    --tinta-bg: rgb(147 170 255 / 10%);
-    --tinta-border: rgb(147 170 255 / 30%);
-    --verde-0: #7bc68b;
-    --verde-1: #9bdab0;
-    --verde-bg: rgb(123 198 139 / 12%);
-    --verde-border: rgb(123 198 139 / 32%);
-    --tomate-0: #e68a82;
-    --tomate-1: #ee9d96;
-    --tomate-bg: rgb(230 138 130 / 12%);
-    --tomate-border: rgb(230 138 130 / 32%);
-    --miel-0: #e6c56a;
-    --miel-1: #f0d585;
-    --miel-bg: rgb(230 197 106 / 14%);
-    --miel-border: rgb(230 197 106 / 36%);
-    --highlight-yellow: rgb(230 197 106 / 28%);
-    --highlight-green: rgb(123 198 139 / 22%);
-    --shadow-sm: 0 1px 1px rgb(0 0 0 / 30%), 0 2px 6px -2px rgb(0 0 0 / 45%);
-    --shadow-md: 0 1px 2px rgb(0 0 0 / 35%), 0 8px 18px -4px rgb(0 0 0 / 55%);
-    --shadow-lg: 0 2px 4px rgb(0 0 0 / 40%), 0 18px 36px -8px rgb(0 0 0 / 65%);
+    --ground: oklch(14% 0.0013 283deg);
+    --paper-0: oklch(20.9% 0.0013 283deg);
+    --paper-1: oklch(31.4% 0.0013 283deg);
+    --paper-2: oklch(37.2% 0.0013 283deg);
+    --paper-edge: oklch(42.8% 0.0013 283deg);
+    --ink-0: oklch(95.9% 0.005 275deg);
+    --ink-1: oklch(84.3% 0.011 275deg);
+    --ink-2: oklch(67.1% 0.015 273deg);
+    --ink-3: oklch(59.4% 0.016 273deg);
+    --tinta-0: oklch(75.5% 0.125 271.6deg);
+    --tinta-1: oklch(81.8% 0.091 273deg);
+    --tinta-bg: oklch(75.5% 0.125 271.6deg / 10%);
+    --tinta-border: oklch(75.5% 0.125 271.6deg / 30%);
+    --verde-0: oklch(76.2% 0.113 150deg);
+    --verde-1: oklch(83.4% 0.087 155deg);
+    --verde-bg: oklch(76.2% 0.113 150deg / 12%);
+    --verde-border: oklch(76.2% 0.113 150deg / 32%);
+    --tomate-0: oklch(72.8% 0.114 25.5deg);
+    --tomate-1: oklch(77.5% 0.098 25deg);
+    --tomate-bg: oklch(72.8% 0.114 25.5deg / 12%);
+    --tomate-border: oklch(72.8% 0.114 25.5deg / 32%);
+    --miel-0: oklch(83.3% 0.117 90deg);
+    --miel-1: oklch(87.8% 0.104 91deg);
+    --miel-bg: oklch(83.3% 0.117 90deg / 14%);
+    --miel-border: oklch(83.3% 0.117 90deg / 36%);
+    --highlight-yellow: oklch(83.3% 0.117 90deg / 28%);
+    --highlight-green: oklch(76.2% 0.113 150deg / 22%);
+    --shadow-sm:
+      0 1px 1px oklch(0% 0 0deg / 30%), 0 2px 6px -2px oklch(0% 0 0deg / 45%);
+    --shadow-md:
+      0 1px 2px oklch(0% 0 0deg / 35%), 0 8px 18px -4px oklch(0% 0 0deg / 55%);
+    --shadow-lg:
+      0 2px 4px oklch(0% 0 0deg / 40%), 0 18px 36px -8px oklch(0% 0 0deg / 65%);
     --shadow-sheet:
-      0 -2px 4px rgb(0 0 0 / 30%), 0 -18px 40px -6px rgb(0 0 0 / 55%);
-    --focus-ring: 0 0 0 3px rgb(147 170 255 / 40%);
-    --accent-fg: #252731;
-    --border-strong: #52555f;
-    --rule-dashed: #414450;
-    --edge-lit-1: rgb(255 255 255 / 15%);
-    --edge-lit-2: rgb(255 255 255 / 8%);
-    --edge-lit-3: rgb(255 255 255 / 4%);
-    --edge-cast-1: rgb(0 0 0 / 55%);
-    --edge-cast-2: rgb(0 0 0 / 45%);
-    --edge-cast-3: rgb(0 0 0 / 30%);
-    --sheet-cast-list:
-      0 3px 0 -1px rgb(0 0 0 / 60%), 0 8px 16px -7px rgb(0 0 0 / 80%);
-    --sheet-cast-receipt: 0 3px 0 -1px rgb(0 0 0 / 60%);
+      0 -2px 4px oklch(0% 0 0deg / 30%),
+      0 -18px 40px -6px oklch(0% 0 0deg / 55%);
+    --focus-ring: 0 0 0 3px oklch(75.5% 0.125 271.6deg / 40%);
+    --accent-fg: oklch(27.3% 0.0013 283deg);
+    --border-strong: oklch(45% 0.0013 283deg);
+    --rule-dashed: oklch(38.7% 0.0013 283deg);
+    --edge-lit-1: oklch(100% 0 0deg / 15%);
+    --edge-lit-2: oklch(100% 0 0deg / 8%);
+    --edge-lit-3: oklch(100% 0 0deg / 4%);
+    --edge-cast-1: oklch(0% 0 0deg / 55%);
+    --edge-cast-2: oklch(0% 0 0deg / 45%);
+    --edge-cast-3: oklch(0% 0 0deg / 30%);
+    --sheet-cast:
+      0 3px 0 -1px oklch(0% 0 0deg / 60%),
+      0 8px 16px -7px oklch(0% 0 0deg / 80%);
+    --paper-cast: 0 3px 0 -1px oklch(0% 0 0deg / 60%);
     --sheet-rim: none;
-    --veil: rgb(0 0 0 / 20%);
-    --scrim: rgb(0 0 0 / 45%);
-    --void: #08080b;
-    --paper-lift: #2e313b;
-    --series: #3c4050;
+    --scrim: oklch(0% 0 0deg / 45%);
+    --void: oklch(13.5% 0.0013 283deg);
+    --surface: oklch(24.4% 0.0013 283deg);
+    --series: oklch(37.2% 0.0013 283deg);
     --paper-amp: 20;
   }
 }
@@ -211,42 +220,46 @@
 .theme-light {
   color-scheme: light;
 
-  --ground: #eef1f5;
-  --paper-0: #fbfcfd;
-  --paper-1: #e3e7ed;
-  --paper-2: #d5dae2;
-  --paper-edge: #b4bac4;
-  --ink-0: #15161b;
-  --ink-1: #353742;
-  --ink-2: #6a6d7a;
-  --ink-3: #94969f;
-  --tinta-0: #1a3fa0;
-  --tinta-1: #2c56c1;
-  --tinta-bg: rgb(26 63 160 / 8%);
-  --tinta-border: rgb(26 63 160 / 28%);
-  --verde-0: #2f7a4a;
-  --verde-1: #459362;
-  --verde-bg: rgb(47 122 74 / 10%);
-  --verde-border: rgb(47 122 74 / 32%);
-  --tomate-0: #c0392b;
-  --tomate-1: #d14538;
-  --tomate-bg: rgb(192 57 43 / 9%);
-  --tomate-border: rgb(192 57 43 / 30%);
-  --miel-0: #c9941f;
-  --miel-1: #e0a92d;
-  --miel-bg: rgb(201 148 31 / 14%);
-  --miel-border: rgb(201 148 31 / 38%);
-  --highlight-yellow: rgb(245 213 71 / 55%);
-  --highlight-green: rgb(123 198 139 / 40%);
+  --ground: oklch(95.2% 0.0013 283deg);
+  --paper-0: oklch(98.2% 0.0013 283deg);
+  --paper-1: oklch(92.5% 0.0013 283deg);
+  --paper-2: oklch(88.6% 0.0013 283deg);
+  --paper-edge: oklch(78.6% 0.0013 283deg);
+  --ink-0: oklch(20.1% 0.01 277deg);
+  --ink-1: oklch(33.9% 0.019 277deg);
+  --ink-2: oklch(52.3% 0.021 275deg);
+  --ink-3: oklch(67.4% 0.013 276deg);
+  --tinta-0: oklch(40.7% 0.163 264.3deg);
+  --tinta-1: oklch(48.8% 0.175 264.5deg);
+  --tinta-bg: oklch(40.7% 0.163 264.3deg / 8%);
+  --tinta-border: oklch(40.7% 0.163 264.3deg / 28%);
+  --verde-0: oklch(52% 0.106 152.6deg);
+  --verde-1: oklch(60% 0.108 154deg);
+  --verde-bg: oklch(52% 0.106 152.6deg / 10%);
+  --verde-border: oklch(52% 0.106 152.6deg / 32%);
+  --tomate-0: oklch(54.3% 0.174 29.7deg);
+  --tomate-1: oklch(58.6% 0.178 29deg);
+  --tomate-bg: oklch(54.3% 0.174 29.7deg / 9%);
+  --tomate-border: oklch(54.3% 0.174 29.7deg / 30%);
+  --miel-0: oklch(70% 0.1364 81deg);
+  --miel-1: oklch(76.6% 0.145 82.6deg);
+  --miel-bg: oklch(70% 0.1364 81deg / 14%);
+  --miel-border: oklch(70% 0.1364 81deg / 38%);
+  --highlight-yellow: oklch(87.6% 0.1575 96deg / 55%);
+  --highlight-green: oklch(76.2% 0.113 150deg / 40%);
   --shadow-sm:
-    0 1px 1px rgb(30 35 55 / 10%), 0 2px 4px -2px rgb(30 35 55 / 14%);
+    0 1px 1px oklch(26.1% 0.038 273deg / 10%),
+    0 2px 4px -2px oklch(26.1% 0.038 273deg / 14%);
   --shadow-md:
-    0 1px 2px rgb(30 35 55 / 12%), 0 6px 14px -4px rgb(30 35 55 / 18%);
+    0 1px 2px oklch(26.1% 0.038 273deg / 12%),
+    0 6px 14px -4px oklch(26.1% 0.038 273deg / 18%);
   --shadow-lg:
-    0 2px 4px rgb(30 35 55 / 14%), 0 16px 32px -8px rgb(30 35 55 / 24%);
+    0 2px 4px oklch(26.1% 0.038 273deg / 14%),
+    0 16px 32px -8px oklch(26.1% 0.038 273deg / 24%);
   --shadow-sheet:
-    0 -2px 4px rgb(30 35 55 / 10%), 0 -16px 40px -6px rgb(30 35 55 / 22%);
-  --focus-ring: 0 0 0 3px rgb(26 63 160 / 30%);
+    0 -2px 4px oklch(26.1% 0.038 273deg / 10%),
+    0 -16px 40px -6px oklch(26.1% 0.038 273deg / 22%);
+  --focus-ring: 0 0 0 3px oklch(40.7% 0.163 264.3deg / 30%);
   --bg: var(--ground);
   --bg-sunken: var(--paper-1);
   --bg-raised: var(--paper-0);
@@ -256,13 +269,13 @@
   --fg-subtle: var(--ink-2);
   --fg-placeholder: var(--ink-3);
   --border: var(--paper-edge);
-  --border-strong: #9ca3ae;
-  --rule-dashed: #b4bac4;
+  --border-strong: oklch(71.3% 0.0013 283deg);
+  --rule-dashed: oklch(78.6% 0.0013 283deg);
   --accent: var(--tinta-0);
   --accent-hover: var(--tinta-1);
   --accent-bg: var(--tinta-bg);
   --accent-border: var(--tinta-border);
-  --accent-fg: #eef1f5;
+  --accent-fg: oklch(95.2% 0.0013 283deg);
   --success: var(--verde-0);
   --danger: var(--tomate-0);
   --warn: var(--miel-0);
@@ -272,19 +285,20 @@
   --edge-cast-1: transparent;
   --edge-cast-2: transparent;
   --edge-cast-3: transparent;
-  --sheet-cast-list:
-    0 1px 1.5px rgb(22 27 45 / 16%), 0 4px 9px -4px rgb(22 27 45 / 30%);
-  --sheet-cast-receipt:
-    0 1px 1px rgb(22 27 45 / 16%), 0 2px 5px -3px rgb(22 27 45 / 30%);
+  --sheet-cast:
+    0 1px 1.5px oklch(22.7% 0.036 271deg / 16%),
+    0 4px 9px -4px oklch(22.7% 0.036 271deg / 30%);
+  --paper-cast:
+    0 1px 1px oklch(22.7% 0.036 271deg / 16%),
+    0 2px 5px -3px oklch(22.7% 0.036 271deg / 30%);
   --sheet-rim: linear-gradient(
     to bottom,
-    rgb(255 255 255 / 58%) 0 1px,
-    rgb(255 255 255 / 22%) 1px 1.5px
+    oklch(100% 0 0deg / 58%) 0 1px,
+    oklch(100% 0 0deg / 22%) 1px 1.5px
   );
-  --veil: rgb(21 22 27 / 4%);
-  --scrim: rgb(21 22 27 / 10%);
+  --scrim: oklch(20.1% 0.01 277deg / 10%);
   --void: transparent;
-  --paper-lift: var(--paper-0);
+  --surface: oklch(100% 0 0deg);
   --series: var(--paper-2);
   --paper-amp: 10;
 }
@@ -292,39 +306,42 @@
 .theme-dark {
   color-scheme: dark;
 
-  --ground: #0b0c0f;
-  --paper-0: #17181c;
-  --paper-1: #2e313b;
-  --paper-2: #3c4050;
-  --paper-edge: #4c4f5a;
-  --ink-0: #f0f1f5;
-  --ink-1: #c9cbd3;
-  --ink-2: #92959f;
-  --ink-3: #7b7e88;
-  --tinta-0: #93aaff;
-  --tinta-1: #b0c0ff;
-  --tinta-bg: rgb(147 170 255 / 10%);
-  --tinta-border: rgb(147 170 255 / 30%);
-  --verde-0: #7bc68b;
-  --verde-1: #9bdab0;
-  --verde-bg: rgb(123 198 139 / 12%);
-  --verde-border: rgb(123 198 139 / 32%);
-  --tomate-0: #e68a82;
-  --tomate-1: #ee9d96;
-  --tomate-bg: rgb(230 138 130 / 12%);
-  --tomate-border: rgb(230 138 130 / 32%);
-  --miel-0: #e6c56a;
-  --miel-1: #f0d585;
-  --miel-bg: rgb(230 197 106 / 14%);
-  --miel-border: rgb(230 197 106 / 36%);
-  --highlight-yellow: rgb(230 197 106 / 28%);
-  --highlight-green: rgb(123 198 139 / 22%);
-  --shadow-sm: 0 1px 1px rgb(0 0 0 / 30%), 0 2px 6px -2px rgb(0 0 0 / 45%);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 35%), 0 8px 18px -4px rgb(0 0 0 / 55%);
-  --shadow-lg: 0 2px 4px rgb(0 0 0 / 40%), 0 18px 36px -8px rgb(0 0 0 / 65%);
+  --ground: oklch(14% 0.0013 283deg);
+  --paper-0: oklch(20.9% 0.0013 283deg);
+  --paper-1: oklch(31.4% 0.0013 283deg);
+  --paper-2: oklch(37.2% 0.0013 283deg);
+  --paper-edge: oklch(42.8% 0.0013 283deg);
+  --ink-0: oklch(95.9% 0.005 275deg);
+  --ink-1: oklch(84.3% 0.011 275deg);
+  --ink-2: oklch(67.1% 0.015 273deg);
+  --ink-3: oklch(59.4% 0.016 273deg);
+  --tinta-0: oklch(75.5% 0.125 271.6deg);
+  --tinta-1: oklch(81.8% 0.091 273deg);
+  --tinta-bg: oklch(75.5% 0.125 271.6deg / 10%);
+  --tinta-border: oklch(75.5% 0.125 271.6deg / 30%);
+  --verde-0: oklch(76.2% 0.113 150deg);
+  --verde-1: oklch(83.4% 0.087 155deg);
+  --verde-bg: oklch(76.2% 0.113 150deg / 12%);
+  --verde-border: oklch(76.2% 0.113 150deg / 32%);
+  --tomate-0: oklch(72.8% 0.114 25.5deg);
+  --tomate-1: oklch(77.5% 0.098 25deg);
+  --tomate-bg: oklch(72.8% 0.114 25.5deg / 12%);
+  --tomate-border: oklch(72.8% 0.114 25.5deg / 32%);
+  --miel-0: oklch(83.3% 0.117 90deg);
+  --miel-1: oklch(87.8% 0.104 91deg);
+  --miel-bg: oklch(83.3% 0.117 90deg / 14%);
+  --miel-border: oklch(83.3% 0.117 90deg / 36%);
+  --highlight-yellow: oklch(83.3% 0.117 90deg / 28%);
+  --highlight-green: oklch(76.2% 0.113 150deg / 22%);
+  --shadow-sm:
+    0 1px 1px oklch(0% 0 0deg / 30%), 0 2px 6px -2px oklch(0% 0 0deg / 45%);
+  --shadow-md:
+    0 1px 2px oklch(0% 0 0deg / 35%), 0 8px 18px -4px oklch(0% 0 0deg / 55%);
+  --shadow-lg:
+    0 2px 4px oklch(0% 0 0deg / 40%), 0 18px 36px -8px oklch(0% 0 0deg / 65%);
   --shadow-sheet:
-    0 -2px 4px rgb(0 0 0 / 30%), 0 -18px 40px -6px rgb(0 0 0 / 55%);
-  --focus-ring: 0 0 0 3px rgb(147 170 255 / 40%);
+    0 -2px 4px oklch(0% 0 0deg / 30%), 0 -18px 40px -6px oklch(0% 0 0deg / 55%);
+  --focus-ring: 0 0 0 3px oklch(75.5% 0.125 271.6deg / 40%);
   --bg: var(--ground);
   --bg-sunken: var(--paper-1);
   --bg-raised: var(--paper-0);
@@ -334,31 +351,30 @@
   --fg-subtle: var(--ink-2);
   --fg-placeholder: var(--ink-3);
   --border: var(--paper-edge);
-  --border-strong: #52555f;
-  --rule-dashed: #414450;
+  --border-strong: oklch(45% 0.0013 283deg);
+  --rule-dashed: oklch(38.7% 0.0013 283deg);
   --accent: var(--tinta-0);
   --accent-hover: var(--tinta-1);
   --accent-bg: var(--tinta-bg);
   --accent-border: var(--tinta-border);
-  --accent-fg: #252731;
+  --accent-fg: oklch(27.3% 0.0013 283deg);
   --success: var(--verde-0);
   --danger: var(--tomate-0);
   --warn: var(--miel-0);
-  --edge-lit-1: rgb(255 255 255 / 15%);
-  --edge-lit-2: rgb(255 255 255 / 8%);
-  --edge-lit-3: rgb(255 255 255 / 4%);
-  --edge-cast-1: rgb(0 0 0 / 55%);
-  --edge-cast-2: rgb(0 0 0 / 45%);
-  --edge-cast-3: rgb(0 0 0 / 30%);
-  --sheet-cast-list:
-    0 3px 0 -1px rgb(0 0 0 / 60%), 0 8px 16px -7px rgb(0 0 0 / 80%);
-  --sheet-cast-receipt: 0 3px 0 -1px rgb(0 0 0 / 60%);
+  --edge-lit-1: oklch(100% 0 0deg / 15%);
+  --edge-lit-2: oklch(100% 0 0deg / 8%);
+  --edge-lit-3: oklch(100% 0 0deg / 4%);
+  --edge-cast-1: oklch(0% 0 0deg / 55%);
+  --edge-cast-2: oklch(0% 0 0deg / 45%);
+  --edge-cast-3: oklch(0% 0 0deg / 30%);
+  --sheet-cast:
+    0 3px 0 -1px oklch(0% 0 0deg / 60%), 0 8px 16px -7px oklch(0% 0 0deg / 80%);
+  --paper-cast: 0 3px 0 -1px oklch(0% 0 0deg / 60%);
   --sheet-rim: none;
-  --veil: rgb(0 0 0 / 20%);
-  --scrim: rgb(0 0 0 / 45%);
-  --void: #08080b;
-  --paper-lift: #2e313b;
-  --series: #3c4050;
+  --scrim: oklch(0% 0 0deg / 45%);
+  --void: oklch(13.5% 0.0013 283deg);
+  --surface: oklch(24.4% 0.0013 283deg);
+  --series: oklch(37.2% 0.0013 283deg);
   --paper-amp: 20;
 }
 

@@ -7,7 +7,7 @@
   height: 44px;
   padding: 0 8px 0 14px;
   box-sizing: border-box;
-  background: var(--paper-0);
+  background: var(--surface);
   box-shadow: 0 0 0 1.5px var(--accent);
   border-radius: var(--r-pill);
   animation: search-pill-in var(--dur-base) var(--ease-out);

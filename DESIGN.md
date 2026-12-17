@@ -2,16 +2,16 @@
 name: CarroQueSí
 description: A shared shopping list that becomes a receipt as you shop
 colors:
-  ground: "#eef1f5"
-  paper-0: "#fbfcfd"
-  paper-1: "#e3e7ed"
-  paper-2: "#d5dae2"
-  paper-edge: "#b4bac4"
-  paper-lift: "#fbfcfd"
-  rule-dashed: "#b4bac4"
+  ground: "#efeff0"
+  paper-0: "#f9f9fa"
+  paper-1: "#e6e6e7"
+  paper-2: "#d9d9da"
+  paper-edge: "#b9b9ba"
+  surface: "#ffffff"
+  rule-dashed: "#b9b9ba"
   ink-0: "#15161b"
   ink-1: "#353742"
-  ink-2: "#6a6d7a"
+  ink-2: "#666976"
   ink-3: "#94969f"
   tinta-0: "#1a3fa0"
   tinta-1: "#2c56c1"
@@ -164,7 +164,7 @@ is pre-printed. On either sheet, ink is **grayscale**: the two hands already
 carry the state, so colour has nothing left to do there.
 
 **The paper stays inside the list** (_el papel se queda dentro de la lista_,
-`16c`). Sheet, veil and handwriting are the language of an _open list_;
+`16c`). Sheet, perforation and handwriting are the language of an _open list_;
 everywhere else — dashboard, sign-up, settings, search — is the same ground
 with flat interface on it. So entering a list means something. That
 confinement is the single most load-bearing decision in the system; several
@@ -172,7 +172,7 @@ otherwise-good designs were rejected to keep it.
 
 **Key characteristics:**
 
-- One full-bleed sheet on the ground; the receipt stack below it is thinner
+- One full-bleed sheet on the ground, the receipt stack below it, all of one
   stock
 - Handwriting for intent, monospace for record, serif for pre-printed
 - Grayscale ink on the paper; one neutral ground behind everything, fused with
@@ -188,8 +188,17 @@ otherwise-good designs were rejected to keep it.
 
 ## Colors
 
-Cool paper, cool ink, one neutral ground underneath. Hue is spent almost
-nowhere.
+Near-neutral paper, cool ink, one neutral ground underneath. Hue is spent
+almost nowhere.
+
+Every colour in `colorsAndType.css` is written in `oklch()`, so a token's
+lightness, chroma and hue read straight off its value. The ground, the papers
+and the surfaces share one chroma and hue (`0.0013 283`, Linear's
+`lch(… 0.5 282)`); only the lightness changes. Each value is chosen so it
+rounds to an exact sRGB hex, which this document quotes. The places outside
+the stylesheet that need the ground's colour (the `theme-color` meta tag,
+`ThemeManager.tsx`, the web app manifest) keep the hex, because not every
+browser accepts a modern colour there.
 
 ### Primary
 
@@ -200,14 +209,14 @@ nowhere.
 
 ### The ground
 
-One ground (`--ground`, `#eef1f5` / `#0b0c0f`) replaces the six per-list
+One ground (`--ground`, `#efeff0` / `#09090a`) replaces the six per-list
 boards of the 2026-08 redesign. It sits behind every screen: the list view,
 the space between sheets, the list header and the dashboard. The theme colour
 the browser and the installed app paint into the status and navigation bars
 is the same value, so the bars and the app read as one surface. Its reference
-is the background of the GitHub and Claude apps for Android: a soft grey in
-light, close to black in dark, with the paper one step lighter on top. In dark
-it stays cool and stops short of pure black.
+is the background of the GitHub and Claude apps for Android, in Linear's
+near-neutral tone: a soft grey in light, close to black in dark, with the
+paper one step lighter on top. In dark it stops short of pure black.
 
 **One colour, everywhere, or none** (_el color, a toda la app o a ninguna
 parte_). The ground may become a personal choice only if the choice reaches
@@ -232,31 +241,39 @@ Semantic only, never decorative. Dark counterparts in parentheses:
 
 ### Neutral
 
-- **Ground** (`--ground`, `#eef1f5` / `#0b0c0f`): behind everything — see
+There are three layers, from the back:
+
+- **Ground** (`--ground`, `#efeff0` / `#09090a`): behind everything — see
   _The ground_. `--bg` resolves to it.
-- **Composition Paper** (`--paper-0`, `#fbfcfd` / `#17181c`): the sheet face,
-  and any surface that sits on the ground. One step lighter than the ground in
-  both lights, as the cards of the GitHub app are.
-- **Recessed Paper** (`--paper-1`, `#e3e7ed` / `#2e313b`): inputs, list beds,
+- **Composition Paper** (`--paper-0`, `#f9f9fa` / `#181819`): what stands for
+  a real material — the «Por comprar» sheet and every ticket, open or closed,
+  on the same face. Also the fields inside a sheet, which sit a little below
+  the surface. One step lighter than the ground in both lights, as the cards
+  of the GitHub app are.
+- **Surface** (`--surface`, `#ffffff` / `#202021`): what is interface, not
+  material — bottom sheets, popovers, menus, the toast, the search pill and
+  the add bar. In light it is the lightest step; in dark it steps **up** from
+  the paper — see the dark rules below.
+
+The paper rungs below share the paper's chroma and hue:
+
+- **Recessed Paper** (`--paper-1`, `#e6e6e7` / `#313132`): inputs, list beds,
   the sunken state.
-- **Hover Paper** (`--paper-2`, `#d5dae2` / `#3c4050`): pointer feedback only.
-- **Lifted Paper** (`--paper-lift`): a modal sheet above the page. In light it
-  equals `--paper-0`; in dark it steps **up** to `#2e313b` — see the dark
-  rules below. `--series` (secondary chart series) follows the same logic from
-  `--paper-2`.
-- **Paper Edge** (`--paper-edge` → `--border`, `#b4bac4` / `#4a4d57`): the
+- **Hover Paper** (`--paper-2`, `#d9d9da` / `#404041`): pointer feedback only.
+  `--series` (secondary chart series) follows it, stepping up in dark.
+- **Paper Edge** (`--paper-edge` → `--border`, `#b9b9ba` / `#4f4f50`): the
   edge of a control (an input, a quiet button), never a divider.
-  `--border-strong` (`#9ca3ae` / `#52555f`) is the grabbable step — the
+  `--border-strong` (`#a2a2a3` / `#555556`) is the grabbable step — the
   status circle's stroke.
-- **Dashed stroke**: `--rule-dashed` (`#b4bac4` / `#414450`) draws what is not
+- **Dashed stroke**: `--rule-dashed` (`#b9b9ba` / `#444445`) draws what is not
   real yet (_The Dashed-Means-Not-Yet Rule_): an empty slot, an unconfirmed
   price. It is a step stronger than a solid stroke, because dashes have half
   the pixels (rule 19). It no longer divides sections. The solid row divider
   `--rule` is withdrawn: rows and sections separate by space (_The
   Space-Not-Lines Rule_).
 - **Ink ramp**: `--ink-0` (`#15161b` / `#f0f1f5`) → `--ink-1` (`#353742` /
-  `#c2c4cc`) → `--ink-2` (`#6a6d7a` / `#92959f`) → `--ink-3` (`#94969f` /
-  `#6f727c`). Only the first three carry text; `--ink-3` is for borders and
+  `#c9cbd3`) → `--ink-2` (`#666976` / `#92959f`) → `--ink-3` (`#94969f` /
+  `#7b7e88`). Only the first three carry text; `--ink-3` is for borders and
   inactive marks, never words. Its two remaining `::placeholder` consumers are
   a recorded WCAG 1.4.3 defect, tracked on the epic.
 
@@ -276,11 +293,12 @@ palette applies in full.
 **The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que
 hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract —
 it passes _over something_. Measured: `--ink-2` is valid on `--paper-0`
-(5.01:1 in light, 5.93:1 in dark) and on `--ground` (4.54:1 in light, with
-only 0.04 of headroom over the AA floor — do not darken the ground beneath
-it; 6.54:1 in dark). It is **not** valid on the recessed rungs (4.15:1 on
-`--paper-1` in light, 4.34:1 in dark), where secondary text becomes `--ink-1`
-(9.5:1 / 7.5:1). The same duty applies to every new pairing: measure
+(5.19:1 in light, 5.93:1 in dark), on `--surface` (5.46:1 / 5.44:1) and on
+`--ground` (4.75:1 in light, 6.66:1 in dark). The light ground is the
+tightest pairing: do not darken the ground beneath it or lighten `--ink-2`
+without measuring again. It is **not** valid on the recessed rungs (4.38:1 on
+`--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1`
+(9.5:1 / 8.0:1). The same duty applies to every new pairing: measure
 against the surface it will actually sit on, in both lights.
 
 **The Dim-By-Ink Rule** (_atenuar es cambiar de tinta, no bajar la opacidad_,
@@ -299,17 +317,18 @@ one with `filter: invert()`. Two rules govern the authoring:
 - _En oscuro lo secundario no se hunde: se levanta menos_ (rule 19). There is
   no room below the sheet at night. Everything that was "one tone less" in
   light becomes one tone **more** in dark, always below the primary — which is
-  why `--paper-lift` and `--series` step up instead of down. Corollary: thin
+  why `--surface` and `--series` step up instead of down. Corollary: thin
   and dashed strokes go up one ink step, because they have half the pixels and
   read half as well at the same colour (`--rule-dashed`, and the dashed status
   circle).
 - In dark, as in light, the paper sits one step above the ground
-  (`#0b0c0f` → `#17181c`). What changes is how the step is drawn: the sheet
+  (`#09090a` → `#181819`). What changes is how the step is drawn: the sheet
   is seen by its lighter face and its lit edge, not by a shadow.
 
 **The Surfaces-Keep-Their-Colour Rule.** Grayscale is a rule about _content_,
-not about the world. The ground and the paper keep their cool cast.
-Desaturating them as well produces a monochrome mockup, not a photograph.
+not about the world. The ground and the paper keep Linear's faint cast
+(chroma 0.5 in LCH), never zero. Desaturating them fully produces a
+monochrome mockup, not a photograph; a stronger blue reads as cold.
 
 ## Typography
 
@@ -399,7 +418,8 @@ Spacing follows the 4px base scale (`--space-1`…`--space-9`).
 
 **Sheets bleed.** The «Por comprar» sheet and the tickets span the full width
 of the screen (of `#root`, on a wide window), with no side margin. Stacked
-sheets are parted by `--space-3` (12px) of ground, never by a line.
+sheets are parted by `--space-6` (32px) of ground, never by a line. The gap is
+wide on purpose: it is how the ground shows between the tickets.
 
 **The implicit grid.** Alignment does the work hairlines used to do. Every
 screen, sheet and sheet-like surface shares one grid:
@@ -505,36 +525,37 @@ dibuja_, rule 17). The sheet is always above the ground. In light, relief is
 shadow; in dark, it is the edge — because a dark shadow on a dark ground is
 taken on trust, and **if you can't see it, it isn't there**. The sheet's CSS
 is identical in both modes: it always carries `border-top` (`--edge-lit-*`),
-`border-bottom` (`--edge-cast-*`) _and_ `box-shadow` (`--sheet-cast-*`), and
-each mode switches off what it doesn't use through the tokens.
+`border-bottom` (`--edge-cast-*`) _and_ `box-shadow` (`--paper-cast` or
+`--sheet-cast`), and each mode switches off what it doesn't use through the
+tokens.
 
-- **Light**: the edges are `transparent`; the list sheet casts
-  `--sheet-cast-list` and the receipt `--sheet-cast-receipt`. Both are
+- **Light**: the edges are `transparent`; the list sheet and the receipts
+  cast the same `--paper-cast` (the handoff's `--sheet-cast-receipt`). It is
   subtle and fine — a sheet that bleeds has no side edges to carry it, so the
-  cast only marks where the paper starts and stops. The list's is still a
-  little deeper than the receipt's (thicker stock). The receipt's cut edge
+  cast only marks where the paper starts and stops. `--sheet-cast` (the
+  handoff's `--sheet-cast-list`) is the deeper cast of the bottom sheets and
+  the add bar, not of paper on the ground. The receipt's cut edge
   carries `--sheet-rim`, a **1.5px** light rim — 58% white over the first pixel, 22%
   over the remaining half, then nothing. The falloff is the point: a flat band
   reads as a drawn line, not a lit edge. Do not round it to 2px to match
   `--r-sheet`; the rim and the sheet radius are unrelated geometry. It is a
-  background layer, not a border: it must paint above the veil.
+  background layer, not a border.
 - **Dark**: the rim is `none` and relief moves to the edges — `--edge-lit-1/2/3`
   at **15 / 8 / 4%** white on top, `--edge-cast-1/2/3` at **55 / 45 / 30%**
-  black below, by height rung (the list sheet down to inline paper scraps).
+  black below, by height rung (bottom sheets down to inline paper scraps).
+  The list sheet and the receipts share the second rung.
   The 4% rung ships untested on OLED/cheap-LCD hardware by decision (2 Aug 2026) — accepted risk, on record in the handoff; don't re-flag it.
 - **One shipped exception, on purpose**: dark sheets **keep a cast shadow**
-  (`--sheet-cast-list: 0 3px 0 -1px…, 0 8px 16px -7px…`;
-  `--sheet-cast-receipt: 0 3px 0 -1px…`). The handoff README says dark
+  (`--sheet-cast: 0 3px 0 -1px…, 0 8px 16px -7px…`;
+  `--paper-cast: 0 3px 0 -1px…`). The handoff README says dark
   switches the shadow off, but the approved dark canonical screen (`33a`)
   carries it, and the document beats the README. The tokens follow the
   document.
-- The **veil** (`--veil`) is a multiply layer that dims a settled receipt
-  sheet against the live one, header included: 4% in light, 20% in dark.
 - The **die-cut hole** shows `--void`: `transparent` in light (the ground
-  shows through), `#08080b` in dark — deeper than the ground.
+  shows through), `#080809` in dark — deeper than the ground.
 - The **scrim** (`--scrim`) behind a modal sheet is near-black in both
   themes: it must always darken, so it never rides a token that inverts with
-  the theme. Like the veil, it deepens in dark: 10% in light, 45% in dark.
+  the theme. It deepens in dark: 10% in light, 45% in dark.
 
 **The Spaced-Not-Raised Rule.** Separation inside a screen is space or a
 tone change, never a shadow and never a line (_The Space-Not-Lines Rule_).
@@ -545,8 +566,10 @@ the «Nueva lista» floating button, and the sheets on the ground.
 genuinely separate physical objects, so each casts real relief — onto the
 **ground**, not onto each other. They bleed to the screen edge, so the relief
 is only the thin cast below and the lit edge above, and the ground between
-two sheets does the rest. The thicker list stock casts deeper than the thin
-till roll; the grammage difference is carried by the casts and the veil. This
+two sheets does the rest. The list sheet and the receipts cast the same
+relief: what tells them apart is the perforation, the rim light on the
+receipt's cut edge and its miniature. A closed ticket has the same face and
+the same cast as the live sheet: no layer dims it. This
 is the **only** sanctioned in-page relief and it does not generalise to cards,
 rows, or sections.
 
@@ -562,7 +585,7 @@ pure-black equivalents at higher opacity):
 - **`--shadow-sheet`**: bottom sheets — note it casts **upward**.
 
 All four are two-layer (a tight contact shadow plus a soft ambient one) and
-tinted cool blue-grey in light so they read against cool paper instead of
+tinted cool blue-grey in light so they read against the paper instead of
 smudging over it.
 
 ## Shapes
@@ -699,8 +722,8 @@ last option; where the store is optional, «Sin tienda» is the first. Decided
 
 - **Corner:** `--r-lg` for interface cards; square for a sheet that bleeds,
   `--r-sheet` for other paper.
-- **Background:** `--paper-0` on the `--ground`; `--paper-1` when recessed;
-  `--paper-lift` for a modal sheet above the page.
+- **Background:** `--paper-0` for paper on the `--ground`; `--paper-1` when
+  recessed; `--surface` for interface: a modal sheet, a popover, a menu.
 - **Shadow:** none at rest; `--shadow-lg` while dragging.
 - **Border:** none. A container is told apart from the ground by its tone.
 - **Rows:** no dividers. Rows separate by their height and the grid; groups
@@ -734,7 +757,7 @@ back stayed beside the pill and read as a way out of search): the pill replaces
 back, the title and the action cluster inside the same 56px row, flush to the
 16px side gutters and centred vertically in the header row. Exiting search is
 the close disc inside the pill or `Escape`, returning focus to the search
-button. The pill is paper-0 with the 1.5px accent as a shadow ring (a
+button. The pill is `--surface` with the 1.5px accent as a shadow ring (a
 fractional border renders unevenly). It eases in over `--dur-base`; closing
 returns the store chips, their row growing over `--dur-base` and their fade
 over `--dur-fast`. Originally implemented per JAV-190 (2026-08).
@@ -783,13 +806,13 @@ deleted; do not reintroduce them.
 
 ### Paper Sheet
 
-One sheet on the ground, thinner receipts below, each spanning the full
-width of the screen and parted by 12px of ground. The sheet's title sits on
+One sheet on the ground, the receipts below, each spanning the full
+width of the screen and parted by 32px of ground. The sheet's title sits on
 the gutter with no underline beneath it. What tells them apart at a
-glance — and carries the paper metaphor — is the **relief** (cast in light,
-edge in dark — _The Same-Relief Rule_), the **rim light** on the receipt's cut
-edge in light, the **veil** over a settled sheet, and the grammage those
-imply. Those read one-handed in an aisle.
+glance — and carries the paper metaphor — is the **rim light** on the
+receipt's cut edge in light, the **perforation** and the receipt's miniature.
+Both sheets share one face (`--paper-0`) and one relief (cast in light, edge
+in dark — _The Same-Relief Rule_). Those read one-handed in an aisle.
 
 The crease — a static treatment for the live product and a full procedural
 generator for marketing surfaces — is **out of scope of the 2026-08
@@ -869,7 +892,7 @@ superseding the plain switch in frame `21a`.
   script into something that reads as broken.
 - **Don't** round paper. Sheets are square at a bleed edge and `--r-sheet`
   elsewhere; a 14px corner turns paper into a card.
-- **Don't** let the paper leave the list. Sheet, veil and handwriting
+- **Don't** let the paper leave the list. Sheet, perforation and handwriting
   belong to an open list; the rest of the app is flat interface on the same
   ground.
 - **Don't** draw a line between rows, sections, or the header and the screen.

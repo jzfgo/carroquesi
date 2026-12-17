@@ -22,7 +22,7 @@
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 8px;
-  background: var(--paper-0);
+  background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
 
@@ -32,7 +32,7 @@
   text-align: left;
   padding: 10px 16px;
   border: none;
-  background: var(--paper-0);
+  background: var(--surface);
   font-size: var(--fs-14);
   font-weight: 500;
   color: var(--ink-0);
@@ -104,7 +104,7 @@
   gap: 8px;
   align-items: center;
   min-height: calc(var(--hit-min) + 12px);
-  background: var(--paper-0);
+  background: var(--surface);
   border-radius: var(--r-pill);
   padding: 6px 6px 6px 18px;
   box-shadow: var(--pill-cast);
@@ -112,7 +112,7 @@
 
 @media (prefers-color-scheme: dark) {
   .smart-input__row {
-    --pill-cast: var(--sheet-cast-list);
+    --pill-cast: var(--sheet-cast);
   }
 }
 
@@ -122,7 +122,7 @@
 }
 
 .theme-dark .smart-input__row {
-  --pill-cast: var(--sheet-cast-list);
+  --pill-cast: var(--sheet-cast);
 }
 
 .smart-input__row:focus-within {

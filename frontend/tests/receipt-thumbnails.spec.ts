@@ -77,7 +77,15 @@ for (const { name: themeName, colorScheme } of THEMES) {
       )
 
       await expect(withFile).toHaveCSS('border-top-left-radius', '0px')
-      await expect(withFile).toHaveCSS('margin-bottom', '12px')
+      await expect(withFile).toHaveCSS('margin-bottom', '32px')
+      const relief = await withFile.evaluate((el) => {
+        const cs = el.ownerDocument.defaultView!.getComputedStyle(el)
+        return [cs.boxShadow, cs.borderTopColor, cs.borderBottomColor]
+      })
+      const pending = page.locator('.paper--pending').first()
+      await expect(pending).toHaveCSS('box-shadow', relief[0])
+      await expect(pending).toHaveCSS('border-top-color', relief[1])
+      await expect(pending).toHaveCSS('border-bottom-color', relief[2])
       const ticket = await withFile.boundingBox()
       const root = await page.locator('#root').boundingBox()
       expect(ticket).not.toBeNull()

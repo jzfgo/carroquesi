@@ -549,7 +549,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--accent) 16%, var(--paper-lift));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
   color: var(--accent);
 }
 
@@ -594,7 +594,7 @@
   flex-direction: column;
   padding: 12px;
   border-radius: 12px 0 12px 12px;
-  background: color-mix(in srgb, var(--ink-1) 88%, var(--paper-lift));
+  background: color-mix(in srgb, var(--ink-1) 88%, var(--surface));
   color: var(--paper-0);
   box-shadow: var(--shadow-lg);
 }

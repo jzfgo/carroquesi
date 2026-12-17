@@ -102,7 +102,7 @@
 
 .settings-sheet__segment-btn[aria-checked='true'] {
   border-top-color: var(--edge-lit-2);
-  background: var(--paper-lift);
+  background: var(--surface);
   box-shadow: var(--shadow-sm);
   font-weight: 600;
   color: var(--ink-0);
@@ -174,7 +174,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--paper-0);
+  background: var(--surface);
 }
 
 .settings-sheet__row-actions {
