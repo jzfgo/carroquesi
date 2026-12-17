@@ -13,11 +13,11 @@
 .suggestion-row__accept {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--gutter);
   box-sizing: border-box;
   width: 100%;
   min-height: var(--hit-min);
-  padding: 8px 20px;
+  padding: 8px var(--gutter);
   border: none;
   background: none;
   text-align: left;

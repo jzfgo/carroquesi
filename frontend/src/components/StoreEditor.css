@@ -1,5 +1,5 @@
 .store-editor {
-  padding-inline: 20px;
+  padding-inline: var(--gutter);
 }
 
 .store-editor__header {

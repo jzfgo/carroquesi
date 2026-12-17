@@ -2,8 +2,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 20px;
+  gap: var(--gutter);
+  padding: 0 var(--gutter);
   transition:
     transform 0.18s ease,
     opacity 0.18s ease;
@@ -93,8 +93,8 @@
   justify-content: center;
   flex-shrink: 0;
   min-height: var(--hit-tap);
-  margin-right: -20px;
-  padding: 8px 20px 8px 16px;
+  margin-right: calc(-1 * var(--gutter));
+  padding: 8px var(--gutter) 8px 16px;
   border: none;
   background: none;
   font-family: var(--font-sans);

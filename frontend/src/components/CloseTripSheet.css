@@ -1,5 +1,5 @@
 .close-sheet__table {
-  padding: 0 20px;
+  padding: 0 var(--gutter);
   overflow-y: auto;
   max-height: 52vh;
 }

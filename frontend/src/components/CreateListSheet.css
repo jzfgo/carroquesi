@@ -1,6 +1,6 @@
 .create-list-sheet__title {
   margin: 0;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
   font-family: var(--font-display);
   font-size: 22px;
   line-height: 1.2;
@@ -11,7 +11,7 @@
   display: flex;
   gap: var(--space-3);
   align-items: center;
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .create-list-sheet__emoji-tile {
@@ -55,7 +55,7 @@
   box-sizing: border-box;
   width: calc(100% - 40px);
   min-height: var(--hit-tap);
-  margin: var(--space-5) 20px 0;
+  margin: var(--space-5) var(--gutter) 0;
   border: none;
   border-radius: var(--r-md);
   background: var(--accent);

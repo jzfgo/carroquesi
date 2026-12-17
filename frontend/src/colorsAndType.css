@@ -122,6 +122,7 @@
   --space-7: 48px;
   --space-8: 64px;
   --space-9: 96px;
+  --gutter: var(--space-4);
   --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 10px;

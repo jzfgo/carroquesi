@@ -27,7 +27,7 @@
 }
 
 .ficha__header {
-  padding: 0 20px 16px;
+  padding: 0 var(--gutter) 16px;
 }
 
 .ficha__title {
@@ -48,7 +48,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 20px 6px;
+  padding: 8px var(--gutter) 6px;
 }
 
 .ficha__last-figures {
@@ -104,7 +104,7 @@
 }
 
 .phb {
-  padding: 6px 20px 0;
+  padding: 6px var(--gutter) 0;
 }
 
 .phb__store-row {
@@ -294,7 +294,7 @@
 }
 
 .ficha__section-eyebrow {
-  padding: 0 20px 4px;
+  padding: 0 var(--gutter) 4px;
 }
 
 .ficha__field {
@@ -304,7 +304,7 @@
   align-items: center;
   width: 100%;
   min-height: 48px;
-  padding: 4px 20px;
+  padding: 4px var(--gutter);
   background: none;
   text-align: left;
   font-family: inherit;
@@ -341,7 +341,7 @@
   font-size: 12px;
   line-height: 1.6;
   color: var(--ink-1);
-  padding: 0 20px;
+  padding: 0 var(--gutter);
   margin: 8px 0 0;
 }
 
@@ -354,7 +354,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .ficha__save {
@@ -381,7 +381,7 @@
 .ficha__input-row {
   display: flex;
   gap: 8px;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .ficha__input {
@@ -399,7 +399,7 @@
 
 .ficha__rename-note {
   margin: 8px 0 0;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
   font-size: 0.8rem;
   color: var(--ink-2);
 }
@@ -407,7 +407,7 @@
 .ficha__suggestions {
   list-style: none;
   margin: 8px 0 0;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .ficha__suggestion {
@@ -432,11 +432,11 @@
 }
 
 .ficha--format .pack-field {
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .ficha__done-btn {
-  margin: 16px 20px 0;
+  margin: 16px var(--gutter) 0;
   min-height: var(--hit-tap);
   padding: 0 16px;
   background: var(--accent);
@@ -589,7 +589,7 @@
   z-index: 2;
   top: calc(100% + 2px);
   left: 116px;
-  right: 20px;
+  right: var(--gutter);
   display: flex;
   flex-direction: column;
   padding: 12px;
@@ -680,7 +680,7 @@
 }
 
 .ficha__code {
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .ficha__code-label {
@@ -741,7 +741,7 @@
 .ficha__choice {
   display: flex;
   gap: 8px;
-  padding: 18px 20px 0;
+  padding: 18px var(--gutter) 0;
 }
 
 .ficha__choice-no,

@@ -21,7 +21,7 @@
 }
 
 .list-screen .push-priming {
-  margin: 10px 12px 0;
+  margin: 10px var(--gutter) 0;
 }
 
 .list-screen .filter-bar__chip {

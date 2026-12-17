@@ -123,7 +123,7 @@
 .rss-body {
   flex: 1;
   overflow-y: auto;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .rss-row__hit {
@@ -253,7 +253,7 @@
 }
 
 .rss-ticketline {
-  padding: 14px 20px 0;
+  padding: 14px var(--gutter) 0;
   flex-shrink: 0;
 }
 
@@ -287,7 +287,7 @@
 }
 
 .rss-qtyprice {
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
   flex-shrink: 0;
 }
 
@@ -330,7 +330,7 @@
 .rss-resolve-body {
   flex: 1;
   overflow-y: auto;
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .rss-pending {

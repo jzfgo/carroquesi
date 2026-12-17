@@ -1,5 +1,5 @@
 .feedback-sheet {
-  padding-inline: 20px;
+  padding-inline: var(--gutter);
 }
 
 .feedback-sheet__form {

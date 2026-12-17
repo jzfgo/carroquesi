@@ -2,7 +2,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 0 20px 12px;
+  padding: 0 var(--gutter) 12px;
 }
 
 .list-members-sheet__title {
@@ -30,7 +30,7 @@
   align-items: center;
   min-height: 56px;
   box-sizing: border-box;
-  padding: 4px 20px;
+  padding: 4px var(--gutter);
 }
 
 .list-members-sheet__avatar {
@@ -100,7 +100,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .list-members-sheet__invite-btn {
@@ -154,7 +154,7 @@
 }
 
 .list-members-sheet__leave {
-  padding: var(--space-5) 20px 0;
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .list-members-sheet__leave-btn {
@@ -176,7 +176,7 @@
 .list-members-sheet__transfer {
   display: flex;
   flex-direction: column;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .list-members-sheet__confirm-title {
@@ -266,7 +266,7 @@
 
 .list-members-sheet__error {
   text-align: center;
-  padding: 16px 20px;
+  padding: 16px var(--gutter);
   display: flex;
   flex-direction: column;
   align-items: center;
