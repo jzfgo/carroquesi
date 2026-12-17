@@ -10,7 +10,7 @@ import {
 const LIST_ID = SEED_LISTS[0].id
 const CAFE = SEED_ITEMS[LIST_ID][1]
 const GUTTER = 16
-const AMOUNT_END = GUTTER + 14 + 10
+const AMOUNT_END = 2 * GUTTER + 14
 const GROUP_GAP = 24
 const HIT_TAP = 48
 

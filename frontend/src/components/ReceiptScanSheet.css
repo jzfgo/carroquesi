@@ -79,7 +79,7 @@
   justify-self: start;
   width: 20px;
   height: 20px;
-  margin: calc((1lh - 20px) / 2) 7px;
+  margin: calc((1lh - 20px) / 2) calc((34px - 20px) / 2);
   font: inherit;
   padding: 0;
   overflow: visible;

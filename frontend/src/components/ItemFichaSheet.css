@@ -1,4 +1,6 @@
 .item-ficha-sheet {
+  --ficha-gap: 10px;
+  --ficha-trail: calc(var(--gutter) + 14px - var(--ficha-gap));
   --chart-ink: var(--ink-1);
   --chart-band: color-mix(in srgb, var(--ink-1) 10%, transparent);
 
@@ -109,8 +111,8 @@
 
 .phb__store-row {
   display: grid;
-  grid-template-columns: 1fr auto 14px;
-  gap: 10px;
+  grid-template-columns: 1fr auto var(--ficha-trail);
+  gap: var(--ficha-gap);
   align-items: center;
   width: 100%;
   min-height: 48px;
@@ -151,11 +153,12 @@
 }
 
 .phb__chevron {
+  justify-self: end;
   color: var(--ink-3);
 }
 
 .phb__expand {
-  padding: 6px 24px 10px 0;
+  padding: 6px calc(var(--ficha-trail) + var(--ficha-gap)) 10px 0;
 }
 
 .phb__curve {
@@ -299,8 +302,8 @@
 
 .ficha__field {
   display: grid;
-  grid-template-columns: 1fr auto 14px;
-  gap: 10px;
+  grid-template-columns: 1fr auto var(--ficha-trail);
+  gap: var(--ficha-gap);
   align-items: center;
   width: 100%;
   min-height: 48px;
@@ -334,6 +337,7 @@
 }
 
 .ficha__field-chevron {
+  justify-self: end;
   color: var(--ink-3);
 }
 

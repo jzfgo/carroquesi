@@ -96,7 +96,7 @@
 
 .trip-card__chevron {
   flex-shrink: 0;
-  margin-left: calc(var(--gutter) - 10px);
+  margin-left: calc(var(--gutter) - var(--folded-gap));
   color: var(--ink-3);
 }
 
@@ -260,9 +260,11 @@
 }
 
 .trip-card__folded {
+  --folded-gap: 10px;
+
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--folded-gap);
   transition: opacity var(--dur-base) var(--ease-out);
 }
 

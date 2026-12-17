@@ -1,8 +1,8 @@
 .toast {
   position: fixed;
   bottom: calc(max(env(safe-area-inset-bottom), 0px) + 80px);
-  left: 16px;
-  right: 16px;
+  left: var(--gutter);
+  right: var(--gutter);
   border-radius: 14px;
   overflow: hidden;
   box-shadow: var(--shadow-lg);
