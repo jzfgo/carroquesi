@@ -491,8 +491,11 @@ Measured geometry:
   date of the list's last activity in `--ink-2`, with an accent star before
   it on the default list. Nothing else: no counts, no members, no menu. The
   whole row opens the list; the list's options live inside it.
-- **Status circle** 24px, stroked with `--border-strong`. Emoji column in the
-  panel 36px, glyph 28px.
+- **Status circle** 24px, stroked with `--border-strong`; on non-today
+  bought rows it yields its slot to the bare re-buy glyph (`--ink-2`,
+  optically matched at 22px outer diameter and 1.75px stroke, overriding
+  the handoff's `--ink-1` / 20px / 2px). Emoji column in the panel 36px,
+  glyph 28px.
 - **Pickers**: the appearance segment 44px.
 
 Touch targets are floor-tested, not assumed: `--hit-min: 44px` (the WCAG/iOS
@@ -794,10 +797,11 @@ the app exists for:
   `--tinta-0`. The row moves below the die-cut into the cart stub. Names stay
   written (you wrote them, also on the stub); the stub's rubric and seal are
   printed, because from the cut down the sheet is a counterfoil.
-- **Bought — a record.** Check on `--verde-0`. What happened: actual quantity
-  or weight, the shop, what it actually cost, unit price beneath — printed in
-  mono, uppercase, with the amount in the right-hand column in `--ink-1` (the
-  Grayscale Ink Rule; only the tick is green).
+- **Bought — a record.** Check on `--verde-0` on today's rows, yielding its
+  slot to the bare re-buy glyph in `--ink-2` on earlier rows. What happened:
+  actual quantity or weight, the shop, what it actually cost, unit price
+  beneath — printed in mono, uppercase, with the amount in the right-hand
+  column in `--ink-1` (the Grayscale Ink Rule; only the tick is green).
 
 **The die-cut.** The boundary between pending and cart is a perforation
 (`.perf`), not a divider: it is the paper's own cut, the one stroke across
