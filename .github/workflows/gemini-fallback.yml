@@ -1,0 +1,394 @@
+name: Gemini Fallback Review
+
+# Tiene que ir entre comillas: `display_title` incluye `Claude — #123` y, sin
+# ellas, YAML interpretaría ` #` como el inicio de un comentario.
+run-name: "Gemini — fallback (${{ github.event.workflow_run.display_title }})"
+
+# Se ejecuta solo cuando termina el workflow `Claude Code`. No se filtra por
+# rama porque las revisiones automáticas (`pull_request`) corren sobre la rama
+# del PR, mientras que las menciones `@claude` (`issue_comment`,
+# `pull_request_review_comment`, `pull_request_review`) corren sobre `develop`
+# (los runs de `issues` que no corresponden a un PR se omiten limpiamente).
+#
+# Al vivir en su propio archivo (y usar `workflow_run` desde `develop`), no
+# modifica `.github/workflows/claude.yml` ni activa su guarda de autoedición.
+on:
+  workflow_run:
+    workflows: ["Claude Code"]
+    types: [completed]
+
+jobs:
+  # Job estrictamente de solo lectura: nunca recibe permisos de escritura ni
+  # `GH_TOKEN` durante la ejecución del agente. Si la revisión termina bien,
+  # pasa el cuerpo por outputs al job `post-review`, que es el único que comenta.
+  review:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: gemini-fallback-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.display_title }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
+    outputs:
+      should_post: ${{ steps.gemini.outputs.should_post }}
+      pr_number: ${{ steps.pr.outputs.pr_number }}
+      review_b64: ${{ steps.gemini.outputs.review_b64 }}
+    steps:
+      # Falla cerrado: por defecto `should_run=false`. Se comprueba que falló el
+      # job `claude` (y no solo `review-skipped` u otro paso auxiliar), se
+      # resuelve el número de PR y se repiten todas las guardas de confianza de
+      # `claude.yml` (repo origen, asociación del autor, estado y draft).
+      - name: Resolve PR and verify trust guards
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_EVENT: ${{ github.event.workflow_run.event }}
+          DISPLAY_TITLE: ${{ github.event.workflow_run.display_title }}
+          PR_FROM_EVENT: ${{ github.event.workflow_run.pull_requests[0].number || '' }}
+        run: |
+          set -euo pipefail
+          echo "should_run=false" >> "$GITHUB_OUTPUT"
+
+          # Solo activamos el respaldo si falló específicamente el job `claude`.
+          claude_conclusions="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name == "claude") | .conclusion' || true)"
+          if ! printf '%s\n' "$claude_conclusions" | grep -qx 'failure'; then
+            echo "::notice::El job 'claude' no falló en el run $WORKFLOW_RUN_ID (conclusiones: ${claude_conclusions:-ninguna}). Se omite la revisión de respaldo."
+            exit 0
+          fi
+
+          # En `issue_comment` / `pull_request_review*`, `workflow_run.pull_requests`
+          # llega vacío. En ese caso extraemos el número de `Claude — #<num>`.
+          pr="$PR_FROM_EVENT"
+          if [ -z "$pr" ]; then
+            if [[ "$DISPLAY_TITLE" =~ ^Claude\ —\ \#([0-9]+)$ ]]; then
+              pr="${BASH_REMATCH[1]}"
+            fi
+          fi
+
+          if ! [[ "$pr" =~ ^[0-9]+$ ]]; then
+            echo "::notice::No se pudo determinar un número de PR válido a partir del evento ni de '$DISPLAY_TITLE'. Se omite."
+            exit 0
+          fi
+
+          pr_json="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" 2>/dev/null || true)"
+          if [ -z "$pr_json" ]; then
+            echo "::notice::No se encontró el PR #$pr (o corresponde a un issue). Se omite."
+            exit 0
+          fi
+
+          state="$(printf '%s' "$pr_json" | jq -r '.state // ""')"
+          if [ "$state" != "open" ]; then
+            echo "::notice::El PR #$pr está en estado '$state' (no abierto). Se omite."
+            exit 0
+          fi
+
+          # Rechazar PRs de forks o repos eliminados: evita ejecutar el agente
+          # sobre código externo no confiable (igual que `claude.yml`).
+          head_repo="$(printf '%s' "$pr_json" | jq -r '.head.repo.full_name // ""')"
+          if [ "$head_repo" != "$GITHUB_REPOSITORY" ]; then
+            echo "::notice::El PR #$pr procede de '${head_repo:-repositorio desconocido}', no de $GITHUB_REPOSITORY. Gemini no se ejecuta en PRs de forks."
+            exit 0
+          fi
+
+          author_assoc="$(printf '%s' "$pr_json" | jq -r '.author_association // ""')"
+          case "$author_assoc" in
+            OWNER|MEMBER|COLLABORATOR) ;;
+            *)
+              echo "::notice::El autor del PR #$pr tiene asociación '$author_assoc' (no confiable). Se omite."
+              exit 0
+              ;;
+          esac
+
+          is_draft="$(printf '%s' "$pr_json" | jq -r '.draft // false')"
+          if [ "$WORKFLOW_EVENT" = "pull_request" ] && [ "$is_draft" != "false" ]; then
+            echo "::notice::El PR #$pr es un borrador en evento pull_request. Se omite."
+            exit 0
+          fi
+
+          head_sha="$(printf '%s' "$pr_json" | jq -r '.head.sha // ""')"
+          base_sha="$(printf '%s' "$pr_json" | jq -r '.base.sha // ""')"
+          base_ref="$(printf '%s' "$pr_json" | jq -r '.base.ref // ""')"
+          head_ref="$(printf '%s' "$pr_json" | jq -r '.head.ref // ""')"
+
+          if ! [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]] || ! [[ "$base_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::notice::SHAs inválidos para el PR #$pr (head='$head_sha', base='$base_sha'). Se omite."
+            exit 0
+          fi
+
+          {
+            echo "should_run=true"
+            echo "pr_number=$pr"
+            echo "head_sha=$head_sha"
+            echo "base_sha=$base_sha"
+            echo "base_ref=$base_ref"
+            echo "head_ref=$head_ref"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verify GEMINI_API_KEY secret
+        if: steps.pr.outputs.should_run == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::GEMINI_API_KEY secret is not configured. Add a Google AI Studio API key in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      # `fetch-depth: 1` evita clonar el historial completo. El diff exacto entre
+      # base y head se obtiene por la API de GitHub.
+      - name: Checkout PR head commit
+        if: steps.pr.outputs.should_run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.pr.outputs.head_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Recopila metadatos, diff y solo comentarios de actores de confianza
+      # (`OWNER`, `MEMBER`, `COLLABORATOR` o `claude[bot]`) para evitar inyección
+      # de prompts desde comentarios públicos en este repositorio abierto.
+      - name: Prepare PR context and diff (read-only)
+        if: steps.pr.outputs.should_run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
+          HEAD_REF: ${{ steps.pr.outputs.head_ref }}
+          WORKFLOW_EVENT: ${{ github.event.workflow_run.event }}
+          FAILED_CLAUDE_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p .gemini-review-context
+          printf '%s\n' '/.gemini-review-context' >> .git/info/exclude
+
+          pr_json="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
+          compare_json="$(gh api "repos/$GITHUB_REPOSITORY/compare/${BASE_SHA}...${HEAD_SHA}")"
+
+          issue_comments="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" | jq -s 'add // []')"
+          pr_reviews="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" | jq -s 'add // []')"
+          review_comments="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/comments" | jq -s 'add // []')"
+
+          trusted_filter='(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR" or .user.login == "claude[bot]")'
+
+          trusted_issue_comments="$(printf '%s' "$issue_comments" | jq -r --argjson limit 20 "
+            [.[] | select($trusted_filter)] | .[-(\$limit):]
+            | if length == 0 then \"(none)\"
+              else map(\"- @\\(.user.login // \"unknown\") [\\(.author_association // \"\")] (\\(.created_at // \"\")):\\n  \\((.body // \"\")[:4000] | gsub(\"\\n\"; \"\\n  \"))\") | join(\"\\n\\n\")
+              end
+          ")"
+
+          trusted_reviews="$(printf '%s' "$pr_reviews" | jq -r --argjson limit 10 "
+            [.[] | select($trusted_filter and ((.body // \"\") | length > 0))] | .[-(\$limit):]
+            | if length == 0 then \"(none)\"
+              else map(\"- @\\(.user.login // \"unknown\") [\\(.state // \"\")] (\\(.submitted_at // \"\")):\\n  \\((.body // \"\")[:4000] | gsub(\"\\n\"; \"\\n  \"))\") | join(\"\\n\\n\")
+              end
+          ")"
+
+          trusted_inline_comments="$(printf '%s' "$review_comments" | jq -r --argjson limit 20 "
+            [.[] | select($trusted_filter)] | .[-(\$limit):]
+            | if length == 0 then \"(none)\"
+              else map(\"- @\\(.user.login // \"unknown\") on \\(.path // \"?\"):\\(.line // .original_line // \"?\") (\\(.created_at // \"\")):\\n  \\((.body // \"\")[:4000] | gsub(\"\\n\"; \"\\n  \"))\") | join(\"\\n\\n\")
+              end
+          ")"
+
+          pr_title="$(printf '%s' "$pr_json" | jq -r '.title // ""')"
+          pr_author="$(printf '%s' "$pr_json" | jq -r '.user.login // ""')"
+          pr_body="$(printf '%s' "$pr_json" | jq -r '(.body // "(empty)")[:12000]')"
+
+          files_table="$(printf '%s' "$compare_json" | jq -r '
+            (.files // [])
+            | if length == 0 then "(none)"
+              else (["| Status | File | + / - |", "| --- | --- | --- |"]
+                + (map("| \(.status // "") | `\(.filename // "")` | +\(.additions // 0) / -\(.deletions // 0) |")))
+                | join("\n")
+              end
+          ')"
+
+          {
+            printf '# Pull Request #%s\n\n' "$PR_NUMBER"
+            printf -- '- **Title:** %s\n' "$pr_title"
+            printf -- '- **Author:** @%s\n' "$pr_author"
+            printf -- '- **Branches:** `%s` <- `%s`\n' "$BASE_REF" "$HEAD_REF"
+            printf -- '- **Base SHA:** `%s`\n' "$BASE_SHA"
+            printf -- '- **Head SHA:** `%s`\n' "$HEAD_SHA"
+            printf -- '- **Claude trigger event:** `%s`\n' "$WORKFLOW_EVENT"
+            printf -- '- **Failed Claude run:** %s\n\n' "$FAILED_CLAUDE_URL"
+            printf '## Description\n\n%s\n\n' "$pr_body"
+            printf '## Changed files\n\n%s\n\n' "$files_table"
+            printf '## Trusted PR comments\n\n%s\n\n' "$trusted_issue_comments"
+            printf '## Trusted PR reviews\n\n%s\n\n' "$trusted_reviews"
+            printf '## Trusted inline review comments\n\n%s\n' "$trusted_inline_comments"
+          } > .gemini-review-context/pr.md
+
+          if ! gh api "repos/$GITHUB_REPOSITORY/compare/${BASE_SHA}...${HEAD_SHA}" \
+            -H "Accept: application/vnd.github.v3.diff" > .gemini-review-context/diff.patch 2>/dev/null; then
+            printf '%s' "$compare_json" | jq -r '
+              (.files // [])
+              | map(select(.patch != null) | "diff --git a/\(.filename) b/\(.filename)\n--- a/\(.filename)\n+++ b/\(.filename)\n\(.patch)")
+              | join("\n\n")
+            ' > .gemini-review-context/diff.patch || true
+            if [ ! -s .gemini-review-context/diff.patch ]; then
+              printf '%s\n' "Full diff could not be fetched from GitHub API. Inspect the changed files listed in .gemini-review-context/pr.md directly with read_file." > .gemini-review-context/diff.patch
+            fi
+          fi
+
+          diff_bytes="$(wc -c < .gemini-review-context/diff.patch)"
+          if [ "$diff_bytes" -gt 250000 ]; then
+            head -c 250000 .gemini-review-context/diff.patch > .gemini-review-context/diff.patch.tmp
+            mv .gemini-review-context/diff.patch.tmp .gemini-review-context/diff.patch
+            printf '\n\n[diff truncated at 250000 bytes (original: %s bytes); inspect remaining changed files directly with read_file]\n' "$diff_bytes" >> .gemini-review-context/diff.patch
+          fi
+
+      - name: Install Antigravity CLI
+        if: steps.pr.outputs.should_run == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://antigravity.google/cli/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/agy" --version
+
+      # El agente corre sin `GH_TOKEN`, en modo restringido (sin añadir el
+      # workspace a `trustedWorkspaces`, para bloquear hooks/MCP/scripts del
+      # repo) y con denegación explícita de shell, escritura, web y MCP.
+      - name: Run Gemini 4 Neon (High) review
+        id: gemini
+        if: steps.pr.outputs.should_run == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          WORKFLOW_EVENT: ${{ github.event.workflow_run.event }}
+          FAILED_CLAUDE_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          echo "should_post=false" >> "$GITHUB_OUTPUT"
+
+          cat > "$RUNNER_TEMP/agy-settings.json" <<'EOF'
+          {
+            "modelProvider": "gemini",
+            "agentMode": "",
+            "toolPermission": "request-review",
+            "disableSlashCommands": true,
+            "permissions": {
+              "deny": [
+                "command(*)",
+                "write_file(*)",
+                "read_url(*)",
+                "execute_url(*)",
+                "mcp(*)"
+              ]
+            }
+          }
+          EOF
+
+          PROMPT="$(cat <<EOF
+          You are acting as the fallback pull request code reviewer because Claude Code failed on this PR.
+          Review pull request #${PR_NUMBER} in full (HEAD ${HEAD_SHA}).
+
+          Start by reading \`.gemini-review-context/pr.md\` and \`.gemini-review-context/diff.patch\`, then inspect the surrounding code and every \`AGENTS.md\` covering the changed files using your read-only file/search tools.
+          If this fallback was triggered by a trusted \`@claude\` mention shown in \`.gemini-review-context/pr.md\`, also address any specific review focus requested there (you are strictly read-only: do not attempt to edit files or run commands).
+
+          Report bugs, unhandled edge cases, security or correctness risks, gaps in test coverage, and mismatches with the PR description or \`AGENTS.md\`, and explicitly state which findings should block the merge.
+          Output ONLY the Markdown review body to post as a PR comment (concise, concrete, referencing file paths and line numbers). If you find no issues, state clearly that the PR looks good to merge.
+          EOF
+          )"
+
+          agy \
+            --no-server \
+            --model gemini-4-neon-high \
+            --settings "$RUNNER_TEMP/agy-settings.json" \
+            --output-format json \
+            --print-timeout 20m \
+            -p "$PROMPT" \
+            > "$RUNNER_TEMP/agy-result.json"
+
+          status="$(jq -r '.status // ""' "$RUNNER_TEMP/agy-result.json")"
+          if [ "$status" != "SUCCESS" ]; then
+            err_msg="$(jq -r '.error // "unknown error"' "$RUNNER_TEMP/agy-result.json")"
+            echo "::error::Antigravity CLI failed with status '$status': $err_msg"
+            exit 1
+          fi
+
+          # Límite seguro por debajo de 65 536 caracteres de GitHub y muy por
+          # debajo del límite de 1 MB de outputs de job.
+          review_body="$(jq -r '
+            (.response // "" | sub("^\\s+"; "") | sub("\\s+$"; "")) as $r
+            | if ($r | length) == 0 then ""
+              elif ($r | length) > 58000 then
+                ($r[:58000] + "\n\n---\n*[Revisión truncada a 58 000 caracteres para respetar el límite de comentarios de GitHub.]*")
+              else $r
+              end
+          ' "$RUNNER_TEMP/agy-result.json")"
+
+          if [ -z "$review_body" ]; then
+            echo "::error::Antigravity CLI returned SUCCESS with an empty response."
+            exit 1
+          fi
+
+          short_sha="${HEAD_SHA:0:7}"
+          {
+            printf '## Revisión de respaldo — Gemini 4 Neon (High)\n\n'
+            printf '> La revisión de [Claude Code](%s) falló (evento: `%s`). Esta revisión automática se ejecutó como respaldo sobre `HEAD %s`.\n\n' \
+              "$FAILED_CLAUDE_URL" "$WORKFLOW_EVENT" "$short_sha"
+            printf '%s\n' "$review_body"
+          } > "$RUNNER_TEMP/review-comment.md"
+
+          review_b64="$(base64 -w0 < "$RUNNER_TEMP/review-comment.md")"
+          {
+            echo "should_post=true"
+            echo "review_b64=$review_b64"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Summarise Gemini run
+        if: always() && steps.pr.outputs.should_run == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          result_file="$RUNNER_TEMP/agy-result.json"
+          [ -f "$result_file" ] || { echo "No result file at $result_file."; exit 0; }
+          jq -r '
+            [
+              "## Gemini Fallback Review",
+              "",
+              "- Status: `\(.status // "?")`",
+              "- Duration: `\(.duration_seconds // "?")` s",
+              "- Turns: `\(.num_turns // "?")`",
+              "- Tokens: input=\(.usage.input_tokens // "?"), output=\(.usage.output_tokens // "?"), thinking=\(.usage.thinking_tokens // "?"), cache_read=\(.usage.cache_read_tokens // "?"), total=\(.usage.total_tokens // "?")"
+            ]
+            + (if (.error // "") != "" then ["", "Error: `\(.error | gsub("[\r\n]+"; " ") | gsub("`"; "ʼ") | .[:500])`"] else [] end)
+            | join("\n")
+          ' "$result_file" >> "$GITHUB_STEP_SUMMARY" || true
+
+  # Job separado para publicar el comentario: el agente nunca tiene acceso a un
+  # token con permisos de escritura sobre el PR.
+  post-review:
+    needs: review
+    if: needs.review.outputs.should_post == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post fallback review comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ needs.review.outputs.pr_number }}
+          REVIEW_B64: ${{ needs.review.outputs.review_b64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REVIEW_B64" | base64 -d > "$RUNNER_TEMP/review.md"
+          if [ ! -s "$RUNNER_TEMP/review.md" ]; then
+            echo "::error::Decoded review body is empty."
+            exit 1
+          fi
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/review.md"
