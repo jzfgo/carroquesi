@@ -7,10 +7,10 @@
 > per-list boards with one ground for every list (DESIGN.md, _The ground_).
 > The board was the only personal preference, so
 > `PUT /lists/{id}/prefs/board` and `ListRead.board` were removed. The
-> `user_list_prefs` table stays one release, unused, so the previous backend
-> revision still runs during a rollout or a rollback; JAV-339 drops it. The split
-> below still holds: if a personal preference returns, it gets its own table
-> again, and its writes never bump `lists.updated_at`.
+> `user_list_prefs` table stayed one release so the previous backend
+> revision could still run during rollout or rollback, and was dropped in
+> JAV-339. The split below still holds: if a personal preference returns, it
+> gets its own table again, and its writes never bump `lists.updated_at`.
 
 ## Context
 

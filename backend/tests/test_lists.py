@@ -15,7 +15,6 @@ from app.db.models import (
     ReportOptOut,
     ReportRun,
     User,
-    UserListPref,
 )
 from app.routers import lists as lists_router
 
@@ -210,20 +209,6 @@ def test_delete_list_removes_its_report_runs_and_opt_outs(
     assert client.delete(f"/lists/{created['id']}").status_code == 204
     assert session.get(ReportRun, run_id) is None
     assert session.get(ReportOptOut, opt_out_id) is None
-
-
-@pytest.mark.usefixtures("foreign_keys_enforced")
-def test_delete_list_removes_its_leftover_board_prefs(
-    client: TestClient, session: Session, user: User
-):
-    created = client.post("/lists", json={"name": "Con Tablero"}).json()
-    pref = UserListPref(user_id=user.id, list_id=created["id"], board="kraft")
-    session.add(pref)
-    session.commit()
-    pref_id = pref.id
-
-    assert client.delete(f"/lists/{created['id']}").status_code == 204
-    assert session.get(UserListPref, pref_id) is None
 
 
 def test_get_lists_includes_zero_counts_when_no_items(client: TestClient):
