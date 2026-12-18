@@ -92,10 +92,6 @@ dev = [
     { name = "ruff" },
     { name = "ty" },
 ]
-scripts = [
-    { name = "python-dotenv" },
-    { name = "requests" },
-]
 
 [package.metadata]
 requires-dist = [
@@ -122,10 +118,6 @@ dev = [
     { name = "pytest-httpx", specifier = ">=0.36.2" },
     { name = "ruff", specifier = ">=0.15.22" },
     { name = "ty", specifier = ">=0.0.89" },
-]
-scripts = [
-    { name = "python-dotenv", specifier = ">=1.0.0" },
-    { name = "requests", specifier = ">=2.32.0" },
 ]
 
 [[package]]
