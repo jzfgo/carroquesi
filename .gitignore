@@ -1,16 +1,9 @@
 # Worktrees (.claude/worktrees/ is Claude Code's default location)
-.worktrees/
 .claude/worktrees/
-
-# Claude Code cache
-cache/
 
 # Agents
 .claude/settings.local.json
-.playwright-mcp/
-.remember/
 .superpowers/
-/superpowers/
 docs/superpowers/plans/
 
 # Impeccable: per-developer hook state. The shared .impeccable/config.json
@@ -37,6 +30,7 @@ build/
 .env*
 !.envrc
 !.env.example
+!.env.dev-scripts.example
 
 # CI/CD
 github-actions-key.json
@@ -48,22 +42,11 @@ firebase-debug.log
 
 # Node / Frontend
 node_modules/
-frontend/dist/
-frontend/.env*
-!frontend/.env.example
 frontend/.stryker-tmp/
 frontend/reports/
 
 # Backend
 backend/mutants/
-
-# Backend env
-backend/.env*
-!backend/.env.example
-
-# Dev scripts secrets
-.env.dev-scripts
-!.env.dev-scripts.example
 
 # OS
 .DS_Store
@@ -71,5 +54,3 @@ backend/.env*
 
 # SQLite
 *.db
-
-.DS_Store
