@@ -430,3 +430,34 @@ def test_refold_migration_fills_an_item_the_old_revision_added(
             sa.text("SELECT name_folded FROM list_items WHERE id = :id"), {"id": item_id}
         ).scalar_one()
     assert folded == "pimenton"
+
+
+def test_drop_user_list_prefs_migration_drops_and_recreates(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "b8e2f4a6c1d9"
+    command.upgrade(alembic_config, pre_rev)
+    engine = _engine(file_db_url)
+    inspector = sa.inspect(engine)
+    assert "user_list_prefs" in inspector.get_table_names()
+    assert "ix_user_list_prefs_user_id" in {
+        ix["name"] for ix in inspector.get_indexes("user_list_prefs")
+    }
+
+    command.upgrade(alembic_config, "head")
+    inspector = sa.inspect(engine)
+    assert "user_list_prefs" not in inspector.get_table_names()
+
+    command.downgrade(alembic_config, pre_rev)
+    inspector = sa.inspect(engine)
+    assert "user_list_prefs" in inspector.get_table_names()
+    assert {c["name"] for c in inspector.get_columns("user_list_prefs")} == {
+        "id",
+        "user_id",
+        "list_id",
+        "board",
+        "created_at",
+    }
+    assert "ix_user_list_prefs_user_id" in {
+        ix["name"] for ix in inspector.get_indexes("user_list_prefs")
+    }
