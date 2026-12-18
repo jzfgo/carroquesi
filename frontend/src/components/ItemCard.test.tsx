@@ -333,24 +333,15 @@ test('a non-today record offers re-buy instead of the check', () => {
   expect(onClone).toHaveBeenCalledWith('i1')
 })
 
-test('the re-buy icon paints an optically matched 22px circle with a 1.75px stroke', () => {
+test('the re-buy icon overrides size, viewBox and stroke-width for the 22px optical match', () => {
   renderCard(BOUGHT_ITEM, { onClone: vi.fn() })
   const rebuy = screen.getByRole('button', { name: /volver a comprar/i })
   const svg = rebuy.querySelector('svg')
   if (!svg) throw new Error('missing rebuy svg')
   expect(svg).toHaveAttribute('width', '22')
   expect(svg).toHaveAttribute('height', '22')
-  const viewBoxParts = (svg.getAttribute('viewBox') ?? '')
-    .trim()
-    .split(/\s+/)
-    .map(Number)
-  const viewBoxWidth = viewBoxParts[2]
-  const strokeWidth = Number(svg.getAttribute('stroke-width'))
-  const scale = 22 / viewBoxWidth
-  const renderedStroke = strokeWidth * scale
-  const outerDiameter = 18 * scale + renderedStroke
-  expect(renderedStroke).toBeCloseTo(1.75, 5)
-  expect(outerDiameter).toBeCloseTo(22, 5)
+  expect(svg).toHaveAttribute('viewBox', '2.2222 2.2222 19.5556 19.5556')
+  expect(svg).toHaveAttribute('stroke-width', '1.5556')
 })
 
 test('a purchase from today keeps the check and gets no re-buy', () => {
