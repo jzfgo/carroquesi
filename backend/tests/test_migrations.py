@@ -461,3 +461,13 @@ def test_drop_user_list_prefs_migration_drops_and_recreates(
     assert "ix_user_list_prefs_user_id" in {
         ix["name"] for ix in inspector.get_indexes("user_list_prefs")
     }
+    assert {
+        tuple(uq["column_names"]) for uq in inspector.get_unique_constraints("user_list_prefs")
+    } == {("user_id", "list_id")}
+    assert {
+        (tuple(fk["constrained_columns"]), fk["referred_table"], tuple(fk["referred_columns"]))
+        for fk in inspector.get_foreign_keys("user_list_prefs")
+    } == {
+        (("user_id",), "users", ("id",)),
+        (("list_id",), "lists", ("id",)),
+    }
