@@ -51,7 +51,7 @@
       "y": 0,
       "w": 380,
       "fill": "gray",
-      "text": "Subtítulo (marca · tiendas): se quita en las cuatro, decidido.\n\nIconos — propuesta: descartar.\n\n• B, C y D sacan las etiquetas a 44px solo en «Producto»; «Historial», «Rastro», los eyebrows y el título siguen a 16px. Dos columnas de texto en una hoja (The implicit grid).\n• El icono repite la etiqueta que tiene al lado: no ayuda a encontrar nada en 6 filas.\n• Código: Barcode (decorativo) + ScanBarcode (botón) en la misma fila.\n• --ink-3 es para bordes, no texto; --ink-2 compite con las etiquetas (--ink-1).\n• D (sigilos): enseña la sintaxis de la barra, pero «Aa» en Nombre no es un sigilo (el nombre va sin sigilo), y «+» se lee como «añadir».\n\nSi se descarta: cerrar JAV-351 sin cambios en DESIGN.md."
+      "text": "Subtítulo (marca · tiendas): se quita en las cuatro, decidido.\n\nIconos — propuesta: descartar.\n\n• B, C y D sacan las etiquetas a 44px solo en «Producto»; «Historial», «Rastro», los eyebrows y el título siguen a 16px. Dos columnas de texto en una hoja (The implicit grid).\n• El icono repite la etiqueta que tiene al lado: no ayuda a encontrar nada en 6 filas.\n• Código: Barcode (decorativo) + ScanBarcode (botón) en la misma fila.\n• --ink-3 es para bordes, no texto; --ink-2 compite con las etiquetas (--ink-1).\n• D (sigilos): enseña la sintaxis de la barra, pero «Aa» en Nombre no es un sigilo (el nombre va sin sigilo), y «+» se lee como «añadir».\n\nSi se descarta: añadir un Don't en DESIGN.md para no reabrirlo y regenerar .impeccable/design.json."
     }
   },
   "designSystems": []

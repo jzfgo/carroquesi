@@ -35,6 +35,10 @@ it.
   `GROUP_GAP` (24px), now measured from the title.
 - `.ficha__subtitle` stays in the stylesheet: the barcode sub-view uses it
   («Código de barras»).
+- `frontend/tests/item-ficha-grid.spec.ts` measures `GROUP_GAP` from
+  `.ficha__subtitle` in two tests: the full geometry test and «a ficha with no
+  last price keeps the group gap». Both move to `.ficha__title`. This holds
+  whatever is decided about the icons.
 
 ## Open: icons or glyphs on the fields
 
@@ -57,7 +61,8 @@ so «Aa» in D stands for plain text, not for something to type.
 column. The label starts 10px after it (`--ficha-gap`), at 44px. Lucide icons
 are 18px with a 1.75px stroke. Sigils are 17px, and «Aa» is 14px so it fits
 the column. The 34px leading column of product rows is not used: the sheet has
-no thumbnail to align with. Values, chevrons and the scan button do not move.
+no thumbnail to align with. Values, chevrons and the scan button keep their right edge. The label
+column gives up 28px (18 + 10), so a long value wraps sooner.
 
 **Proposal: drop the icons.** The reasons, from the canvas note:
 
