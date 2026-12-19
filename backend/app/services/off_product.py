@@ -1,0 +1,81 @@
+from dataclasses import dataclass
+
+import httpx
+
+from app.core.http import HEADERS
+
+FOUND_STATUSES = ("success", 1)
+
+SISTER_SITES = [
+    "https://es.openfoodfacts.org/api/v2/product/{ean}.json",
+    "https://es.openbeautyfacts.org/api/v2/product/{ean}.json",
+    "https://es.openproductsfacts.org/api/v2/product/{ean}.json",
+    "https://es.openpetfoodfacts.org/api/v2/product/{ean}.json",
+]
+
+FIELDS = ",".join(
+    (
+        "product_name_es",
+        "product_name",
+        "generic_name_es",
+        "generic_name",
+        "brands",
+        "stores",
+        "quantity",
+        "categories_tags",
+        "compared_to_category",
+    )
+)
+
+
+@dataclass(frozen=True)
+class OffProduct:
+    name: str
+    brand: str | None
+    stores: str | None
+    quantity: str | None
+    categories_tags: list[str]
+    category: str | None
+
+
+def _read(product: dict) -> OffProduct | None:
+    name = (
+        product.get("product_name_es")
+        or product.get("product_name")
+        or product.get("generic_name_es")
+        or product.get("generic_name")
+        or ""
+    )
+    if not name:
+        return None
+    brand = (product.get("brands") or "").split(",")[0].strip() or None
+    return OffProduct(
+        name=name,
+        brand=brand,
+        stores=product.get("stores") or None,
+        quantity=product.get("quantity") or None,
+        categories_tags=list(product.get("categories_tags") or []),
+        category=product.get("compared_to_category") or None,
+    )
+
+
+def fetch_product(ean: str) -> OffProduct | None:
+    for url_template in SISTER_SITES:
+        try:
+            resp = httpx.get(
+                url_template.format(ean=ean),
+                params={"fields": FIELDS},
+                headers=HEADERS,
+                timeout=5.0,
+            )
+            data = resp.json()
+        except Exception:
+            continue
+
+        if data.get("status") not in FOUND_STATUSES or "product" not in data:
+            continue
+        found = _read(data["product"])
+        if found is not None:
+            return found
+
+    return None
