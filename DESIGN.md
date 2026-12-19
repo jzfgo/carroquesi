@@ -282,11 +282,10 @@ The paper rungs below share the paper's chroma and hue:
 Inside a sheet, ink is achromatic, and what the household wrote is _written_:
 names, quantities, brands, shops, prices, totals are ink, with no UI glyph
 ever replacing a word of content. Icons live in the affordance — the circle,
-the chevron, the pencil. One declared exception: in the item ficha's
-«Producto» section, each field label is preceded by a quiet monospace glyph
-(`Aa`, `#`, `+`, `*`, `@`, `|`) in `--ink-2` — neither content nor a control,
-echoing the Smart Input bar's sigils alongside the word rather than replacing
-it. `tinta` and `verde` both resolve to `--ink-1` on
+the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field
+label carries a quiet monospace glyph (`Aa`, `#`, `+`, `*`, `@`, `|`) in
+`--ink-2`. The glyph is neither content nor a control; it echoes the Smart
+Input bar's sigils alongside the word rather than replacing it. `tinta` and `verde` both resolve to `--ink-1` on
 paper, and that is the point: the typography already encodes who wrote each
 line, so colour would repeat a signal that is carried better. This governs
 **content**, not controls — the status circle keeps its colour because it is
@@ -301,10 +300,10 @@ it passes _over something_. Measured: `--ink-2` is valid on `--paper-0`
 tightest pairing: do not darken the ground beneath it or lighten `--ink-2`
 without measuring again. It is **not** valid on the recessed rungs (4.38:1 on
 `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1`
-(9.5:1 / 8.0:1). The item ficha's leading field glyphs are `--font-mono`
-characters in `--ink-2` on `--surface` (17px / 500 for single-character
-sigils; 14px / 500 at `-0.04em` tracking for `Aa`), carrying valid text
-contrast on `--surface` rather than decorative `--ink-3`. The same duty
+(9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in `--ink-2`, which
+gives 5.46:1 in light and 5.44:1 in dark instead of decorative `--ink-3`.
+Single-character sigils use `--font-mono` at 17px / 500; `Aa` uses 14px / 500
+at `-0.04em` tracking. The same duty
 applies to every new pairing: measure against the surface it will actually
 sit on, in both lights.
 
@@ -462,8 +461,8 @@ screen, sheet and sheet-like surface shares one grid:
   dashed, and the re-buy icon centre in it, so a ticket's thumbnail and the
   icons below it share one centre line, and the text starts with a ticket's
   title. Stacked sheets share both columns. The item ficha's «Producto»
-  section is the one exception: with no thumbnail to align to, its leading
-  column is 18px on the 16px gutter, holding the centred monospace field
+  section is the one exception. It has no thumbnail to align to, so its leading
+  column is 18px on the 16px gutter and holds the centred monospace field
   glyph.
 - **Text column.** Text that follows a leading element starts at one
   x-position per surface, whatever the size of the element in a given row.
@@ -472,10 +471,9 @@ screen, sheet and sheet-like surface shares one grid:
   the thumbnail has the same space on both sides, and any icon centred in
   the column does too (16 · 34 · 16: text at 66px). A heading with no leading
   element starts on the gutter. In the item ficha's «Producto» section, a
-  10px gap (`--ficha-gap`) puts the field labels at 44px (16 · 18 · 10),
-  while the title, eyebrows, «Historial» and «Rastro» keep the 16px gutter,
-  because only the six «Producto» rows carry leading glyphs and read as a
-  self-contained group.
+  10px gap (`--ficha-gap`) puts the field labels at 44px (16 · 18 · 10). The
+  title, eyebrows, «Historial» and «Rastro» keep the 16px gutter. Only the six
+  «Producto» rows carry leading glyphs, so they read as a self-contained group.
 - **Trailing column.** The edit pencil's glyph ends on the right gutter.
   Chevrons, the fold chevron and the sheet's item count centre on the
   pencil. Amounts end on one line, a row's amount where the ticket's total
@@ -777,11 +775,11 @@ overrides the chip rows in frames 10b/26a.
   keyboard open it takes a 2px accent `outline`. Not a shadow ring: a ring
   antialiases unevenly against the cast's own layers, and an outline follows
   the radius without joining the shadow stack.
-- **Shared sigils:** the item ficha's «Producto» section reuses the Smart
-  Input bar's sigils (`#`, `+`, `*`, `@`, `|`, from `FIELD_SIGILS` in
-  `frontend/src/lib/parseInput.ts`) as leading monospace glyphs alongside
-  `Aa` for the sigil-less name. Adding or changing a sigil updates both
-  places.
+- **Shared sigils:** `FIELD_SIGILS` in `frontend/src/lib/parseInput.ts` is the
+  single definition of `#`, `+`, `*`, `@` and `|`. The parser, the Smart Input
+  bar, the store filter and the item ficha's «Producto» rows all read it,
+  alongside `Aa` for the sigil-less name. Changing a sigil updates every
+  consumer together.
 
 ### Navigation
 

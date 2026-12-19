@@ -1332,3 +1332,16 @@ test('the Producto fields show the input bar sigils as hidden glyphs', () => {
   expect(screen.getByRole('button', { name: /^Tiendas/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Código/ })).toBeInTheDocument()
 })
+
+test('a weighed item hides the Formato row and its glyph', () => {
+  renderSheet({
+    price_per: 'KILOGRAM',
+    brand: 'Marcilla',
+    quantity: '1 kg',
+    stores: ['Mercadona'],
+    ean: '8410091034210',
+  })
+
+  const glyphs = [...document.querySelectorAll('.ficha__field-glyph')]
+  expect(glyphs.map((el) => el.textContent)).toEqual(['Aa', '#', '+', '@', '|'])
+})

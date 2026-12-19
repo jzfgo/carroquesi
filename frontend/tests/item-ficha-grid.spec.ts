@@ -81,6 +81,14 @@ for (const width of [360, 412]) {
       0,
     )
     await expect(ficha.locator('.ficha__subtitle')).toHaveCount(0)
+    const ink2 = await page.evaluate<string>(`(() => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--ink-2)'
+      document.querySelector('.ficha').appendChild(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    })()`)
     const glyphs = ficha.locator('.ficha__field-glyph')
     const glyphCount = await glyphs.count()
     expect(glyphCount).toBeGreaterThan(0)
@@ -88,6 +96,7 @@ for (const width of [360, 412]) {
       const box = await boxOf(glyphs.nth(i))
       expect(box.x).toBeCloseTo(GUTTER, 0)
       expect(box.width).toBeCloseTo(LEAD, 0)
+      await expect(glyphs.nth(i)).toHaveCSS('color', ink2)
     }
     const labels = ficha.locator('.ficha__field-label')
     const labelCount = await labels.count()

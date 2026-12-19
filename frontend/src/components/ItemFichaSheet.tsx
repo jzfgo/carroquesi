@@ -228,6 +228,7 @@ function LastPriceBlock({
 
 function ProductField({
   glyph,
+  compact,
   label,
   value,
   empty,
@@ -240,6 +241,7 @@ function ProductField({
   undo,
 }: {
   glyph: string
+  compact?: boolean
   label: string
   value: string | null
   empty: string
@@ -251,10 +253,9 @@ function ProductField({
   tip?: ReactNode
   undo?: { label: string; onUndo: () => void }
 }) {
-  const glyphClass =
-    glyph.length > 1
-      ? 'ficha__field-glyph ficha__field-glyph--compact'
-      : 'ficha__field-glyph'
+  const glyphClass = compact
+    ? 'ficha__field-glyph ficha__field-glyph--compact'
+    : 'ficha__field-glyph'
   const valueClass = [
     'ficha__field-value',
     value !== null && mono ? 'ficha__field-value--mono' : null,
@@ -884,6 +885,7 @@ export function ItemFichaSheet({
               </div>
               <ProductField
                 glyph="Aa"
+                compact
                 label="Nombre"
                 value={shown.name}
                 empty="Sin nombre"
