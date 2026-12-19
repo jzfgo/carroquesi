@@ -552,6 +552,28 @@ def test_price_history_ignores_case_and_accents_in_name_and_brand(client: TestCl
     assert {e["store"] for e in entries} == {"Mercadona", "Lidl"}
 
 
+def test_price_history_treats_a_blank_brand_as_no_brand(client: TestClient, session, user):
+    lst = _make_list(client)
+    base = datetime(2026, 3, 10, 12, tzinfo=UTC)
+    for suffix, brand, store in (("a", None, "Mercadona"), ("b", "", "Lidl"), ("c", "  ", "Dia")):
+        _insert_row(
+            session,
+            lst["id"],
+            user.id,
+            id=f"00000000-0000-0000-0000-00000000000{suffix}",
+            name="Pan",
+            brand=brand,
+            price=1.20,
+            price_store=store,
+            purchased_at=base,
+        )
+
+    entries = client.get(
+        f"/lists/{lst['id']}/items/00000000-0000-0000-0000-00000000000a/prices"
+    ).json()["entries"]
+    assert {e["store"] for e in entries} == {"Mercadona", "Lidl", "Dia"}
+
+
 def test_price_history_keeps_a_brand_apart(client: TestClient):
     lst = _make_list(client)
     own = _make_item(client, lst["id"], name="Leche", brand="Hacendado")

@@ -8,7 +8,7 @@ from app.db.models import ListItem, Purchase
 from app.dependencies import CurrentSession, CurrentUser, MemberDep
 from app.schemas.prices import PriceCreate, PriceEntry, PriceHistoryResponse
 from app.services import trips
-from app.services.fold import fold_name, product_key
+from app.services.fold import product_key
 from app.services.pack_from_name import drop_format_when_weighed
 from app.services.store_registry import ensure_stores
 
@@ -141,7 +141,7 @@ def _same_product_rows(session: Session, item: ListItem) -> list:
         .outerjoin(Purchase, col(ListItem.purchase_id) == Purchase.id)
         .where(
             ListItem.list_id == item.list_id,
-            ListItem.name_folded == fold_name(item.name),
+            ListItem.name_folded == item.name_folded,
             surfaced,
         )
     ).all()
