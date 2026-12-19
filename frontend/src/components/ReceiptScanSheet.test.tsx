@@ -912,6 +912,27 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     ])
   })
 
+  it('saves no code when a suggestion is picked without a scan', async () => {
+    const onFetchSuggestions = vi.fn(async () => [
+      { name: 'Cacahuetes', brand: 'Otra', stores: [] },
+    ])
+    const { onConfirm } = renderSheet({ onFetchSuggestions })
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.change(screen.getByPlaceholderText(/Nombre del producto/), {
+      target: { value: 'Cacahuetes #Ot' },
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Cacahuetes.*Otra/ }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [, , newItems] = onConfirm.mock.calls[0]
+    expect(newItems).toEqual([
+      expect.objectContaining({ brand: 'Otra', ean: null }),
+    ])
+  })
+
   it('Escape closes the barcode scanner without leaving the resolve step', () => {
     renderSheet()
     fireEvent.click(openRow('MANI DULCE'))
