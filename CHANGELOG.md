@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.34.0] — 2026-12-19
+
+### Added
+- **ficha:** Drop subtitle and show input-bar sigils before Producto fields (JAV-351) (#707)
+
+
+### Fixed
+- Optically match and soften the re-buy icon (#705)
+
+
+---
 ## [0.33.1] — 2026-12-18
 
 ---
