@@ -2789,9 +2789,7 @@ export interface operations {
     };
     get_price_history_lists__list_id__items__item_id__prices_get: {
         parameters: {
-            query?: {
-                scope?: string;
-            };
+            query?: never;
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;

@@ -1,14 +1,14 @@
 from datetime import UTC, datetime
-from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import or_
 from sqlmodel import Session, col, select
 
-from app.db.models import ListItem, ListMember, Purchase
+from app.db.models import ListItem, Purchase
 from app.dependencies import CurrentSession, CurrentUser, MemberDep
 from app.schemas.prices import PriceCreate, PriceEntry, PriceHistoryResponse
 from app.services import trips
+from app.services.fold import fold_name, product_key
 from app.services.pack_from_name import drop_format_when_weighed
 from app.services.store_registry import ensure_stores
 
@@ -109,12 +109,10 @@ def get_price_history(
     list_id: str,
     item_id: str,
     session: CurrentSession,
-    current_user: CurrentUser,
     _: MemberDep,
-    scope: Annotated[str, Query(pattern="^(this_list|my_lists|all)$")] = "this_list",
 ):
     item = _get_item_or_404(session, item_id, list_id)
-    rows = _query_by_scope(session, item, scope, current_user.id)
+    rows = _same_product_rows(session, item)
     entries = [
         PriceEntry(
             amount=i.price,
@@ -136,24 +134,16 @@ def get_price_history(
 router.get("", response_model=PriceHistoryResponse)(get_price_history)
 
 
-def _query_by_scope(session, item: ListItem, scope: str, user_id: str) -> list:
-    base = _base_conditions(item)
-    stmt = select(ListItem, Purchase.store).outerjoin(
-        Purchase, col(ListItem.purchase_id) == Purchase.id
-    )
-
-    if scope == "this_list":
-        return session.exec(stmt.where(ListItem.list_id == item.list_id, *base)).all()
-
-    if scope == "my_lists":
-        my_list_ids = session.exec(
-            select(ListMember.list_id).where(ListMember.user_id == user_id)
-        ).all()
-        return session.exec(stmt.where(col(ListItem.list_id).in_(my_list_ids), *base)).all()
-
-    return session.exec(stmt.where(*base)).all()
-
-
-def _base_conditions(item: ListItem):
+def _same_product_rows(session: Session, item: ListItem) -> list:
     surfaced = or_(col(ListItem.price).isnot(None), col(ListItem.purchase_id).isnot(None))
-    return (ListItem.name == item.name, ListItem.brand == item.brand, surfaced)
+    rows = session.exec(
+        select(ListItem, Purchase.store)
+        .outerjoin(Purchase, col(ListItem.purchase_id) == Purchase.id)
+        .where(
+            ListItem.list_id == item.list_id,
+            ListItem.name_folded == fold_name(item.name),
+            surfaced,
+        )
+    ).all()
+    key = product_key(item.name, item.brand)
+    return [(row, store) for row, store in rows if product_key(row.name, row.brand) == key]

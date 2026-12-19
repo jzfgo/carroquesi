@@ -1142,3 +1142,10 @@ def test_a_name_over_the_limit_is_refused_on_create_and_on_rename(client: TestCl
     renamed = client.patch(f"/lists/{lst['id']}/items/{item.json()['id']}", json={"name": too_long})
 
     assert (created.status_code, renamed.status_code) == (422, 422)
+
+
+def test_bought_by_weight_ignores_case_and_accents(client: TestClient):
+    lst = _create_list(client)
+    _bought(client, lst["id"], "Sandía", price_per="KILOGRAM", brand="Huerta")
+    new = client.post(f"/lists/{lst['id']}/items", json={"name": "sandia", "brand": "HUERTA"})
+    assert new.json()["bought_by_weight"] is True

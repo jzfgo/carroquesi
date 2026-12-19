@@ -23,7 +23,12 @@ A line carries two keys, with different jobs.
 insights group by them, always, never by EAN. One history spans every
 format, and prices are put on one basis (kg, L or ud of a pack). An entry
 on another basis, or with no format, keeps its own price and stays out of
-the minimum and the curve. Kilos and litres are never mixed.
+the minimum and the curve. Kilos and litres are never mixed. Name and brand
+compare folded, like the pending guard below: «Plátanos» and «platanos» are
+one product. One helper builds the key (`product_key` in
+`app/services/fold.py`), and the price history, the insights and
+`bought_by_weight` all use it. The price history reads only the item's own
+list: another household's prices never show.
 
 **The EAN names the format.** What belongs to the format still keys on the
 EAN first (`bought_by_weight`). Scanning an EAN resolves to name, brand and
@@ -92,7 +97,10 @@ which format. Names compare folded: case and accents ignored, whitespace
 collapsed (`find_pending_duplicate` in `app/services/pending_duplicate.py`,
 through `fold_name` in `app/services/fold.py`). `addItem` in
 `useListItems` repeats that fold to refuse a duplicate before it sends, so
-a change to one must change the other.
+a change to one must change the other. Everything that says what to buy
+keys on the folded name alone, without the brand: the guard, autocomplete,
+the «elsewhere» match and the due suggestions. A due suggestion that the
+guard would refuse is never offered.
 
 ## Considered
 
@@ -104,8 +112,9 @@ a change to one must change the other.
 
 ## Consequences
 
-- Exact name matching is the weak point, as it already was for unscanned
-  items: two spellings split a history. [ADR-013](013-store-registry.md)
+- Name matching is the weak point, as it already was for unscanned
+  items: the fold joins case and accent variants, but two wordings
+  («Leche entera» and «Leche entera UHT») still split a history. [ADR-013](013-store-registry.md)
   takes the same stance for stores (deterministic keys, no fuzzy merges),
   for the same reason: a wrong merge silently fuses price histories.
 - An EAN shared by two names no longer joins their histories.

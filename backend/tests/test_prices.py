@@ -132,7 +132,7 @@ def test_price_history_spans_formats_of_one_product(client: TestClient):
     _set_price(client, lst["id"], pack["id"], 3.48, store="Carrefour")
     _set_price(client, lst["id"], typed["id"], 0.70, store="Lidl")
 
-    resp = client.get(f"/lists/{lst['id']}/items/{pack['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{pack['id']}/prices")
     assert resp.status_code == 200
     stores = {e["store"] for e in resp.json()["entries"]}
     assert stores == {"Mercadona", "Carrefour", "Lidl"}
@@ -148,7 +148,7 @@ def test_price_history_does_not_group_by_ean(client: TestClient):
     _set_price(client, lst["id"], item1["id"], 4.20, store="Mercadona")
     _set_price(client, lst["id"], item2["id"], 4.50, store="Carrefour")
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item1['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item1['id']}/prices")
     assert {e["store"] for e in resp.json()["entries"]} == {"Mercadona"}
 
 
@@ -172,7 +172,7 @@ def test_get_price_history_this_list_by_name_brand(client: TestClient):
     _set_price(client, lst["id"], item1["id"], 1.20, store="Lidl")
     _set_price(client, lst["id"], item2["id"], 1.35, store="Mercadona")
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item1['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item1['id']}/prices")
     assert resp.status_code == 200
     stores = {e["store"] for e in resp.json()["entries"]}
     assert stores == {"Lidl", "Mercadona"}
@@ -186,74 +186,9 @@ def test_get_price_history_excludes_items_without_price(client: TestClient):
 
     _set_price(client, lst["id"], item1["id"], 0.89)
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item1['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item1['id']}/prices")
     assert resp.status_code == 200
     assert len(resp.json()["entries"]) == 1
-
-
-def test_get_price_history_my_lists_by_name_brand(client: TestClient):
-    lst1 = _make_list(client)
-    item1 = _make_item(client, lst1["id"], name="Aceite", ean="8410188022222")
-    _set_price(client, lst1["id"], item1["id"], 4.50, store="Mercadona")
-
-    lst2 = client.post("/lists", json={"name": "Lista 2"}).json()
-    item2 = _make_item(client, lst2["id"], name="Aceite")
-    _set_price(client, lst2["id"], item2["id"], 5.00, store="Carrefour")
-
-    resp = client.get(f"/lists/{lst1['id']}/items/{item1['id']}/prices?scope=my_lists")
-    assert resp.status_code == 200
-    stores = {e["store"] for e in resp.json()["entries"]}
-    assert "Mercadona" in stores
-    assert "Carrefour" in stores
-
-
-def test_get_price_history_my_lists_excludes_other_users(
-    client: TestClient, other_client: TestClient
-):
-    ean = "8410188077777"
-    lst_alice = _make_list(client)
-    item_alice = _make_item(client, lst_alice["id"], name="Leche", ean=ean)
-    _set_price(client, lst_alice["id"], item_alice["id"], 0.89, store="Mercadona")
-
-    lst_bob = _make_list(other_client)
-    item_bob = _make_item(other_client, lst_bob["id"], name="Leche", ean=ean)
-    other_client.post(
-        f"/lists/{lst_bob['id']}/items/{item_bob['id']}/prices",
-        json={"amount": 0.79, "store": "Lidl"},
-    )
-
-    resp = client.get(f"/lists/{lst_alice['id']}/items/{item_alice['id']}/prices?scope=my_lists")
-    assert resp.status_code == 200
-    stores = {e["store"] for e in resp.json()["entries"]}
-    assert "Mercadona" in stores
-    assert "Lidl" not in stores
-
-
-def test_get_price_history_all_includes_other_users(client: TestClient, other_client: TestClient):
-    ean = "8410188066666"
-    lst_alice = _make_list(client)
-    item_alice = _make_item(client, lst_alice["id"], name="Leche", ean=ean)
-    _set_price(client, lst_alice["id"], item_alice["id"], 0.89, store="Mercadona")
-
-    lst_bob = _make_list(other_client)
-    item_bob = _make_item(other_client, lst_bob["id"], name="Leche", ean=ean)
-    other_client.post(
-        f"/lists/{lst_bob['id']}/items/{item_bob['id']}/prices",
-        json={"amount": 0.79, "store": "Lidl"},
-    )
-
-    resp = client.get(f"/lists/{lst_alice['id']}/items/{item_alice['id']}/prices?scope=all")
-    assert resp.status_code == 200
-    stores = {e["store"] for e in resp.json()["entries"]}
-    assert "Mercadona" in stores
-    assert "Lidl" in stores
-
-
-def test_get_price_history_invalid_scope(client: TestClient):
-    lst = _make_list(client)
-    item = _make_item(client, lst["id"])
-    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices?scope=invalid")
-    assert resp.status_code == 422
 
 
 def test_price_history_entry_includes_purchased_at_for_purchased_item(client: TestClient):
@@ -262,7 +197,7 @@ def test_price_history_entry_includes_purchased_at_for_purchased_item(client: Te
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": True})
     _set_price(client, lst["id"], item["id"], 1.99, store="Mercadona")
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices")
     assert resp.status_code == 200
     entries = resp.json()["entries"]
     assert len(entries) == 1
@@ -278,7 +213,7 @@ def test_price_history_entry_purchased_at_is_null_for_unpurchased_item(client: T
     item = _make_item(client, lst["id"])
     _set_price(client, lst["id"], item["id"], 2.50, store="Lidl")
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices")
     assert resp.status_code == 200
     entries = resp.json()["entries"]
     assert len(entries) == 1
@@ -425,7 +360,7 @@ def test_sin_precio_purchase_line_appears_in_history(client: TestClient, session
     client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": True})
     _set_trip_store(session, item["id"], "Mercadona")
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices")
     assert resp.status_code == 200
     entries = resp.json()["entries"]
     assert len(entries) == 1
@@ -441,7 +376,7 @@ def test_pending_never_bought_row_is_excluded(client: TestClient, session, user)
     _insert_row(session, lst["id"], user.id, name="Leche entera", ean=ean)
     _set_price(client, lst["id"], item1["id"], 0.89)
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item1['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item1['id']}/prices")
     assert resp.status_code == 200
     entries = resp.json()["entries"]
     assert len(entries) == 1
@@ -453,7 +388,7 @@ def test_manually_logged_price_is_not_sin_precio(client: TestClient):
     item = _make_item(client, lst["id"])
     _set_price(client, lst["id"], item["id"], 2.50, store="Lidl")
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices")
     assert resp.status_code == 200
     entries = resp.json()["entries"]
     assert len(entries) == 1
@@ -478,39 +413,13 @@ def test_sin_precio_store_comes_from_the_trip(client: TestClient, session, user)
         purchased_at=datetime.now(UTC),
     )
 
-    resp = client.get(f"/lists/{lst['id']}/items/{priced['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{priced['id']}/prices")
     assert resp.status_code == 200
     entries = resp.json()["entries"]
     by_store = {e["store"]: e for e in entries}
     assert by_store["Carrefour"]["is_sin_precio"] is False
     assert by_store["Alcampo"]["is_sin_precio"] is True
     assert by_store["Alcampo"]["amount"] is None
-
-
-def test_sin_precio_row_excluded_from_other_users_lists_by_scope(
-    client: TestClient, other_client: TestClient, session
-):
-    ean = "8410188100004"
-    lst_alice = _make_list(client)
-    item_alice = _make_item(client, lst_alice["id"], name="Leche", ean=ean)
-    _set_price(client, lst_alice["id"], item_alice["id"], 0.89, store="Mercadona")
-
-    lst_bob = _make_list(other_client)
-    item_bob = _make_item(other_client, lst_bob["id"], name="Leche", ean=ean)
-    other_client.patch(f"/lists/{lst_bob['id']}/items/{item_bob['id']}", json={"purchased": True})
-    _set_trip_store(session, item_bob["id"], "Lidl")
-
-    mine = client.get(
-        f"/lists/{lst_alice['id']}/items/{item_alice['id']}/prices?scope=my_lists"
-    ).json()["entries"]
-    assert {e["store"] for e in mine} == {"Mercadona"}
-
-    all_scope = client.get(
-        f"/lists/{lst_alice['id']}/items/{item_alice['id']}/prices?scope=all"
-    ).json()["entries"]
-    stores = {e["store"] for e in all_scope}
-    assert "Mercadona" in stores
-    assert "Lidl" in stores
 
 
 def test_price_history_orders_dated_rows_before_dateless(client: TestClient):
@@ -522,9 +431,7 @@ def test_price_history_orders_dated_rows_before_dateless(client: TestClient):
     manual = _make_item(client, lst["id"], name="Pan", ean=ean)
     _set_price(client, lst["id"], manual["id"], 1.30, store="Lidl")
 
-    entries = client.get(f"/lists/{lst['id']}/items/{dated['id']}/prices?scope=this_list").json()[
-        "entries"
-    ]
+    entries = client.get(f"/lists/{lst['id']}/items/{dated['id']}/prices").json()["entries"]
     assert entries[0]["purchased_at"] is not None
     assert entries[-1]["purchased_at"] is None
 
@@ -537,7 +444,7 @@ def test_price_history_entry_includes_quantity(client: TestClient):
     ).json()
     _set_price(client, lst["id"], item["id"], 1.50, store="Mercadona")
 
-    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices?scope=this_list")
+    resp = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices")
     assert resp.status_code == 200
     entries = resp.json()["entries"]
     assert len(entries) == 1
@@ -601,7 +508,7 @@ def test_a_priced_purchase_is_not_sin_precio(client: TestClient):
     assert entries[0]["is_sin_precio"] is False
 
 
-def test_this_list_scope_is_the_default_and_leaves_out_my_other_lists(client: TestClient):
+def test_price_history_leaves_out_my_other_lists(client: TestClient):
     lst = _make_list(client)
     item = _make_item(client, lst["id"], name="Aceite")
     _set_price(client, lst["id"], item["id"], 4.50, store="Mercadona")
@@ -609,24 +516,8 @@ def test_this_list_scope_is_the_default_and_leaves_out_my_other_lists(client: Te
     elsewhere = _make_item(client, other["id"], name="Aceite")
     _set_price(client, other["id"], elsewhere["id"], 5.00, store="Carrefour")
 
-    base = f"/lists/{lst['id']}/items/{item['id']}/prices"
-    for url in (base, f"{base}?scope=this_list"):
-        stores = {e["store"] for e in client.get(url).json()["entries"]}
-        assert stores == {"Mercadona"}
-
-
-def test_my_lists_scope_keeps_only_the_same_product(client: TestClient):
-    lst = _make_list(client)
-    item = _make_item(client, lst["id"], name="Aceite")
-    _set_price(client, lst["id"], item["id"], 4.50, store="Mercadona")
-    other = client.post("/lists", json={"name": "Otra"}).json()
-    unrelated = _make_item(client, other["id"], name="Arroz")
-    _set_price(client, other["id"], unrelated["id"], 1.20, store="Lidl")
-
-    entries = client.get(f"/lists/{lst['id']}/items/{item['id']}/prices?scope=my_lists").json()[
-        "entries"
-    ]
-    assert {e["store"] for e in entries} == {"Mercadona"}
+    url = f"/lists/{lst['id']}/items/{item['id']}/prices"
+    assert {e["store"] for e in client.get(url).json()["entries"]} == {"Mercadona"}
 
 
 def test_price_history_orders_dated_rows_oldest_first(client: TestClient, session, user):
@@ -647,3 +538,54 @@ def test_price_history_orders_dated_rows_oldest_first(client: TestClient, sessio
         f"/lists/{lst['id']}/items/00000000-0000-0000-0000-00000000000a/prices"
     ).json()["entries"]
     assert [e["amount"] for e in entries] == [1.10, 1.20, 1.30]
+
+
+def test_price_history_ignores_case_and_accents_in_name_and_brand(client: TestClient):
+    lst = _make_list(client)
+    first = _make_item(client, lst["id"], name="Plátanos", brand="Canarias")
+    client.patch(f"/lists/{lst['id']}/items/{first['id']}", json={"purchased": True})
+    second = _make_item(client, lst["id"], name="platanos", brand="CANARIAS")
+    _set_price(client, lst["id"], first["id"], 1.99, store="Mercadona")
+    _set_price(client, lst["id"], second["id"], 2.10, store="Lidl")
+
+    entries = client.get(f"/lists/{lst['id']}/items/{second['id']}/prices").json()["entries"]
+    assert {e["store"] for e in entries} == {"Mercadona", "Lidl"}
+
+
+def test_price_history_keeps_a_brand_apart(client: TestClient):
+    lst = _make_list(client)
+    own = _make_item(client, lst["id"], name="Leche", brand="Hacendado")
+    client.patch(f"/lists/{lst['id']}/items/{own['id']}", json={"purchased": True})
+    _set_price(client, lst["id"], own["id"], 0.89, store="Mercadona")
+    other = _make_item(client, lst["id"], name="Leche", brand="Pascual")
+    client.patch(f"/lists/{lst['id']}/items/{other['id']}", json={"purchased": True})
+    _set_price(client, lst["id"], other["id"], 1.25, store="Carrefour")
+
+    entries = client.get(f"/lists/{lst['id']}/items/{own['id']}/prices").json()["entries"]
+    assert {e["store"] for e in entries} == {"Mercadona"}
+
+
+def test_price_history_never_shows_another_household(client: TestClient, other_client: TestClient):
+    lst_alice = _make_list(client)
+    item_alice = _make_item(client, lst_alice["id"], name="Leche")
+    _set_price(client, lst_alice["id"], item_alice["id"], 0.89, store="Mercadona")
+    lst_bob = _make_list(other_client)
+    item_bob = _make_item(other_client, lst_bob["id"], name="Leche")
+    other_client.post(
+        f"/lists/{lst_bob['id']}/items/{item_bob['id']}/prices",
+        json={"amount": 0.79, "store": "Lidl"},
+    )
+
+    url = f"/lists/{lst_alice['id']}/items/{item_alice['id']}/prices?scope=all"
+    assert {e["store"] for e in client.get(url).json()["entries"]} == {"Mercadona"}
+
+
+def test_price_history_leaves_out_a_pending_line_without_price(client: TestClient):
+    lst = _make_list(client)
+    bought = _make_item(client, lst["id"], name="Café")
+    client.patch(f"/lists/{lst['id']}/items/{bought['id']}", json={"purchased": True})
+    _set_price(client, lst["id"], bought["id"], 3.20, store="Mercadona")
+    pending = _make_item(client, lst["id"], name="Café")
+
+    entries = client.get(f"/lists/{lst['id']}/items/{pending['id']}/prices").json()["entries"]
+    assert [e["store"] for e in entries] == ["Mercadona"]
