@@ -282,7 +282,11 @@ The paper rungs below share the paper's chroma and hue:
 Inside a sheet, ink is achromatic, and what the household wrote is _written_:
 names, quantities, brands, shops, prices, totals are ink, with no UI glyph
 ever replacing a word of content. Icons live in the affordance — the circle,
-the chevron, the pencil. `tinta` and `verde` both resolve to `--ink-1` on
+the chevron, the pencil. One declared exception sits in the item ficha's
+«Producto» section. Each field label carries a quiet monospace glyph (`Aa`,
+`#`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a
+control; it echoes the Smart Input bar's sigils alongside the word rather
+than replacing it. `tinta` and `verde` both resolve to `--ink-1` on
 paper, and that is the point: the typography already encodes who wrote each
 line, so colour would repeat a signal that is carried better. This governs
 **content**, not controls — the status circle keeps its colour because it is
@@ -297,8 +301,12 @@ it passes _over something_. Measured: `--ink-2` is valid on `--paper-0`
 tightest pairing: do not darken the ground beneath it or lighten `--ink-2`
 without measuring again. It is **not** valid on the recessed rungs (4.38:1 on
 `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1`
-(9.5:1 / 8.0:1). The same duty applies to every new pairing: measure
-against the surface it will actually sit on, in both lights.
+(9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in
+`--ink-2`, which gives 5.46:1 in light and 5.44:1 in dark instead of
+decorative `--ink-3`. Single-character sigils use `--font-mono` at 17px / 500;
+`Aa` uses 14px / 500 at `-0.04em` tracking. The same duty
+applies to every new pairing: measure against the surface it will actually
+sit on, in both lights.
 
 **The Dim-By-Ink Rule** (_atenuar es cambiar de tinta, no bajar la opacidad_,
 rule 5, `11c`). An `opacity` on a row eats the contrast of its text and its
@@ -409,8 +417,9 @@ negative value on an uppercase role is always a sign error, not a choice.
 and the root stays at `100%`, so type follows the text size the person picks
 in the browser or, through `<meta name="text-scale">`, in the phone's
 settings. Spacing, margins, icons, borders, radii and touch areas stay in
-`px`: the implicit grid depends on them. An emoji in a fixed tile is an icon
-and keeps its size in `px`. A box that holds text takes `min-height`, never
+`px`: the implicit grid depends on them. An emoji in a fixed tile and a
+fixed-column field glyph in the item ficha are icons and keep their size in
+`px`. A box that holds text takes `min-height`, never
 `height`, so the text is not cut when it grows. A sheet's height is a share
 of `dvh`, the visible screen, not of `vh`. Stylelint refuses any other
 `font-size`. The px values on this page are the size at the default 16px.
@@ -452,14 +461,20 @@ screen, sheet and sheet-like surface shares one grid:
   «Sueles comprar» and the tickets alike. The 24px circle, solid or
   dashed, and the re-buy icon centre in it, so a ticket's thumbnail and the
   icons below it share one centre line, and the text starts with a ticket's
-  title. Stacked sheets share both columns.
+  title. Stacked sheets share both columns. The item ficha's «Producto»
+  section is the one exception. It has no thumbnail to align to, so its leading
+  column is 18px on the 16px gutter and holds the centred monospace field
+  glyph.
 - **Text column.** Text that follows a leading element starts at one
   x-position per surface, whatever the size of the element in a given row.
   In a product row and a ticket's header, the space between the leading
   column and the text equals the gutter, so
   the thumbnail has the same space on both sides, and any icon centred in
   the column does too (16 · 34 · 16: text at 66px). A heading with no leading
-  element starts on the gutter.
+  element starts on the gutter. In the item ficha's «Producto» section, a
+  10px gap (`--ficha-gap`) puts the field labels at 44px (16 · 18 · 10). The
+  title, eyebrows, «Historial» and «Rastro» keep the 16px gutter. Only the six
+  «Producto» rows carry leading glyphs, so they read as a self-contained group.
 - **Trailing column.** The edit pencil's glyph ends on the right gutter.
   Chevrons, the fold chevron and the sheet's item count centre on the
   pencil. Amounts end on one line, a row's amount where the ticket's total
@@ -491,8 +506,11 @@ Measured geometry:
   date of the list's last activity in `--ink-2`, with an accent star before
   it on the default list. Nothing else: no counts, no members, no menu. The
   whole row opens the list; the list's options live inside it.
-- **Status circle** 24px, stroked with `--border-strong`. Emoji column in the
-  panel 36px, glyph 28px.
+- **Status circle** 24px, stroked with `--border-strong`; on non-today
+  bought rows it yields its slot to the bare re-buy glyph (`--ink-2`,
+  optically matched at 22px outer diameter and 1.75px stroke, overriding
+  the handoff's `--ink-1` / 20px / 2px). Emoji column in the panel 36px,
+  glyph 28px.
 - **Pickers**: the appearance segment 44px.
 
 Touch targets are floor-tested, not assumed: `--hit-min: 44px` (the WCAG/iOS
@@ -758,6 +776,11 @@ overrides the chip rows in frames 10b/26a.
   keyboard open it takes a 2px accent `outline`. Not a shadow ring: a ring
   antialiases unevenly against the cast's own layers, and an outline follows
   the radius without joining the shadow stack.
+- **Shared sigils:** `FIELD_SIGILS` in `frontend/src/lib/parseInput.ts` is the
+  single definition of `#`, `+`, `*`, `@` and `|`. The parser, the Smart Input
+  bar, the store filter and the item ficha's «Producto» rows all read it,
+  alongside `Aa` for the sigil-less name. Changing a sigil updates every
+  consumer together.
 
 ### Navigation
 
@@ -794,10 +817,11 @@ the app exists for:
   `--tinta-0`. The row moves below the die-cut into the cart stub. Names stay
   written (you wrote them, also on the stub); the stub's rubric and seal are
   printed, because from the cut down the sheet is a counterfoil.
-- **Bought — a record.** Check on `--verde-0`. What happened: actual quantity
-  or weight, the shop, what it actually cost, unit price beneath — printed in
-  mono, uppercase, with the amount in the right-hand column in `--ink-1` (the
-  Grayscale Ink Rule; only the tick is green).
+- **Bought — a record.** Check on `--verde-0` on today's rows, yielding its
+  slot to the bare re-buy glyph in `--ink-2` on earlier rows. What happened:
+  actual quantity or weight, the shop, what it actually cost, unit price
+  beneath — printed in mono, uppercase, with the amount in the right-hand
+  column in `--ink-1` (the Grayscale Ink Rule; only the tick is green).
 
 **The die-cut.** The boundary between pending and cart is a perforation
 (`.perf`), not a divider: it is the paper's own cut, the one stroke across
@@ -897,7 +921,8 @@ in frame `21a`.
 ### Don't:
 
 - **Don't** write a raw `font-size` in px in a component; sizes come from the
-  scale. The one exception is an emoji in a fixed tile (The Type-In-Rem Rule).
+  scale. The exceptions are an emoji in a fixed tile and a fixed-column
+  field glyph in the item ficha (The Type-In-Rem Rule).
 - **Don't** add a second name for a token. Components read the canonical
   tokens in `colorsAndType.css`; an alias lets a theme change miss one name.
 - **Don't** strike through purchased items — no strikethrough anywhere.

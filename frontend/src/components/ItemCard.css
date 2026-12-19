@@ -179,7 +179,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--ink-1);
+  color: var(--ink-2);
   cursor: pointer;
 }
 
@@ -187,6 +187,10 @@
   content: '';
   position: absolute;
   inset: -10px;
+}
+
+.item-card__rebuy svg {
+  overflow: visible;
 }
 
 .item-card__body {

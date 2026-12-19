@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "0.33.1",
+  "version": "0.34.0",
   "type": "module",
   "packageManager": "pnpm@11.5.0",
   "scripts": {
@@ -64,7 +64,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
-    "firebase-tools": "^15.37.0",
+    "firebase-tools": "^16.0.1",
     "globals": "^17.14.0",
     "jsdom": "^31.0.1",
     "knip": "^6.47.0",

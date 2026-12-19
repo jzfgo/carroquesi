@@ -42,6 +42,26 @@ function purchasedToday(purchasedAt: string | null): boolean {
   )
 }
 
+const LUCIDE_VIEWBOX = 24
+const REBUY_CIRCLE_DIAMETER = 22
+const REBUY_STROKE = 1.75
+const REBUY_ARC_DIAMETER = 18
+const REBUY_VIEWBOX_SPAN =
+  (REBUY_ARC_DIAMETER * REBUY_CIRCLE_DIAMETER) /
+  (REBUY_CIRCLE_DIAMETER - REBUY_STROKE)
+const REBUY_VIEWBOX_ORIGIN = (LUCIDE_VIEWBOX - REBUY_VIEWBOX_SPAN) / 2
+const REBUY_VIEWBOX = [
+  REBUY_VIEWBOX_ORIGIN,
+  REBUY_VIEWBOX_ORIGIN,
+  REBUY_VIEWBOX_SPAN,
+  REBUY_VIEWBOX_SPAN,
+]
+  .map((n) => n.toFixed(4))
+  .join(' ')
+const REBUY_STROKE_WIDTH = Number(
+  ((REBUY_STROKE * REBUY_VIEWBOX_SPAN) / REBUY_CIRCLE_DIAMETER).toFixed(4),
+)
+
 export function ItemCard({
   item,
   onTogglePurchased,
@@ -221,7 +241,12 @@ export function ItemCard({
           onClick={() => onClone(item.id)}
           aria-label="Volver a comprar"
         >
-          <RotateCcw size={18} aria-hidden />
+          <RotateCcw
+            size={REBUY_CIRCLE_DIAMETER}
+            viewBox={REBUY_VIEWBOX}
+            strokeWidth={REBUY_STROKE_WIDTH}
+            aria-hidden
+          />
         </button>
       ) : (
         <button

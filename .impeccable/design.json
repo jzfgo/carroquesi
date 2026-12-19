@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-17T20:11:30Z",
+  "generatedAt": "2026-12-19T16:30:34Z",
   "title": "Design System: CarroQueSí",
   "extensions": {
     "colorMeta": {
@@ -540,8 +540,8 @@
       "grid": {
         "gutter": "16px on both sides (--gutter); the inset of the content, not a margin around the paper",
         "sheets": "Full bleed (full width of #root), square corners, parted by --space-6 (32px) of ground",
-        "leadingColumn": "Starts on the gutter. A product row's leading column is the thumbnail's 34px; the 24px circle and the re-buy icon centre in it",
-        "textColumn": "One x-position per surface; in a product row and a ticket header the space between leading column and text equals the gutter (16 · 34 · 16: text at 66px). A heading with no leading element starts on the gutter",
+        "leadingColumn": "Starts on the gutter. A product row's leading column is the thumbnail's 34px; the 24px circle and the re-buy icon centre in it. The item ficha's «Producto» section is the one exception. It has no thumbnail to align to, so its leading column is 18px on the 16px gutter and holds the centred monospace field glyph",
+        "textColumn": "One x-position per surface; in a product row and a ticket header the space between leading column and text equals the gutter (16 · 34 · 16: text at 66px). A heading with no leading element starts on the gutter. In the item ficha's «Producto» section, a 10px gap (--ficha-gap) puts the field labels at 44px (16 · 18 · 10). The title, eyebrows, «Historial» and «Rastro» keep the 16px gutter. Only the six «Producto» rows carry leading glyphs, so they read as a self-contained group",
         "trailingColumn": "The pencil's glyph ends on the right gutter; chevrons, the fold chevron and the item count centre on the pencil; amounts end at 2 × gutter + 14px",
         "grouping": "Rows touch; groups part with --space-5 (24px) and a label; never a line",
         "systemBars": "theme-color and the manifest take --ground in both lights",
@@ -629,12 +629,12 @@
     "rules": [
       {
         "name": "The Grayscale Ink Rule",
-        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the household wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full.",
+        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the household wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field label carries a quiet monospace glyph (`Aa`, `#`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a control; it echoes the Smart Input bar's sigils alongside the word rather than replacing it. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full.",
         "section": "colors"
       },
       {
         "name": "The Surface-Relative Ink Rule",
-        "body": "**The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract — it passes _over something_. Measured: `--ink-2` is valid on `--paper-0` (5.19:1 in light, 5.93:1 in dark), on `--surface` (5.46:1 / 5.44:1) and on `--ground` (4.75:1 in light, 6.66:1 in dark). The light ground is the tightest pairing: do not darken the ground beneath it or lighten `--ink-2` without measuring again. It is **not** valid on the recessed rungs (4.38:1 on `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1` (9.5:1 / 8.0:1). The same duty applies to every new pairing: measure against the surface it will actually sit on, in both lights.",
+        "body": "**The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract — it passes _over something_. Measured: `--ink-2` is valid on `--paper-0` (5.19:1 in light, 5.93:1 in dark), on `--surface` (5.46:1 / 5.44:1) and on `--ground` (4.75:1 in light, 6.66:1 in dark). The light ground is the tightest pairing: do not darken the ground beneath it or lighten `--ink-2` without measuring again. It is **not** valid on the recessed rungs (4.38:1 on `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1` (9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in `--ink-2`, which gives 5.46:1 in light and 5.44:1 in dark instead of decorative `--ink-3`. Single-character sigils use `--font-mono` at 17px / 500; `Aa` uses 14px / 500 at `-0.04em` tracking. The same duty applies to every new pairing: measure against the surface it will actually sit on, in both lights.",
         "section": "colors"
       },
       {
@@ -674,7 +674,7 @@
       },
       {
         "name": "The Type-In-Rem Rule",
-        "body": "**The Type-In-Rem Rule.** Type is set in `rem` and geometry in `px`. Every `font-size` resolves through the `--fs-*` scale, whose steps are in `rem`, and the root stays at `100%`, so type follows the text size the person picks in the browser or, through `<meta name=\"text-scale\">`, in the phone's settings. Spacing, margins, icons, borders, radii and touch areas stay in `px`: the implicit grid depends on them. An emoji in a fixed tile is an icon and keeps its size in `px`. A box that holds text takes `min-height`, never `height`, so the text is not cut when it grows. A sheet's height is a share of `dvh`, the visible screen, not of `vh`. Stylelint refuses any other `font-size`. The px values on this page are the size at the default 16px.",
+        "body": "**The Type-In-Rem Rule.** Type is set in `rem` and geometry in `px`. Every `font-size` resolves through the `--fs-*` scale, whose steps are in `rem`, and the root stays at `100%`, so type follows the text size the person picks in the browser or, through `<meta name=\"text-scale\">`, in the phone's settings. Spacing, margins, icons, borders, radii and touch areas stay in `px`: the implicit grid depends on them. An emoji in a fixed tile and a fixed-column field glyph in the item ficha are icons and keep their size in `px`. A box that holds text takes `min-height`, never `height`, so the text is not cut when it grows. A sheet's height is a share of `dvh`, the visible screen, not of `vh`. Stylelint refuses any other `font-size`. The px values on this page are the size at the default 16px.",
         "section": "typography"
       },
       {
@@ -772,7 +772,7 @@
       "**Do** put content on the grid: the 16px gutter on both sides, one leading edge, one text column, one trailing edge."
     ],
     "donts": [
-      "**Don't** write a raw `font-size` in px in a component; sizes come from the scale. The one exception is an emoji in a fixed tile (The Type-In-Rem Rule).",
+      "**Don't** write a raw `font-size` in px in a component; sizes come from the scale. The exceptions are an emoji in a fixed tile and a fixed-column field glyph in the item ficha (The Type-In-Rem Rule).",
       "**Don't** add a second name for a token. Components read the canonical tokens in `colorsAndType.css`; an alias lets a theme change miss one name.",
       "**Don't** strike through purchased items — no strikethrough anywhere.",
       "**Don't** dim a row with `opacity`; secondary is said with ink and weight.",

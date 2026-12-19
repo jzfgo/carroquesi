@@ -189,9 +189,40 @@ test('a ticket sits on the grid, folded or open', async ({ page }) => {
 
   const pending = page.locator('.item-card--pending').first()
   const circle = await pending.locator('.item-card__circle').boundingBox()
+  if (!circle) throw new Error('missing pending circle')
   const pendingName = await pending.locator('.item-card__name').boundingBox()
-  expect(circle && midX(circle)).toBe(midX(lead))
+  expect(midX(circle)).toBe(midX(lead))
   expect(pendingName?.x).toBe(name.x)
+
+  const rebuyMetrics = await card
+    .locator('.item-card__rebuy svg')
+    .first()
+    .evaluate((el) => {
+      const view = el.ownerDocument.defaultView
+      if (!view) throw new Error('missing defaultView')
+      const svgRect = el.getBoundingClientRect()
+      const viewBoxWidth = Number(
+        (el.getAttribute('viewBox') ?? '').trim().split(/\s+/)[2],
+      )
+      const scale = svgRect.width / viewBoxWidth
+      const renderedStroke =
+        parseFloat(view.getComputedStyle(el).strokeWidth) * scale
+      const paths = el.querySelectorAll('path')
+      let arcWidth = 0
+      for (let i = 0; i < paths.length; i++) {
+        arcWidth = Math.max(arcWidth, paths[i].getBBox().width)
+      }
+      return {
+        width: svgRect.width,
+        height: svgRect.height,
+        renderedStroke,
+        outerDiameter: arcWidth * scale + renderedStroke,
+      }
+    })
+  expect(rebuyMetrics.width).toBe(22)
+  expect(rebuyMetrics.height).toBe(22)
+  expect(Math.abs(rebuyMetrics.outerDiameter - 22)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(rebuyMetrics.renderedStroke - 1.75)).toBeLessThanOrEqual(0.1)
 
   const count = await page.locator('.paper__title-count').first().boundingBox()
   expect(count && midX(count)).toBe(midX(pencil))

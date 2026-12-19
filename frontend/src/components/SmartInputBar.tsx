@@ -1,21 +1,29 @@
 import { ArrowUp, ScanBarcode, Store, Tag, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { formatPack } from '../lib/packFormat'
-import { parseInput } from '../lib/parseInput'
+import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { clientSideSuggestions } from '../lib/suggestions'
 import type { ListItem, ParsedInput, Suggestion } from '../types'
 import './SmartInputBar.css'
 
 const SIGIL_FIELDS: Record<string, 'brand' | 'stores'> = {
-  '#': 'brand',
-  '@': 'stores',
+  [FIELD_SIGILS.brand]: 'brand',
+  [FIELD_SIGILS.stores]: 'stores',
 }
+
+const SIGIL_CLASS = `[${Object.values(FIELD_SIGILS)
+  .map((s) => s.replace(/[\\\]^-]/g, '\\$&'))
+  .join('')}]`
+const ACTIVE_SIGIL_RE = new RegExp(
+  `(?:^|\\s)(${SIGIL_CLASS})(?!.*\\s${SIGIL_CLASS})`,
+  's',
+)
 
 function getActiveSigil(
   raw: string,
 ): { sigil: string; partial: string; start: number } | null {
   const masked = raw.replace(/"[^"]*"|'[^']*'/g, (m) => 'x'.repeat(m.length))
-  const match = /(?:^|\s)([#@+|*])(?!.*\s[#@+|*])/s.exec(masked)
+  const match = ACTIVE_SIGIL_RE.exec(masked)
   if (!match) return null
   const start = match.index + match[0].length - 1
   if (masked.slice(start) !== raw.slice(start)) return null
@@ -83,22 +91,20 @@ export function SmartInputBar({
   const [focused, setFocused] = useState(false)
   const activeSigil = getActiveSigil(value)
   const fieldSigil =
-    activeSigil && SIGIL_FIELDS[activeSigil.sigil]
-      ? (activeSigil.sigil as '#' | '@')
-      : null
+    activeSigil && activeSigil.sigil in SIGIL_FIELDS ? activeSigil.sigil : null
 
   const committed = fieldSigil
     ? parseInput(value.slice(0, activeSigil!.start))
     : null
 
   const displaySuggestions = fieldSigil
-    ? fieldSigil === '#' && committed!.brand
+    ? fieldSigil === FIELD_SIGILS.brand && committed!.brand
       ? []
       : clientSideSuggestions(
           items,
           SIGIL_FIELDS[fieldSigil],
           activeSigil!.partial,
-          fieldSigil === '#'
+          fieldSigil === FIELD_SIGILS.brand
             ? []
             : /\s$/.test(activeSigil!.partial)
               ? [...committed!.stores, activeSigil!.partial]

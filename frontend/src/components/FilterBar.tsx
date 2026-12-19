@@ -1,3 +1,4 @@
+import { FIELD_SIGILS } from '../lib/parseInput'
 import { storeKey } from '../lib/storeKey'
 import './FilterBar.css'
 
@@ -11,7 +12,7 @@ interface Props {
 export function FilterBar({ stores, query, onChange, hidden = false }: Props) {
   if (stores.length === 0) return null
 
-  const activeChip = query.startsWith('@')
+  const activeChip = query.startsWith(FIELD_SIGILS.stores)
     ? (stores.find((s) => storeKey(query.slice(1)) === storeKey(s)) ?? null)
     : null
 
@@ -36,7 +37,7 @@ export function FilterBar({ stores, query, onChange, hidden = false }: Props) {
             <button
               key={store}
               className={`filter-bar__chip${activeChip === store ? ' filter-bar__chip--active' : ''}`}
-              onClick={() => onChange(`@${store}`)}
+              onClick={() => onChange(`${FIELD_SIGILS.stores}${store}`)}
               aria-pressed={activeChip === store}
             >
               {store}

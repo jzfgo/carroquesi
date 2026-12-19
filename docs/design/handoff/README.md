@@ -52,6 +52,10 @@ disagree, the frames here win.
   name parser took out of the name: the «Deshacer» link next to the source
   note in the item sheet (22a) and in 10d, and both screens after undoing
   (2026-12-13). Its README restates the rules the frames encode.
+- `jav-351-ficha-field-icons/` — frames for the item sheet (22a) without
+  its subtitle (decided), and four options for an icon or glyph before each
+  «Producto» field label (open: the proposal is to drop them) (2026-12-19).
+  Its README restates the rules and what each outcome changes in the design system.
 - `jav-234-close-and-review/` — one set of shared parts for closing a trip
   (10b/10d) and reviewing a receipt (13a/13b) (2026-11-11). It replaces those
   frames' header, table head, rows, total, help text, save button and
