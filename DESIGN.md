@@ -282,10 +282,11 @@ The paper rungs below share the paper's chroma and hue:
 Inside a sheet, ink is achromatic, and what the household wrote is _written_:
 names, quantities, brands, shops, prices, totals are ink, with no UI glyph
 ever replacing a word of content. Icons live in the affordance — the circle,
-the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field
-label carries a quiet monospace glyph (`Aa`, `#`, `+`, `*`, `@`, `|`) in
-`--ink-2`. The glyph is neither content nor a control; it echoes the Smart
-Input bar's sigils alongside the word rather than replacing it. `tinta` and `verde` both resolve to `--ink-1` on
+the chevron, the pencil. One declared exception sits in the item ficha's
+«Producto» section. Each field label carries a quiet monospace glyph (`Aa`,
+`#`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a
+control; it echoes the Smart Input bar's sigils alongside the word rather
+than replacing it. `tinta` and `verde` both resolve to `--ink-1` on
 paper, and that is the point: the typography already encodes who wrote each
 line, so colour would repeat a signal that is carried better. This governs
 **content**, not controls — the status circle keeps its colour because it is
@@ -300,10 +301,10 @@ it passes _over something_. Measured: `--ink-2` is valid on `--paper-0`
 tightest pairing: do not darken the ground beneath it or lighten `--ink-2`
 without measuring again. It is **not** valid on the recessed rungs (4.38:1 on
 `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1`
-(9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in `--ink-2`, which
-gives 5.46:1 in light and 5.44:1 in dark instead of decorative `--ink-3`.
-Single-character sigils use `--font-mono` at 17px / 500; `Aa` uses 14px / 500
-at `-0.04em` tracking. The same duty
+(9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in
+`--ink-2`, which gives 5.46:1 in light and 5.44:1 in dark instead of
+decorative `--ink-3`. Single-character sigils use `--font-mono` at 17px / 500;
+`Aa` uses 14px / 500 at `-0.04em` tracking. The same duty
 applies to every new pairing: measure against the surface it will actually
 sit on, in both lights.
 
