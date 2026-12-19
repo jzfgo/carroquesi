@@ -6,7 +6,7 @@ from typing import Literal
 from sqlmodel import Session, col, func, select
 
 from app.db.models import ListItem, ListStore, Purchase, User
-from app.services.fold import fold_name
+from app.services.fold import product_key
 from app.services.public_name import public_name
 from app.services.quantity import (
     Basis,
@@ -182,7 +182,7 @@ def _line(item: ListItem, trip: Trip, tz: tzinfo) -> Line:
         trip_id=trip.id,
         day=trip.opened_at,
         month=trip.month,
-        product=(fold_name(item.name), fold_name(item.brand or "")),
+        product=product_key(item.name, item.brand),
         name=item.name,
         brand=item.brand,
         store_key=_key(store_raw),

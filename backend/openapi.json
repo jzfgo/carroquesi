@@ -5878,17 +5878,6 @@
             }
           },
           {
-            "in": "query",
-            "name": "scope",
-            "required": false,
-            "schema": {
-              "default": "this_list",
-              "pattern": "^(this_list|my_lists|all)$",
-              "title": "Scope",
-              "type": "string"
-            }
-          },
-          {
             "in": "header",
             "name": "x-dev-user-id",
             "required": false,

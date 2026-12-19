@@ -11,6 +11,7 @@ import {
   getLabel,
   getLists,
   getListUpdatedAt,
+  getPriceHistory,
   issueApiKey,
   regenerateApiKey,
   shortcutFileUrl,
@@ -153,6 +154,18 @@ describe('getListUpdatedAt', () => {
       expect.any(Object),
     )
     expect(result.updated_at).toBe('2026-01-01T00:00:00')
+  })
+})
+
+describe('getPriceHistory', () => {
+  it('GET the item prices with no query', async () => {
+    mockFetch.mockReturnValue(mockResponse({ entries: [] }))
+    const result = await getPriceHistory(mockGetToken, 'list-1', 'item-1')
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${BACKEND_URL}/lists/list-1/items/item-1/prices`,
+      expect.any(Object),
+    )
+    expect(result).toEqual({ entries: [] })
   })
 })
 

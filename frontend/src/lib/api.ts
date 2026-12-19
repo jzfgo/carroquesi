@@ -386,11 +386,10 @@ export function getPriceHistory(
   getToken: () => Promise<string>,
   listId: string,
   itemId: string,
-  scope: 'this_list' | 'my_lists' | 'all',
 ): Promise<PriceHistoryResponse> {
   return apiFetch(
     getToken,
-    `/lists/${listId}/items/${itemId}/prices?scope=${scope}`,
+    `/lists/${listId}/items/${itemId}/prices`,
   ) as Promise<PriceHistoryResponse>
 }
 

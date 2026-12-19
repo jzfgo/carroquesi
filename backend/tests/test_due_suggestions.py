@@ -301,3 +301,26 @@ def test_at_most_ten_due_suggestions(client: TestClient, session: Session, user,
             _buy(session, lst["id"], user.id, f"Cosa {n}", days)
 
     assert len(_due(client, lst["id"])) == 10
+
+
+def test_spellings_of_one_name_count_as_one_product(client: TestClient, session: Session, user):
+    lst = _create_list(client)
+    now = datetime.now(UTC)
+    for days, name in ((42, "Leche"), (28, "leche"), (14, "LECHE ")):
+        _add_purchased(session, lst["id"], user.id, name, now - timedelta(days=days))
+
+    names = [s["name"] for s in client.get(f"/lists/{lst['id']}/due-suggestions").json()]
+    assert names == ["LECHE "]
+
+
+def test_a_pending_line_spelled_otherwise_hides_the_suggestion(
+    client: TestClient, session: Session, user
+):
+    lst = _create_list(client)
+    now = datetime.now(UTC)
+    for i in range(3, 0, -1):
+        _add_purchased(session, lst["id"], user.id, "Platanos", now - timedelta(days=14 * i))
+    client.post(f"/lists/{lst['id']}/items", json={"name": "Plátanos"})
+
+    names = [s["name"] for s in client.get(f"/lists/{lst['id']}/due-suggestions").json()]
+    assert names == []
