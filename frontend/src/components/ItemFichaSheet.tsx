@@ -31,6 +31,7 @@ import {
   hasSize,
   samePack,
 } from '../lib/packFormat'
+import { FIELD_SIGILS } from '../lib/parseInput'
 import { formatChartDate, PriceBand } from '../lib/priceChart'
 import { normalizeEntries } from '../lib/priceNormalization'
 import { buildRastroSegments } from '../lib/rastro'
@@ -106,12 +107,6 @@ const FIELD_LABEL: Record<CatalogueField, string> = {
 interface Undo {
   before: string | PackFormat
   source: PackSource | null
-}
-
-function joinStores(names: string[]): string {
-  if (names.length <= 1) return names.join('')
-  if (names.length === 2) return `${names[0]} y ${names[1]}`
-  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
 }
 
 interface LatestPrice {
@@ -232,6 +227,7 @@ function LastPriceBlock({
 }
 
 function ProductField({
+  glyph,
   label,
   value,
   empty,
@@ -243,6 +239,7 @@ function ProductField({
   tip,
   undo,
 }: {
+  glyph: string
   label: string
   value: string | null
   empty: string
@@ -254,6 +251,10 @@ function ProductField({
   tip?: ReactNode
   undo?: { label: string; onUndo: () => void }
 }) {
+  const glyphClass =
+    glyph.length > 1
+      ? 'ficha__field-glyph ficha__field-glyph--compact'
+      : 'ficha__field-glyph'
   const valueClass = [
     'ficha__field-value',
     value !== null && mono ? 'ficha__field-value--mono' : null,
@@ -263,6 +264,9 @@ function ProductField({
     .join(' ')
   const row = undo ? (
     <div className="ficha__field">
+      <span className={glyphClass} aria-hidden="true">
+        {glyph}
+      </span>
       <span className="ficha__field-label">{label}</span>
       <span className="ficha__field-values">
         <button
@@ -298,6 +302,9 @@ function ProductField({
     </div>
   ) : (
     <button className="ficha__field ficha__field--tappable" onClick={onEdit}>
+      <span className={glyphClass} aria-hidden="true">
+        {glyph}
+      </span>
       <span className="ficha__field-label">{label}</span>
       <span className="ficha__field-values">
         <span className={valueClass}>{value ?? empty}</span>
@@ -831,12 +838,6 @@ export function ItemFichaSheet({
                     : shown.name
 
   const storeNames = shown.stores.map(displayStore)
-  const subtitle = [
-    shown.brand,
-    storeNames.length > 0 ? `en ${joinStores(storeNames)}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
   const rastroSegments = buildRastroSegments(item, members, entries)
   const typedCode = codeDraft.replace(/\s/g, '')
 
@@ -861,7 +862,6 @@ export function ItemFichaSheet({
           <div className="ficha">
             <div className="ficha__header">
               <div className="ficha__title">{shown.name}</div>
-              {subtitle && <div className="ficha__subtitle">{subtitle}</div>}
             </div>
 
             <LastPriceBlock
@@ -883,6 +883,7 @@ export function ItemFichaSheet({
                 Producto
               </div>
               <ProductField
+                glyph="Aa"
                 label="Nombre"
                 value={shown.name}
                 empty="Sin nombre"
@@ -893,6 +894,7 @@ export function ItemFichaSheet({
                 {...catalogueAction('name')}
               />
               <ProductField
+                glyph={FIELD_SIGILS.brand}
                 label="Marca"
                 value={shown.brand}
                 empty="Sin marca"
@@ -900,6 +902,7 @@ export function ItemFichaSheet({
                 {...catalogueAction('brand')}
               />
               <ProductField
+                glyph={FIELD_SIGILS.quantity}
                 label="Cantidad"
                 value={shown.quantity}
                 empty="Sin cantidad"
@@ -907,6 +910,7 @@ export function ItemFichaSheet({
               />
               {hasFormat && (
                 <ProductField
+                  glyph={FIELD_SIGILS.pack}
                   label="Formato"
                   value={shown.pack ? formatPack(shown.pack) : null}
                   empty="Sin formato"
@@ -941,12 +945,14 @@ export function ItemFichaSheet({
                 />
               )}
               <ProductField
+                glyph={FIELD_SIGILS.stores}
                 label="Tiendas"
                 value={storeNames.length > 0 ? storeNames.join(', ') : null}
                 empty="Sin tiendas"
                 onEdit={() => go('stores')}
               />
               <ProductField
+                glyph={FIELD_SIGILS.ean}
                 label="Código"
                 value={shown.ean}
                 empty="Sin código"

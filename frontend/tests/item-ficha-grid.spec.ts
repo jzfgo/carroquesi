@@ -10,6 +10,9 @@ import {
 const LIST_ID = SEED_LISTS[0].id
 const CAFE = SEED_ITEMS[LIST_ID][1]
 const GUTTER = 16
+const LEAD = 18
+const FICHA_GAP = 10
+const LABEL_X = GUTTER + LEAD + FICHA_GAP
 const AMOUNT_END = 2 * GUTTER + 14
 const GROUP_GAP = 24
 const HIT_TAP = 48
@@ -77,10 +80,21 @@ for (const width of [360, 412]) {
       GUTTER,
       0,
     )
-    expect((await boxOf(ficha.locator('.ficha__field-label'))).x).toBeCloseTo(
-      GUTTER,
-      0,
-    )
+    await expect(ficha.locator('.ficha__subtitle')).toHaveCount(0)
+    const glyphs = ficha.locator('.ficha__field-glyph')
+    const glyphCount = await glyphs.count()
+    expect(glyphCount).toBeGreaterThan(0)
+    for (let i = 0; i < glyphCount; i++) {
+      const box = await boxOf(glyphs.nth(i))
+      expect(box.x).toBeCloseTo(GUTTER, 0)
+      expect(box.width).toBeCloseTo(LEAD, 0)
+    }
+    const labels = ficha.locator('.ficha__field-label')
+    const labelCount = await labels.count()
+    expect(labelCount).toBe(glyphCount)
+    for (let i = 0; i < labelCount; i++) {
+      expect((await boxOf(labels.nth(i))).x).toBeCloseTo(LABEL_X, 0)
+    }
     expect(right(await boxOf(ficha.locator('.phb__store-price')))).toBeCloseTo(
       amountEnd,
       0,
@@ -107,11 +121,11 @@ for (const width of [360, 412]) {
     )
     await expect(code.locator('.ficha__field-chevron')).toHaveCount(0)
 
-    const subtitle = await boxOf(ficha.locator('.ficha__subtitle'))
+    const title = await boxOf(ficha.locator('.ficha__title'))
     const lastEyebrow = await boxOf(
       ficha.locator('.ficha__last .ficha__eyebrow'),
     )
-    expect(lastEyebrow.y - bottom(subtitle)).toBeCloseTo(GROUP_GAP, 0)
+    expect(lastEyebrow.y - bottom(title)).toBeCloseTo(GROUP_GAP, 0)
 
     const sections = ficha.locator('.ficha__section')
     const history = await boxOf(ficha.locator('.phb'))
@@ -133,9 +147,9 @@ for (const width of [360, 412]) {
       { ...entry(0, 'Mercadona', '07-01'), amount: null, is_sin_precio: true },
     ])
     await expect(ficha.locator('.ficha__last')).toHaveCount(0)
-    const subtitle = await boxOf(ficha.locator('.ficha__subtitle'))
+    const title = await boxOf(ficha.locator('.ficha__title'))
     const firstRow = await boxOf(ficha.locator('.phb__store-row'))
-    expect(firstRow.y - bottom(subtitle)).toBeCloseTo(GROUP_GAP, 0)
+    expect(firstRow.y - bottom(title)).toBeCloseTo(GROUP_GAP, 0)
   })
 
   test(`the ficha's steps sit on the grid at ${width}px`, async ({ page }) => {
