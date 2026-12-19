@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from pytest_httpx import HTTPXMock
 from sqlmodel import Session, select
@@ -159,6 +160,25 @@ def test_a_product_with_no_categories_caches_an_empty_list(
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == _EAN13)).one()
     assert cached.categories_tags == []
     assert cached.category is None
+
+
+@pytest.mark.parametrize(
+    ("fields", "tags", "category"),
+    [
+        ({"compared_to_category": "en:beers"}, [], "en:beers"),
+        ({"categories_tags": ["en:beers"]}, ["en:beers"], None),
+    ],
+)
+def test_the_category_and_the_tags_are_read_apart(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session, fields, tags, category
+):
+    product = {"product_name": "Cerveza", **fields}
+    httpx_mock.add_response(url=_OFF_URL_EAN13, json={"status": "success", "product": product})
+    client.get(f"/barcode/{_EAN13}")
+
+    cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == _EAN13)).one()
+    assert cached.categories_tags == tags
+    assert cached.category == category
 
 
 def test_sends_the_package_size_as_a_format(client: TestClient, httpx_mock: HTTPXMock):

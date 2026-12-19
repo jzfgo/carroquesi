@@ -13,15 +13,18 @@ from app.db.models import BarcodeCache
 from app.db.session import get_engine
 from app.services.off_product import OffProduct, fetch_product
 
+PAUSE_SECONDS = 1.0
+BATCH = 50
+
 DESCRIPTION = (
     "Look up again in Open Food Facts every cached EAN stored before its "
     "categories were, and fill categories_tags and category. Name, brand, "
     "stores and quantity are left as they are. One-off: delete this script "
     "and its test once it has run in production. Without --apply it is a "
-    "read-only dry run that still asks OFF, and prints what it would write."
+    "read-only dry run that still asks OFF, and prints what it would write. "
+    f"With --apply it commits every {BATCH} EANs, so an interrupted run keeps "
+    "what it saved and the next run picks up the rest."
 )
-
-PAUSE_SECONDS = 1.0
 
 
 @dataclass
@@ -37,10 +40,13 @@ class Plan:
     unanswered: list[BarcodeCache]
 
 
-def plan(
+def backfill(
     session: Session,
+    *,
+    write: bool,
     fetch: Callable[[str], OffProduct | None] = fetch_product,
     pause: Callable[[], None] = lambda: time.sleep(PAUSE_SECONDS),
+    batch: int = BATCH,
 ) -> Plan:
     rows = session.exec(
         select(BarcodeCache)
@@ -55,16 +61,17 @@ def plan(
         found = fetch(row.ean)
         if found is None:
             unanswered.append(row)
-        else:
-            changes.append(Change(row, found.categories_tags, found.category))
+            continue
+        changes.append(Change(row, found.categories_tags, found.category))
+        if write:
+            row.categories_tags = found.categories_tags
+            row.category = found.category
+            session.add(row)
+            if len(changes) % batch == 0:
+                session.commit()
+    if write:
+        session.commit()
     return Plan(changes, unanswered)
-
-
-def apply(session: Session, planned: Plan) -> None:
-    for change in planned.changes:
-        change.row.categories_tags = change.categories_tags
-        change.row.category = change.category
-        session.add(change.row)
 
 
 def _report(planned: Plan) -> None:
@@ -97,11 +104,9 @@ def main() -> None:
     with Session(get_engine()) as session:
         if not args.apply:
             _read_only(session)
-        planned = plan(session)
+        planned = backfill(session, write=args.apply)
         _report(planned)
         if args.apply:
-            apply(session, planned)
-            session.commit()
             print("Aplicado.")
         else:
             print("Prueba en seco: nada escrito. Repite con --apply para escribir.")
