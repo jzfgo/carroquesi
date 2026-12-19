@@ -454,7 +454,6 @@ export default function ReceiptScanSheet({
   function pickSuggestion(suggestion: Suggestion) {
     setResolveRadioId(null)
     setResolveText(withBrandSigil(suggestion.name, suggestion.brand))
-    setResolveEan(null)
     setResolveDirty(false)
     setResolveSuggestions([])
   }
