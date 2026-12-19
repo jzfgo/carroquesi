@@ -124,8 +124,9 @@ def test_the_dry_run_session_refuses_writes(session: Session):
     backfill._read_only(session)
     session.add(BarcodeCache(ean="8480000000001", name="Leche"))
 
-    with pytest.raises(OperationalError):
-        session.commit()
-
-    session.rollback()
-    session.connection().exec_driver_sql("PRAGMA query_only = OFF")
+    try:
+        with pytest.raises(OperationalError):
+            session.commit()
+    finally:
+        session.rollback()
+        session.connection().exec_driver_sql("PRAGMA query_only = OFF")
