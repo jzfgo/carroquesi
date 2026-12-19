@@ -1,18 +1,26 @@
 import type { ParsedInput } from '../types'
 import { readPackText } from './packText'
 
+export const FIELD_SIGILS = {
+  quantity: '+',
+  brand: '#',
+  stores: '@',
+  ean: '|',
+  pack: '*',
+} as const
+
 const SINGLE_SIGIL_MAP: Record<
   string,
   keyof Omit<ParsedInput, 'name' | 'stores' | 'pack'>
 > = {
-  '+': 'quantity',
-  '#': 'brand',
+  [FIELD_SIGILS.quantity]: 'quantity',
+  [FIELD_SIGILS.brand]: 'brand',
 }
 
-const QUOTED_RE = /([+#@|*]?)(?:"([^"]*)"|'([^']*)')/g
+const QUOTED_RE = /(?:"([^"]*)"|'([^']*)')/g
 const PH = String.fromCharCode(0)
 const RESTORE_RE = new RegExp(PH + 'q(\\d+)' + PH, 'g')
-const SIGILS = '+#@|*'
+const SIGILS: ReadonlySet<string> = new Set(Object.values(FIELD_SIGILS))
 const PACK_START_RE = new RegExp(`^(?:\\d|[x×]\\d|pack\\d|${PH})`, 'i')
 
 function opensPack(value: string, next: string | undefined): boolean {
@@ -27,10 +35,10 @@ export function parseInput(raw: string): ParsedInput {
   const placeholders: string[] = []
   const withPlaceholders = raw.replace(
     QUOTED_RE,
-    (_match, sigil: string, dq: string | undefined, sq: string | undefined) => {
+    (_match, dq: string | undefined, sq: string | undefined) => {
       const key = `${PH}q${placeholders.length}${PH}`
       placeholders.push(dq ?? sq ?? '')
-      return `${sigil}${key}`
+      return key
     },
   )
   const restore = (s: string) =>
@@ -47,7 +55,7 @@ export function parseInput(raw: string): ParsedInput {
   const nameWords: string[] = []
 
   let currentField:
-    keyof Omit<ParsedInput, 'name' | 'stores' | 'pack'> | '@' | null = null
+    keyof Omit<ParsedInput, 'name' | 'stores' | 'pack'> | 'stores' | null = null
   const tokenWords: Record<string, string[]> = {}
   const storeEntries: string[][] = []
 
@@ -55,13 +63,16 @@ export function parseInput(raw: string): ParsedInput {
     const word = words[i]
     const sigil = word[0]
 
-    if (sigil === '|') {
+    if (sigil === FIELD_SIGILS.ean) {
       currentField = null
       const digits = word.slice(1)
       if (/^\d{8}$|^\d{13}$/.test(digits) && result.ean === undefined) {
         result.ean = digits
       }
-    } else if (sigil === '*' && opensPack(word.slice(1), words[i + 1])) {
+    } else if (
+      sigil === FIELD_SIGILS.pack &&
+      opensPack(word.slice(1), words[i + 1])
+    ) {
       currentField = null
       let pack = readPackText(restore(word.slice(1)))
       let taken = 0
@@ -69,7 +80,7 @@ export function parseInput(raw: string): ParsedInput {
         let k = 1;
         k <= MAX_PACK_WORDS &&
         i + k < words.length &&
-        !SIGILS.includes(words[i + k][0]);
+        !SIGILS.has(words[i + k][0]);
         k++
       ) {
         const run = [word.slice(1), ...words.slice(i + 1, i + k + 1)]
@@ -81,16 +92,16 @@ export function parseInput(raw: string): ParsedInput {
       }
       if (result.pack === undefined) result.pack = pack
       i += taken
-    } else if (sigil === '@') {
+    } else if (sigil === FIELD_SIGILS.stores) {
       storeEntries.push([word.slice(1)])
-      currentField = '@'
+      currentField = 'stores'
     } else if (sigil in SINGLE_SIGIL_MAP) {
       const field = SINGLE_SIGIL_MAP[sigil]
       if (!(field in tokenWords)) {
         tokenWords[field] = [word.slice(1)]
       }
       currentField = field
-    } else if (currentField === '@') {
+    } else if (currentField === 'stores') {
       storeEntries[storeEntries.length - 1].push(word)
     } else if (currentField) {
       tokenWords[currentField as string].push(word)

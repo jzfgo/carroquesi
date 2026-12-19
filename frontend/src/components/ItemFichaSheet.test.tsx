@@ -1286,3 +1286,62 @@ test('a format from the name with no typed name to go back to has no undo', () =
   expect(screen.getByText('del nombre')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Deshacer/ })).toBeNull()
 })
+
+test('the main view has no subtitle, while the barcode step keeps its own', () => {
+  renderSheet({ brand: 'Marcilla', stores: ['Mercadona', 'Carrefour'] })
+  expect(document.querySelector('.ficha__subtitle')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: /^Código/ }))
+  const subtitle = document.querySelector('.ficha__subtitle')
+  expect(subtitle).not.toBeNull()
+  expect(subtitle).toHaveTextContent('Código de barras')
+})
+
+test('the Producto fields show the input bar sigils as hidden glyphs', () => {
+  renderSheet({
+    ...cutFromName,
+    brand: 'Marcilla',
+    quantity: '2',
+    stores: ['Mercadona'],
+    ean: '8410091034210',
+  })
+
+  const glyphs = [...document.querySelectorAll('.ficha__field-glyph')]
+  expect(glyphs.map((el) => el.textContent)).toEqual([
+    'Aa',
+    '#',
+    '+',
+    '*',
+    '@',
+    '|',
+  ])
+  for (const el of glyphs) {
+    expect(el).toHaveAttribute('aria-hidden', 'true')
+  }
+  expect(glyphs[0]).toHaveClass('ficha__field-glyph--compact')
+  for (const el of glyphs.slice(1)) {
+    expect(el).not.toHaveClass('ficha__field-glyph--compact')
+  }
+
+  expect(screen.getByRole('button', { name: /^Nombre/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Marca/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Cantidad/ })).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: /^Cambiar formato/ }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Tiendas/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Código/ })).toBeInTheDocument()
+})
+
+test('a weighed item hides the Formato row and its glyph', () => {
+  renderSheet({
+    price_per: 'KILOGRAM',
+    brand: 'Marcilla',
+    quantity: '1 kg',
+    stores: ['Mercadona'],
+    ean: '8410091034210',
+  })
+
+  const glyphs = [...document.querySelectorAll('.ficha__field-glyph')]
+  expect(glyphs.map((el) => el.textContent)).toEqual(['Aa', '#', '+', '@', '|'])
+})

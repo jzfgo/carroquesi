@@ -30,7 +30,7 @@ import { FLAGS } from '../lib/featureFlags'
 import { isTripOpen } from '../lib/isTripOpen'
 import { computeCostSummary, tripDateInput } from '../lib/itemCost'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
-import { parseInput } from '../lib/parseInput'
+import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { canReceivePush, enablePush, permissionState } from '../lib/push'
 import { parseReceiptWithAi } from '../lib/receiptAi'
 import { countPdfPages, uploadReceiptFile } from '../lib/receiptUpload'
@@ -789,7 +789,7 @@ export function ListScreen({
 
   const handleScanNotFound = useCallback((ean: string) => {
     setScanning(false)
-    setInputValue(`|${ean}`)
+    setInputValue(`${FIELD_SIGILS.ean}${ean}`)
   }, [])
 
   const handleScanError = useCallback(

@@ -1,5 +1,6 @@
 .item-ficha-sheet {
   --ficha-gap: 10px;
+  --ficha-lead: 18px;
   --ficha-trail: calc(var(--gutter) + 14px - var(--ficha-gap));
   --chart-ink: var(--ink-1);
   --chart-band: color-mix(in srgb, var(--ink-1) 10%, transparent);
@@ -302,7 +303,7 @@
 
 .ficha__field {
   display: grid;
-  grid-template-columns: 1fr auto var(--ficha-trail);
+  grid-template-columns: var(--ficha-lead) 1fr auto var(--ficha-trail);
   gap: var(--ficha-gap);
   align-items: center;
   width: 100%;
@@ -311,6 +312,22 @@
   background: none;
   text-align: left;
   font-family: inherit;
+}
+
+.ficha__field-glyph {
+  font-family: var(--font-mono);
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- a glyph in a fixed leading column is an icon, sized in px */
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.ficha__field-glyph--compact {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- a glyph in a fixed leading column is an icon, sized in px */
+  font-size: 14px;
+  letter-spacing: -0.04em;
 }
 
 .ficha__field--tappable {
