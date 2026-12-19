@@ -1,29 +1,19 @@
 from typing import Annotated
 
-import httpx
 from fastapi import APIRouter, HTTPException, Path
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
-from app.core.http import HEADERS as _OFF_HEADERS
 from app.db.models import BarcodeCache
 from app.dependencies import CurrentSession, CurrentUser, require_member
 from app.schemas.barcode import BarcodeRead
+from app.services.off_product import fetch_product
 from app.services.pack_from_name import format_from_off, format_in_list
 from app.services.store_key import store_key
 
 router = APIRouter(tags=["barcode"])
 
 _EAN_PATTERN = r"^\d{8}$|^\d{13}$"
-
-_FOUND_STATUSES = ("success", 1)
-
-_SISTER_SITES = [
-    "https://es.openfoodfacts.org/api/v2/product/{ean}.json",
-    "https://es.openbeautyfacts.org/api/v2/product/{ean}.json",
-    "https://es.openproductsfacts.org/api/v2/product/{ean}.json",
-    "https://es.openpetfoodfacts.org/api/v2/product/{ean}.json",
-]
 
 
 def _parse_stores(raw: str | None) -> list[str]:
@@ -47,37 +37,6 @@ def _to_read(entry: BarcodeCache, list_pack: dict | None = None) -> BarcodeRead:
     )
 
 
-def _fetch_product(ean: str) -> tuple[str, str | None, str | None, str | None] | None:
-    for url_template in _SISTER_SITES:
-        try:
-            resp = httpx.get(url_template.format(ean=ean), headers=_OFF_HEADERS, timeout=5.0)
-            data = resp.json()
-        except Exception:
-            continue
-
-        if data.get("status") not in _FOUND_STATUSES or "product" not in data:
-            continue
-
-        product = data["product"]
-        name = (
-            product.get("product_name_es")
-            or product.get("product_name")
-            or product.get("generic_name_es")
-            or product.get("generic_name")
-            or ""
-        )
-        if not name:
-            continue
-
-        brands_raw = product.get("brands") or ""
-        brand = brands_raw.split(",")[0].strip() or None
-        stores = product.get("stores") or None
-        quantity = product.get("quantity") or None
-        return name, brand, stores, quantity
-
-    return None
-
-
 def get_barcode(
     ean: Annotated[str, Path(pattern=_EAN_PATTERN)],
     current_user: CurrentUser,
@@ -93,14 +52,21 @@ def get_barcode(
     if cached:
         return _to_read(cached, list_pack)
 
-    result = _fetch_product(ean)
-    if result is None:
+    found = fetch_product(ean)
+    if found is None:
         if list_pack is not None:
             return BarcodeRead(ean=ean, list_pack=list_pack)
         raise HTTPException(status_code=404, detail="Product not found")
 
-    name, brand, stores, quantity = result
-    entry = BarcodeCache(ean=ean, name=name, brand=brand, stores=stores, quantity=quantity)
+    entry = BarcodeCache(
+        ean=ean,
+        name=found.name,
+        brand=found.brand,
+        stores=found.stores,
+        quantity=found.quantity,
+        categories_tags=found.categories_tags,
+        category=found.category,
+    )
     session.add(entry)
     try:
         session.commit()
