@@ -134,8 +134,7 @@ Each run works in two steps.
    if, at the time of the write, the row still has no category or still
    has `ai`. So an `off` or `typed` category stored while the batch runs
    is never overwritten. A «none» writes nothing to `list_products`. The
-   first run is the backfill: it finds every product the list already
-   has.
+   first run reaches every product the list already has.
 
 Each batch commits on its own. A run cut short, by Cloud Run's request
 limit or anything else, keeps what it wrote, and the next one goes on from
