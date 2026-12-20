@@ -46,6 +46,20 @@ that EAN. With none, it takes the package size Open Food Facts gives for
 the code, when that size is plain («1,5 l», «6 x 33 cl»). The household's
 own lines come first: they record what it bought, and Open Food Facts is
 crowd-typed.
+A new line with no EAN, from any path, inherits one from the same list's
+lines of its product (name and brand, folded) when the choice is clear:
+the product has one EAN there, or the line has a size and exactly one
+EAN was seen with that size. With a size no EAN was seen with, the line
+takes the one EAN seen only without a size, unless Open Food Facts gives
+that EAN another size. Sizes compare in a base unit, so «50 cl» matches
+«500 ml». A size the only EAN contradicts, several EANs and no size, or
+a line sold by weight inherit nothing, and neither does a rename
+(`services/ean_inheritance.py`). A line sold by weight lends no EAN
+either. The inherited EAN brings its format like a scanned one when the
+line has no size yet; a size the line already has stays, even a copied
+one, since it picked the EAN. The duplicate check sees the inherited
+EAN: a pending line with that EAN under another name makes the add a
+duplicate.
 A format copied from another line, by EAN or by re-buy, is a guess on the
 new line, even when it was typed by hand on the line it came from. A typed
 format is protected only on the line it was typed on, so a format typed in
