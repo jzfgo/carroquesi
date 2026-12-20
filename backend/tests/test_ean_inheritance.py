@@ -1,4 +1,9 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi.testclient import TestClient
+from sqlmodel import Session
+
+from app.db.models import ListItem, Purchase
 
 MUSA = "8410000000017"
 AGUA_BIG = "8400000000018"
@@ -128,3 +133,51 @@ def test_a_container_alone_is_no_size_to_pick_by(client: TestClient):
     _bought(client, lst["id"], "Leche Brik", ean=AGUA_SMALL)
 
     assert _add(client, lst["id"], "Leche Brik")["ean"] is None
+
+
+def test_a_sized_line_takes_the_only_ean_seen_without_a_size(client: TestClient):
+    lst = _create_list(client)
+    _bought(client, lst["id"], "Agua 1,5L", ean=AGUA_BIG)
+    _bought(client, lst["id"], "Agua", ean=AGUA_SMALL)
+
+    assert _add(client, lst["id"], "Agua 1L")["ean"] == AGUA_SMALL
+
+
+def test_a_size_matches_in_another_unit(client: TestClient):
+    lst = _create_list(client)
+    _bought(client, lst["id"], "Agua 500ml", ean=AGUA_SMALL)
+    _bought(client, lst["id"], "Agua", ean=AGUA_BIG)
+
+    assert _add(client, lst["id"], "Agua 50cl")["ean"] == AGUA_SMALL
+
+
+def test_a_weighed_line_lends_no_ean(client: TestClient):
+    lst = _create_list(client)
+    _bought(client, lst["id"], "Queso", ean=MUSA, price=9.9, price_per="KILOGRAM")
+
+    assert _add(client, lst["id"], "Queso")["ean"] is None
+
+
+def test_an_inherited_ean_finds_the_pending_line_that_carries_it(client: TestClient):
+    lst = _create_list(client)
+    _bought(client, lst["id"], "Mayonesa", brand="Musa", ean=MUSA)
+    _add(client, lst["id"], "Mayo Musa", ean=MUSA)
+
+    response = client.post(f"/lists/{lst['id']}/items", json={"name": "Mayonesa", "brand": "Musa"})
+
+    assert response.status_code == 409
+
+
+def test_a_rebuy_inherits_the_ean(client: TestClient, session: Session):
+    lst = _create_list(client)
+    old = _bought(client, lst["id"], "Mayonesa")
+    _bought(client, lst["id"], "Mayonesa", ean=MUSA)
+    trip = session.get_one(Purchase, session.get_one(ListItem, old["id"]).purchase_id)
+    trip.closed_at = datetime.now(UTC) - timedelta(minutes=1)
+    session.add(trip)
+    session.commit()
+
+    response = client.post(f"/lists/{lst['id']}/purchases/{trip.id}/items/{old['id']}/rebuy")
+
+    assert response.status_code == 201
+    assert response.json()["ean"] == MUSA

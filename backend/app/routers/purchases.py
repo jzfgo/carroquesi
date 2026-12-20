@@ -313,11 +313,6 @@ def rebuy_item(
     store = line.price_store or trip.store
     stores = [store] if store and store.strip() else []
 
-    existing = find_pending_duplicate(session, lst.id, line.name, line.ean)
-    if existing is not None:
-        response.status_code = status.HTTP_200_OK
-        return read_item(session, existing)
-
     pending = ListItem(
         list_id=lst.id,
         added_by=current_user.id,
@@ -333,6 +328,12 @@ def rebuy_item(
         pack_source="copied" if line.pack else None,
         pack_container_source="copied" if line.pack_container else None,
     )
+    inherit_ean(session, pending)
+    existing = find_pending_duplicate(session, lst.id, pending.name, pending.ean)
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return read_item(session, existing)
+
     session.add(pending)
     if stores:
         ensure_stores(session, lst.id, stores)
