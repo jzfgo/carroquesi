@@ -14,7 +14,7 @@ from sqlmodel import Session, col, select, text
 from app.db.models import BarcodeCache, ListItem
 from app.db.session import get_engine
 from app.routers.barcode import _EAN_PATTERN
-from app.services.off_product import OffProduct, OffUnavailable, fetch_product
+from app.services.off_product import OffProduct, OffRateLimited, OffUnavailable, fetch_product
 
 PAUSE_SECONDS = 1.0
 BATCH = 50
@@ -90,11 +90,15 @@ def backfill(
 ) -> Plan:
     changes: list[Change] = []
     unanswered: list[Pending] = []
-    for i, pending in enumerate(_pending(session)):
+    pendings = _pending(session)
+    for i, pending in enumerate(pendings):
         if i:
             pause()
         try:
             found = fetch(pending.ean)
+        except OffRateLimited:
+            unanswered.extend(pendings[i:])
+            break
         except OffUnavailable:
             found = None
         if found is None:

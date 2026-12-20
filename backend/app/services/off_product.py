@@ -6,6 +6,8 @@ from app.core.http import HEADERS
 
 FOUND_STATUSES = ("success", 1)
 
+ANSWER_STATUSES = (200, 404)
+
 SISTER_SITES = [
     "https://es.openfoodfacts.org/api/v2/product/{ean}.json",
     "https://es.openbeautyfacts.org/api/v2/product/{ean}.json",
@@ -29,6 +31,10 @@ FIELDS = ",".join(
 
 
 class OffUnavailable(Exception):
+    pass
+
+
+class OffRateLimited(OffUnavailable):
     pass
 
 
@@ -77,13 +83,17 @@ def fetch_product(ean: str) -> OffProduct | None:
             unanswered = True
             continue
         if resp.status_code == 429:
-            raise OffUnavailable
-        if resp.status_code >= 500:
+            raise OffRateLimited
+        if resp.status_code not in ANSWER_STATUSES:
             unanswered = True
             continue
         try:
             data = resp.json()
         except ValueError:
+            unanswered = True
+            continue
+        if not isinstance(data, dict):
+            unanswered = True
             continue
 
         if data.get("status") not in FOUND_STATUSES or "product" not in data:

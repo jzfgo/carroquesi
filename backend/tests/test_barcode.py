@@ -97,9 +97,7 @@ def test_falls_back_to_beauty_site_when_food_not_found(client: TestClient, httpx
 
 
 def test_falls_back_after_unreachable_site(client: TestClient, httpx_mock: HTTPXMock):
-    import httpx as _httpx
-
-    httpx_mock.add_exception(_httpx.ConnectError("unreachable"), url=_OFF_URL_EAN13)
+    httpx_mock.add_exception(httpx.ConnectError("unreachable"), url=_OFF_URL_EAN13)
     httpx_mock.add_response(url=_OBF_URL_EAN13, json=OFF_MAHOU)
     data = client.get(f"/barcode/{_EAN13}").json()
     assert data["name"] == "Cerveza especial"
@@ -108,10 +106,8 @@ def test_falls_back_after_unreachable_site(client: TestClient, httpx_mock: HTTPX
 def test_returns_503_when_all_sites_unreachable(
     client: TestClient, httpx_mock: HTTPXMock, session: Session
 ):
-    import httpx as _httpx
-
     for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
-        httpx_mock.add_exception(_httpx.ConnectError("unreachable"), url=url)
+        httpx_mock.add_exception(httpx.ConnectError("unreachable"), url=url)
     assert client.get(f"/barcode/{_EAN13}").status_code == 503
     assert session.exec(select(BarcodeCache)).first() is None
 
@@ -139,6 +135,42 @@ def test_a_body_that_is_not_json_tries_the_next_site(client: TestClient, httpx_m
     httpx_mock.add_response(url=_OFF_URL_EAN13, text="<html>Mantenimiento</html>")
     httpx_mock.add_response(url=_OBF_URL_EAN13, json=OFF_MAHOU)
     assert client.get(f"/barcode/{_EAN13}").json()["name"] == "Cerveza especial"
+
+
+def test_every_site_failing_with_a_server_error_is_a_503(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session
+):
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, status_code=502)
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+    assert session.exec(select(BarcodeCache)).first() is None
+
+
+def test_a_rate_limit_after_a_server_error_stops_the_round(
+    client: TestClient, httpx_mock: HTTPXMock
+):
+    httpx_mock.add_response(url=_OFF_URL_EAN13, status_code=500)
+    httpx_mock.add_response(url=_OBF_URL_EAN13, status_code=429)
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+    assert len(httpx_mock.get_requests()) == 2
+
+
+def test_every_site_answering_html_is_a_503_not_a_404(client: TestClient, httpx_mock: HTTPXMock):
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, text="<html>Mantenimiento</html>")
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+
+
+def test_a_blocked_request_is_a_503_not_a_404(client: TestClient, httpx_mock: HTTPXMock):
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, status_code=403, text="Forbidden")
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+
+
+def test_json_that_is_not_an_object_is_a_503(client: TestClient, httpx_mock: HTTPXMock):
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, json=["no", "es", "un", "objeto"])
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
 
 
 def test_a_server_error_falls_back_to_the_next_site(client: TestClient, httpx_mock: HTTPXMock):

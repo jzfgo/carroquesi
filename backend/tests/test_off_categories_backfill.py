@@ -4,7 +4,7 @@ from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, select
 
 from app.db.models import BarcodeCache, ListItem
-from app.services.off_product import OffProduct, OffUnavailable
+from app.services.off_product import OffProduct, OffRateLimited, OffUnavailable
 from scripts import backfill_off_categories as backfill
 
 LECHE = OffProduct(
@@ -207,3 +207,21 @@ def test_an_unavailable_off_leaves_the_ean_unanswered(session: Session):
     planned = _backfill(session, fetch)
     assert planned.changes == []
     assert [p.row for p in planned.unanswered] == [row]
+
+
+def test_a_rate_limit_stops_the_run_and_leaves_the_rest_unanswered(session: Session):
+    first = _cached(session, "8480000000001")
+    second = _cached(session, "8480000000002")
+    third = _cached(session, "8480000000003")
+    asked: list[str] = []
+
+    def fetch(ean: str) -> OffProduct:
+        asked.append(ean)
+        if ean == second.ean:
+            raise OffRateLimited
+        return LECHE
+
+    planned = _backfill(session, fetch)
+    assert asked == [first.ean, second.ean]
+    assert [c.row for c in planned.changes] == [first]
+    assert [p.row for p in planned.unanswered] == [second, third]
