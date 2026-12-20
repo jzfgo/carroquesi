@@ -215,7 +215,7 @@ export function CloseTripSheet({
     let cancelled = false
     for (const line of lines) {
       if (!line.item_id || histories[line.item_id]) continue
-      getPriceHistory(getToken, listId, line.item_id, 'this_list')
+      getPriceHistory(getToken, listId, line.item_id)
         .then((r) => {
           if (!cancelled)
             setHistories((h) => ({ ...h, [line.item_id!]: r.entries }))

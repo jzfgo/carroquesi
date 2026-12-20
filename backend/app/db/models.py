@@ -209,6 +209,10 @@ class BarcodeCache(SQLModel, table=True):
     brand: str | None = None
     stores: str | None = None
     quantity: str | None = None
+    categories_tags: list[str] | None = Field(
+        default=None, sa_column=Column(JSON(none_as_null=True))
+    )
+    category: str | None = None
     created_at: datetime = Field(default_factory=_now)
 
 

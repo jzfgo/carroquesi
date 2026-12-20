@@ -510,7 +510,7 @@ export function ItemFichaSheet({
 
   useEffect(() => {
     let cancelled = false
-    getPriceHistory(getToken, listId, item.id, 'this_list')
+    getPriceHistory(getToken, listId, item.id)
       .then((data) => {
         if (!cancelled) setEntries(data.entries)
       })

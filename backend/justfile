@@ -85,3 +85,7 @@ set-admin uid:
 # Manage a feature flag for a user (usage: just backend feature <firebase_uid> <flag> <on|off|reset>)
 feature uid flag action:
     uv run python scripts/manage_feature.py {{ uid }} {{ flag }} {{ action }}
+
+# Fill the OFF categories of EANs cached before they were stored; a dry run unless you pass --apply (usage: just backend backfill-off-categories [--apply])
+backfill-off-categories *args:
+    uv run python scripts/backfill_off_categories.py {{ args }}

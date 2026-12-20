@@ -6,6 +6,7 @@ from sqlmodel import Session, col, select
 from app.db.models import ListItem, Purchase, ReceiptScan
 from app.schemas.items import ItemRead
 from app.services import trips
+from app.services.fold import product_key
 
 ORPHAN_PURCHASE_ENDS_AT = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -35,14 +36,14 @@ def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
         )
     ).all()
     weighed_eans = {(list_id, ean) for list_id, _, _, ean in weighed if ean}
-    weighed_names = {(list_id, name, brand) for list_id, name, brand, _ in weighed}
+    weighed_products = {(list_id, product_key(name, brand)) for list_id, name, brand, _ in weighed}
 
     reads = []
     for item in items:
         facts: dict[str, object] = {
             "bought_by_weight": (item.list_id, item.ean) in weighed_eans
             if item.ean
-            else (item.list_id, item.name, item.brand) in weighed_names
+            else (item.list_id, product_key(item.name, item.brand)) in weighed_products
         }
         trip = trips_by_id.get(item.purchase_id) if item.purchase_id else None
         if trip is not None:

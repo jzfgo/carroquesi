@@ -126,17 +126,16 @@ def get_due_suggestions(
 
     groups: dict[str, list[ListItem]] = defaultdict(list)
     for item in purchased_items:
-        groups[item.name.lower()].append(item)
+        groups[item.name_folded].append(item)
 
-    unpurchased_names = {
-        row.lower()
-        for row in session.exec(
-            select(ListItem.name).where(
+    unpurchased_names = set(
+        session.exec(
+            select(ListItem.name_folded).where(
                 ListItem.list_id == lst.id,
                 col(ListItem.purchased_at).is_(None),
             )
         ).all()
-    }
+    )
 
     results = []
     for name_key, items in groups.items():
