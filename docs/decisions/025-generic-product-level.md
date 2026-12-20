@@ -177,7 +177,8 @@ here: a batch of names has no image, and the key stays server-side. The
 browser call has an on-device fallback; a backend call has none, and that
 is accepted. ADR-004 gets a line pointing here when this ADR is accepted,
 since it is no longer the only record of how Gemini is called. A backend
-call also lets a self-hosted deployment bring its own model later. It stays one AI provider.
+call also lets a self-hosted deployment bring its own model later. It
+stays one AI provider.
 
 Options considered:
 
