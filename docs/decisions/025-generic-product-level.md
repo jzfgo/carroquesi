@@ -44,7 +44,8 @@ brand_folded)` unique, the two halves of `product_key`
 (`app/services/fold.py`), with `category` (an Open Food Facts category id),
 `category_source` (`off`, `ai`, `typed`) and `classified_at` (when the AI
 last answered for it). Lines keep their text and resolve to a row through
-`product_key`, with no foreign key. A rename moves the line to another row. This is ADR-013's pattern.
+`product_key`, with no foreign key. A rename moves the line to another
+row. This is ADR-013's pattern.
 
 It is per list because a product key is a list's own text: «Leche» in one
 list need not be «Leche» in another. A shared table keyed by text would
@@ -63,10 +64,10 @@ A closed vocabulary of Open Food Facts category ids, a few hundred common
 grocery and household categories at one useful depth («en:whole-milks»,
 «en:fresh-tomatoes», «en:dishwasher-detergents»). Every stored category is
 in it. It lives in a `categories` table: the Open Food Facts id and the
-Spanish name the app shows, taken from the taxonomy's own translation.
-`list_products.category` has a foreign key to it, so an entry still in use
-cannot be removed until its products move to another one. Renaming the
-Spanish name changes nothing stored.
+Spanish name the app shows, taken from the taxonomy's own translation,
+and `added_at`. `list_products.category` has a foreign key to it, so an
+entry still in use cannot be removed until its products move to another
+one. Renaming the Spanish name changes nothing stored.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
@@ -99,27 +100,54 @@ carry several EANs with different categories, the most recent line wins.
 ### Classifying products with no EAN
 
 The backend classifies once a night, through a second scheduled endpoint,
-`POST /internal/products/classify`. It follows ADR-018: the same
-`X-Trigger-Token` header and token, its own scheduler entry, and safe to
-fire more often. ADR-018 is amended to name it when this ADR is accepted.
+`POST /internal/products/classify`. It follows ADR-018: the
+`X-Trigger-Token` header, with a token of its own
+(`CLASSIFY_TRIGGER_TOKEN`; empty = endpoint off), so a deployment can run
+the report without classifying. It has its own scheduler entry. ADR-018 is
+amended to name it when this ADR is accepted. With no Gemini credential
+configured the endpoint does nothing and stamps nothing, as ADR-018's
+trigger claims nothing while email is off.
 
 For each list whose owner has the flag and has given the consent (the
-owner decides for the list, as for `monthly_report` in ADR-018), it sends
-the names and brands of the products to classify, in batches of at most
-100, and gets a category, or none, for each. A product is sent when it has
-no category and the AI has not answered for it since the vocabulary last
-changed (`classified_at`). A category is written as `ai`, never over `off`
-or `typed`. A «none» writes the row with no category and stamps
-`classified_at`, so the product is not sent again until the vocabulary
-changes. The first run is the backfill: it finds every product already
-bought.
+owner decides for the list, as for `monthly_report` in ADR-018), it works
+in two steps.
 
-A failed batch writes nothing. It is retried only on a typed transient
-signal (HTTP 429 or 5xx, a malformed response), the rule ADR-004 and
-ADR-010 follow, and the next night tries again. A verdict on the input (a
-safety block) splits the batch in two and sends each half, down to a
-single product, which is then stamped as answered «none». So one bad name
-never blocks its list.
+1. **Fill from Open Food Facts.** Every product with a line whose EAN has
+   a vocabulary tag in `barcode_cache`, and no `off` or `typed` category,
+   takes it, from its most recent such line. This is the backfill for lines
+   that got their EAN before this ships, and the catch-up for an EAN that
+   was not cached yet when its line got it. No product with an Open Food
+   Facts category is sent to the AI.
+2. **Ask the AI.** It sends the names and brands of the rest, in batches of
+   at most 100, and gets a category, or none, for each. A product is a
+   candidate when one of the list's lines names it, pending or bought, it
+   has no category, and the AI has not answered for it since the last
+   vocabulary entry was added (`classified_at` against the latest
+   `categories.added_at`). Only an added entry counts: a removed one
+   cannot have been an answer, and a renamed one changes nothing stored. A
+   category is written as `ai`, never over `off` or `typed`. A «none»
+   writes the row with no category and stamps `classified_at`, so the
+   product is not sent again until the vocabulary grows. The first run is
+   the backfill: it finds every product the list already has.
+
+Each batch commits on its own. A run cut short, by Cloud Run's request
+limit or anything else, keeps what it wrote, and the next one goes on from
+there. Two overlapping runs may send the same products twice. Their writes
+converge, through the precedence and `classified_at`, so the cost is one
+extra model call, not wrong data. That is why there is no ledger like
+ADR-018's `report_runs`: a ledger guards a side effect that cannot be
+undone, such as an email sent.
+
+A failed batch writes nothing. A typed transient signal (HTTP 429 or 5xx,
+a malformed or cut-off response) is retried twice, with backoff, the rule
+ADR-004 and ADR-010 follow. When those retries are used up on a 429 or a
+5xx, the next night tries again: the fault is the service's, not the
+batch's. When they are used up on a malformed or cut-off response, or the
+model gives a verdict on the input (a safety block), the batch splits in
+two and each half is sent, down to a single product, which is then stamped
+as answered «none». A cut-off depends on the batch's size, so a smaller one
+gets through. So one bad name, or one batch too large, never blocks its
+list.
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
@@ -143,7 +171,9 @@ Options considered:
 
 The batch needs its own feature flag and a consent text: it sends product
 names, not a receipt. The consent is the owner's, stored on `users` beside
-`receipt_consent`, with its date, as ADR-004 records consent.
+`receipt_consent`, with its date, as ADR-004 records consent. The consent
+text says it covers every product in the list, including those other
+members typed.
 
 ### Review
 
@@ -153,9 +183,9 @@ wherever it shows, until a member confirms it or types another one. A
 confirmation sets `typed`. Nothing waits for review: the history by
 generic product can use guesses, and it says so.
 
-In a second step, guesses are confirmed one at a time where the product already
-shows: its ficha, or a line in the receipt review («¿Leches enteras? Sí ·
-Cambiar»). Guesses become facts over time, and nobody sits down to review.
+In a second step, guesses are confirmed one at a time where the product
+already shows: its ficha, or a line in the receipt review («¿Leches
+enteras? Sí · Cambiar»). Guesses become facts over time, and nobody sits down to review.
 
 Options considered:
 
@@ -185,7 +215,8 @@ worth a new rule.
 
 - Two new tables, `list_products` and `categories`, and a consent column
   with its date on `users`. No change to `list_items`.
-- A second scheduled endpoint and scheduler entry (ADR-018).
+- A second scheduled endpoint, with its own token and scheduler entry
+  (ADR-018).
 - One new AI path, server-side, with a flag and a consent text of its own.
 - Categories reach products with no EAN, so JAV-400 can start.
 - An AI category is a guess until confirmed, so every surface that shows
