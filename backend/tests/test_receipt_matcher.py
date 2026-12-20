@@ -325,10 +325,12 @@ def test_a_line_far_from_every_item_suggests_nothing(session):
     assert unmatched[0].suggested_item_id is None
 
 
-def test_a_line_at_the_match_threshold_is_matched_not_suggested(session):
-    items = [_item("leche", "Leche entera")]
-    matched, unmatched = match_lines([_unit("LECHE ENTERA", 1.0)], None, items, session)
-    assert [m.item_id for m in matched] == ["leche"]
+def test_a_score_exactly_at_the_match_threshold_matches(session, monkeypatch):
+    receipt, name = "Pan Cristal 100% Integr. Real", "Pan cristalino integral"
+    score = fuzz.token_sort_ratio(normalise(receipt), normalise(name))
+    monkeypatch.setattr(receipt_matcher, "MATCH_THRESHOLD", score)
+    matched, unmatched = match_lines([_unit(receipt, 2.1)], None, [_item("pan", name)], session)
+    assert [m.item_id for m in matched] == ["pan"]
     assert unmatched == []
 
 
