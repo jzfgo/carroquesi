@@ -20,7 +20,8 @@ Use **Gemini** as the model, called **client-side via the Firebase AI SDK** (`fi
 
 *(Amended 2026-12-20: Gemini is also called from the backend, to classify
 products by category. That call has no image and keeps its key
-server-side, so the reasons above do not apply to it. See ADR-025.)*
+server-side, so the reasons this record gives for calling it from the
+browser do not apply to it. See ADR-025.)*
 
 **Scanning needs the user's consent.** `users.receipt_consent` is NULL when the
 user was never asked, else `granted` or `declined`. `receipt_consent_at`

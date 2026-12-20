@@ -30,7 +30,8 @@ has its own endpoint, `POST /internal/products/classify`, with its own
 token (`CLASSIFY_TRIGGER_TOKEN`) and scheduler entry, so a deployment can
 run one job without the other. It fires once a night: unlike the report,
 every extra firing costs a full run of model calls. It keeps no ledger,
-because its writes converge. See ADR-025.)*
+because its writes converge. Like the report endpoint, it is kept out of
+the OpenAPI schema. See ADR-025.)*
 
 **The trigger may fire as often as it likes.** Daily is the intended
 cadence. Each list's period is "last month" in its owner's zone, worked out
