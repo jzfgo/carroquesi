@@ -1,4 +1,5 @@
 import argparse
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -12,6 +13,7 @@ from sqlmodel import Session, col, select, text
 
 from app.db.models import BarcodeCache, ListItem
 from app.db.session import get_engine
+from app.routers.barcode import _EAN_PATTERN
 from app.services.off_product import OffProduct, fetch_product
 
 PAUSE_SECONDS = 1.0
@@ -22,8 +24,7 @@ DESCRIPTION = (
     "categories were, and fill categories_tags and category. Name, brand, "
     "stores and quantity are left as they are. Every EAN a list line carries "
     "with no cache row gets a full row, as a scan would store it. One-off: "
-    "delete this script "
-    "and its test once it has run in production. Without --apply it is a "
+    "delete this script and its test once it has run in production. Without --apply it is a "
     "read-only dry run that still asks OFF, and prints what it would write. "
     f"With --apply it commits every {BATCH} EANs, so an interrupted run keeps "
     "what it saved and the next run picks up the rest."
@@ -65,7 +66,7 @@ def _pending(session: Session) -> list[Pending]:
         .order_by(col(ListItem.ean))
     ).all()
     return [Pending(row.ean, row.name, row) for row in rows] + [
-        Pending(ean, name, None) for ean, name in missing if ean
+        Pending(ean, name, None) for ean, name in missing if ean and re.fullmatch(_EAN_PATTERN, ean)
     ]
 
 

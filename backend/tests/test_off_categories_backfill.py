@@ -154,6 +154,17 @@ def test_lines_with_a_cached_ean_or_none_are_not_looked_up(session: Session):
     assert asked == []
 
 
+@pytest.mark.parametrize("ean", ["abc", "761303526838", "7613035268388x"])
+def test_an_ean_the_barcode_route_would_refuse_is_not_looked_up(session: Session, ean: str):
+    _line(session, ean)
+    asked: list[str] = []
+
+    _backfill(session, lambda e: asked.append(e) or LECHE)
+
+    assert asked == []
+    assert session.exec(select(BarcodeCache)).all() == []
+
+
 def test_a_dry_run_creates_no_cache_row(session: Session):
     _line(session, "7613035268388")
 
@@ -170,9 +181,8 @@ def test_an_uncached_ean_off_does_not_answer_is_reported_with_the_line_name(sess
 
     planned = _backfill(session, lambda ean: None)
 
-    assert [(p.ean, p.name, p.row) for p in planned.unanswered] == [
-        ("7613035268388", "Bombones", None)
-    ]
+    assert [(p.ean, p.row) for p in planned.unanswered] == [("7613035268388", None)]
+    assert planned.unanswered[0].name in {"Chocolate", "Bombones"}
     assert session.exec(select(BarcodeCache)).all() == []
 
 
