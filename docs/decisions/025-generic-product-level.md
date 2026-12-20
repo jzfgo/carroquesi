@@ -56,7 +56,10 @@ What is objective stays shared and keyed by EAN:
 A row is created when its product first needs a category, not for every
 product. A product with no row has no category. A rename to a product key
 with no category copies the old key's category and its source to the new
-key, so a fixed spelling keeps it, and an `ai` guess stays a guess.
+key, so a fixed spelling keeps it, and an `ai` guess stays a guess. A
+«none» (no category, `classified_at` set) is not copied: a new spelling is
+a new question for the AI. A row that no line names any more is deleted by
+the nightly job, so only products a member can still see hold a category.
 
 ### Which categories
 
@@ -67,7 +70,8 @@ in it. It lives in a `categories` table: the Open Food Facts id and the
 Spanish name the app shows, taken from the taxonomy's own translation,
 and `added_at`. `list_products.category` has a foreign key to it, so an
 entry still in use cannot be removed until its products move to another
-one. Renaming the Spanish name changes nothing stored.
+one. «In use» means named by a line, since the nightly job deletes the
+rows no line names. Renaming the Spanish name changes nothing stored.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
@@ -80,7 +84,8 @@ migration too.
   None found: no category from Open Food Facts. It is written when a line
   gets the EAN, on add or from its ficha, where the line already takes its
   format from the EAN (ADR-019). So a product scanned today has its
-  category at once. A later refresh of `barcode_cache` changes nothing
+  category at once. This write needs no flag or consent: no data leaves
+  the backend. A later refresh of `barcode_cache` changes nothing
   stored; the next line that gets that EAN does.
 - **From the AI:** the model must choose from the vocabulary (an enum in
   the response schema). It cannot invent a tag.
@@ -104,27 +109,30 @@ The backend classifies once a night, through a second scheduled endpoint,
 `X-Trigger-Token` header, with a token of its own
 (`CLASSIFY_TRIGGER_TOKEN`; empty = endpoint off), so a deployment can run
 the report without classifying. It has its own scheduler entry. ADR-018 is
-amended to name it when this ADR is accepted. With no Gemini credential
-configured the endpoint does nothing and stamps nothing, as ADR-018's
-trigger claims nothing while email is off.
+amended to name it when this ADR is accepted.
 
-For each list whose owner has the flag and has given the consent (the
-owner decides for the list, as for `monthly_report` in ADR-018), it works
-in two steps.
+Each run works in three steps.
 
-1. **Fill from Open Food Facts.** Every product with a line whose EAN has
-   a vocabulary tag in `barcode_cache`, and no `off` or `typed` category,
-   takes it, from its most recent such line. This is the backfill for lines
-   that got their EAN before this ships, and the catch-up for an EAN that
-   was not cached yet when its line got it. No product with an Open Food
-   Facts category is sent to the AI.
-2. **Ask the AI.** It sends the names and brands of the rest, in batches of
-   at most 100, and gets a category, or none, for each. A product is a
-   candidate when one of the list's lines names it, pending or bought, it
-   has no category, and the AI has not answered for it since the last
-   vocabulary entry was added (`classified_at` against the latest
-   `categories.added_at`). Only an added entry counts: a removed one
-   cannot have been an answer, and a renamed one changes nothing stored. A
+1. **Tidy.** It deletes the `list_products` rows that no line names.
+2. **Fill from Open Food Facts,** for every list. A product with no
+   `typed` category takes the vocabulary tag of its most recent line whose
+   EAN has one in `barcode_cache`, over an `ai` guess or an older `off`
+   category. This is the backfill for lines that got their EAN before this
+   ships, and the catch-up for an EAN that was not cached yet when its line
+   got it. No data leaves the backend, so no flag or consent gates it. No
+   product with an Open Food Facts category is sent to the AI.
+3. **Ask the AI,** only for each list whose owner has the flag and has
+   given the consent (the owner decides for the list, as for
+   `monthly_report` in ADR-018), and only when `CLASSIFY_MODEL`, the Gemini
+   model id, is set (empty = this step off, as with `SMTP_HOST`). With it
+   off the step sends nothing and stamps nothing, as ADR-018's trigger
+   claims nothing while email is off. It sends the names and brands of the
+   rest, in batches of at most 100, and gets a category, or none, for each.
+   A product is a candidate when one of the list's lines names it, pending
+   or bought, it has no category, and the AI has not answered for it since
+   the last vocabulary entry was added (`classified_at` against the latest
+   `categories.added_at`). Only an added entry counts: a removed one cannot
+   have been an answer, and a renamed one changes nothing stored. A
    category is written as `ai`, never over `off` or `typed`. A «none»
    writes the row with no category and stamps `classified_at`, so the
    product is not sent again until the vocabulary grows. The first run is
@@ -173,7 +181,10 @@ The batch needs its own feature flag and a consent text: it sends product
 names, not a receipt. The consent is the owner's, stored on `users` beside
 `receipt_consent`, with its date, as ADR-004 records consent. The consent
 text says it covers every product in the list, including those other
-members typed.
+members typed. After an ownership transfer, step 3 stops for the list
+until the new owner consents. A declined consent stops future runs and
+keeps the `ai` guesses already stored: consent gates future processing,
+not history (ADR-004).
 
 ### Review
 
