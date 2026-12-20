@@ -29,6 +29,7 @@ from app.schemas.receipt import (
 from app.services import feature_flags, receipt_storage, trips
 from app.services.article_mappings import remember_article
 from app.services.client_day import ClientTimezone
+from app.services.ean_inheritance import inherit_ean
 from app.services.money import reject_bad_amount, reject_bad_price, reject_bad_reduction
 from app.services.pack_from_name import (
     drop_format_when_weighed,
@@ -411,6 +412,7 @@ def apply_receipt_prices(
         fill_from_name(line)
         if new.read_pack:
             fill_from_receipt(line, new.read_pack.model_dump())
+        inherit_ean(session, line)
         drop_format_when_weighed(line)
         session.add(line)
         session.flush()

@@ -23,6 +23,7 @@ from app.schemas.purchases import (
 from app.services import trips
 from app.services.article_mappings import remember_article
 from app.services.client_day import ClientTimezone
+from app.services.ean_inheritance import inherit_ean
 from app.services.fold import fold_name
 from app.services.item_read import read_item, read_items
 from app.services.money import reject_bad_amount, reject_bad_price, reject_bad_reduction
@@ -468,6 +469,7 @@ def close_purchase(
             **pack_columns(new.pack.model_dump() if new.pack else None),
         )
         fill_from_name(line)
+        inherit_ean(session, line)
         drop_format_when_weighed(line)
         session.add(line)
         if new.article:

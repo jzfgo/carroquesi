@@ -2953,3 +2953,14 @@ def test_apply_bumps_the_lists_updated_at(client, session):
 
     session.expire_all()
     assert session.get_one(List, LIST_ID).updated_at > datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def test_a_receipt_line_new_to_the_list_inherits_the_ean(client, session):
+    known = _new_item_body(name="Mayonesa", brand=None, ean="8410000000017")
+    assert client.post(f"/lists/{LIST_ID}/receipt-prices", json=known).status_code == 200
+
+    unread = _new_item_body(name="Mayonesa", brand=None, ean=None)
+    assert client.post(f"/lists/{LIST_ID}/receipt-prices", json=unread).status_code == 200
+
+    lines = session.exec(select(ListItem).where(ListItem.name == "Mayonesa")).all()
+    assert [line.ean for line in lines] == ["8410000000017", "8410000000017"]
