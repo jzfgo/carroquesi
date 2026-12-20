@@ -1,9 +1,9 @@
 import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from app.db.models import BarcodeCache
+from app.db.models import BarcodeCache, ListItem
 from app.services.off_product import OffProduct
 from scripts import backfill_off_categories as backfill
 
@@ -22,6 +22,11 @@ def _cached(session: Session, ean: str, **fields) -> BarcodeCache:
     session.add(row)
     session.commit()
     return row
+
+
+def _line(session: Session, ean: str | None, name: str = "Chocolate con leche") -> None:
+    session.add(ListItem(list_id="list", added_by="user", name=name, ean=ean))
+    session.commit()
 
 
 def _backfill(session: Session, fetch, **kwargs) -> backfill.Plan:
@@ -73,7 +78,7 @@ def test_an_ean_off_does_not_answer_stays_pending(session: Session):
     planned = _backfill(session, lambda ean: None)
 
     session.refresh(row)
-    assert planned.unanswered == [row]
+    assert [p.row for p in planned.unanswered] == [row]
     assert row.categories_tags is None
 
 
@@ -118,6 +123,67 @@ def test_commits_each_batch_before_the_lookups_that_follow(session: Session):
 
     assert commits_at_lookup == {"8480000000001": 0, "8480000000002": 0, "8480000000003": 1}
     assert len(commits) == 2
+
+
+def test_an_ean_on_a_line_with_no_cache_row_gets_a_full_one(session: Session):
+    _line(session, "7613035268388")
+    _line(session, "7613035268388", name="Chocolate")
+
+    planned = _backfill(session, lambda ean: LECHE)
+
+    row = session.exec(select(BarcodeCache)).one()
+    assert (row.ean, row.name, row.brand, row.stores, row.quantity) == (
+        "7613035268388",
+        "Leche entera de OFF",
+        "Otra",
+        "Otra tienda",
+        "6 x 1 l",
+    )
+    assert (row.categories_tags, row.category) == (LECHE.categories_tags, "en:whole-milks")
+    assert [c.new for c in planned.changes] == [True]
+
+
+def test_lines_with_a_cached_ean_or_none_are_not_looked_up(session: Session):
+    _cached(session, "8480000000001", categories_tags=[], category=None)
+    _line(session, "8480000000001")
+    _line(session, None)
+    asked: list[str] = []
+
+    _backfill(session, lambda ean: asked.append(ean) or LECHE)
+
+    assert asked == []
+
+
+@pytest.mark.parametrize("ean", ["abc", "761303526838", "7613035268388x"])
+def test_an_ean_the_barcode_route_would_refuse_is_not_looked_up(session: Session, ean: str):
+    _line(session, ean)
+    asked: list[str] = []
+
+    _backfill(session, lambda e: asked.append(e) or LECHE)
+
+    assert asked == []
+    assert session.exec(select(BarcodeCache)).all() == []
+
+
+def test_a_dry_run_creates_no_cache_row(session: Session):
+    _line(session, "7613035268388")
+
+    planned = backfill.backfill(session, write=False, fetch=lambda ean: LECHE, pause=lambda: None)
+    session.commit()
+
+    assert session.exec(select(BarcodeCache)).all() == []
+    assert [c.row.ean for c in planned.changes] == ["7613035268388"]
+
+
+def test_an_uncached_ean_off_does_not_answer_is_reported_with_the_line_name(session: Session):
+    _line(session, "7613035268388", name="Chocolate")
+    _line(session, "7613035268388", name="Bombones")
+
+    planned = _backfill(session, lambda ean: None)
+
+    assert [(p.ean, p.row) for p in planned.unanswered] == [("7613035268388", None)]
+    assert planned.unanswered[0].name in {"Chocolate", "Bombones"}
+    assert session.exec(select(BarcodeCache)).all() == []
 
 
 def test_the_dry_run_session_refuses_writes(session: Session):
