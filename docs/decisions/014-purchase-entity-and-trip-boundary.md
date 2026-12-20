@@ -1,6 +1,6 @@
 # ADR-014: The Purchase entity, and a trip declared at reconciliation
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-08-02
 
 ## Context

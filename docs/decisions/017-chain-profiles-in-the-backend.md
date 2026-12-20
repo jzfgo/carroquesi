@@ -1,6 +1,6 @@
 # ADR-017: Chain profiles live in the backend
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-11-04
 
 ## Context

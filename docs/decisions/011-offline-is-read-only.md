@@ -1,6 +1,6 @@
 # ADR-011: Offline is read-only
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-08-01
 
 ## Context

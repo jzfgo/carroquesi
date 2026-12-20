@@ -1,6 +1,6 @@
 # ADR-024: Agent guardrails are Claude Code hooks
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-12-07
 
 ## Context
