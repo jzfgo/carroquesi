@@ -20,7 +20,9 @@ products):
 
 - Only 13 % of bought lines carry an EAN. Open Food Facts gives a category
   to 78 % of those, so to 10 % of all bought lines. Most lines come from
-  receipts and typed names, which have no barcode.
+  receipts and typed names, which have no barcode. The 10 % is an upper
+  bound: it counts any tag, and a product keeps only a tag that is in the
+  vocabulary below.
 - Spelling variants of one product are rare. Products that share a first
   word are almost always different products of one generic («Queso Feta»,
   «Queso cottage»). Aliases are not needed yet.
@@ -37,21 +39,23 @@ only by missing categories.
 
 ### Where the category lives
 
-A per-list product registry, `list_products`: `(list_id, product_key)`
-unique, with `category` (an Open Food Facts category id) and
-`category_source` (`off`, `ai`, `typed`). Lines keep their text and resolve
-to a row through `product_key` (`app/services/fold.py`), with no foreign
-key. A rename moves the line to another row. This is ADR-013's pattern.
+A per-list product registry, `list_products`: `(list_id, name_folded,
+brand_folded)` unique, the two halves of `product_key`
+(`app/services/fold.py`), with `category` (an Open Food Facts category id),
+`category_source` (`off`, `ai`, `typed`) and `classified_at` (when the AI
+last answered for it). Lines keep their text and resolve to a row through
+`product_key`, with no foreign key. A rename moves the line to another row. This is ADR-013's pattern.
 
 It is per list because a product key is a list's own text: «Leche» in one
 list need not be «Leche» in another. A shared table keyed by text would
 leak one list's naming into another (JAV-242, «each list stays isolated»).
-What is objective stays shared and keyed by EAN: `barcode_cache.category`.
+What is objective stays shared and keyed by EAN:
+`barcode_cache.categories_tags`, the source of every `off` category.
 
 A row is created when its product first needs a category, not for every
 product. A product with no row has no category. A rename to a product key
-with no category copies the old key's category to the new key, so a fixed
-spelling keeps it.
+with no category copies the old key's category and its source to the new
+key, so a fixed spelling keeps it, and an `ai` guess stays a guess.
 
 ### Which categories
 
@@ -60,6 +64,9 @@ grocery and household categories at one useful depth («en:whole-milks»,
 «en:fresh-tomatoes», «en:dishwasher-detergents»). Every stored category is
 in it. It lives in a `categories` table: the Open Food Facts id and the
 Spanish name the app shows, taken from the taxonomy's own translation.
+`list_products.category` has a foreign key to it, so an entry still in use
+cannot be removed until its products move to another one. Renaming the
+Spanish name changes nothing stored.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
@@ -69,7 +76,11 @@ migration too.
 
 - **From an EAN:** `categories_tags` lists a product's category with all
   its parents. The product takes the deepest tag found in the vocabulary.
-  None found: no category from Open Food Facts.
+  None found: no category from Open Food Facts. It is written when a line
+  gets the EAN, on add or from its ficha, where the line already takes its
+  format from the EAN (ADR-019). So a product scanned today has its
+  category at once. A later refresh of `barcode_cache` changes nothing
+  stored; the next line that gets that EAN does.
 - **From the AI:** the model must choose from the vocabulary (an enum in
   the response schema). It cannot invent a tag.
 
@@ -87,18 +98,37 @@ carry several EANs with different categories, the most recent line wins.
 
 ### Classifying products with no EAN
 
-The backend classifies, in the scheduled job (ADR-018), once a night. For
-each list whose flag and consent allow it, it sends the names and brands
-of the products with no category, in batches of at most 100, and gets a
-category, or none, for each. It writes them as `ai`, never over `off` or
-`typed`. A batch that fails writes nothing and the next night retries it.
-The first run is the backfill: it finds every product already bought.
+The backend classifies once a night, through a second scheduled endpoint,
+`POST /internal/products/classify`. It follows ADR-018: the same
+`X-Trigger-Token` header and token, its own scheduler entry, and safe to
+fire more often. ADR-018 is amended to name it when this ADR is accepted.
+
+For each list whose owner has the flag and has given the consent (the
+owner decides for the list, as for `monthly_report` in ADR-018), it sends
+the names and brands of the products to classify, in batches of at most
+100, and gets a category, or none, for each. A product is sent when it has
+no category and the AI has not answered for it since the vocabulary last
+changed (`classified_at`). A category is written as `ai`, never over `off`
+or `typed`. A «none» writes the row with no category and stamps
+`classified_at`, so the product is not sent again until the vocabulary
+changes. The first run is the backfill: it finds every product already
+bought.
+
+A failed batch writes nothing. It is retried only on a typed transient
+signal (HTTP 429 or 5xx, a malformed response), the rule ADR-004 and
+ADR-010 follow, and the next night tries again. A verdict on the input (a
+safety block) splits the batch in two and sends each half, down to a
+single product, which is then stamped as answered «none». So one bad name
+never blocks its list.
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
-Run. ADR-004 called Gemini from the browser to allow on-device inference,
-which no longer matters. A backend call also lets a self-hosted deployment
-bring its own model later. It stays one AI provider.
+Run. ADR-004 called Gemini from the browser to keep the large receipt
+image off the backend and the API key out of the bundle. Neither applies
+here: a batch of names has no image, and the key stays server-side. ADR-004
+gets a line pointing here when this ADR is accepted, since it is no longer
+the only record of how Gemini is called. A backend call also lets a
+self-hosted deployment bring its own model later. It stays one AI provider.
 
 Options considered:
 
@@ -112,7 +142,8 @@ Options considered:
    waits on, or races with, a model.
 
 The batch needs its own feature flag and a consent text: it sends product
-names, not a receipt.
+names, not a receipt. The consent is the owner's, stored on `users` beside
+`receipt_consent`, with its date, as ADR-004 records consent.
 
 ### Review
 
@@ -122,7 +153,7 @@ wherever it shows, until a member confirms it or types another one. A
 confirmation sets `typed`. Nothing waits for review: the history by
 generic product can use guesses, and it says so.
 
-Next, guesses are confirmed one at a time where the product already
+In a second step, guesses are confirmed one at a time where the product already
 shows: its ficha, or a line in the receipt review («¿Leches enteras? Sí ·
 Cambiar»). Guesses become facts over time, and nobody sits down to review.
 
@@ -152,8 +183,9 @@ worth a new rule.
 
 ## Consequences
 
-- Two new tables, `list_products` and `categories`. No change to
-  `list_items`.
+- Two new tables, `list_products` and `categories`, and a consent column
+  with its date on `users`. No change to `list_items`.
+- A second scheduled endpoint and scheduler entry (ADR-018).
 - One new AI path, server-side, with a flag and a consent text of its own.
 - Categories reach products with no EAN, so JAV-400 can start.
 - An AI category is a guess until confirmed, so every surface that shows
@@ -163,3 +195,7 @@ worth a new rule.
   until the vocabulary grows.
 - A new backend dependency on Gemini. Receipt parsing still runs in the
   browser; moving it is a separate decision (ADR-004).
+- **Watch:** the vocabulary is an enum in the response schema, so a few
+  hundred ids make a large schema. If Gemini's schema limits refuse it,
+  batches get smaller, or the vocabulary is sent in the prompt and checked
+  on the way back.
