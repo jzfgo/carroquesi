@@ -7,9 +7,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from sqlalchemy import func
 from sqlmodel import Session, col, select, text
 
-from app.db.models import BarcodeCache
+from app.db.models import BarcodeCache, ListItem
 from app.db.session import get_engine
 from app.services.off_product import OffProduct, fetch_product
 
@@ -19,7 +20,9 @@ BATCH = 50
 DESCRIPTION = (
     "Look up again in Open Food Facts every cached EAN stored before its "
     "categories were, and fill categories_tags and category. Name, brand, "
-    "stores and quantity are left as they are. One-off: delete this script "
+    "stores and quantity are left as they are. Every EAN a list line carries "
+    "with no cache row gets a full row, as a scan would store it. One-off: "
+    "delete this script "
     "and its test once it has run in production. Without --apply it is a "
     "read-only dry run that still asks OFF, and prints what it would write. "
     f"With --apply it commits every {BATCH} EANs, so an interrupted run keeps "
@@ -28,16 +31,52 @@ DESCRIPTION = (
 
 
 @dataclass
+class Pending:
+    ean: str
+    name: str
+    row: BarcodeCache | None
+
+
+@dataclass
 class Change:
     row: BarcodeCache
     categories_tags: list[str]
     category: str | None
+    new: bool
 
 
 @dataclass
 class Plan:
     changes: list[Change]
-    unanswered: list[BarcodeCache]
+    unanswered: list[Pending]
+
+
+def _pending(session: Session) -> list[Pending]:
+    rows = session.exec(
+        select(BarcodeCache)
+        .where(col(BarcodeCache.categories_tags).is_(None))
+        .order_by(col(BarcodeCache.ean))
+    ).all()
+    missing = session.exec(
+        select(ListItem.ean, func.min(ListItem.name))
+        .outerjoin(BarcodeCache, col(BarcodeCache.ean) == col(ListItem.ean))
+        .where(col(ListItem.ean).is_not(None), col(BarcodeCache.id).is_(None))
+        .group_by(col(ListItem.ean))
+        .order_by(col(ListItem.ean))
+    ).all()
+    return [Pending(row.ean, row.name, row) for row in rows] + [
+        Pending(ean, name, None) for ean, name in missing if ean
+    ]
+
+
+def _cache_row(ean: str, found: OffProduct) -> BarcodeCache:
+    return BarcodeCache(
+        ean=ean,
+        name=found.name,
+        brand=found.brand,
+        stores=found.stores,
+        quantity=found.quantity,
+    )
 
 
 def backfill(
@@ -48,21 +87,17 @@ def backfill(
     pause: Callable[[], None] = lambda: time.sleep(PAUSE_SECONDS),
     batch: int = BATCH,
 ) -> Plan:
-    rows = session.exec(
-        select(BarcodeCache)
-        .where(col(BarcodeCache.categories_tags).is_(None))
-        .order_by(col(BarcodeCache.ean))
-    ).all()
     changes: list[Change] = []
-    unanswered: list[BarcodeCache] = []
-    for i, row in enumerate(rows):
+    unanswered: list[Pending] = []
+    for i, pending in enumerate(_pending(session)):
         if i:
             pause()
-        found = fetch(row.ean)
+        found = fetch(pending.ean)
         if found is None:
-            unanswered.append(row)
+            unanswered.append(pending)
             continue
-        changes.append(Change(row, found.categories_tags, found.category))
+        row = pending.row or _cache_row(pending.ean, found)
+        changes.append(Change(row, found.categories_tags, found.category, pending.row is None))
         if write:
             row.categories_tags = found.categories_tags
             row.category = found.category
@@ -77,14 +112,16 @@ def backfill(
 def _report(planned: Plan) -> None:
     for change in planned.changes:
         tags = ", ".join(change.categories_tags) or "—"
-        print(f"{change.row.ean} «{change.row.name}» → {change.category or '—'} · [{tags}]")
-    for row in planned.unanswered:
-        print(f"[sin respuesta] {row.ean} «{row.name}»")
+        mark = "[nueva] " if change.new else ""
+        print(f"{mark}{change.row.ean} «{change.row.name}» → {change.category or '—'} · [{tags}]")
+    for pending in planned.unanswered:
+        print(f"[sin respuesta] {pending.ean} «{pending.name}»")
     with_category = sum(1 for change in planned.changes if change.category)
+    new = sum(1 for change in planned.changes if change.new)
     print()
     print(
-        f"{len(planned.changes)} EAN, {with_category} con categoría, "
-        f"{len(planned.unanswered)} sin respuesta de OFF."
+        f"{len(planned.changes)} EAN ({new} sin caché hasta ahora), "
+        f"{with_category} con categoría, {len(planned.unanswered)} sin respuesta de OFF."
     )
 
 
