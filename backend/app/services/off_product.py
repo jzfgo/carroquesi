@@ -6,6 +6,8 @@ from app.core.http import HEADERS
 
 FOUND_STATUSES = ("success", 1)
 
+ANSWER_STATUSES = (200, 404)
+
 SISTER_SITES = [
     "https://es.openfoodfacts.org/api/v2/product/{ean}.json",
     "https://es.openbeautyfacts.org/api/v2/product/{ean}.json",
@@ -26,6 +28,14 @@ FIELDS = ",".join(
         "compared_to_category",
     )
 )
+
+
+class OffUnavailable(Exception):
+    pass
+
+
+class OffRateLimited(OffUnavailable):
+    pass
 
 
 @dataclass(frozen=True)
@@ -60,6 +70,7 @@ def _read(product: dict) -> OffProduct | None:
 
 
 def fetch_product(ean: str) -> OffProduct | None:
+    unanswered = False
     for url_template in SISTER_SITES:
         try:
             resp = httpx.get(
@@ -68,14 +79,29 @@ def fetch_product(ean: str) -> OffProduct | None:
                 headers=HEADERS,
                 timeout=5.0,
             )
+        except httpx.HTTPError:
+            unanswered = True
+            continue
+        if resp.status_code == 429:
+            raise OffRateLimited
+        if resp.status_code not in ANSWER_STATUSES:
+            unanswered = True
+            continue
+        try:
             data = resp.json()
-        except Exception:
+        except ValueError:
+            unanswered = True
+            continue
+        if not isinstance(data, dict):
+            unanswered = True
             continue
 
-        if data.get("status") not in FOUND_STATUSES or "product" not in data:
+        if data.get("status") not in FOUND_STATUSES or not isinstance(data.get("product"), dict):
             continue
         found = _read(data["product"])
         if found is not None:
             return found
 
+    if unanswered:
+        raise OffUnavailable
     return None

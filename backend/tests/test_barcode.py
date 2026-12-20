@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pytest_httpx import HTTPXMock
@@ -96,20 +97,106 @@ def test_falls_back_to_beauty_site_when_food_not_found(client: TestClient, httpx
 
 
 def test_falls_back_after_unreachable_site(client: TestClient, httpx_mock: HTTPXMock):
-    import httpx as _httpx
-
-    httpx_mock.add_exception(_httpx.ConnectError("unreachable"), url=_OFF_URL_EAN13)
+    httpx_mock.add_exception(httpx.ConnectError("unreachable"), url=_OFF_URL_EAN13)
     httpx_mock.add_response(url=_OBF_URL_EAN13, json=OFF_MAHOU)
     data = client.get(f"/barcode/{_EAN13}").json()
     assert data["name"] == "Cerveza especial"
 
 
-def test_returns_404_when_all_sites_unreachable(client: TestClient, httpx_mock: HTTPXMock):
-    import httpx as _httpx
-
+def test_returns_503_when_all_sites_unreachable(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session
+):
     for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
-        httpx_mock.add_exception(_httpx.ConnectError("unreachable"), url=url)
-    assert client.get(f"/barcode/{_EAN13}").status_code == 404
+        httpx_mock.add_exception(httpx.ConnectError("unreachable"), url=url)
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+    assert session.exec(select(BarcodeCache)).first() is None
+
+
+def test_a_rate_limit_stops_the_round_and_is_a_503(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session
+):
+    httpx_mock.add_response(
+        url=_OFF_URL_EAN13, status_code=429, json={"status": "failure", "error": "rate_limited"}
+    )
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+    assert len(httpx_mock.get_requests()) == 1
+    assert session.exec(select(BarcodeCache)).first() is None
+
+
+def test_a_server_error_with_no_site_finding_it_is_a_503(client: TestClient, httpx_mock: HTTPXMock):
+    httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_NOT_FOUND)
+    httpx_mock.add_response(url=_OBF_URL_EAN13, status_code=500)
+    httpx_mock.add_response(url=_OPF_URL_EAN13, json=OFF_NOT_FOUND)
+    httpx_mock.add_response(url=_OPFF_URL_EAN13, json=OFF_NOT_FOUND)
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+
+
+def test_a_body_that_is_not_json_tries_the_next_site(client: TestClient, httpx_mock: HTTPXMock):
+    httpx_mock.add_response(url=_OFF_URL_EAN13, text="<html>Mantenimiento</html>")
+    httpx_mock.add_response(url=_OBF_URL_EAN13, json=OFF_MAHOU)
+    assert client.get(f"/barcode/{_EAN13}").json()["name"] == "Cerveza especial"
+
+
+def test_every_site_failing_with_a_server_error_is_a_503(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session
+):
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, status_code=502)
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+    assert session.exec(select(BarcodeCache)).first() is None
+
+
+def test_a_rate_limit_after_a_server_error_stops_the_round(
+    client: TestClient, httpx_mock: HTTPXMock
+):
+    httpx_mock.add_response(url=_OFF_URL_EAN13, status_code=500)
+    httpx_mock.add_response(url=_OBF_URL_EAN13, status_code=429)
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+    assert len(httpx_mock.get_requests()) == 2
+
+
+def test_every_site_answering_html_is_a_503_not_a_404(client: TestClient, httpx_mock: HTTPXMock):
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, text="<html>Mantenimiento</html>")
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+
+
+def test_a_blocked_request_is_a_503_not_a_404(client: TestClient, httpx_mock: HTTPXMock):
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, status_code=403, text="Forbidden")
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+
+
+def test_json_that_is_not_an_object_is_a_503(client: TestClient, httpx_mock: HTTPXMock):
+    for url in (_OFF_URL_EAN13, _OBF_URL_EAN13, _OPF_URL_EAN13, _OPFF_URL_EAN13):
+        httpx_mock.add_response(url=url, json=["no", "es", "un", "objeto"])
+    assert client.get(f"/barcode/{_EAN13}").status_code == 503
+
+
+def test_a_server_error_falls_back_to_the_next_site(client: TestClient, httpx_mock: HTTPXMock):
+    httpx_mock.add_response(url=_OFF_URL_EAN13, status_code=503)
+    httpx_mock.add_response(url=_OBF_URL_EAN13, json=OFF_MAHOU)
+    assert client.get(f"/barcode/{_EAN13}").json()["name"] == "Cerveza especial"
+
+
+def test_an_unavailable_off_is_a_503_even_with_a_list_format(
+    client: TestClient, httpx_mock: HTTPXMock, session: Session, user: User
+):
+    list_id = client.post("/lists", json={"name": "Casa"}).json()["id"]
+    session.add(
+        ListItem(
+            list_id=list_id,
+            added_by=user.id,
+            name="Cerveza",
+            ean=_EAN13,
+            pack_count=6,
+            pack_content=33,
+            pack_content_unit="cl",
+        )
+    )
+    session.commit()
+    httpx_mock.add_response(url=_OFF_URL_EAN13, status_code=429)
+    assert client.get(f"/barcode/{_EAN13}", params={"list_id": list_id}).status_code == 503
 
 
 def test_cache_hit_skips_off_call(client: TestClient, httpx_mock: HTTPXMock):
@@ -206,7 +293,7 @@ def test_off_is_called_with_our_headers_and_a_timeout(client: TestClient, monkey
 
     def fake_get(url, **kwargs):
         calls.append(kwargs)
-        raise RuntimeError("offline")
+        return httpx.Response(404, json=OFF_NOT_FOUND)
 
     monkeypatch.setattr("app.services.off_product.httpx.get", fake_get)
     client.get(f"/barcode/{_EAN13}")
@@ -228,6 +315,14 @@ def test_a_found_status_without_a_product_tries_the_next_site(
     client: TestClient, httpx_mock: HTTPXMock
 ):
     httpx_mock.add_response(url=_OFF_URL_EAN13, json={"status": "success"})
+    httpx_mock.add_response(url=_OBF_URL_EAN13, json=_product(product_name="Champú"))
+    assert client.get(f"/barcode/{_EAN13}").json()["name"] == "Champú"
+
+
+def test_a_product_that_is_not_an_object_tries_the_next_site(
+    client: TestClient, httpx_mock: HTTPXMock
+):
+    httpx_mock.add_response(url=_OFF_URL_EAN13, json={"status": 1, "product": None})
     httpx_mock.add_response(url=_OBF_URL_EAN13, json=_product(product_name="Champú"))
     assert client.get(f"/barcode/{_EAN13}").json()["name"] == "Champú"
 

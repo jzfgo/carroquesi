@@ -84,7 +84,7 @@ export interface paths {
         };
         /**
          * Get Barcode
-         * @description Look up an EAN in Open Food Facts. When list_id is given, also returns list_pack from the latest line in that list with the same EAN, and answers 200 with name=null if only the list has a format.
+         * @description Look up an EAN in Open Food Facts. When list_id is given, also returns list_pack from the latest line in that list with the same EAN, and answers 200 with name=null if only the list has a format. Answers 503 when Open Food Facts is rate-limited or unreachable.
          */
         get: operations["get_barcode_barcode__ean__get"];
         put?: never;
