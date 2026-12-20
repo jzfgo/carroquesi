@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.35.0] — 2026-12-20
+
+### Added
+- Store Open Food Facts categories in barcode_cache (JAV-393) (#711)
+
+- Cache the EANs list lines carry with no barcode_cache row in the OFF backfill (#713)
+
+
+### Fixed
+- Fold the product key and drop price history scope (JAV-392) (#710)
+
+- Keep the scanned EAN when a suggestion is picked in 13b (JAV-408) (#712)
+
+- Answer 503, not 404, when Open Food Facts is rate-limited or down (JAV-412) (#715)
+
+
+---
 ## [0.34.0] — 2026-12-19
 
 ### Added
