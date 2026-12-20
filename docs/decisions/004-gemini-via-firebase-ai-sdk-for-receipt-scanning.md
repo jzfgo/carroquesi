@@ -1,6 +1,6 @@
 # ADR-004: Gemini via Firebase AI SDK for receipt scanning
 
-**Status:** Accepted  
+**Status:** Accepted, backend use amended 2026-12-20  
 **Date:** 2024
 
 ## Context
@@ -17,6 +17,11 @@ Receipt scanning requires a multimodal model that can read a photo of a receipt 
 ## Decision
 
 Use **Gemini** as the model, called **client-side via the Firebase AI SDK** (`firebase/ai`). Firebase App Check (reCAPTCHA v3 in production) authorizes the request without exposing an API key in the bundle. The backend is not in the critical path for the AI call — it only receives the parsed result for fuzzy matching and price application.
+
+*(Amended 2026-12-20: Gemini is also called from the backend, to classify
+products by category. That call has no image and keeps its key
+server-side, so the reasons this record gives for calling it from the
+browser do not apply to it. See ADR-025.)*
 
 **Scanning needs the user's consent.** `users.receipt_consent` is NULL when the
 user was never asked, else `granted` or `declined`. `receipt_consent_at`

@@ -1,6 +1,6 @@
 # ADR-025: A generic level for products, from Open Food Facts categories
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-20
 
 ## Context
@@ -110,8 +110,7 @@ The backend classifies once a night, through a second scheduled endpoint,
 (`CLASSIFY_TRIGGER_TOKEN`; empty = endpoint off), so a deployment can run
 the report without classifying. It has its own scheduler entry, which
 fires it once a night. Unlike the report, every extra firing costs a full
-run of model calls. ADR-018 is amended to name it when this ADR is
-accepted.
+run of model calls. ADR-018 names it in an amendment.
 
 Each run works in two steps.
 
@@ -172,10 +171,10 @@ Run. ADR-004 called Gemini from the browser to keep the large receipt
 image off the backend and the API key out of the bundle. Neither applies
 here: a batch of names has no image, and the key stays server-side. The
 browser call has an on-device fallback; a backend call has none, and that
-is accepted. ADR-004 gets a line pointing here when this ADR is accepted,
-since it is no longer the only record of how Gemini is called. A backend
-call also lets a self-hosted deployment bring its own model later. It
-stays one AI provider.
+is accepted. ADR-004 points here in an amendment, since it is no longer
+the only record of how Gemini is called. A backend call also lets a
+self-hosted deployment bring its own model later. It stays one AI
+provider.
 
 Options considered:
 
@@ -255,7 +254,7 @@ worth a new rule.
   That cost is accepted.
 - A new backend dependency on Gemini. Receipt parsing still runs in the
   browser; moving it is a separate decision (ADR-004).
-- AGENTS.md is updated once this is accepted: the new tables and the
+- AGENTS.md is updated as each piece ships: the new tables and the
   consent column in Core Data Model, the classify endpoint in Scheduled
   jobs, the nightly report to `ADMIN_NOTIFICATION_EMAIL` in Email, and the
   `CLASSIFY_TRIGGER_TOKEN` and `CLASSIFY_MODEL` settings.
