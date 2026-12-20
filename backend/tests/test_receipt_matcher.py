@@ -1,9 +1,11 @@
 import pytest
+from rapidfuzz import fuzz
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.db.models import ListItem, ReceiptNameMapping
 from app.schemas.receipt import ParsedLine
+from app.services import receipt_matcher
 from app.services.receipt_matcher import match_lines, normalise
 
 
@@ -323,10 +325,11 @@ def test_a_line_far_from_every_item_suggests_nothing(session):
     assert unmatched[0].suggested_item_id is None
 
 
-def test_a_matched_line_never_carries_a_suggestion(session):
+def test_a_line_at_the_match_threshold_is_matched_not_suggested(session):
     items = [_item("leche", "Leche entera")]
-    matched, _ = match_lines([_unit("LECHE ENTERA", 1.0)], None, items, session)
-    assert "suggested_item_id" not in matched[0].model_dump()
+    matched, unmatched = match_lines([_unit("LECHE ENTERA", 1.0)], None, items, session)
+    assert [m.item_id for m in matched] == ["leche"]
+    assert unmatched == []
 
 
 def test_an_item_already_claimed_is_not_suggested(session):
@@ -351,10 +354,6 @@ def test_a_negative_line_suggests_nothing(session):
 
 
 def test_a_score_exactly_at_the_suggest_threshold_suggests(session, monkeypatch):
-    from rapidfuzz import fuzz
-
-    from app.services import receipt_matcher
-
     score = fuzz.token_sort_ratio("patata grande", "batata")
     monkeypatch.setattr(receipt_matcher, "SUGGEST_THRESHOLD", score)
     _, unmatched = match_lines(

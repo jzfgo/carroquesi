@@ -748,6 +748,17 @@ describe('ReceiptScanSheet — near-match suggestion (JAV-409)', () => {
     )
   })
 
+  it('guesses nothing when another line already matched the suggestion', () => {
+    renderSheet({ result: withSuggestion('item-1') })
+    fireEvent.click(openRow('MANI DULCE'))
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).not.toBeChecked()
+    }
+    expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveValue(
+      'MANI DULCE',
+    )
+  })
+
   it('lets the same price and quantity outrank the name in a targeted review', () => {
     const partner: ItemRef = {
       ...candidateItems[3],
