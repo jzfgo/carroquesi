@@ -59,7 +59,10 @@ with no category copies the old key's category and its source to the new
 key, so a fixed spelling keeps it, and an `ai` guess stays a guess. A
 «none» (no category, `classified_at` set) is not copied: a new spelling is
 a new question for the AI. A row that no line names any more is deleted by
-the nightly job, so only products a member can still see hold a category.
+the nightly job, unless its category is `typed`: a guess or an Open Food
+Facts tag is cheap to get again, a member's confirmation is not. So a
+product deleted and added again next week keeps the category a member
+gave it.
 
 ### Which categories
 
@@ -70,8 +73,9 @@ in it. It lives in a `categories` table: the Open Food Facts id and the
 Spanish name the app shows, taken from the taxonomy's own translation,
 and `added_at`. `list_products.category` has a foreign key to it, so an
 entry still in use cannot be removed until its products move to another
-one. «In use» means named by a line, since the nightly job deletes the
-rows no line names. Renaming the Spanish name changes nothing stored.
+one. «In use» means named by a line. Removing an entry first clears it
+from the `typed` rows no line names. Renaming the Spanish name changes
+nothing stored.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
@@ -85,8 +89,8 @@ migration too.
   gets the EAN, on add or from its ficha, where the line already takes its
   format from the EAN (ADR-019). So a product scanned today has its
   category at once. This write needs no flag or consent: no data leaves
-  the backend. A later refresh of `barcode_cache` changes nothing
-  stored; the next line that gets that EAN does.
+  the backend. A refreshed `barcode_cache` entry reaches the stored
+  category the next night (step 2 below).
 - **From the AI:** the model must choose from the vocabulary (an enum in
   the response schema). It cannot invent a tag.
 
@@ -98,9 +102,10 @@ from a few hundred options than from thousands.
 ### Precedence
 
 `typed` beats `off` beats `ai`: from the most deterministic source to the
-least. A typed category is never replaced. An EAN
-that gives a category replaces one from the AI. When a product's lines
-carry several EANs with different categories, the most recent line wins.
+least. A typed category is never replaced. An EAN that gives a category
+replaces one from the AI. When a product's lines carry several EANs with
+different categories, the most recent line wins: the one with the latest
+`created_at`, which a pending line has too.
 
 ### Classifying products with no EAN
 
@@ -113,7 +118,8 @@ amended to name it when this ADR is accepted.
 
 Each run works in three steps.
 
-1. **Tidy.** It deletes the `list_products` rows that no line names.
+1. **Tidy.** It deletes the `list_products` rows that no line names,
+   except `typed` ones.
 2. **Fill from Open Food Facts,** for every list. A product with no
    `typed` category takes the vocabulary tag of its most recent line whose
    EAN has one in `barcode_cache`, over an `ai` guess or an older `off`
