@@ -42,8 +42,7 @@ only by missing categories.
 A per-list product registry, `list_products`: `(list_id, name_folded,
 brand_folded)` unique, the two halves of `product_key`
 (`app/services/fold.py`), with `category` (an Open Food Facts category id),
-`category_source` (`off`, `ai`, `typed`) and `classified_at` (when the AI
-last answered for it). Lines keep their text and resolve to a row through
+and `category_source` (`off`, `ai`, `typed`). Lines keep their text and resolve to a row through
 `product_key`, with no foreign key. A rename moves the line to another
 row. This is ADR-013's pattern.
 
@@ -56,13 +55,7 @@ What is objective stays shared and keyed by EAN:
 A row is created when its product first needs a category, not for every
 product. A product with no row has no category. A rename to a product key
 with no category copies the old key's category and its source to the new
-key, so a fixed spelling keeps it, and an `ai` guess stays a guess. A
-«none» (no category, `classified_at` set) is not copied: a new spelling is
-a new question for the AI. A row that no line names any more is deleted by
-the nightly job, unless its category is `typed`: a guess or an Open Food
-Facts tag is cheap to get again, a member's confirmation is not. So a
-product deleted and added again next week keeps the category a member
-gave it.
+key, so a fixed spelling keeps it, and an `ai` guess stays a guess.
 
 ### Which categories
 
@@ -70,12 +63,7 @@ A closed vocabulary of Open Food Facts category ids, a few hundred common
 grocery and household categories at one useful depth («en:whole-milks»,
 «en:fresh-tomatoes», «en:dishwasher-detergents»). Every stored category is
 in it. It lives in a `categories` table: the Open Food Facts id and the
-Spanish name the app shows, taken from the taxonomy's own translation,
-and `added_at`. `list_products.category` has a foreign key to it, so an
-entry still in use cannot be removed until its products move to another
-one. «In use» means named by a line. Removing an entry first deletes
-every row that holds it and that no line names, whatever its source.
-Renaming the Spanish name changes nothing stored.
+Spanish name the app shows, taken from the taxonomy's own translation.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
@@ -91,7 +79,7 @@ migration too.
   most recent line whose EAN gives a category (see Precedence). So a
   product scanned today has its category at once. This write needs no flag
   or consent: no data leaves the backend. A refreshed `barcode_cache` entry
-  reaches the stored category the next night (step 2 below).
+  reaches the stored category the next night (step 1 below).
 - **From the AI:** the model must choose from the vocabulary (an enum in
   the response schema). It cannot invent a tag.
 
@@ -118,18 +106,16 @@ The backend classifies once a night, through a second scheduled endpoint,
 the report without classifying. It has its own scheduler entry. ADR-018 is
 amended to name it when this ADR is accepted.
 
-Each run works in three steps.
+Each run works in two steps.
 
-1. **Tidy.** It deletes the `list_products` rows that no line names,
-   except `typed` ones.
-2. **Fill from Open Food Facts,** for every list. A product with no
+1. **Fill from Open Food Facts,** for every list. A product with no
    `typed` category takes the vocabulary tag of its most recent line whose
    EAN has one in `barcode_cache`, over an `ai` guess or an older `off`
    category. This is the backfill for lines that got their EAN before this
    ships, and the catch-up for an EAN that was not cached yet when its line
    got it. No data leaves the backend, so no flag or consent gates it. No
    product with an Open Food Facts category is sent to the AI.
-3. **Ask the AI,** only for each list whose owner has the flag and has
+2. **Ask the AI,** only for each list whose owner has the flag and has
    given the consent (the owner decides for the list, as for
    `monthly_report` in ADR-018), and only when `CLASSIFY_MODEL`, the Gemini
    model id, is set (empty = this step off, as with `SMTP_HOST`). With it
@@ -137,19 +123,14 @@ Each run works in three steps.
    claims nothing while email is off. It sends the names and brands of the
    rest, in batches of at most 100, and gets a category, or none, for each.
    A product is a candidate when one of the list's lines names it, pending
-   or bought, it has no category, and the AI has not answered for it since
-   the last vocabulary entry was added (`classified_at` against the latest
-   `categories.added_at`). Only an added entry counts: a removed one cannot
-   have been an answer, and a renamed one changes nothing stored. A
-   category is written as `ai`, never over `off` or `typed`. A «none»
-   writes the row with no category and stamps `classified_at`, so the
-   product is not sent again until the vocabulary grows. The first run is
-   the backfill: it finds every product the list already has.
+   or bought, and it has no category. A category is written as `ai`,
+   never over `off` or `typed`. The first run is the backfill: it finds
+   every product the list already has.
 
 Each batch commits on its own. A run cut short, by Cloud Run's request
 limit or anything else, keeps what it wrote, and the next one goes on from
 there. Two overlapping runs may send the same products twice. Their writes
-converge, through the precedence and `classified_at`, so the cost is one
+converge through the precedence, so the cost is one
 extra model call, not wrong data. That is why there is no ledger like
 ADR-018's `report_runs`: a ledger guards a side effect that cannot be
 undone, such as an email sent.
@@ -160,16 +141,23 @@ ADR-004 and ADR-010 follow. When those retries are used up on a 429 or a
 5xx, the next night tries again: the fault is the service's, not the
 batch's. When they are used up on a malformed or cut-off response, or the
 model gives a verdict on the input (a safety block), the batch splits in
-two and each half is sent, down to a single product, which is then stamped
-as answered «none». A cut-off depends on the batch's size, so a smaller one
-gets through. So one bad name, or one batch too large, never blocks its
-list.
+two and each half is sent, down to a single product. A cut-off depends on
+the batch's size, so a smaller one gets through. A single product that
+still fails stays with no category and is tried again the next night. So
+one bad name, or one batch too large, never blocks its list.
+
+When a run ends with such products, the backend sends one email to
+`ADMIN_NOTIFICATION_EMAIL` (`app/services/admin_notifications.py`) that
+lists each one with its list and the reason, so the maintainer can fix the
+cause: the vocabulary, the prompt, or the name. No product fails silently.
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
 Run. ADR-004 called Gemini from the browser to keep the large receipt
 image off the backend and the API key out of the bundle. Neither applies
-here: a batch of names has no image, and the key stays server-side. ADR-004
+here: a batch of names has no image, and the key stays server-side. The
+browser call also allowed on-device inference, which works poorly and now
+serves only as a fallback. Losing it here is accepted. ADR-004
 gets a line pointing here when this ADR is accepted, since it is no longer
 the only record of how Gemini is called. A backend call also lets a
 self-hosted deployment bring its own model later. It stays one AI provider.
@@ -189,7 +177,7 @@ The batch needs its own feature flag and a consent text: it sends product
 names, not a receipt. The consent is the owner's, stored on `users` beside
 `receipt_consent`, with its date, as ADR-004 records consent. The consent
 text says it covers every product in the list, including those other
-members typed. After an ownership transfer, step 3 stops for the list
+members typed. After an ownership transfer, step 2 stops for the list
 until the new owner consents. A declined consent stops future runs and
 keeps the `ai` guesses already stored: consent gates future processing,
 not history (ADR-004).
