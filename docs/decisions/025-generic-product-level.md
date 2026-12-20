@@ -99,8 +99,8 @@ from a few hundred options than from thousands.
 least. A typed category is never replaced. An EAN that gives a category
 replaces one from the AI. An `off` category stays when no line carries
 its EAN any more. When a product's lines carry several EANs with
-different categories, the most recent line wins: the one with the latest
-`created_at`, which a pending line has too.
+different categories, the most recent line whose EAN gives one wins: the
+one with the latest `created_at`, which a pending line has too.
 
 ### Classifying products with no EAN
 
@@ -159,13 +159,13 @@ one bad name, or one batch too large, never blocks its list.
 Every failure is logged with the list id, the count and the reason, never
 with names. A product the AI could not place, by a «none» or by a
 single-product failure, is also recorded in the database and reported by
-email to the app's administrators (`ADMIN_NOTIFICATION_EMAIL`), names
-included, so they can fix the cause: the vocabulary, the prompt, or the
-name. The record holds only products the AI could not place, and
-only in lists whose current owner has the flag and the consent. A batch
-left pending after a 429 or a 5xx is not reported: the fault is the
-service's. How the record is kept and when the email goes out is left to
-the implementation plan.
+email to the app's administrators (the addresses in
+`ADMIN_NOTIFICATION_EMAIL`), names included, so they can fix the cause:
+the vocabulary, the prompt, or the name. The record holds only products
+the AI could not place, and only in lists whose current owner has the
+flag and the consent. A batch left pending after a 429 or a 5xx is not
+reported: the fault is the service's. How the record is kept and when the
+email goes out is left to the implementation plan.
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
