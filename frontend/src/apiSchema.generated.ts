@@ -1760,6 +1760,11 @@ export interface components {
             quantity?: number | null;
             /** Receipt Name */
             receipt_name: string;
+            /**
+             * Suggested Item Id
+             * @description Closest free item scoring under the match threshold. Advisory: it reserves nothing, and a later line may match the same item.
+             */
+            suggested_item_id?: string | null;
             /** Unit Price */
             unit_price: number;
         };

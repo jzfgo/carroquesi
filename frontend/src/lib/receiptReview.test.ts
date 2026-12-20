@@ -19,6 +19,7 @@ const line = (over: Partial<UnmatchedLine> = {}): UnmatchedLine => ({
   quantity: null,
   line_total: 4.58,
   pack: null,
+  suggested_item_id: null,
   ...over,
 })
 

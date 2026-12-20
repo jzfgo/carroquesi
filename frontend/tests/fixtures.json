@@ -259,7 +259,8 @@
         "unit_price": 1.0,
         "quantity": null,
         "line_total": 1.0,
-        "pack": null
+        "pack": null,
+        "suggested_item_id": null
       }
     ],
     "target_purchase": null

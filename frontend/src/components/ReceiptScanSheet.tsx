@@ -127,6 +127,11 @@ function likelyPartner(
   return samePrice.length === 1 ? samePrice[0].id : null
 }
 
+function suggestedPartner(line: ReceiptLine, items: ItemRef[]): string | null {
+  const id = 'suggested_item_id' in line ? line.suggested_item_id : null
+  return items.some((item) => item.id === id) ? id : null
+}
+
 function initStates(
   result: ReceiptScanResult,
   target: ReceiptScanTarget | null,
@@ -435,13 +440,11 @@ export default function ReceiptScanSheet({
       setResolveText(withBrandSigil(r.name, r.brand))
       setResolveEan(r.ean)
     } else {
-      const partner = targeted
-        ? likelyPartner(
-            allLines[index],
-            lineStates[index],
-            availableItems(index),
-          )
-        : null
+      const candidates = availableItems(index)
+      const partner =
+        (targeted
+          ? likelyPartner(allLines[index], lineStates[index], candidates)
+          : null) ?? suggestedPartner(allLines[index], candidates)
       setResolveRadioId(partner)
       setResolveText(partner ? '' : allLines[index].receipt_name)
       setResolveEan(null)

@@ -2998,6 +2998,18 @@
             "title": "Receipt Name",
             "type": "string"
           },
+          "suggested_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Closest free item scoring under the match threshold. Advisory: it reserves nothing, and a later line may match the same item.",
+            "title": "Suggested Item Id"
+          },
           "unit_price": {
             "title": "Unit Price",
             "type": "number"
