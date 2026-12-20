@@ -87,11 +87,11 @@ migration too.
   its parents. The product takes the deepest tag found in the vocabulary.
   None found: no category from Open Food Facts. It is written when a line
   gets the EAN, on add or from its ficha, where the line already takes its
-  format from the EAN (ADR-019), and only when that line is the
-  product's most recent one with an EAN (see Precedence). So a product
-  scanned today has its category at once. This write needs no flag or consent: no data leaves
-  the backend. A refreshed `barcode_cache` entry reaches the stored
-  category the next night (step 2 below).
+  format from the EAN (ADR-019), and only when that line is the product's
+  most recent line whose EAN gives a category (see Precedence). So a
+  product scanned today has its category at once. This write needs no flag
+  or consent: no data leaves the backend. A refreshed `barcode_cache` entry
+  reaches the stored category the next night (step 2 below).
 - **From the AI:** the model must choose from the vocabulary (an enum in
   the response schema). It cannot invent a tag.
 
