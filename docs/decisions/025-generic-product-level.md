@@ -156,11 +156,12 @@ the batch's size, so a smaller one gets through. A single product that
 still fails stays with no category and is tried again the next night. So
 one bad name, or one batch too large, never blocks its list.
 
-Every failure is logged. A product the AI could not place, by a «none» or
-by a single-product failure, is also recorded in the database and reported
-by email to the admin addresses (`ADMIN_NOTIFICATION_EMAIL`), names
-included, so the maintainer can fix the cause: the vocabulary, the prompt,
-or the name. The record holds only products the AI could not place, and
+Every failure is logged with the list id, the count and the reason, never
+with names. A product the AI could not place, by a «none» or by a
+single-product failure, is also recorded in the database and reported by
+email to the app's administrators (`ADMIN_NOTIFICATION_EMAIL`), names
+included, so they can fix the cause: the vocabulary, the prompt, or the
+name. The record holds only products the AI could not place, and
 only in lists whose current owner has the flag and the consent. A batch
 left pending after a 429 or a 5xx is not reported: the fault is the
 service's. How the record is kept and when the email goes out is left to
@@ -193,12 +194,13 @@ names, not a receipt. The consent is the owner's, stored on `users` beside
 `receipt_consent`, with its date, as ADR-004 records consent. The consent
 text says it covers every product in the list, including those other
 members typed. It also says that only the products the AI could not
-place are reviewed by hand: the maintainer may see their names and
-analyse them, also with AI tools, to fix the cause. No other product is
-reviewed. After an ownership transfer, step 2 stops for the list
-until the new owner consents. A declined consent stops future runs and
-keeps the `ai` guesses already stored: consent gates future processing,
-not history (ADR-004).
+place are reviewed by hand: the app's administrators may see their names
+and analyse them, also with AI tools, to fix the cause. No other product
+is reviewed. After an ownership transfer, step 2 stops for the list until
+the new owner consents. A declined consent stops future runs and keeps
+the `ai` guesses already stored: consent gates future processing, not
+history (ADR-004). The list's products do leave the record of unplaced
+products.
 
 ### Review
 
@@ -239,9 +241,9 @@ worth a new rule.
 
 ## Consequences
 
-- Two new tables, `list_products` and `categories`, a record of the
-  products the AI could not place, and a consent column with its date on
-  `users`. No change to `list_items`.
+- Two new tables, `list_products` and `categories`, plus a record of the
+  products the AI could not place (its shape is left to the plan), and a
+  consent column with its date on `users`. No change to `list_items`.
 - A second scheduled endpoint, with its own token and scheduler entry
   (ADR-018).
 - One new AI path, server-side, with a flag and a consent text of its own.
@@ -254,14 +256,13 @@ worth a new rule.
   That cost is accepted.
 - A new backend dependency on Gemini. Receipt parsing still runs in the
   browser; moving it is a separate decision (ADR-004).
-- **Watch:** the vocabulary is an enum in the response schema, so a few
-  hundred ids make a large schema. If Gemini's schema limits refuse it,
-  batches get smaller, or the vocabulary is sent in the prompt and checked
-  on the way back.
 - AGENTS.md is updated once this is accepted: the new tables and the
   consent column in Core Data Model, the classify endpoint in Scheduled
   jobs, the nightly report to `ADMIN_NOTIFICATION_EMAIL` in Email, and the
   `CLASSIFY_TRIGGER_TOKEN` and `CLASSIFY_MODEL` settings.
+- **Watch:** the vocabulary is an enum in the response schema, so a few
+  hundred ids make a large schema. If Gemini's schema limits refuse it,
+  batches get smaller, or the vocabulary is sent in the prompt and checked
+  on the way back.
 - **Watch:** if the products the AI answers «none» for grow, skip them
-  until a vocabulary entry is added. That needs a marker of when each was
-  last asked.
+  until a vocabulary entry is added. That needs markers.
