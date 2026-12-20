@@ -56,8 +56,9 @@ A row is created when its product first needs a category, not for every
 product. A product with no row has no category. A rename to a product key
 with no category copies the old key's category and its source to the new
 key, so a fixed spelling keeps it, and an `ai` guess stays a guess. A
-rename copies, it does not move, and a row that no line names is never
-deleted. So a product deleted and added again keeps its category.
+rename copies, it does not move, and a row that no line names is not
+deleted while the list exists. So a product deleted and added again keeps
+its category. Deleting a list deletes its rows.
 
 ### Which categories
 
@@ -109,8 +110,8 @@ The backend classifies once a night, through a second scheduled endpoint,
 (`CLASSIFY_TRIGGER_TOKEN`; empty = endpoint off), so a deployment can run
 the report without classifying. It has its own scheduler entry, which
 fires it once a night. Unlike the report, every extra firing costs a full
-run of model calls. ADR-018 is
-amended to name it when this ADR is accepted.
+run of model calls. ADR-018 is amended to name it when this ADR is
+accepted.
 
 Each run works in two steps.
 
@@ -125,7 +126,7 @@ Each run works in two steps.
    given the consent (the owner decides for the list, as for
    `monthly_report` in ADR-018), and only when `CLASSIFY_MODEL`, the Gemini
    model id, is set (empty = this step off, as with `SMTP_HOST`). With it
-   off the step sends nothing and stamps nothing, as ADR-018's trigger
+   off the step sends nothing and reports nothing, as ADR-018's trigger
    claims nothing while email is off. It sends the names and brands of the
    rest, in batches of at most 100, and gets a category, or none, for each.
    A product is a candidate when one of the list's lines names it, pending
@@ -141,9 +142,8 @@ limit or anything else, keeps what it wrote, and the next one goes on from
 there. Two overlapping runs may send the same products twice. Their writes
 converge through the precedence, and when both answer `ai` for the same
 product, the later write wins. The cost is a repeated run, not wrong
-data. That is why there is no ledger like
-ADR-018's `report_runs`: a ledger guards a side effect that cannot be
-undone, such as an email sent.
+data. That is why there is no ledger like ADR-018's `report_runs`: a
+ledger guards a side effect that cannot be undone, such as an email sent.
 
 A failed batch writes nothing. A typed transient signal (HTTP 429 or 5xx,
 a malformed or cut-off response) is retried twice, with backoff, the rule
@@ -157,17 +157,14 @@ still fails stays with no category and is tried again the next night. So
 one bad name, or one batch too large, never blocks its list.
 
 Every failure is logged. A product the AI could not place, by a «none» or
-by a single-product failure, is also recorded in `classification_issues`:
-the list, the product key, the name and brand as sent, the reason
-(`none`, `blocked`, `malformed`), and when it was first and last seen. A
-product that later gets a category leaves the table. A batch left pending
-after a 429 or a 5xx is not recorded there: the fault is the service's.
-
-When a run records a new issue, the backend emails the admin addresses
-(`ADMIN_NOTIFICATION_EMAIL`, `app/services/admin_notifications.py`) with
-every open issue, names included, so the maintainer or an agent can fix
-the cause: the vocabulary, the prompt, or the name. The names are needed
-to find the cause. The table keeps the full list when email is off.
+by a single-product failure, is also recorded in the database and reported
+by email to the admin addresses (`ADMIN_NOTIFICATION_EMAIL`), names
+included, so the maintainer can fix the cause: the vocabulary, the prompt,
+or the name. The record holds only products the AI could not place, and
+only in lists whose current owner has the flag and the consent. A batch
+left pending after a 429 or a 5xx is not reported: the fault is the
+service's. How the record is kept and when the email goes out is left to
+the implementation plan.
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
@@ -195,8 +192,10 @@ The batch needs its own feature flag and a consent text: it sends product
 names, not a receipt. The consent is the owner's, stored on `users` beside
 `receipt_consent`, with its date, as ADR-004 records consent. The consent
 text says it covers every product in the list, including those other
-members typed, and that the maintainer may see the name of a product the
-AI could not place. After an ownership transfer, step 2 stops for the list
+members typed. It also says that only the products the AI could not
+place are reviewed by hand: the maintainer may see their names and
+analyse them, also with AI tools, to fix the cause. No other product is
+reviewed. After an ownership transfer, step 2 stops for the list
 until the new owner consents. A declined consent stops future runs and
 keeps the `ai` guesses already stored: consent gates future processing,
 not history (ADR-004).
@@ -240,9 +239,9 @@ worth a new rule.
 
 ## Consequences
 
-- Three new tables, `list_products`, `categories` and
-  `classification_issues`, and a consent column with its date on `users`.
-  No change to `list_items`.
+- Two new tables, `list_products` and `categories`, a record of the
+  products the AI could not place, and a consent column with its date on
+  `users`. No change to `list_items`.
 - A second scheduled endpoint, with its own token and scheduler entry
   (ADR-018).
 - One new AI path, server-side, with a flag and a consent text of its own.
@@ -259,5 +258,10 @@ worth a new rule.
   hundred ids make a large schema. If Gemini's schema limits refuse it,
   batches get smaller, or the vocabulary is sent in the prompt and checked
   on the way back.
-- **Watch:** if the products the AI cannot place grow, skip those already
-  in `classification_issues` until the vocabulary changes.
+- AGENTS.md is updated once this is accepted: the new tables and the
+  consent column in Core Data Model, the classify endpoint in Scheduled
+  jobs, the nightly report to `ADMIN_NOTIFICATION_EMAIL` in Email, and the
+  `CLASSIFY_TRIGGER_TOKEN` and `CLASSIFY_MODEL` settings.
+- **Watch:** if the products the AI answers «none» for grow, skip them
+  until a vocabulary entry is added. That needs a marker of when each was
+  last asked.
