@@ -73,9 +73,9 @@ in it. It lives in a `categories` table: the Open Food Facts id and the
 Spanish name the app shows, taken from the taxonomy's own translation,
 and `added_at`. `list_products.category` has a foreign key to it, so an
 entry still in use cannot be removed until its products move to another
-one. «In use» means named by a line. Removing an entry first clears it
-from the `typed` rows no line names. Renaming the Spanish name changes
-nothing stored.
+one. «In use» means named by a line. Removing an entry first deletes
+every row that holds it and that no line names, whatever its source.
+Renaming the Spanish name changes nothing stored.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
@@ -103,7 +103,8 @@ from a few hundred options than from thousands.
 
 `typed` beats `off` beats `ai`: from the most deterministic source to the
 least. A typed category is never replaced. An EAN that gives a category
-replaces one from the AI. When a product's lines carry several EANs with
+replaces one from the AI. An `off` category stays when no line carries
+its EAN any more. When a product's lines carry several EANs with
 different categories, the most recent line wins: the one with the latest
 `created_at`, which a pending line has too.
 
