@@ -1,6 +1,6 @@
 # ADR-023: Spend insights are computed live, from what each list knows
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-12-01
 
 ## Context

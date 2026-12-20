@@ -1,6 +1,6 @@
 # ADR-025: A generic level for products, from Open Food Facts categories
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-12-20
 
 ## Context

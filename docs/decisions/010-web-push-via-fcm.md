@@ -1,6 +1,6 @@
 # ADR-010: Web push via FCM, coalesced on the device against a server watermark
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-07-23
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-012: Date-based guards judge the viewer's calendar day
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-08-01
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-018: Scheduled jobs run through a token-guarded endpoint
 
-**Status:** Accepted, second endpoint amended 2026-12-20
+**Status:** Accepted, second endpoint amended 2026-12-20  
 **Date:** 2026-11-04
 
 ## Context

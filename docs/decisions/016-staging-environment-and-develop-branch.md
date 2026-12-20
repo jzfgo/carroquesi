@@ -1,6 +1,6 @@
 # ADR-016: Staging environment and the develop branch
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-08-16
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-019: Name and brand name the product; the EAN names the format
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-11-15
 
 ## Context

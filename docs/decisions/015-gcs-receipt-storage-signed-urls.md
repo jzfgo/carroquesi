@@ -1,6 +1,6 @@
 # ADR-015: Receipt images in Google Cloud Storage via backend-issued signed URLs
 
-**Status:** Accepted, allowed types amended 2026-08-02, thumbnails amended 2026-10-12
+**Status:** Accepted, allowed types amended 2026-08-02, thumbnails amended 2026-10-12  
 **Date:** 2026-08-02
 
 ## Context
