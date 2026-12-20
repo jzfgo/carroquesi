@@ -306,3 +306,58 @@ def test_a_mapping_learned_before_formats_left_names_still_matches(session):
     items = [_item("item-1", "Agua mineral"), _item("item-2", "Leche")]
     matched, _ = match_lines([_unit("AGUA MIN 6X1.5", 2.10)], "Mercadona", items, session)
     assert [m.item_id for m in matched] == ["item-1"]
+
+
+def test_a_line_just_under_the_threshold_suggests_its_closest_item(session):
+    items = [_item("pan", "Pan cristalino integral")]
+    matched, unmatched = match_lines(
+        [_unit("Pan Cristal 100% Integr. Real", 2.1)], None, items, session
+    )
+    assert matched == []
+    assert unmatched[0].suggested_item_id == "pan"
+
+
+def test_a_line_far_from_every_item_suggests_nothing(session):
+    items = [_item("batata", "Batata")]
+    _, unmatched = match_lines([_unit("Patata Grande", 1.5)], None, items, session)
+    assert unmatched[0].suggested_item_id is None
+
+
+def test_a_matched_line_never_carries_a_suggestion(session):
+    items = [_item("leche", "Leche entera")]
+    matched, _ = match_lines([_unit("LECHE ENTERA", 1.0)], None, items, session)
+    assert "suggested_item_id" not in matched[0].model_dump()
+
+
+def test_an_item_already_claimed_is_not_suggested(session):
+    items = [_item("pan", "Pan cristalino integral")]
+    matched, unmatched = match_lines(
+        [_unit("Pan cristalino integral", 2.1), _unit("Pan Cristal 100% Integr. Real", 2.1)],
+        None,
+        items,
+        session,
+    )
+    assert matched[0].item_id == "pan"
+    assert unmatched[0].suggested_item_id is None
+
+
+def test_a_negative_line_suggests_nothing(session):
+    items = [_item("pan", "Pan cristalino integral")]
+    line = ParsedLine(
+        name="Pan Cristal 100% Integr. Real", price_type="UNIT", unit_price=-2.1, line_total=-2.1
+    )
+    _, unmatched = match_lines([line], None, items, session)
+    assert unmatched[0].suggested_item_id is None
+
+
+def test_a_score_exactly_at_the_suggest_threshold_suggests(session, monkeypatch):
+    from rapidfuzz import fuzz
+
+    from app.services import receipt_matcher
+
+    score = fuzz.token_sort_ratio("patata grande", "batata")
+    monkeypatch.setattr(receipt_matcher, "SUGGEST_THRESHOLD", score)
+    _, unmatched = match_lines(
+        [_unit("Patata Grande", 1.5)], None, [_item("batata", "Batata")], session
+    )
+    assert unmatched[0].suggested_item_id == "batata"

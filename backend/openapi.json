@@ -2998,6 +2998,17 @@
             "title": "Receipt Name",
             "type": "string"
           },
+          "suggested_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Item Id"
+          },
           "unit_price": {
             "title": "Unit Price",
             "type": "number"

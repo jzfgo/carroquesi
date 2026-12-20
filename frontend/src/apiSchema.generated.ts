@@ -1760,6 +1760,8 @@ export interface components {
             quantity?: number | null;
             /** Receipt Name */
             receipt_name: string;
+            /** Suggested Item Id */
+            suggested_item_id?: string | null;
             /** Unit Price */
             unit_price: number;
         };

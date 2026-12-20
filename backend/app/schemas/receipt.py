@@ -42,6 +42,7 @@ class UnmatchedLine(BaseModel):
     quantity: float | None = None
     line_total: float
     pack: PackFormat | None = None
+    suggested_item_id: str | None = None
 
 
 class ReceiptScanTargetPurchase(BaseModel):

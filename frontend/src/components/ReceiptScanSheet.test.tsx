@@ -136,6 +136,7 @@ function makeResult(
         quantity: null,
         line_total: 3.15,
         pack: null,
+        suggested_item_id: null,
       },
     ],
     ...overrides,
@@ -708,6 +709,88 @@ describe('ReceiptScanSheet — targeted resolve (JAV-232)', () => {
   })
 })
 
+function withSuggestion(suggested_item_id: string): ReceiptScanResult {
+  const result = makeResult()
+  return {
+    ...result,
+    unmatched: [{ ...result.unmatched[0], suggested_item_id }],
+  }
+}
+
+describe('ReceiptScanSheet — near-match suggestion (JAV-409)', () => {
+  it('preselects the item the matcher found close, so «Asignar» links it', async () => {
+    const { onConfirm } = renderSheet({ result: withSuggestion('item-4') })
+    expect(screen.getByRole('checkbox', { name: /MANI DULCE/ })).toBeChecked()
+    fireEvent.click(openRow('MANI DULCE'))
+    expect(screen.getByRole('radio', { name: /Maní dulce/ })).toBeChecked()
+    expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [patches, , newItems] = onConfirm.mock.calls[0]
+    expect(newItems).toHaveLength(0)
+    expect(patches.some((p) => p.item_id === 'item-4')).toBe(true)
+  })
+
+  it('leaves the line unnamed until the user confirms', () => {
+    renderSheet({ result: withSuggestion('item-4') })
+    expect(saveButton()).toBeDisabled()
+  })
+
+  it('guesses nothing when the suggestion is no longer on offer', () => {
+    renderSheet({ result: withSuggestion('item-9') })
+    fireEvent.click(openRow('MANI DULCE'))
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).not.toBeChecked()
+    }
+    expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveValue(
+      'MANI DULCE',
+    )
+  })
+
+  it('lets the same price and quantity outrank the name in a targeted review', () => {
+    const partner: ItemRef = {
+      ...candidateItems[3],
+      id: 'item-4',
+      name: 'Cacahuetes garrapiñados',
+      purchased: true,
+      purchased_at: '2026-04-11T15:00:00',
+      price: 3.15,
+    }
+    const other: ItemRef = {
+      ...partner,
+      id: 'item-5',
+      name: 'Pipas',
+      price: 1.1,
+    }
+    renderTargeted({
+      result: withSuggestion('item-5'),
+      candidateItems: [...targetItems, partner, other],
+    })
+    fireEvent.click(openRow('MANI DULCE'))
+    expect(
+      screen.getByRole('radio', { name: /Cacahuetes garrapiñados/ }),
+    ).toBeChecked()
+  })
+
+  it('falls back to the name in a targeted review when no price repeats', () => {
+    const other: ItemRef = {
+      ...candidateItems[3],
+      id: 'item-5',
+      name: 'Pipas',
+      purchased: true,
+      purchased_at: '2026-04-11T15:00:00',
+      price: 1.1,
+    }
+    renderTargeted({
+      result: withSuggestion('item-5'),
+      candidateItems: [...targetItems, other],
+    })
+    fireEvent.click(openRow('MANI DULCE'))
+    expect(screen.getByRole('radio', { name: /Pipas/ })).toBeChecked()
+  })
+})
+
 describe('ReceiptScanSheet — resolve sheet (13b)', () => {
   it('opens the resolve sub-view with the raw line as fixed truth', () => {
     renderSheet()
@@ -980,6 +1063,7 @@ describe('ReceiptScanSheet — discount lines (JAV-184)', () => {
           quantity: null,
           line_total: -1.2,
           pack: null,
+          suggested_item_id: null,
         },
       ],
     })
