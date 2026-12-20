@@ -185,7 +185,8 @@ generic product can use guesses, and it says so.
 
 In a second step, guesses are confirmed one at a time where the product
 already shows: its ficha, or a line in the receipt review («¿Leches
-enteras? Sí · Cambiar»). Guesses become facts over time, and nobody sits down to review.
+enteras? Sí · Cambiar»). Guesses become facts over time, and nobody sits
+down to review.
 
 Options considered:
 
