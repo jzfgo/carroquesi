@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from app.db.models import ListItem, Purchase
+from app.db.models import BarcodeCache, ListItem, Purchase
 
 MUSA = "8410000000017"
 AGUA_BIG = "8400000000018"
@@ -181,3 +181,31 @@ def test_a_rebuy_inherits_the_ean(client: TestClient, session: Session):
 
     assert response.status_code == 201
     assert response.json()["ean"] == MUSA
+
+
+def test_a_rebuy_keeps_the_size_that_picked_the_ean(client: TestClient, session: Session):
+    session.add(BarcodeCache(ean=AGUA_BIG, name="Agua", quantity="1000 ml"))
+    session.commit()
+    lst = _create_list(client)
+    old = _bought(client, lst["id"], "Agua 1L")
+    _bought(client, lst["id"], "Agua", ean=AGUA_BIG)
+    trip = session.get_one(Purchase, session.get_one(ListItem, old["id"]).purchase_id)
+    trip.closed_at = datetime.now(UTC) - timedelta(minutes=1)
+    session.add(trip)
+    session.commit()
+
+    response = client.post(f"/lists/{lst['id']}/purchases/{trip.id}/items/{old['id']}/rebuy")
+
+    assert response.json()["ean"] == AGUA_BIG
+    assert response.json()["pack"] == {"count": 1, "content": 1.0, "unit": "l", "container": None}
+
+
+def test_the_sizeless_ean_open_food_facts_sizes_otherwise_is_not_taken(
+    client: TestClient, session: Session
+):
+    session.add(BarcodeCache(ean=AGUA_BIG, name="Agua", quantity="1,5 l"))
+    session.commit()
+    lst = _create_list(client)
+    _bought(client, lst["id"], "Agua", ean=AGUA_BIG)
+
+    assert _add(client, lst["id"], "Agua 1L")["ean"] is None

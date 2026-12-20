@@ -1,8 +1,8 @@
 from sqlmodel import Session, col, select
 
-from app.db.models import ListItem
+from app.db.models import BarcodeCache, ListItem
 from app.services.fold import fold_name
-from app.services.pack_from_name import format_from_ean, has_size
+from app.services.pack_from_name import format_from_ean, format_from_off, has_size
 from app.services.quantity import UNIT_TO_BASE
 
 
@@ -18,6 +18,14 @@ def _size(count: int | None, content: float | None, unit: str | None) -> tuple |
 
 def _only(eans: list[str]) -> str | None:
     return eans[0] if len(eans) == 1 else None
+
+
+def _off_size(session: Session, ean: str) -> tuple | None:
+    cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
+    pack = format_from_off(cached.quantity if cached else None)
+    if pack is None:
+        return None
+    return _size(pack["count"], pack["content"], pack["unit"])
 
 
 def _known_ean(session: Session, item: ListItem) -> str | None:
@@ -43,7 +51,8 @@ def _known_ean(session: Session, item: ListItem) -> str | None:
         matched = [ean for ean, found in sizes.items() if wanted in found]
         if matched:
             return _only(matched)
-        sizes = {ean: found for ean, found in sizes.items() if not found}
+        sizeless = [ean for ean, found in sizes.items() if not found]
+        return _only([ean for ean in sizeless if _off_size(session, ean) in (None, wanted)])
     return _only(list(sizes))
 
 
@@ -54,4 +63,5 @@ def inherit_ean(session: Session, item: ListItem) -> None:
     if ean is None:
         return
     item.ean = ean
-    format_from_ean(session, item, ean)
+    if not has_size(item.pack):
+        format_from_ean(session, item, ean)
