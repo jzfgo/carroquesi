@@ -34,10 +34,6 @@ class OffUnavailable(Exception):
     pass
 
 
-class OffRateLimited(OffUnavailable):
-    pass
-
-
 @dataclass(frozen=True)
 class OffProduct:
     name: str
@@ -83,7 +79,7 @@ def fetch_product(ean: str) -> OffProduct | None:
             unanswered = True
             continue
         if resp.status_code == 429:
-            raise OffRateLimited
+            raise OffUnavailable
         if resp.status_code not in ANSWER_STATUSES:
             unanswered = True
             continue
