@@ -7,7 +7,7 @@ from sqlmodel import select
 from app.db.models import BarcodeCache
 from app.dependencies import CurrentSession, CurrentUser, require_member
 from app.schemas.barcode import BarcodeRead
-from app.services.off_product import fetch_product
+from app.services.off_product import OffUnavailable, fetch_product
 from app.services.pack_from_name import format_from_off, format_in_list
 from app.services.store_key import store_key
 
@@ -52,7 +52,10 @@ def get_barcode(
     if cached:
         return _to_read(cached, list_pack)
 
-    found = fetch_product(ean)
+    try:
+        found = fetch_product(ean)
+    except OffUnavailable:
+        raise HTTPException(status_code=503, detail="Open Food Facts unavailable") from None
     if found is None:
         if list_pack is not None:
             return BarcodeRead(ean=ean, list_pack=list_pack)

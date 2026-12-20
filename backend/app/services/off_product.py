@@ -28,6 +28,10 @@ FIELDS = ",".join(
 )
 
 
+class OffUnavailable(Exception):
+    pass
+
+
 @dataclass(frozen=True)
 class OffProduct:
     name: str
@@ -60,6 +64,7 @@ def _read(product: dict) -> OffProduct | None:
 
 
 def fetch_product(ean: str) -> OffProduct | None:
+    unanswered = False
     for url_template in SISTER_SITES:
         try:
             resp = httpx.get(
@@ -68,8 +73,17 @@ def fetch_product(ean: str) -> OffProduct | None:
                 headers=HEADERS,
                 timeout=5.0,
             )
+        except httpx.HTTPError:
+            unanswered = True
+            continue
+        if resp.status_code == 429:
+            raise OffUnavailable
+        if resp.status_code >= 500:
+            unanswered = True
+            continue
+        try:
             data = resp.json()
-        except Exception:
+        except ValueError:
             continue
 
         if data.get("status") not in FOUND_STATUSES or "product" not in data:
@@ -78,4 +92,6 @@ def fetch_product(ean: str) -> OffProduct | None:
         if found is not None:
             return found
 
+    if unanswered:
+        raise OffUnavailable
     return None

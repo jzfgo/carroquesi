@@ -4,7 +4,7 @@ from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, select
 
 from app.db.models import BarcodeCache, ListItem
-from app.services.off_product import OffProduct
+from app.services.off_product import OffProduct, OffUnavailable
 from scripts import backfill_off_categories as backfill
 
 LECHE = OffProduct(
@@ -196,3 +196,14 @@ def test_the_dry_run_session_refuses_writes(session: Session):
     finally:
         session.rollback()
         session.connection().exec_driver_sql("PRAGMA query_only = OFF")
+
+
+def test_an_unavailable_off_leaves_the_ean_unanswered(session: Session):
+    row = _cached(session, "8480000123456")
+
+    def fetch(ean: str) -> OffProduct:
+        raise OffUnavailable
+
+    planned = _backfill(session, fetch)
+    assert planned.changes == []
+    assert [p.row for p in planned.unanswered] == [row]
