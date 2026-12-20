@@ -319,6 +319,14 @@ def test_a_found_status_without_a_product_tries_the_next_site(
     assert client.get(f"/barcode/{_EAN13}").json()["name"] == "Champú"
 
 
+def test_a_product_that_is_not_an_object_tries_the_next_site(
+    client: TestClient, httpx_mock: HTTPXMock
+):
+    httpx_mock.add_response(url=_OFF_URL_EAN13, json={"status": 1, "product": None})
+    httpx_mock.add_response(url=_OBF_URL_EAN13, json=_product(product_name="Champú"))
+    assert client.get(f"/barcode/{_EAN13}").json()["name"] == "Champú"
+
+
 def test_a_product_with_no_name_tries_the_next_site(client: TestClient, httpx_mock: HTTPXMock):
     httpx_mock.add_response(url=_OFF_URL_EAN13, json=_product(brands="Sin nombre"))
     httpx_mock.add_response(url=_OBF_URL_EAN13, json=_product(product_name="Champú"))

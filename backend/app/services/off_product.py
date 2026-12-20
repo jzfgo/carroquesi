@@ -96,7 +96,7 @@ def fetch_product(ean: str) -> OffProduct | None:
             unanswered = True
             continue
 
-        if data.get("status") not in FOUND_STATUSES or "product" not in data:
+        if data.get("status") not in FOUND_STATUSES or not isinstance(data.get("product"), dict):
             continue
         found = _read(data["product"])
         if found is not None:

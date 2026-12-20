@@ -1,3 +1,5 @@
+from typing import NoReturn
+
 import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
@@ -201,7 +203,7 @@ def test_the_dry_run_session_refuses_writes(session: Session):
 def test_an_unavailable_off_leaves_the_ean_unanswered(session: Session):
     row = _cached(session, "8480000123456")
 
-    def fetch(ean: str) -> OffProduct:
+    def fetch(ean: str) -> NoReturn:
         raise OffUnavailable
 
     planned = _backfill(session, fetch)
