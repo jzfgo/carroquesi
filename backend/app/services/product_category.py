@@ -134,6 +134,10 @@ def copy_on_rename(
     _write(session, list_id, new, source.category, source.category_source, everything, known)
 
 
+def place_typed(session: Session, list_id: str, key: tuple[str, str], category: str) -> None:
+    _write(session, list_id, key, category, TYPED, set(), vocabulary(session))
+
+
 @dataclass(frozen=True)
 class FillSummary:
     placed: int

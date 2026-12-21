@@ -95,6 +95,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Categories */
+        get: operations["get_categories_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chains": {
         parameters: {
             query?: never;
@@ -925,6 +942,13 @@ export interface components {
             /** Stores */
             stores?: string[];
         };
+        /** CategoryRead */
+        CategoryRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ChainRead */
         ChainRead: {
             /** Name */
@@ -1078,6 +1102,9 @@ export interface components {
             bought_by_weight: boolean;
             /** Brand */
             brand: string | null;
+            category?: components["schemas"]["CategoryRead"] | null;
+            /** Category Source */
+            category_source?: ("typed" | "off" | "ai") | null;
             /**
              * Created At
              * Format: date-time
@@ -1143,6 +1170,11 @@ export interface components {
         ItemUpdate: {
             /** Brand */
             brand?: string | null;
+            /**
+             * Category
+             * @description A category id from GET /categories, stored as typed for the line's product.
+             */
+            category?: string | null;
             /** Ean */
             ean?: string | null;
             /** Name */
@@ -2030,6 +2062,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarcodeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_categories_categories_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRead"][];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,10 @@
+from typing import Literal
+
+from pydantic import BaseModel
+
+CategorySource = Literal["typed", "off", "ai"]
+
+
+class CategoryRead(BaseModel):
+    id: str
+    name: str
