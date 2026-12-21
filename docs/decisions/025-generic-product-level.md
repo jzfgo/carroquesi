@@ -281,7 +281,7 @@ Options considered:
 
 - **A blocking review sheet.** Nothing is used until each category is
   confirmed. Rejected: the first run alone finds hundreds of products,
-  and a non-technical household will not review them (principle 4).
+  and a non-technical user will not review them (principle 4).
 - **Silent use, with no marking.** Rejected: it shows a guess as a fact
   (principle 5).
 - **Accept by confidence.** Rejected: the confidence a model states is

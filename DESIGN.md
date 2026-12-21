@@ -156,7 +156,7 @@ The physical model is **paper on a plain ground**. An open list is a sheet
 the header, the space between sheets and the system bars all share, so the
 screen reads as one surface with paper on it. The sheets bleed to the screen
 edge, like the cards of the GitHub app. Handwriting (Patrick Hand SC) is what
-the household wrote; mono (JetBrains Mono) is what a machine printed; both
+the list's members wrote; mono (JetBrains Mono) is what a machine printed; both
 sheets carry their titles in the app's serif, because on real stock the header
 is pre-printed. On either sheet, ink is **grayscale**: the two hands already
 carry the state, so colour has nothing left to do there.
@@ -225,8 +225,8 @@ header, or that only some screens take, breaks the one-surface reading the
 ground exists for. Until that holds, the ground is the one value above
 (ADR-021).
 
-A list's emoji and name are its identity and stay shared with the whole
-household (rule 20). Nothing about a list's look is personal.
+A list's emoji and name are its identity and stay shared with the list's
+members (rule 20). Nothing about a list's look is personal.
 
 ### Semantic
 
@@ -279,7 +279,7 @@ The paper rungs below share the paper's chroma and hue:
 ### Named Rules
 
 **The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`).
-Inside a sheet, ink is achromatic, and what the household wrote is _written_:
+Inside a sheet, ink is achromatic, and what the members wrote is _written_:
 names, quantities, brands, shops, prices, totals are ink, with no UI glyph
 ever replacing a word of content. Icons live in the affordance — the circle,
 the chevron, the pencil. One declared exception sits in the item ficha's
@@ -347,10 +347,10 @@ cursive)
 **House Voice:** Caveat (`--font-hand`)
 
 **Character:** each face has a reason to exist. Bree Serif is the pre-printed
-stationery. Geist is the application talking. Patrick Hand SC is the household
-writing a list. JetBrains Mono is a machine printing a total. Caveat is the
+stationery. Geist is the application talking. Patrick Hand SC is a member
+writing the list. JetBrains Mono is a machine printing a total. Caveat is the
 brand's own hand — the wordmark, the blank-sheet message — and a different
-thing from the household's writing; don't mix them. A sixth voice would have
+thing from the members' writing; don't mix them. A sixth voice would have
 to justify
 itself against those five.
 
@@ -367,7 +367,7 @@ itself against those five.
   a mark and the 48px row containing it is the target.
 - **Label** (600, 12px, 0.1em, uppercase): eyebrows and section headers.
 - **Written** (400, `calc(var(--fs-21) * var(--written-scale))` = 18.9px,
-  0.045em, uppercase): content the household wrote. The face ships one
+  0.045em, uppercase): content the members wrote. The face ships one
   weight, so it is never bolded. The small step is
   `calc(var(--fs-15) * var(--written-scale))` = 13.5px, 0.05em, for written
   meta.
@@ -401,7 +401,7 @@ with a per-face optical scale factor rather than a shared size.
 unit price, total — plus every EAN is `font-variant-numeric: tabular-nums` in
 JetBrains Mono. Amounts must stay aligned across rows; proportional digits
 break the column and the column is the point. The exception is the quantity on
-a pending line: it sits inline in the meta row, it is something the household
+a pending line: it sits inline in the meta row, it is something a member
 _wrote_, and alignment is not a property an inline figure has.
 
 **The Uppercase Tracking Rule.** All caps costs the word-shape cue people scan

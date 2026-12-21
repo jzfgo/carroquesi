@@ -17,7 +17,7 @@ without editing every item.
 The product wants canonical labels. The canonical form has to live
 somewhere, and there were three honest sources for it:
 
-- **A registry the household can rename.** One row per store key per
+- **A registry the list's members can rename.** One row per store key per
   list, display name editable once, every surface follows.
 - **A frequency heuristic** — the most-typed variant wins. No schema, but
   a popular misspelling stays crowned and the label can flip when counts
@@ -36,8 +36,8 @@ sheet; the rename bumps `lists.updated_at` so other members' polls
 repaint. The one-time backfill seeds each key's label with the most
 frequent variant (tie: first seen) — a heuristic renames fix afterwards.
 
-**Per-list, not global.** Store labels are household data. A global table
-would leak one household's naming into another and would make renames
+**Per-list, not global.** Store labels are list data. A global table
+would leak one list's naming into another and would make renames
 contested; the issue's own analysis of the (then global) mapping table
 flags exactly that failure.
 
@@ -54,7 +54,7 @@ harmless; making the keys converge is aliasing, which is deferred.
 ## Consequences
 
 - Chips, price-history groups, item tags, and sheets all show one label
-  per shop, fixable once by anyone in the household.
+  per shop, fixable once by any member of the list.
 - Vocabulary variants (`BM` vs `BM Supermercados`) remain two stores. No
   deterministic rule can merge them without also merging `Carrefour` into
   `Carrefour Express`; merging needs a human decision. Suggest-on-entry

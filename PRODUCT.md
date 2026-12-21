@@ -8,9 +8,9 @@ web
 
 ## Users
 
-Primary users are **members of a household who share the grocery shopping** — typically a couple or a family, at least one of whom is not technical and will never read documentation. They are usually on a phone: one adding items at home during the week, another walking the aisles of a supermarket with a cart in one hand, variable connectivity, and no patience for setup.
+Primary users are **people who share a grocery list** — often a couple or a family, at least one of whom is not technical and will never read documentation. They are usually on a phone: one adding items at home during the week, another walking the aisles of a supermarket with a cart in one hand, variable connectivity, and no patience for setup.
 
-The maintainer's own household is the reference user group. Access is currently gated by an early-access waitlist plus per-list invitations, so every user today arrived either through the waitlist or because an existing member invited them.
+The maintainer's own lists are the reference use. Access is currently gated by an early-access waitlist plus per-list invitations, so every user today arrived either through the waitlist or because an existing member invited them.
 
 Secondary audience: **readers of the maintainer's writeups.** The project doubles as public material about how it was built (see Product Purpose), so the developer-facing artifacts — ADRs, changelog, README, the Siri Shortcuts integration — have an audience of their own.
 
@@ -18,7 +18,7 @@ There is one privileged role, `is_admin`, carried as a Firebase custom claim rat
 
 ## Product Purpose
 
-CarroQueSí is a collaborative grocery list. A household keeps one or more shared lists; anyone can add items, anyone can mark them purchased, and everyone sees the change within seconds. On top of that base it remembers: what the household rebuys and when it is due again, what each item cost, and where.
+CarroQueSí is a collaborative grocery list. A list is shared by its members; anyone can add items, anyone can mark them purchased, and everyone sees the change within seconds. On top of that base it remembers: what the list's members rebuy and when it is due again, what each item cost, and where.
 
 **The honest statement of what this project is:** its primary deliverable is *craft and the writing that comes out of it* — shipping quality, the engineering decisions, and the public writeups (Siri Shortcuts, receipt AI, the sync model). Real users exist and are served properly, but user growth is not the success metric.
 
@@ -28,12 +28,12 @@ That does not soften the design bar; it sets it. The measure of the craft is whe
 
 Four things together, none of which a generic shared-list app could truthfully claim:
 
-1. **Price memory built from real receipts.** Scan a supermarket receipt, an AI pass parses the lines, the backend fuzzy-matches them to list items, and after review the prices land on the items. From then on each item carries a price history, and a shopping session shows a running cost total. The list becomes the household's own price record — not a store's, not a comparison site's.
+1. **Price memory built from real receipts.** Scan a supermarket receipt, an AI pass parses the lines, the backend fuzzy-matches them to list items, and after review the prices land on the items. From then on each item carries a price history, and a shopping session shows a running cost total. The list becomes its members' own price record — not a store's, not a comparison site's.
 2. **A list that partly writes itself.** Purchase history produces product suggestions and "due again" prompts, so the weekly list is not rebuilt from zero.
-3. **Built for a household, not a power user.** Google Sign-In, share a link, done. No workspaces, no roles to configure, no onboarding to read.
+3. **Built for the people who share a list, not a power user.** Google Sign-In, share a link, done. No workspaces, no roles to configure, no onboarding to read.
 4. **Designed for the aisle, not the desk.** Installable PWA, a cached list that stays readable without signal, barcode scanning, and push notifications — for a phone held one-handed in a supermarket with poor signal.
 
-The receipt→price loop is the sharpest of the four: it is the only one that produces data the household could not get anywhere else.
+The receipt→price loop is the sharpest of the four: it is the only one that produces data the list's members could not get anywhere else.
 
 ## Operating Context
 
@@ -106,19 +106,21 @@ Absences future work must **not** fabricate:
 1. **The aisle wins the tie.** When the calm at-home moment and the one-handed in-store moment want different things, design for the store. It is the harder scene and the one the product exists for.
 2. **Assume two people and a changing list.** Anything that only holds for a single user, a stable snapshot, an empty list, or a short one is not finished. Concurrency and unreliable connectivity are the normal case, not edge cases.
 3. **Offline is honest.** You can always see your list. A write the app cannot deliver is refused visibly, never dropped silently and never queued to resurface later. A path that fails a write without telling the user breaks this contract.
-4. **The craft bar is a non-technical household succeeding unaided.** Nothing ships whose value requires the maintainer to explain it. If only a developer would use it, it is feature creep.
-5. **Earned data, honestly shown.** Prices, history, and suggestions come from what the household actually bought. Never present inferred or fabricated numbers as recorded ones, and keep imperfect AI output behind human review.
-6. **Complexity is earned.** This is a household tool for its maintainer and the people close to them, and a showcase of how that maintainer builds products. Enterprise hardening is not the goal. Some jank is fine when removing it would cost more than the harm it does. Prefer a design that makes a failure impossible over one that handles it. Do not add a branch for a state the data model cannot produce.
+4. **The craft bar is a non-technical member succeeding unaided.** Nothing ships whose value requires the maintainer to explain it. If only a developer would use it, it is feature creep.
+5. **Earned data, honestly shown.** Prices, history, and suggestions come from what the list's members actually bought. Never present inferred or fabricated numbers as recorded ones, and keep imperfect AI output behind human review.
+6. **Complexity is earned.** This is a tool for its maintainer and the people close to them, and a showcase of how that maintainer builds products. Enterprise hardening is not the goal. Some jank is fine when removing it would cost more than the harm it does. Prefer a design that makes a failure impossible over one that handles it. Do not add a branch for a state the data model cannot produce.
 
 ## Settled Decisions
 
 The maintainer has closed these. Do not propose them again unless the maintainer reopens one.
 
-- **One AI provider.** Gemini, through the Firebase AI SDK, is the only receipt parser ([ADR-004](docs/decisions/004-gemini-via-firebase-ai-sdk-for-receipt-scanning.md)). A second provider for retries was turned down: retry with backoff covers the need.
-- **No community prices.** Prices come only from the household's own purchases (principle 5). The app reads no third-party prices and has no backend for them.
+- **Gemini is the one model, for now.** It reads receipts in the browser through the Firebase AI SDK ([ADR-004](docs/decisions/004-gemini-via-firebase-ai-sdk-for-receipt-scanning.md)) and classifies products on the backend ([ADR-025](docs/decisions/025-generic-product-level.md)). Later, a deployment will bring its own model, or users will choose one. So new AI work goes on the backend, where that choice can be made. Build no provider abstraction before a second model has a caller. A second provider for retries was turned down: retry with backoff covers the need.
+- **A list is not a household.** A list is whatever its members use it for. The app is designed around shopping at a nearby supermarket, and docs and designs give no other use as an example. The same people may keep several lists, each with different members. What a list shows (price history, suggestions, comparisons) comes from that list only: two lists are separate on purpose. A view across a user's own lists may come later, and it never reaches a list they are not a member of. What the app learns from people, such as which product a receipt line is, may be shared as widely as possible, as long as it exposes nothing private and resists bad actors: the user's own circle (the people they share a list with) comes first, and a value from strangers counts only when enough independent users agree. Prices are not learned data of this kind: see *No community prices*. Objective data, such as what Open Food Facts says about an EAN, may be shared across all lists.
+- **No community prices.** Prices come only from the list's own purchases (principle 5). The app reads no third-party prices and has no backend for them.
 - **The app icon stays.** The current favicon and PWA icon set stay. Do not propose new marks.
 - **Orphaned receipt scans are kept.** A scan row or a stored file that no trip links to is not purged. Each one pairs the model's output with the paper it read, which makes it a test case for parse failures, and the list-delete purge already bounds its life ([ADR-015](docs/decisions/015-gcs-receipt-storage-signed-urls.md)).
 - **Store filter chips stay.** Frame 30a draws no chip row, but the list keeps its store chips on a row of their own. Their absence from the frame is an omission, not a decision.
+- **The waitlist promises no date.** Admission is a manual step, so its copy names no timeframe.
 - **No offline write queue.** Offline is read-only (principle 3, [ADR-011](docs/decisions/011-offline-is-read-only.md)).
 
 ## Accessibility & Inclusion

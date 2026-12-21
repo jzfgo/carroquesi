@@ -28,7 +28,7 @@ compare folded, like the pending guard below: «Plátanos» and «platanos» are
 one product. One helper builds the key (`product_key` in
 `app/services/fold.py`), and the price history, the insights and
 `bought_by_weight` all use it. The price history reads only the item's own
-list: another household's prices never show.
+list: another list's prices never show.
 
 **The EAN names the format.** What belongs to the format still keys on the
 EAN first (`bought_by_weight`). Scanning an EAN resolves to name, brand and
@@ -43,7 +43,7 @@ can give the EAN a wrong format. We accept this: the review shows the read
 format before the save, and the case is rare.
 A new line with an EAN takes its format from the list's last line with
 that EAN. With none, it takes the package size Open Food Facts gives for
-the code, when that size is plain («1,5 l», «6 x 33 cl»). The household's
+the code, when that size is plain («1,5 l», «6 x 33 cl»). The list's
 own lines come first: they record what it bought, and Open Food Facts is
 crowd-typed.
 A new line with no EAN, from any path, inherits one from the same list's
@@ -119,7 +119,7 @@ guard would refuse is never offered.
 ## Considered
 
 - **Keep grouping by EAN.** Each format keeps a clean history, but the
-  household never sees that the 5 L jug is cheaper per litre, which is the
+  user never sees that the 5 L jug is cheaper per litre, which is the
   point of normalising.
 - **A product entity with formats under it.** The right model in the long
   run, but a large change to every write path. Tracked separately.
