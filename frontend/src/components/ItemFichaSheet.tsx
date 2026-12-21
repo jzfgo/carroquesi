@@ -8,7 +8,14 @@ import {
   Tag,
   X,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { ApiError, getBarcode, getPriceHistory } from '../lib/api'
 import {
   type Catalogue,
@@ -575,6 +582,7 @@ export function ItemFichaSheet({
   )
   const [droppedGuess, setDroppedGuess] = useState(false)
   const [categories, setCategories] = useState<CategoryRead[]>([])
+  const [categoriesFailed, setCategoriesFailed] = useState(false)
   const [categoryQuery, setCategoryQuery] = useState('')
   const categoryInputRef = useRef<HTMLInputElement>(null)
   const [fresh, setFresh] = useState<Set<CatalogueField>>(new Set())
@@ -596,15 +604,24 @@ export function ItemFichaSheet({
     }
   }, [getToken, listId, item.id])
 
+  const fetchCategories = useCallback(
+    (isCancelled: () => boolean = () => false) => {
+      void loadCategories(getToken).then((all) => {
+        if (isCancelled()) return
+        setCategories(all)
+        setCategoriesFailed(all.length === 0)
+      })
+    },
+    [getToken],
+  )
+
   useEffect(() => {
     let cancelled = false
-    void loadCategories(getToken).then((all) => {
-      if (!cancelled) setCategories(all)
-    })
+    fetchCategories(() => cancelled)
     return () => {
       cancelled = true
     }
-  }, [getToken])
+  }, [fetchCategories])
 
   useEffect(() => {
     if (!openTip) return
@@ -1103,6 +1120,10 @@ export function ItemFichaSheet({
                 source={category.source}
                 onEdit={() => {
                   setCategoryQuery('')
+                  if (categoriesFailed) {
+                    setCategoriesFailed(false)
+                    fetchCategories()
+                  }
                   go('category')
                 }}
                 {...categoryAction()}
@@ -1329,12 +1350,18 @@ export function ItemFichaSheet({
                     onPick={pickCategory}
                   />
                 )}
-                <CategoryOptions
-                  className="ficha__options"
-                  eyebrow="Todas"
-                  entries={categories}
-                  onPick={pickCategory}
-                />
+                {categoriesFailed ? (
+                  <p className="ficha__options-none">
+                    No se pudieron cargar las categorías.
+                  </p>
+                ) : (
+                  <CategoryOptions
+                    className="ficha__options"
+                    eyebrow="Todas"
+                    entries={categories}
+                    onPick={pickCategory}
+                  />
+                )}
               </>
             )}
           </div>

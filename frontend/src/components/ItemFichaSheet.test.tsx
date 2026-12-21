@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { ApiError, getBarcode, getPriceHistory } from '../lib/api'
+import { loadCategories } from '../lib/categories'
 import type { ListItem, Member, PriceHistoryResponse } from '../types'
 import { ItemFichaSheet } from './ItemFichaSheet'
 
@@ -1521,6 +1522,20 @@ test('a search with no match says so', async () => {
       'Ninguna categoría coincide con «bombilla». Prueba con una más general.',
     ),
   ).toBeInTheDocument()
+})
+
+test('a vocabulary that failed to load says so, and opening the picker retries', async () => {
+  vi.mocked(loadCategories).mockResolvedValueOnce([])
+  renderSheet()
+  await waitFor(() => expect(loadCategories).toHaveBeenCalledTimes(1))
+  vi.mocked(loadCategories).mockResolvedValueOnce([])
+  fireEvent.click(categoryRow())
+
+  expect(
+    await screen.findByText('No se pudieron cargar las categorías.'),
+  ).toBeInTheDocument()
+  expect(loadCategories).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('list', { name: 'Todas' })).toBeNull()
 })
 
 test('a pick goes back to the sheet and saves as a change', async () => {
