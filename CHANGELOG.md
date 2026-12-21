@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.36.0] — 2026-12-21
+
+### Added
+- Inherit the EAN on new lines when it is unambiguous (JAV-410) (#718)
+
+- Suggest the closest pending item when a receipt line falls just under the match threshold (JAV-409) (#719)
+
+- **backend:** Generic product categories from Open Food Facts (#726)
+
+- **backend:** Guess product categories with Gemini in the nightly classify (JAV-242 part 2) (#727)
+
+- **frontend:** Ask for the product-classification consent in Ajustes (JAV-242) (#728)
+
+
+---
 ## [0.35.0] — 2026-12-20
 
 ### Added
