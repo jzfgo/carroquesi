@@ -1395,6 +1395,30 @@ describe('useListItems — correctItem', () => {
     expect(result.current.items[0]).toEqual(saved)
   })
 
+  it('paints a picked category as a typed one until the server answers', async () => {
+    vi.mocked(api.getListItems).mockResolvedValue([
+      {
+        ...item1,
+        category: { id: 'en:milks', name: 'Leches' },
+        category_source: 'ai',
+      },
+    ] as never)
+    vi.mocked(api.updateItem).mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+
+    act(() => {
+      void result.current.correctItem('item-1', { category: 'en:milks' })
+    })
+
+    expect(result.current.items[0]).toMatchObject({
+      category: { id: 'en:milks', name: 'Leches' },
+      category_source: 'typed',
+    })
+  })
+
   it('leaves stores alone when the patch fills no brand', async () => {
     vi.mocked(api.updateItem).mockResolvedValue(item1 as never)
     const { result } = renderHook(() =>

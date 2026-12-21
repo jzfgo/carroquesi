@@ -1,5 +1,6 @@
 import type {
   BarcodeRead,
+  CategoryRead,
   ChainRead,
   DueSuggestion,
   ElsewhereMatch,
@@ -267,6 +268,7 @@ export function updateItem(
     pack_source: PackSource
     undo_pack_from_name: boolean
     ean: string | null
+    category: string
   }>,
 ): Promise<ListItem> {
   return apiFetch(getToken, `/lists/${listId}/items/${itemId}`, {
@@ -313,6 +315,12 @@ export async function getBarcode(
     ? `/barcode/${ean}?${new URLSearchParams({ list_id: listId }).toString()}`
     : `/barcode/${ean}`
   return apiFetch(getToken, path) as Promise<BarcodeRead>
+}
+
+export function getCategories(
+  getToken: () => Promise<string>,
+): Promise<CategoryRead[]> {
+  return apiFetch(getToken, '/categories') as Promise<CategoryRead[]>
 }
 
 export function getChains(

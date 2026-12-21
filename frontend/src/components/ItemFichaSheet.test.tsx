@@ -13,6 +13,21 @@ vi.mock('../lib/api', async (importOriginal) => {
   }
 })
 
+vi.mock('../lib/categories', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/categories')>()
+  return {
+    ...actual,
+    loadCategories: vi.fn(() =>
+      Promise.resolve([
+        { id: 'en:coffees', name: 'Cafés' },
+        { id: 'en:ground-coffees', name: 'Cafés molidos' },
+        { id: 'en:decaf', name: 'Descafeinados' },
+        { id: 'en:milks', name: 'Leches' },
+      ]),
+    ),
+  }
+})
+
 vi.mock('./CameraScanner', () => ({
   CameraScanner: ({ onDetect }: { onDetect: (raw: string) => void }) => (
     <button onClick={() => onDetect('8480000118325')}>Leer (mock)</button>
@@ -1310,6 +1325,7 @@ test('the Producto fields show the input bar sigils as hidden glyphs', () => {
   expect(glyphs.map((el) => el.textContent)).toEqual([
     'Aa',
     '#',
+    '≈',
     '+',
     '*',
     '@',
@@ -1343,5 +1359,197 @@ test('a weighed item hides the Formato row and its glyph', () => {
   })
 
   const glyphs = [...document.querySelectorAll('.ficha__field-glyph')]
-  expect(glyphs.map((el) => el.textContent)).toEqual(['Aa', '#', '+', '@', '|'])
+  expect(glyphs.map((el) => el.textContent)).toEqual([
+    'Aa',
+    '#',
+    '≈',
+    '+',
+    '@',
+    '|',
+  ])
+})
+
+const guessed: Partial<ListItem> = {
+  category: { id: 'en:milks', name: 'Leches' },
+  category_source: 'ai',
+}
+
+function categoryRow() {
+  return screen.getByRole('button', {
+    name: /^(Cambiar categoría|Categoría(?! sugerida))/,
+  })
+}
+
+test('an AI guess reads in normal weight behind a Sparkles badge, tip closed', () => {
+  renderSheet(guessed)
+
+  expect(categoryRow()).toHaveAccessibleName(
+    'Cambiar categoría. Sugerencia de la IA: Leches',
+  )
+  expect(screen.getByText('Leches')).toHaveClass('ficha__field-value--guess')
+  const badge = screen.getByRole('button', {
+    name: 'Categoría sugerida por IA',
+  })
+  expect(badge).toHaveAttribute('aria-expanded', 'false')
+  expect(badge).not.toHaveClass('ficha__badge--pulse')
+  expect(screen.queryByText('Sugerido por IA')).not.toBeInTheDocument()
+})
+
+test('a category from Open Food Facts is a fact with its source', () => {
+  renderSheet({ ...guessed, category_source: 'off' })
+
+  expect(screen.getByText('Leches')).not.toHaveClass(
+    'ficha__field-value--guess',
+  )
+  expect(screen.getByText('de Open Food Facts')).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Categoría sugerida por IA' }),
+  ).not.toBeInTheDocument()
+})
+
+test('a typed category carries no note and no category reads «Sin categoría»', () => {
+  renderSheet({ ...guessed, category_source: 'typed', ean: null })
+  expect(screen.getByText('Leches')).toBeInTheDocument()
+  expect(screen.queryByText('de Open Food Facts')).not.toBeInTheDocument()
+})
+
+test('a product with no category reads «Sin categoría»', () => {
+  renderSheet()
+  expect(screen.getByText('Sin categoría')).toBeInTheDocument()
+})
+
+test('✓ accepts the guess into the draft and saving sends its id', async () => {
+  const { onSave } = renderSheet(guessed)
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Categoría sugerida por IA' }),
+  )
+  expect(screen.getByText('Sugerido por IA')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Usar' }))
+
+  expect(screen.getByText('Leches')).not.toHaveClass(
+    'ficha__field-value--guess',
+  )
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ category: 'en:milks' })
+})
+
+test('✕ drops the guess without bringing up «Guardar»', () => {
+  renderSheet(guessed)
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Categoría sugerida por IA' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Ignorar' }))
+
+  expect(screen.getByText('Sin categoría')).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Guardar' }),
+  ).not.toBeInTheDocument()
+})
+
+test('✕ then another field sends no category', async () => {
+  const { onSave } = renderSheet(guessed)
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Categoría sugerida por IA' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Ignorar' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Cantidad/ }))
+  const input = await screen.findByRole('textbox')
+  fireEvent.change(input, { target: { value: '2' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith(
+    expect.not.objectContaining({ category: expect.anything() }),
+  )
+})
+
+test('the picker shows the suggestion on top, then all of them A to Z', async () => {
+  renderSheet(guessed)
+  fireEvent.click(categoryRow())
+
+  expect(screen.getByRole('textbox', { name: 'Buscar categoría' })).toHaveValue(
+    '',
+  )
+  const top = await screen.findByRole('list', { name: 'Sugerida' })
+  expect(top).toHaveTextContent('Leches')
+  expect(screen.getByRole('img', { name: 'Sugerencia de la IA' })).toBeTruthy()
+  const all = screen.getByRole('list', { name: 'Todas' })
+  expect(
+    Array.from(all.querySelectorAll('button')).map((b) => b.textContent),
+  ).toEqual(['Cafés', 'Cafés molidos', 'Descafeinados', 'Leches'])
+})
+
+test('a fact sits on top under «Actual»; with none there is no top block', async () => {
+  renderSheet({ ...guessed, category_source: 'typed' })
+  fireEvent.click(categoryRow())
+  expect(await screen.findByRole('list', { name: 'Actual' })).toBeTruthy()
+})
+
+test('with no category the picker has no top block', async () => {
+  renderSheet()
+  fireEvent.click(categoryRow())
+  await screen.findByRole('list', { name: 'Todas' })
+  expect(screen.queryByRole('list', { name: 'Actual' })).toBeNull()
+  expect(screen.queryByRole('list', { name: 'Sugerida' })).toBeNull()
+})
+
+test('the search matches the start of each word, without accents', async () => {
+  renderSheet()
+  fireEvent.click(categoryRow())
+  await screen.findByRole('list', { name: 'Todas' })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Buscar categoría' }), {
+    target: { value: 'CAFE' },
+  })
+
+  const found = screen.getByRole('list', { name: 'Categorías' })
+  expect(
+    Array.from(found.querySelectorAll('button')).map((b) => b.textContent),
+  ).toEqual(['Cafés', 'Cafés molidos'])
+})
+
+test('a search with no match says so', async () => {
+  renderSheet()
+  fireEvent.click(categoryRow())
+  await screen.findByRole('list', { name: 'Todas' })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Buscar categoría' }), {
+    target: { value: 'bombilla' },
+  })
+  expect(
+    screen.getByText(
+      'Ninguna categoría coincide con «bombilla». Prueba con una más general.',
+    ),
+  ).toBeInTheDocument()
+})
+
+test('a pick goes back to the sheet and saves as a change', async () => {
+  const { onSave } = renderSheet(guessed)
+  fireEvent.click(categoryRow())
+  fireEvent.click(await screen.findByRole('button', { name: 'Cafés molidos' }))
+
+  expect(screen.getByText('Cafés molidos')).toBeInTheDocument()
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ category: 'en:ground-coffees' })
+})
+
+test('picking the suggested one is the same as ✓', async () => {
+  const { onSave } = renderSheet(guessed)
+  fireEvent.click(categoryRow())
+  const top = await screen.findByRole('list', { name: 'Sugerida' })
+  fireEvent.click(top.querySelector('button')!)
+
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ category: 'en:milks' })
+})
+
+test('picking the typed category it already has is no change', async () => {
+  renderSheet({ ...guessed, category_source: 'typed' })
+  fireEvent.click(categoryRow())
+  const top = await screen.findByRole('list', { name: 'Actual' })
+  fireEvent.click(top.querySelector('button')!)
+
+  expect(
+    screen.queryByRole('button', { name: 'Guardar' }),
+  ).not.toBeInTheDocument()
 })

@@ -12,6 +12,7 @@ import {
   updatePrice,
 } from '../lib/api'
 import { AVATAR_COLORS } from '../lib/avatarColors'
+import { categoryName } from '../lib/categories'
 import { isOnline } from '../lib/connectivity'
 import { foldText } from '../lib/foldText'
 import { isTripOpen } from '../lib/isTripOpen'
@@ -32,6 +33,22 @@ const OFFLINE_TOAST = 'Sin conexión'
 const UNPURCHASE_GRACE_MS = 15 * 60 * 1000
 
 type Status = 'loading' | 'error' | 'success'
+
+function withPatch(
+  item: ListItem,
+  patch: Parameters<typeof updateItem>[3],
+): ListItem {
+  const { category, ...fields } = patch
+  const next = { ...item, ...fields } as ListItem
+  if (category === undefined) return next
+  const name =
+    category === item.category?.id ? item.category.name : categoryName(category)
+  return {
+    ...next,
+    category: { id: category, name: name ?? category },
+    category_source: 'typed',
+  }
+}
 
 function toMember(m: BackendMember, index: number): Member {
   return {
@@ -358,11 +375,7 @@ export function useListItems(
         const stores = withOwnBrandStore(patch.brand, base)
         if (stores !== base) patch = { ...patch, stores }
       }
-      setItems(
-        snapshot.map((i) =>
-          i.id === itemId ? ({ ...i, ...patch } as ListItem) : i,
-        ),
-      )
+      setItems(snapshot.map((i) => (i.id === itemId ? withPatch(i, patch) : i)))
       markWritten(itemId)
       try {
         const saved = await updateItem(getToken, listId, itemId, patch)
