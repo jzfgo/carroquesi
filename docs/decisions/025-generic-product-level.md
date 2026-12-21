@@ -197,14 +197,28 @@ model gives a verdict on the input (a safety block), the batch splits in
 two and each half is sent, down to a single product. A cut-off depends on
 the batch's size, so a smaller one gets through. A single product that
 still fails stays with no category and is tried again the next night. So
-one bad name, or one batch too large, never blocks its list.
+one bad name, or one batch too large, never blocks its list. A batch
+splits at most 16 times, enough to isolate one or two bad names among
+100; the parts left unsplit wait for the next night like a single failed
+product. *(Amended 2026-12-21: with no cap, one bad batch could make
+hundreds of calls.)*
+
+A run also has a time budget of 280 seconds, counted from the request's
+start, below the 300 seconds Cloud Run and Cloud Scheduler give the
+request. No call, retry included, starts if its pause plus the client
+timeout (90 seconds) would end past it. The batch that hits the budget
+writes nothing and logs `out_of_time`, and the run stops, as it does on
+a 429 or 5xx. *(Amended 2026-12-21: a long run could outlive the request
+and leave a 504 in the scheduler's log.)*
 
 Each batch writes one log line: the list id, how many products were sent,
-placed, answered «none» and failed, and the reason of a failure. Never
-names. *(Amended 2026-12-21: this replaces a database record of the
-products the AI could not place and a nightly email of their names to
-the administrators. In the pilot no batch failed and 1 % of products
-got «none», so the log is enough until those numbers grow.)*
+placed, answered «none» and failed, and the reason of a failure. When
+the batch stops the run, the line also gives the reason of any attempt
+that failed before it. Never names. *(Amended 2026-12-21: this replaces
+a database record of the products the AI could not place and a nightly
+email of their names to the administrators. In the pilot no batch
+failed and 1 % of products got «none», so the log is enough until those
+numbers grow.)*
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
