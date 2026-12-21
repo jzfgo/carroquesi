@@ -56,6 +56,9 @@ its own styles. They are drawn from `ItemFichaSheet.css`, with sample data.
   guess comes back when the sheet is opened again, because the backend stores
   no refusals.
 - An empty category never blocks «Guardar».
+- Accepted limit: a guess on a product that fits no category cannot be
+  silenced for good. Storing refusals is a separate change, if it proves
+  annoying in use. Do not add a «Quitar» here.
 
 ## The picker
 
@@ -76,8 +79,12 @@ its own styles. They are drawn from `ItemFichaSheet.css`, with sample data.
   Closing the sheet drops it.
 - A confirmed or picked category is saved as `typed`, which neither Open Food
   Facts nor the AI replaces (ADR-025).
-- If the same draft changes the name or the brand, the category is written to
-  the new product, after the old one's category is copied to it.
+- The category is sent only when it was accepted or picked in this draft. If
+  the same draft changes the name or the brand, it is written to the new
+  product.
+- If it was not touched, the rename's own rule decides: the old category is
+  copied only to a product that has none (ADR-025). A product that already has
+  a category keeps it.
 
 ## The «≈» glyph
 

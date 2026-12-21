@@ -105,7 +105,7 @@
       "y": 840,
       "w": 400,
       "fill": "blue",
-      "text": "Guardado (decidido 2026-12-21)\n\n• Va en el borrador y se escribe con «Guardar», como el resto de campos. Cerrar sin guardar lo descarta.\n• Guardar una confirmada o elegida la deja como `typed`: ni Open Food Facts ni la IA la pisan después.\n• Si en el mismo borrador cambia el nombre o la marca, la categoría se escribe en el producto nuevo, después de copiar la del antiguo.\n• Vale para todas las líneas del producto en esta lista.\n\nFuera de este pase: la revisión del ticket (13a/13b)."
+      "text": "Guardado (decidido 2026-12-21)\n\n• Va en el borrador y se escribe con «Guardar», como el resto de campos. Cerrar sin guardar lo descarta.\n• Guardar una confirmada o elegida la deja como `typed`: ni Open Food Facts ni la IA la pisan después.\n• Solo se envía si se ha confirmado o elegido en este borrador. Si además cambian el nombre o la marca, se escribe en el producto nuevo. Si no se ha tocado, manda la regla del renombrado: la categoría se copia solo si el producto nuevo no tiene.\n• Vale para todas las líneas del producto en esta lista.\n\nFuera de este pase: la revisión del ticket (13a/13b)."
     },
     "n419d": {
       "x": 2410,
