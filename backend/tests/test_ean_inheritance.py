@@ -158,14 +158,15 @@ def test_a_weighed_line_lends_no_ean(client: TestClient):
     assert _add(client, lst["id"], "Queso")["ean"] is None
 
 
-def test_an_inherited_ean_finds_the_pending_line_that_carries_it(client: TestClient):
+def test_an_inherited_ean_does_not_find_the_pending_line_that_carries_it(client: TestClient):
     lst = _create_list(client)
     _bought(client, lst["id"], "Mayonesa", brand="Musa", ean=MUSA)
     _add(client, lst["id"], "Mayo Musa", ean=MUSA)
 
     response = client.post(f"/lists/{lst['id']}/items", json={"name": "Mayonesa", "brand": "Musa"})
 
-    assert response.status_code == 409
+    assert response.status_code == 201
+    assert response.json()["ean"] == MUSA
 
 
 def test_a_rebuy_inherits_the_ean(client: TestClient, session: Session):

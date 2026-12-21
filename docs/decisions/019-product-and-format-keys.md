@@ -57,9 +57,11 @@ a line sold by weight inherit nothing, and neither does a rename
 (`services/ean_inheritance.py`). A line sold by weight lends no EAN
 either. The inherited EAN brings its format like a scanned one when the
 line has no size yet; a size the line already has stays, even a copied
-one, since it picked the EAN. The duplicate check sees the inherited
-EAN: a pending line with that EAN under another name makes the add a
-duplicate.
+one, since it picked the EAN. The duplicate check ignores the inherited
+EAN, as it is a guess: only an EAN the client sent matches a pending
+line under another name. A 409 or a re-buy that returns a line with
+another name, for an EAN the user never gave, would make no sense to
+them.
 A format copied from another line, by EAN or by re-buy, is a guess on the
 new line, even when it was typed by hand on the line it came from. A typed
 format is protected only on the line it was typed on, so a format typed in
