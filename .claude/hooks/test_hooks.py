@@ -818,6 +818,167 @@ def test_agy_bridge() -> None:
     check("missing toolCall fails open", "allow" if res == {} else str(res), "allow")
 
 
+def test_codex_bridge() -> None:
+    print("\ncodex hooks")
+    root = HOOKS.parent.parent
+    config = json.loads((root / ".codex/hooks.json").read_text())
+    scripts = {
+        "block_no_verify.py",
+        "block_host_e2e.py",
+        "enforce_worktrunk.py",
+        "stop_checks.py",
+    }
+    handlers = [
+        handler
+        for groups in config["hooks"].values()
+        for group in groups
+        for handler in group["hooks"]
+    ]
+    direct_names = {
+        handler["command"].rsplit("/", 1)[-1].split('"', 1)[0]
+        for handler in handlers
+        if ".claude/hooks/" in handler["command"]
+    }
+    check(
+        "direct hook scripts match the shared checks",
+        str(sorted(direct_names)),
+        str(sorted(scripts)),
+    )
+    groups = config["hooks"]["PreToolUse"]
+    edit_group = next(
+        group
+        for group in groups
+        if any(".codex/hooks/bridge.py" in hook["command"] for hook in group["hooks"])
+    )
+    bash_group = next(group for group in groups if group is not edit_group)
+    check(
+        "Codex edit bridge matcher",
+        edit_group["matcher"],
+        "^(apply_patch|Edit|Write)$",
+    )
+    check(
+        "Codex Bash hooks matcher",
+        bash_group["matcher"],
+        "^Bash$",
+    )
+    for handler in handlers:
+        command = handler["command"]
+        if ".codex/hooks/bridge.py" in command:
+            target = root / ".codex/hooks/bridge.py"
+        else:
+            name = command.rsplit("/", 1)[-1].split('"', 1)[0]
+            target = root / ".claude/hooks" / name
+        check(
+            f"Codex hook target exists: {target.name}",
+            "ok" if target.is_file() else "missing",
+            "ok",
+        )
+    bridge = root / ".codex/hooks/bridge.py"
+
+    def run(payload: dict) -> dict:
+        proc = subprocess.run(
+            [sys.executable, str(bridge)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            cwd=root,
+        )
+        try:
+            output = json.loads(proc.stdout)
+        except json.JSONDecodeError:
+            failures.append(f"codex bridge returned invalid JSON: {proc.stderr or proc.stdout}")
+            return {}
+        if proc.returncode != 0:
+            failures.append(f"codex bridge exited {proc.returncode}: {proc.stderr}")
+        return output
+
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = pathlib.Path(tmp) / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", "-b", "develop", str(repo)], check=True)
+        (repo / "seed").write_text("x")
+        subprocess.run(["git", "-C", str(repo), "add", "seed"], check=True)
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-qm",
+                "init",
+            ],
+            check=True,
+        )
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "feat/x"], check=True)
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {"command": "*** Update File: a.py"},
+            }
+        )
+        check("relative edit on a feature branch is allowed", str(result), "{}")
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "develop"], check=True)
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {"command": "unrecognized patch format"},
+            }
+        )
+        check(
+            "unparseable patch path falls back to branch guard",
+            result.get("decision", "allow"),
+            "block",
+        )
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {
+                    "command": f"*** Update File: {tmp}/safe.py\n*** Update File: {repo}/protected.py"
+                },
+            }
+        )
+        check(
+            "second protected file in a multi-file patch blocks",
+            result.get("decision", "allow"),
+            "block",
+        )
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {
+                    "command": f"*** Update File: {tmp}/safe.py\n  *** Update File: {repo}/protected.py"
+                },
+            }
+        )
+        check(
+            "indented protected file header blocks",
+            result.get("decision", "allow"),
+            "block",
+        )
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {
+                    "command": f"*** Update File: {tmp}/safe.py\n*** Move to: {repo}/protected.py"
+                },
+            }
+        )
+        check(
+            "move destination on a protected branch blocks",
+            result.get("decision", "allow"),
+            "block",
+        )
+
+
 if __name__ == "__main__":
     test_block_no_verify()
     test_block_host_e2e()
@@ -825,6 +986,7 @@ if __name__ == "__main__":
     test_block_main_edits()
     test_stop_checks()
     test_agy_bridge()
+    test_codex_bridge()
     print()
     if failures:
         print(f"{len(failures)} FAILURE(S):")
