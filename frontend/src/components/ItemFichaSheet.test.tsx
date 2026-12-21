@@ -1536,6 +1536,14 @@ test('a vocabulary that failed to load says so, and opening the picker retries',
   ).toBeInTheDocument()
   expect(loadCategories).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('list', { name: 'Todas' })).toBeNull()
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Buscar categoría' }), {
+    target: { value: 'leche' },
+  })
+  expect(
+    screen.getByText('No se pudieron cargar las categorías.'),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/Ninguna categoría coincide/)).toBeNull()
 })
 
 test('a pick goes back to the sheet and saves as a change', async () => {

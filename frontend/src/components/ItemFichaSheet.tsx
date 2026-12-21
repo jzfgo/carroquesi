@@ -1120,10 +1120,7 @@ export function ItemFichaSheet({
                 source={category.source}
                 onEdit={() => {
                   setCategoryQuery('')
-                  if (categoriesFailed) {
-                    setCategoriesFailed(false)
-                    fetchCategories()
-                  }
+                  if (categoriesFailed) fetchCategories()
                   go('category')
                 }}
                 {...categoryAction()}
@@ -1327,7 +1324,11 @@ export function ItemFichaSheet({
               </ClearField>
             </div>
             {categoryQuery.trim() ? (
-              categoryMatches.length > 0 ? (
+              categoriesFailed ? (
+                <p className="ficha__options-none">
+                  No se pudieron cargar las categorías.
+                </p>
+              ) : categoryMatches.length > 0 ? (
                 <CategoryOptions
                   className="ficha__options ficha__options--found"
                   entries={categoryMatches}
