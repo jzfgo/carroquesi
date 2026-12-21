@@ -187,8 +187,9 @@ def test_a_busy_or_failing_service_is_unavailable(monkeypatch, code):
         gemini.classify([Product("Leche", None)], VOCABULARY)
 
 
-def test_a_lost_connection_is_unavailable(monkeypatch):
-    gemini, _ = _gemini(monkeypatch, httpx.ConnectError("down"))
+@pytest.mark.parametrize("error", [httpx.ConnectError("down"), httpx.ReadTimeout("slow")])
+def test_a_lost_connection_or_a_timeout_is_unavailable(monkeypatch, error):
+    gemini, _ = _gemini(monkeypatch, error)
 
     with pytest.raises(Unavailable):
         gemini.classify([Product("Leche", None)], VOCABULARY)

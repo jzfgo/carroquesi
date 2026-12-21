@@ -265,7 +265,7 @@ def _classify_batch(
         )
         raise
     except Exception:
-        logger.exception(
+        logger.error(
             "classify list=%s sent=%d placed=0 none=0 failed=%d reason=error",
             list_id,
             len(batch),
