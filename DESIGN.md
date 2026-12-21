@@ -225,8 +225,8 @@ header, or that only some screens take, breaks the one-surface reading the
 ground exists for. Until that holds, the ground is the one value above
 (ADR-021).
 
-A list's emoji and name are its identity and stay shared with all of the
-list's members (rule 20). Nothing about a list's look is personal.
+A list's emoji and name are its identity and stay shared with the list's
+members (rule 20). Nothing about a list's look is personal.
 
 ### Semantic
 
