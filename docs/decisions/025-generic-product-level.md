@@ -113,7 +113,8 @@ panel will edit it; until then a change is a migration too.
   agreed with the AI for 73 % of 60 products, the deepest in the tree for
   60 %. It also needs no stored tree.)* It is written when a line
   gets the EAN: on add or from its ficha, where the line already takes its
-  format from the EAN (ADR-019), and on a re-buy. The category written is
+  format from the EAN (ADR-019), on a re-buy, and on a close's or a
+  receipt's new line. The category written is
   the one of the product's most recent line whose EAN gives one (see
   Precedence), which may be another line than the one that got the EAN. So a
   product scanned today has its category at once. This write needs no flag

@@ -32,11 +32,13 @@ def _row(session: Session, list_id: str, key: tuple[str, str]) -> ListProduct | 
     ).first()
 
 
-def _set(row: ListProduct, category: str, source: str) -> None:
-    if (row.category, row.category_source) != (category, source):
-        row.category = category
-        row.category_source = source
-        row.updated_at = datetime.now(UTC)
+def _set(row: ListProduct, category: str, source: str) -> bool:
+    if (row.category, row.category_source) == (category, source):
+        return False
+    row.category = category
+    row.category_source = source
+    row.updated_at = datetime.now(UTC)
+    return True
 
 
 def _write(
@@ -47,7 +49,7 @@ def _write(
     source: str,
     keeps: set[str],
     known: set[str],
-) -> None:
+) -> bool:
     row = _row(session, list_id, key)
     if row is None:
         row = ListProduct(
@@ -61,14 +63,14 @@ def _write(
             with session.begin_nested():
                 session.add(row)
                 session.flush()
-            return
+            return True
         except IntegrityError:
             row = _row(session, list_id, key)
             assert row is not None
     if row.category in known and row.category_source in keeps:
-        return
-    _set(row, category, source)
+        return False
     session.add(row)
+    return _set(row, category, source)
 
 
 def _off_category(session: Session, ean: str, known: set[str]) -> str | None:
@@ -142,14 +144,8 @@ def fill_from_off(session: Session) -> FillSummary:
     for (list_id, key), category in latest.items():
         row = stored.get((list_id, key))
         if row is None:
-            _write(session, list_id, key, category, OFF, {TYPED}, known)
-        elif row.category_source == TYPED and row.category in known:
-            continue
-        elif (row.category, row.category_source) == (category, OFF):
-            continue
-        else:
-            _set(row, category, OFF)
-            session.add(row)
-        placed += 1
+            placed += _write(session, list_id, key, category, OFF, {TYPED}, known)
+        elif not (row.category_source == TYPED and row.category in known):
+            placed += _set(row, category, OFF)
     session.commit()
     return FillSummary(placed=placed)
