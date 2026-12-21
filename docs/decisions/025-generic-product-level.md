@@ -15,6 +15,11 @@ JAV-242 chose Open Food Facts' category taxonomy as that level, not one of
 our own. It is Open Prices' `category_tag`, and it comes with every EAN
 lookup (`barcode_cache.categories_tags`, JAV-393).
 
+*(Amended 2026-12-21: the pilot found grocery categories that Open Food
+Facts lacks. The vocabulary now also takes ids from the other Open\*Facts
+taxonomies and a few of our own; see Which categories. Open Food Facts
+stays the main source, and the only one Open Prices takes.)*
+
 The data in production on 2026-12-20 (5 lists, 1236 bought lines, 449
 products):
 
@@ -66,8 +71,9 @@ A closed vocabulary of category ids, a few hundred common grocery and
 household categories at one useful depth («en:whole-milks»,
 «en:fresh-tomatoes», «en:dishwasher-detergents»). It lives in a
 `categories` table: the id, the Spanish name the app shows, and the
-taxonomy the id comes from (`taxonomy`: `off`, `opf`, `obf`, `opff` or
-`cqs`).
+taxonomy the id comes from (`taxonomy`: `food`, `products`, `beauty`,
+`petfood` or `cqs`). These names differ from `category_source`, where
+`off` means «from an EAN lookup», whatever taxonomy the id is in.
 
 *(Amended 2026-12-21: the Open Food Facts food taxonomy has no
 household, hygiene or pet categories. So an id may come from any of the
@@ -76,15 +82,21 @@ their Spanish name. A category none of them has gets an id of our own,
 with the `cqs:` prefix, so it is never taken for a taxonomy id. Of the
 pilot's 393 ids, 340 came from the food taxonomy, 20 from Open Products
 Facts and Open Beauty Facts, and 33 from none. Open Prices takes only
-food taxonomy ids, so JAV-396 sends only those.)*
+food taxonomy ids, so JAV-396 sends only those. All four taxonomies use
+the same `en:` prefix, and `categories.id` is unique. So an id found in
+more than one taxonomy is stored once, under `food` when the food
+taxonomy has it, since that is the one Open Prices takes.)*
 
-A taxonomy's Spanish name is used unless it is wrong («Salmóns»). A stored category that
-is not in `categories` counts as no category, whatever its source. So
-removing an entry writes nothing: its products are asked again.
+A taxonomy's Spanish name is used unless it is wrong («Salmóns»). Then
+the `categories` row holds the corrected name; no other field is needed.
+A stored category that is not in `categories` counts as no category,
+whatever its source. So removing an entry writes nothing: its products
+are asked again.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
-section maps to the Open Food Facts id that fits it best. A migration
+section maps to the vocabulary id that fits it best: an Open\*Facts id,
+or a `cqs:` one when none fits. A migration
 seeds the table. An admin panel will edit it; until then a change is a
 migration too.
 
@@ -194,11 +206,12 @@ Run. ADR-004 called Gemini from the browser to keep the large receipt
 image off the backend and the API key out of the bundle. Neither applies
 here: a batch of names has no image, and the key stays server-side. The
 browser call has an on-device fallback; a backend call has none, and that
-is accepted. The canonical deployment uses `gemini-helium` on Vertex AI,
-which answers only in the `global` region, so names may be processed
-outside the EU. The consent text says so. The region is set with the
-client library's own settings, not one of ours. ADR-004 points here in an amendment, since it is no longer
-the only record of how Gemini is called. A backend call also lets a
+is accepted. *(Amended 2026-12-21: the canonical deployment uses
+`gemini-helium` on Vertex AI, which answers only in the `global` region,
+so names may be processed outside the EU. The consent text says so. The
+region is set with the client library's own settings, not one of ours.)*
+ADR-004 points here in an amendment, since it is no longer the only
+record of how Gemini is called. A backend call also lets a
 self-hosted deployment bring its own model later. It stays one AI
 provider.
 
@@ -217,11 +230,13 @@ The batch needs its own feature flag and a consent text: it sends product
 names, not a receipt. The consent is the owner's, stored on `users` beside
 `receipt_consent`, with its date, as ADR-004 records consent. The consent
 text says it covers every product in the list, including those other
-members typed, and that the names may be processed outside the EU. After
-an ownership transfer, step 2 stops for the list until
-the new owner consents. A declined consent stops future runs and keeps
-the `ai` guesses already stored: consent gates future processing, not
-history (ADR-004).
+members typed, and that the names may be processed outside the EU.
+*(Amended 2026-12-21: the outside-the-EU clause is new. The clause that
+let administrators see and analyse the names of unplaced products is
+gone, with the record and the email it served.)* After an ownership
+transfer, step 2 stops for the list until the new owner consents. A
+declined consent stops future runs and keeps the `ai` guesses already
+stored: consent gates future processing, not history (ADR-004).
 
 ### Review
 
