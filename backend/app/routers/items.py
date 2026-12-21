@@ -88,9 +88,10 @@ def add_item(
     if body.ean:
         format_from_ean(session, item, body.ean)
     fill_from_name(item)
+    duplicate_ean = item.ean
     inherit_ean(session, item)
     drop_format_when_weighed(item)
-    if find_pending_duplicate(session, lst.id, item.name, item.ean) is not None:
+    if find_pending_duplicate(session, lst.id, item.name, duplicate_ean) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Item already in list")
     session.add(item)
     if item.ean:
