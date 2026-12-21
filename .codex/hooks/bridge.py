@@ -15,8 +15,8 @@ PATCH_PATH = re.compile(
 )
 
 
-def run_hook(hook_name: str, data: dict) -> dict:
-    hook_path = CLAUDE_HOOKS / hook_name
+def run_hook(data: dict) -> dict:
+    hook_path = CLAUDE_HOOKS / "block_main_edits.py"
     result = subprocess.run(
         [sys.executable, str(hook_path)],
         input=json.dumps(data),
@@ -25,6 +25,8 @@ def run_hook(hook_name: str, data: dict) -> dict:
         cwd=data.get("cwd") if isinstance(data.get("cwd"), str) else REPO_ROOT,
         check=False,
     )
+    if result.stderr:
+        sys.stderr.write(result.stderr)
     try:
         output = json.loads(result.stdout)
     except json.JSONDecodeError:
@@ -55,9 +57,6 @@ def changed_paths(data: dict) -> list[str]:
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        print("{}")
-        return
     try:
         data = json.loads(sys.stdin.read())
     except json.JSONDecodeError:
@@ -67,54 +66,22 @@ def main() -> None:
         print("{}")
         return
 
-    hook_name = sys.argv[1]
-    if hook_name == "stop_checks.py":
-        hook_path = CLAUDE_HOOKS / hook_name
-        result = subprocess.run(
-            [sys.executable, str(hook_path)],
-            input=json.dumps({"stop_hook_active": bool(data.get("stop_hook_active"))}),
-            capture_output=True,
-            text=True,
-            cwd=data.get("cwd") if isinstance(data.get("cwd"), str) else REPO_ROOT,
-            check=False,
+    paths = changed_paths(data)
+    if not paths:
+        paths = [None]
+    for path in paths:
+        result = run_hook(
+            {
+                "cwd": data.get("cwd"),
+                "tool_name": "Edit",
+                "tool_input": {"file_path": path},
+            }
         )
-        if result.returncode == 2:
-            print(json.dumps({"decision": "block", "reason": result.stderr.strip()}))
-        else:
-            print("{}")
-        return
-
-    tool_name = data.get("tool_name")
-    tool_input = data.get("tool_input")
-    if not isinstance(tool_input, dict):
-        tool_input = {}
-
-    if hook_name == "block_main_edits.py":
-        paths = changed_paths(data)
-        if not paths:
-            paths = [None]
-        for path in paths:
-            result = run_hook(
-                hook_name,
-                {
-                    "cwd": data.get("cwd"),
-                    "tool_name": "Edit",
-                    "tool_input": {"file_path": path},
-                },
-            )
-            reason = deny_reason(result)
-            if reason:
-                print(json.dumps({"decision": "block", "reason": reason}))
-                return
-        print("{}")
-        return
-
-    result = run_hook(
-        hook_name,
-        {"cwd": data.get("cwd"), "tool_name": tool_name, "tool_input": tool_input},
-    )
-    reason = deny_reason(result)
-    print(json.dumps({"decision": "block", "reason": reason}) if reason else "{}")
+        reason = deny_reason(result)
+        if reason:
+            print(json.dumps({"decision": "block", "reason": reason}))
+            return
+    print("{}")
 
 
 if __name__ == "__main__":

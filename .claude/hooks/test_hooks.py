@@ -834,6 +834,22 @@ def test_codex_bridge() -> None:
         for group in groups
         for handler in group["hooks"]
     ]
+    direct_names = {
+        handler["command"].rsplit("/", 1)[-1].split('"', 1)[0]
+        for handler in handlers
+        if ".claude/hooks/" in handler["command"]
+    }
+    check(
+        "direct hook scripts match the shared checks",
+        str(sorted(direct_names)),
+        str(sorted(scripts)),
+    )
+    matchers = {group["matcher"] for group in config["hooks"]["PreToolUse"]}
+    check(
+        "Codex matcher set",
+        str(sorted(matchers)),
+        str(sorted({"^Bash$", "^(apply_patch|Edit|Write)$"})),
+    )
     for handler in handlers:
         command = handler["command"]
         if ".codex/hooks/bridge.py" in command:
@@ -846,17 +862,11 @@ def test_codex_bridge() -> None:
             "ok" if target.is_file() else "missing",
             "ok",
         )
-    check(
-        "direct hooks cover four shared checks",
-        str(sum(".claude/hooks/" in handler["command"] for handler in handlers)),
-        str(len(scripts)),
-    )
-
     bridge = root / ".codex/hooks/bridge.py"
 
     def run(payload: dict) -> dict:
         proc = subprocess.run(
-            [sys.executable, str(bridge), "block_main_edits.py"],
+            [sys.executable, str(bridge)],
             input=json.dumps(payload),
             capture_output=True,
             text=True,
@@ -885,6 +895,16 @@ def test_codex_bridge() -> None:
             ],
             check=True,
         )
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "feat/x"], check=True)
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {"command": "*** Update File: a.py"},
+            }
+        )
+        check("relative edit on a feature branch is allowed", str(result), "{}")
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "develop"], check=True)
         result = run(
             {
                 "cwd": str(repo),
@@ -902,12 +922,26 @@ def test_codex_bridge() -> None:
                 "cwd": str(repo),
                 "tool_name": "apply_patch",
                 "tool_input": {
+                    "command": f"*** Update File: {tmp}/safe.py\n*** Update File: {repo}/protected.py"
+                },
+            }
+        )
+        check(
+            "second protected file in a multi-file patch blocks",
+            result.get("decision", "allow"),
+            "block",
+        )
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {
                     "command": f"*** Update File: {tmp}/safe.py\n*** Move to: {repo}/protected.py"
                 },
             }
         )
         check(
-            "second protected path in a multi-file patch blocks",
+            "move destination on a protected branch blocks",
             result.get("decision", "allow"),
             "block",
         )

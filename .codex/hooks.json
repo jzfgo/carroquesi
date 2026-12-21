@@ -23,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/bridge.py\" block_main_edits.py"
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/bridge.py\""
           }
         ]
       }
