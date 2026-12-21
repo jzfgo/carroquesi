@@ -9,7 +9,14 @@ from sqlmodel import Session, col, select
 
 from app.db.models import BarcodeCache, Category, ListItem, ListProduct, User
 from app.db.models import List as ListModel
-from app.services.classifier import BadAnswer, Classifier, Product, Refused, Unavailable
+from app.services.classifier import (
+    TIMEOUT_MS,
+    BadAnswer,
+    Classifier,
+    Product,
+    Refused,
+    Unavailable,
+)
 from app.services.feature_flags import is_enabled
 from app.services.fold import fold_name, product_key
 
@@ -21,6 +28,9 @@ AI = "ai"
 FLAG = "ai_product_classification"
 BATCH_SIZE = 100
 RETRIES = 2
+SPLITS = 16
+RUN_SECONDS = 280
+CALL_SECONDS = TIMEOUT_MS / 1000
 
 
 def vocabulary(session: Session) -> set[str]:
@@ -175,36 +185,58 @@ def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def _ask(
-    classifier: Classifier, products: Sequence[Product], vocabulary: Sequence[tuple[str, str]]
-) -> list[str | None]:
+def _now() -> float:
+    return time.monotonic()
+
+
+def run_deadline() -> float:
+    return _now() + RUN_SECONDS
+
+
+class OutOfTime(Unavailable):
+    reason = "out_of_time"
+
+
+@dataclass
+class _Batch:
+    classifier: Classifier
+    vocabulary: Sequence[tuple[str, str]]
+    deadline: float
+    reasons: set[str]
+    splits: int = SPLITS
+
+
+def _call(batch: _Batch, products: Sequence[Product], pause: float) -> list[str | None]:
+    if _now() + pause + CALL_SECONDS > batch.deadline:
+        raise OutOfTime
+    if pause:
+        _sleep(pause)
+    return batch.classifier.classify(products, batch.vocabulary)
+
+
+def _ask(batch: _Batch, products: Sequence[Product]) -> list[str | None]:
     attempt = 0
     while True:
         try:
-            return classifier.classify(products, vocabulary)
+            return _call(batch, products, 2**attempt if attempt else 0)
+        except OutOfTime:
+            raise
         except Unavailable, BadAnswer:
             if attempt == RETRIES:
                 raise
             attempt += 1
-            _sleep(2**attempt)
 
 
-def _settle(
-    classifier: Classifier,
-    products: Sequence[Product],
-    vocabulary: Sequence[tuple[str, str]],
-    reasons: set[str],
-) -> list[Answer]:
+def _settle(batch: _Batch, products: Sequence[Product]) -> list[Answer]:
     try:
-        return list(_ask(classifier, products, vocabulary))
+        return list(_ask(batch, products))
     except (BadAnswer, Refused) as error:
-        reasons.add(error.reason)
-        if len(products) == 1:
-            return [UNPLACED]
+        batch.reasons.add(error.reason)
+        if len(products) == 1 or batch.splits == 0:
+            return [UNPLACED] * len(products)
+        batch.splits -= 1
         half = len(products) // 2
-        return _settle(classifier, products[:half], vocabulary, reasons) + _settle(
-            classifier, products[half:], vocabulary, reasons
-        )
+        return _settle(batch, products[:half]) + _settle(batch, products[half:])
 
 
 def _consenting_lists(session: Session) -> list[str]:
@@ -251,17 +283,20 @@ def _classify_batch(
     batch: list[tuple[tuple[str, str], Product]],
     vocabulary: Sequence[tuple[str, str]],
     known: set[str],
+    deadline: float,
 ) -> int:
     reasons: set[str] = set()
     try:
-        answers = _settle(classifier, [product for _, product in batch], vocabulary, reasons)
-    except Unavailable:
+        answers = _settle(
+            _Batch(classifier, vocabulary, deadline, reasons), [product for _, product in batch]
+        )
+    except Unavailable as error:
         logger.warning(
             "classify list=%s sent=%d placed=0 none=0 failed=%d reason=%s",
             list_id,
             len(batch),
             len(batch),
-            Unavailable.reason,
+            error.reason,
         )
         raise
     except Exception:
@@ -293,7 +328,7 @@ def _classify_batch(
     return placed
 
 
-def classify_with_ai(session: Session, classifier: Classifier) -> int:
+def classify_with_ai(session: Session, classifier: Classifier, *, deadline: float) -> int:
     vocabulary = [
         (id_, name)
         for id_, name in session.exec(
@@ -307,7 +342,9 @@ def classify_with_ai(session: Session, classifier: Classifier) -> int:
         for start in range(0, len(candidates), BATCH_SIZE):
             batch = candidates[start : start + BATCH_SIZE]
             try:
-                placed += _classify_batch(session, classifier, list_id, batch, vocabulary, known)
+                placed += _classify_batch(
+                    session, classifier, list_id, batch, vocabulary, known, deadline
+                )
             except Unavailable:
                 return placed
     return placed
