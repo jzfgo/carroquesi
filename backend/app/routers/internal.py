@@ -50,15 +50,19 @@ def trigger_monthly_reports(
 router.post("/reports/monthly")(trigger_monthly_reports)
 
 
+def require_classify_token(x_trigger_token: Annotated[str | None, Header()] = None) -> None:
+    _require_trigger_token(x_trigger_token, get_settings().classify_trigger_token)
+
+
 def trigger_classify_products(
     session: CurrentSession,
     classifier: Annotated[Classifier | None, Depends(get_classifier)],
-    x_trigger_token: Annotated[str | None, Header()] = None,
 ) -> ClassifyRun:
-    _require_trigger_token(x_trigger_token, get_settings().classify_trigger_token)
     placed_from_ean = fill_from_off(session).placed
     placed_by_ai = classify_with_ai(session, classifier) if classifier is not None else 0
     return ClassifyRun(placed_from_ean=placed_from_ean, placed_by_ai=placed_by_ai)
 
 
-router.post("/products/classify")(trigger_classify_products)
+router.post("/products/classify", dependencies=[Depends(require_classify_token)])(
+    trigger_classify_products
+)

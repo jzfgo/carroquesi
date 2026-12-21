@@ -264,6 +264,14 @@ def _classify_batch(
             Unavailable.reason,
         )
         raise
+    except Exception:
+        logger.exception(
+            "classify list=%s sent=%d placed=0 none=0 failed=%d reason=error",
+            list_id,
+            len(batch),
+            len(batch),
+        )
+        raise
     placed = none = failed = 0
     for (key, _), answer in zip(batch, answers, strict=True):
         if isinstance(answer, _Unplaced):

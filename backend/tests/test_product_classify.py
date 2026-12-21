@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.db.models import Category, ListItem, ListProduct, User, UserFeature
 from app.db.session import get_session
 from app.routers import internal
+from app.services import classifier as classifier_module
 from app.services import product_category
 from app.services.classifier import (
     BadAnswer,
@@ -417,6 +418,30 @@ def test_a_clean_batch_logs_no_reason(client: TestClient, session: Session, user
     ]
 
 
+def test_an_unexpected_error_logs_its_batch_and_keeps_earlier_ones(
+    client: TestClient, session: Session, user: User, caplog
+):
+    _consent(session, user)
+    first, second = sorted([_list(client, "Una"), _list(client, "Otra")])
+    _add(client, first, "Leche")
+    _add(client, second, "Pan")
+    rejected = RuntimeError("400")
+
+    def answer(products):
+        return rejected if products[0].name == "Pan" else [MILKS]
+
+    with (
+        caplog.at_level(logging.INFO, logger="app.services.product_category"),
+        pytest.raises(RuntimeError),
+    ):
+        classify_with_ai(session, FakeClassifier(answer))
+
+    assert _rows(session) == {(first, "leche", ""): (MILKS, "ai")}
+    assert [r.getMessage() for r in caplog.records][-1] == (
+        f"classify list={second} sent=1 placed=0 none=0 failed=1 reason=error"
+    )
+
+
 def test_an_unavailable_batch_logs_its_failure(
     client: TestClient, session: Session, user: User, caplog
 ):
@@ -472,3 +497,30 @@ def test_the_endpoint_skips_the_ai_with_no_model(
 
     assert resp.json() == {"placed_from_ean": 0, "placed_by_ai": 0}
     assert _rows(session) == {}
+
+
+@pytest.mark.parametrize(("token", "code"), [(None, 401), ("wrong", 401)])
+def test_the_token_is_checked_before_the_classifier_is_built(trigger, monkeypatch, token, code):
+    _, triggered = trigger
+    monkeypatch.setattr(get_settings(), "classify_model", "gemini-test")
+    built: list[str] = []
+    monkeypatch.setattr(classifier_module.genai, "Client", lambda **_: built.append("client"))
+    headers = {"X-Trigger-Token": token} if token else {}
+
+    resp = triggered.post("/internal/products/classify", headers=headers)
+
+    assert resp.status_code == code
+    assert built == []
+
+
+def test_a_disabled_endpoint_never_builds_the_classifier(trigger, monkeypatch):
+    _, triggered = trigger
+    monkeypatch.setattr(get_settings(), "classify_trigger_token", "")
+    monkeypatch.setattr(get_settings(), "classify_model", "gemini-test")
+    built: list[str] = []
+    monkeypatch.setattr(classifier_module.genai, "Client", lambda **_: built.append("client"))
+
+    resp = triggered.post("/internal/products/classify", headers={"X-Trigger-Token": "s3cret"})
+
+    assert resp.status_code == 404
+    assert built == []

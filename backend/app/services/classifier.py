@@ -10,13 +10,14 @@ from google.genai import errors, types
 from app.core.config import get_settings
 
 NONE = "none"
+TIMEOUT_MS = 90_000
 
 PROMPT = (
     "Eres un clasificador de productos de supermercado español. "
     "Para cada producto (nombre y marca, tal como lo escribió alguien en su lista de la compra), "
     "elige la categoría que mejor lo describe, la más específica que encaje. "
     'Si ninguna encaja, responde "none". No inventes categorías. '
-    "Devuelve un objeto por producto, con su índice i."
+    "Devuelve un objeto por producto, con su índice i: el número que va delante del producto."
 )
 
 REFUSALS = {
@@ -89,9 +90,11 @@ def schema(vocabulary: Sequence[tuple[str, str]]) -> dict:
 def parse(text: str | None, count: int, vocabulary: Sequence[tuple[str, str]]) -> list[str | None]:
     try:
         answers = json.loads(text or "")
-        by_index = {int(a["i"]): str(a["category"]) for a in answers}
+        by_index = {a["i"]: str(a["category"]) for a in answers}
     except (ValueError, TypeError, KeyError) as error:
         raise BadAnswer from error
+    if any(type(i) is not int for i in by_index):
+        raise BadAnswer
     if len(answers) != count or sorted(by_index) != list(range(count)):
         raise BadAnswer
     ids = {_code(k): id_ for k, (id_, _) in enumerate(vocabulary)}
@@ -115,7 +118,7 @@ def check(response: types.GenerateContentResponse) -> None:
 class GeminiClassifier:
     def __init__(self, model: str) -> None:
         self._model = model
-        self._client = genai.Client()
+        self._client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_MS))
 
     def classify(
         self, products: Sequence[Product], vocabulary: Sequence[tuple[str, str]]

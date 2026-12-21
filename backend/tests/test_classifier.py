@@ -85,6 +85,8 @@ def test_an_answer_maps_codes_back_to_ids_in_product_order():
         '{"i": 0}',
         '[{"i": 0}]',
         '[{"i": "x", "category": "c0"}]',
+        '[{"i": 0, "category": "c0"}, {"i": 1.0, "category": "c1"}]',
+        '[{"i": 0, "category": "c0"}, {"i": true, "category": "c1"}]',
         _answer((0, "c0")),
         _answer((0, "c0"), (0, "c1")),
         _answer((0, "c0"), (2, "c1")),
@@ -141,7 +143,7 @@ class _Client:
 
 def _gemini(monkeypatch, outcome) -> tuple[GeminiClassifier, _Models]:
     client = _Client(outcome)
-    monkeypatch.setattr(classifier.genai, "Client", lambda: client)
+    monkeypatch.setattr(classifier.genai, "Client", lambda **_: client)
     return GeminiClassifier("gemini-test"), client.models
 
 
@@ -155,6 +157,19 @@ def test_gemini_sends_the_prompt_and_schema(monkeypatch):
     assert config.temperature == 0
     assert config.response_mime_type == "application/json"
     assert config.response_schema == schema(VOCABULARY)
+
+
+def test_gemini_calls_time_out(monkeypatch):
+    built: dict = {}
+
+    def client(**kwargs):
+        built.update(kwargs)
+        return _Client(_response(_answer((0, "c0"))))
+
+    monkeypatch.setattr(classifier.genai, "Client", client)
+    GeminiClassifier("gemini-test")
+
+    assert built["http_options"].timeout == 90_000
 
 
 def test_gemini_checks_the_answer(monkeypatch):
@@ -195,7 +210,7 @@ def test_no_model_means_no_classifier(monkeypatch):
 def test_a_model_gives_a_gemini_classifier_of_that_model(monkeypatch):
     monkeypatch.setattr(get_settings(), "classify_model", "gemini-test")
     client = _Client(_response(_answer((0, "c0"))))
-    monkeypatch.setattr(classifier.genai, "Client", lambda: client)
+    monkeypatch.setattr(classifier.genai, "Client", lambda **_: client)
 
     gemini = get_classifier()
 

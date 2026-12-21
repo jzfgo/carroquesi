@@ -215,7 +215,8 @@ browser call has an on-device fallback; a backend call has none, and that
 is accepted. *(Amended 2026-12-21: the canonical deployment uses
 `gemini-helium` on Vertex AI, which answers only in the `global` region,
 so names may be processed outside the EU. The consent text says so. The
-region is set with the client library's own settings, not one of ours.)* *(Amended 2026-12-21: the call keeps the model's default thinking. At
+region is set with the client library's own settings, not one of ours.)*
+*(Amended 2026-12-21: the call keeps the model's default thinking. At
 its minimum a batch of 100 took 12 to 16 s instead of 32 to 38 s, but 17
 of 200 products changed category, most for the worse, and it answered
 «none» less when unsure: cat litter as cat food, a sponge as shower gel.
@@ -310,3 +311,7 @@ worth a new rule.
   the prompt only and the answer is checked on the way back.
 - **Watch:** if the products the AI answers «none» for grow, skip them
   until a vocabulary entry is added. That needs markers.
+- **Watch:** lists go in id order, and «none» and failed products are
+  sent again every night. If the first lists keep a run busy until Cloud
+  Run stops it, the later ones never get a turn. Then rotate the first
+  list by date.
