@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Callable, Sequence
 from math import inf
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
@@ -382,9 +383,15 @@ def test_a_refusal_splits_without_a_retry(client: TestClient, session: Session, 
 
 
 @pytest.fixture(name="clock")
-def clock_fixture(monkeypatch):
+def clock_fixture(monkeypatch, no_sleep):
     now = [1000.0]
+
+    def sleep(seconds: float) -> None:
+        no_sleep.append(seconds)
+        now[0] += seconds
+
     monkeypatch.setattr(product_category, "_now", lambda: now[0])
+    monkeypatch.setattr(product_category, "_sleep", sleep)
     return now
 
 
@@ -423,16 +430,27 @@ def test_a_call_that_ends_right_at_the_deadline_is_made(
 
 
 def test_a_retry_whose_pause_would_end_past_the_deadline_is_not_made(
-    client: TestClient, session: Session, user: User, clock, no_sleep
+    client: TestClient, session: Session, user: User, clock, no_sleep, caplog
 ):
     _consent(session, user)
-    _add(client, _list(client), "Leche")
-    classifier = FakeClassifier(lambda products: Unavailable())
+    list_id = _list(client)
+    _add(client, list_id, "Leche")
+
+    def answer(products):
+        clock[0] += 1
+        return Unavailable()
+
+    classifier = FakeClassifier(answer)
     deadline = 1000 + product_category.CALL_SECONDS + 3
 
-    assert classify_with_ai(session, classifier, deadline=deadline) == 0
+    with caplog.at_level(logging.INFO, logger="app.services.product_category"):
+        assert classify_with_ai(session, classifier, deadline=deadline) == 0
+
     assert len(classifier.calls) == 2
     assert no_sleep == [2]
+    assert [r.getMessage() for r in caplog.records] == [
+        f"classify list={list_id} sent=1 placed=0 none=0 failed=1 reason=out_of_time,unavailable"
+    ]
 
 
 def test_a_batch_is_split_at_most_sixteen_times(
@@ -574,6 +592,27 @@ def test_the_endpoint_skips_the_ai_with_no_model(
 
     assert resp.json() == {"placed_from_ean": 0, "placed_by_ai": 0}
     assert _rows(session) == {}
+
+
+def test_the_ean_step_counts_against_the_deadline(
+    trigger, client: TestClient, session: Session, user: User, clock, monkeypatch
+):
+    app, triggered = trigger
+    _consent(session, user)
+    _add(client, _list(client), "Leche")
+    classifier = FakeClassifier()
+    app.dependency_overrides[get_classifier] = lambda: classifier
+
+    def slow_fill(session: Session) -> SimpleNamespace:
+        clock[0] += product_category.RUN_SECONDS
+        return SimpleNamespace(placed=0)
+
+    monkeypatch.setattr(internal, "fill_from_off", slow_fill)
+
+    resp = triggered.post("/internal/products/classify", headers={"X-Trigger-Token": "s3cret"})
+
+    assert resp.json() == {"placed_from_ean": 0, "placed_by_ai": 0}
+    assert classifier.calls == []
 
 
 @pytest.mark.parametrize(("token", "code"), [(None, 401), ("wrong", 401)])

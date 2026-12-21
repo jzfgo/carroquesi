@@ -216,14 +216,18 @@ def _call(batch: _Batch, products: Sequence[Product], pause: float) -> list[str 
 
 def _ask(batch: _Batch, products: Sequence[Product]) -> list[str | None]:
     attempt = 0
+    failed: str | None = None
     while True:
         try:
             return _call(batch, products, 2**attempt if attempt else 0)
         except OutOfTime:
+            if failed:
+                batch.reasons.add(failed)
             raise
-        except Unavailable, BadAnswer:
+        except (Unavailable, BadAnswer) as error:
             if attempt == RETRIES:
                 raise
+            failed = error.reason
             attempt += 1
 
 
@@ -296,7 +300,7 @@ def _classify_batch(
             list_id,
             len(batch),
             len(batch),
-            error.reason,
+            ",".join(sorted(reasons | {error.reason})),
         )
         raise
     except Exception:

@@ -207,8 +207,9 @@ A run also has a time budget of 280 seconds, counted from the request's
 start, below the 300 seconds Cloud Run and Cloud Scheduler give the
 request. No call, retry included, starts if its pause plus the client
 timeout (90 seconds) would end past it. The batch that hits the budget
-writes nothing and logs `out_of_time`, and the run stops, as it does on
-a 429 or 5xx. *(Amended 2026-12-21: a long run could outlive the request
+writes nothing and logs `out_of_time`, next to the reason of any
+attempt that failed before it. The run stops, as it does on a 429 or
+5xx. *(Amended 2026-12-21: a long run could outlive the request
 and leave a 504 in the scheduler's log.)*
 
 Each batch writes one log line: the list id, how many products were sent,
