@@ -796,6 +796,45 @@ describe('SettingsSheet — Categorías de productos', () => {
     expect(recordClassifyConsent).toHaveBeenCalledWith('declined')
   })
 
+  it('titles the disclosure and goes back to Ajustes on Escape without recording', () => {
+    const { recordClassifyConsent } = setConsent(null)
+    enableClassifyFlag()
+    const { onClose } = renderSheet()
+    fireEvent.click(classifySwitch())
+    expect(
+      screen.getByRole('dialog', { name: 'Categorías de productos' }),
+    ).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(recordClassifyConsent).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('opens each switch’s own disclosure', () => {
+    setConsent(null)
+    vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
+      isEnabled: () => true,
+    })
+    renderSheet()
+    fireEvent.click(
+      screen.getByRole('switch', { name: /leer tickets con ia/i }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Escaneo de tickets' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Activar categorías' }),
+    ).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(classifySwitch())
+    expect(
+      screen.getByRole('button', { name: 'Activar categorías' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Activar escaneo' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('toasts when the choice cannot be saved', async () => {
     setConsent(
       'granted',
