@@ -18,6 +18,11 @@ REGISTRY: dict[str, FlagDef] = {
         FlagDef("ai_receipt_scanning", default=False, description="Gemini receipt scanning"),
         FlagDef("push_notifications", default=True, description="Web push notifications"),
         FlagDef("monthly_report", default=False, description="Monthly spend report email"),
+        FlagDef(
+            "ai_product_classification",
+            default=False,
+            description="Gemini product categories",
+        ),
     ]
 }
 

@@ -27,6 +27,8 @@ class User(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now)
     receipt_consent: str | None = None
     receipt_consent_at: datetime | None = None
+    classify_consent: str | None = None
+    classify_consent_at: datetime | None = None
     timezone: str | None = None
 
 

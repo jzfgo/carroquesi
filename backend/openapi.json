@@ -124,6 +124,23 @@
         "title": "ChainRead",
         "type": "object"
       },
+      "ClassifyConsentUpdate": {
+        "properties": {
+          "consent": {
+            "enum": [
+              "granted",
+              "declined"
+            ],
+            "title": "Consent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "consent"
+        ],
+        "title": "ClassifyConsentUpdate",
+        "type": "object"
+      },
       "DueSuggestionRead": {
         "properties": {
           "avg_quantity": {
@@ -3026,6 +3043,21 @@
       },
       "UserRead": {
         "properties": {
+          "classify_consent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "declined"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classify Consent"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -9053,6 +9085,103 @@
           }
         ],
         "summary": "Get Me",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me/classify-consent": {
+      "put": {
+        "description": "Records the user's decision on sending the product names of the lists they own to the AI that guesses their categories. It covers every product of those lists, also the ones other members added. Sending the same decision again is fine: the timestamp moves to the latest one. A decline stops future runs and keeps the guesses already stored.",
+        "operationId": "set_classify_consent_users_me_classify_consent_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-dev-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-dev-is-admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Is-Admin"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassifyConsentUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Classify Consent",
         "tags": [
           "users"
         ]

@@ -30,6 +30,7 @@ export const GEMINI_ENDPOINT_PATTERN =
 const ALICE: UserMe = {
   ...data.ALICE,
   receipt_consent: data.ALICE.receipt_consent as UserMe['receipt_consent'],
+  classify_consent: data.ALICE.classify_consent as UserMe['classify_consent'],
 }
 export const SEED_LISTS: ApiList[] = data.SEED_LISTS
 export const SEED_ITEMS: Record<string, ListItem[]> = data.SEED_ITEMS

@@ -215,7 +215,12 @@ browser call has an on-device fallback; a backend call has none, and that
 is accepted. *(Amended 2026-12-21: the canonical deployment uses
 `gemini-helium` on Vertex AI, which answers only in the `global` region,
 so names may be processed outside the EU. The consent text says so. The
-region is set with the client library's own settings, not one of ours.)*
+region is set with the client library's own settings, not one of ours.)* *(Amended 2026-12-21: the call keeps the model's default thinking. At
+its minimum a batch of 100 took 12 to 16 s instead of 32 to 38 s, but 17
+of 200 products changed category, most for the worse, and it answered
+«none» less when unsure: cat litter as cat food, a sponge as shower gel.
+After the first run each night sends few products, so speed matters
+less than the guess.)*
 ADR-004 points here in an amendment, since it is no longer the only
 record of how Gemini is called. A backend call also lets a
 self-hosted deployment bring its own model later. It stays one AI

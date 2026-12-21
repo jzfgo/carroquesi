@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     waitlist_enabled: bool = False
     report_trigger_token: str = ""
     classify_trigger_token: str = ""
+    classify_model: str = ""
     report_default_timezone: str = "UTC"
     smtp_host: str = ""
     smtp_port: int = 465

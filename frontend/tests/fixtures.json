@@ -5,7 +5,8 @@
     "email": "alice@seed.local",
     "photo_url": null,
     "features": ["ai_receipt_scanning", "push_notifications"],
-    "receipt_consent": "granted"
+    "receipt_consent": "granted",
+    "classify_consent": null
   },
   "SEED_LISTS": [
     {

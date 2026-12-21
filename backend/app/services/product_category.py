@@ -1,14 +1,26 @@
+import logging
+import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
-from app.db.models import BarcodeCache, Category, ListItem, ListProduct
+from app.db.models import BarcodeCache, Category, ListItem, ListProduct, User
+from app.db.models import List as ListModel
+from app.services.classifier import BadAnswer, Classifier, Product, Refused, Unavailable
+from app.services.feature_flags import is_enabled
 from app.services.fold import fold_name, product_key
+
+logger = logging.getLogger(__name__)
 
 TYPED = "typed"
 OFF = "off"
+AI = "ai"
+FLAG = "ai_product_classification"
+BATCH_SIZE = 100
+RETRIES = 2
 
 
 def vocabulary(session: Session) -> set[str]:
@@ -108,7 +120,7 @@ def copy_on_rename(
     source = _row(session, list_id, old)
     if source is None or source.category not in known:
         return
-    everything = {TYPED, OFF, "ai"}
+    everything = {TYPED, OFF, AI}
     _write(session, list_id, new, source.category, source.category_source, everything, known)
 
 
@@ -149,3 +161,145 @@ def fill_from_off(session: Session) -> FillSummary:
             placed += _set(row, category, OFF)
     session.commit()
     return FillSummary(placed=placed)
+
+
+class _Unplaced:
+    pass
+
+
+UNPLACED = _Unplaced()
+type Answer = str | None | _Unplaced
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def _ask(
+    classifier: Classifier, products: Sequence[Product], vocabulary: Sequence[tuple[str, str]]
+) -> list[str | None]:
+    attempt = 0
+    while True:
+        try:
+            return classifier.classify(products, vocabulary)
+        except Unavailable, BadAnswer:
+            if attempt == RETRIES:
+                raise
+            attempt += 1
+            _sleep(2**attempt)
+
+
+def _settle(
+    classifier: Classifier,
+    products: Sequence[Product],
+    vocabulary: Sequence[tuple[str, str]],
+    reasons: set[str],
+) -> list[Answer]:
+    try:
+        return list(_ask(classifier, products, vocabulary))
+    except (BadAnswer, Refused) as error:
+        reasons.add(error.reason)
+        if len(products) == 1:
+            return [UNPLACED]
+        half = len(products) // 2
+        return _settle(classifier, products[:half], vocabulary, reasons) + _settle(
+            classifier, products[half:], vocabulary, reasons
+        )
+
+
+def _consenting_lists(session: Session) -> list[str]:
+    rows = session.exec(
+        select(col(ListModel.id), col(ListModel.owner_id))
+        .join(User, col(User.id) == col(ListModel.owner_id))
+        .where(User.classify_consent == "granted")
+        .order_by(col(ListModel.id))
+    ).all()
+    return [list_id for list_id, owner_id in rows if is_enabled(owner_id, FLAG, session)]
+
+
+def _candidates(
+    session: Session, list_id: str, known: set[str]
+) -> list[tuple[tuple[str, str], Product]]:
+    placed = {
+        (name, brand)
+        for name, brand, category in session.exec(
+            select(
+                col(ListProduct.name_folded),
+                col(ListProduct.brand_folded),
+                col(ListProduct.category),
+            ).where(ListProduct.list_id == list_id)
+        ).all()
+        if category in known
+    }
+    lines = session.exec(
+        select(col(ListItem.name), col(ListItem.brand))
+        .where(ListItem.list_id == list_id)
+        .order_by(col(ListItem.created_at).desc(), col(ListItem.id).desc())
+    ).all()
+    found: dict[tuple[str, str], Product] = {}
+    for name, brand in lines:
+        key = product_key(name, brand)
+        if key not in placed and key not in found:
+            found[key] = Product(name=name, brand=brand or None)
+    return list(found.items())
+
+
+def _classify_batch(
+    session: Session,
+    classifier: Classifier,
+    list_id: str,
+    batch: list[tuple[tuple[str, str], Product]],
+    vocabulary: Sequence[tuple[str, str]],
+    known: set[str],
+) -> int:
+    reasons: set[str] = set()
+    try:
+        answers = _settle(classifier, [product for _, product in batch], vocabulary, reasons)
+    except Unavailable:
+        logger.warning(
+            "classify list=%s sent=%d placed=0 none=0 failed=%d reason=%s",
+            list_id,
+            len(batch),
+            len(batch),
+            Unavailable.reason,
+        )
+        raise
+    placed = none = failed = 0
+    for (key, _), answer in zip(batch, answers, strict=True):
+        if isinstance(answer, _Unplaced):
+            failed += 1
+        elif answer is None:
+            none += 1
+        else:
+            placed += _write(session, list_id, key, answer, AI, {TYPED, OFF}, known)
+    session.commit()
+    logger.info(
+        "classify list=%s sent=%d placed=%d none=%d failed=%d reason=%s",
+        list_id,
+        len(batch),
+        placed,
+        none,
+        failed,
+        ",".join(sorted(reasons)) or "-",
+    )
+    return placed
+
+
+def classify_with_ai(session: Session, classifier: Classifier) -> int:
+    vocabulary = [
+        (id_, name)
+        for id_, name in session.exec(
+            select(col(Category.id), col(Category.name_es)).order_by(col(Category.id))
+        ).all()
+    ]
+    known = {id_ for id_, _ in vocabulary}
+    placed = 0
+    for list_id in _consenting_lists(session):
+        candidates = _candidates(session, list_id, known)
+        for start in range(0, len(candidates), BATCH_SIZE):
+            batch = candidates[start : start + BATCH_SIZE]
+            try:
+                placed += _classify_batch(session, classifier, list_id, batch, vocabulary, known)
+            except Unavailable:
+                return placed
+    return placed
