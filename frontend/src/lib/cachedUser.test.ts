@@ -13,6 +13,7 @@ const user: AuthUser = {
   email: 'alice@example.com',
   features: [],
   receiptConsent: null,
+  classifyConsent: null,
 }
 
 beforeEach(() => {
@@ -22,6 +23,21 @@ beforeEach(() => {
 describe('cachedUser', () => {
   it('returns the saved profile for the same uid', () => {
     saveCachedUser('fb-1', user)
+    expect(loadCachedUser('fb-1')).toEqual(user)
+  })
+
+  it('reads a consent the cached profile predates as never asked', () => {
+    localStorage.setItem(
+      'cqs_user',
+      JSON.stringify({
+        uid: 'fb-1',
+        user: {
+          ...user,
+          receiptConsent: undefined,
+          classifyConsent: undefined,
+        },
+      }),
+    )
     expect(loadCachedUser('fb-1')).toEqual(user)
   })
 

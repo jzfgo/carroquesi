@@ -1,4 +1,4 @@
-export type ReceiptConsent = 'granted' | 'declined' | null
+export type Consent = 'granted' | 'declined' | null
 
 export interface AuthUser {
   id: string
@@ -6,7 +6,8 @@ export interface AuthUser {
   photoUrl: string | null
   email: string
   features: string[]
-  receiptConsent: ReceiptConsent
+  receiptConsent: Consent
+  classifyConsent: Consent
 }
 
 const KEY = 'cqs_user'
@@ -16,7 +17,12 @@ export function loadCachedUser(uid: string): AuthUser | null {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const cached = JSON.parse(raw) as { uid?: string; user?: AuthUser }
-    return cached.uid === uid && cached.user ? cached.user : null
+    if (cached.uid !== uid || !cached.user) return null
+    return {
+      ...cached.user,
+      receiptConsent: cached.user.receiptConsent ?? null,
+      classifyConsent: cached.user.classifyConsent ?? null,
+    }
   } catch {
     return null
   }

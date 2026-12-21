@@ -113,6 +113,16 @@ export function setReceiptConsent(
   })
 }
 
+export function setClassifyConsent(
+  getToken: () => Promise<string>,
+  consent: 'granted' | 'declined',
+) {
+  return apiFetch(getToken, '/users/me/classify-consent', {
+    method: 'PUT',
+    body: JSON.stringify({ consent }),
+  })
+}
+
 export function getLists(getToken: () => Promise<string>) {
   return apiFetch(getToken, '/lists')
 }

@@ -38,6 +38,7 @@ beforeEach(() => {
       email: 'alice@example.com',
       features: [],
       receiptConsent: null,
+      classifyConsent: null,
     },
     getToken: mockGetToken,
     signIn: vi.fn(),
@@ -45,6 +46,7 @@ beforeEach(() => {
     loading: false,
     isWaitlisted: false,
     recordReceiptConsent: vi.fn(),
+    recordClassifyConsent: vi.fn(),
   })
   vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
     isEnabled: () => false,
@@ -633,6 +635,7 @@ describe('SettingsSheet — Escaneo de tickets', () => {
         email: 'alice@example.com',
         features: [],
         receiptConsent: consent,
+        classifyConsent: null,
       },
       getToken: mockGetToken,
       signIn: vi.fn(),
@@ -640,6 +643,7 @@ describe('SettingsSheet — Escaneo de tickets', () => {
       loading: false,
       isWaitlisted: false,
       recordReceiptConsent,
+      recordClassifyConsent: vi.fn(),
     })
     return recordReceiptConsent
   }
@@ -693,5 +697,158 @@ describe('SettingsSheet — Escaneo de tickets', () => {
     expect(
       screen.queryByRole('button', { name: 'Activar escaneo' }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('SettingsSheet — Categorías de productos', () => {
+  function enableClassifyFlag() {
+    vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
+      isEnabled: (flag: string) => flag === 'ai_product_classification',
+    })
+  }
+
+  function setConsent(
+    consent: 'granted' | 'declined' | null,
+    recordClassifyConsent = vi.fn(async () => undefined),
+  ) {
+    const recordReceiptConsent = vi.fn(async () => undefined)
+    vi.mocked(AuthContext.useAuth).mockReturnValue({
+      user: {
+        id: 'u1',
+        displayName: 'Alice',
+        photoUrl: null,
+        email: 'alice@example.com',
+        features: [],
+        receiptConsent: null,
+        classifyConsent: consent,
+      },
+      getToken: mockGetToken,
+      signIn: vi.fn(),
+      signOut: mockSignOut,
+      loading: false,
+      isWaitlisted: false,
+      recordReceiptConsent,
+      recordClassifyConsent,
+    })
+    return { recordClassifyConsent, recordReceiptConsent }
+  }
+
+  const classifySwitch = () =>
+    screen.getByRole('switch', { name: /clasificar productos con ia/i })
+
+  it('hides the block when product classification is not enabled', () => {
+    setConsent(null)
+    renderSheet()
+    expect(
+      screen.queryByText('Clasificar productos con IA'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the switch off when consent is undecided', () => {
+    setConsent(null)
+    enableClassifyFlag()
+    renderSheet()
+    expect(classifySwitch()).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByText('Leer tickets con IA')).not.toBeInTheDocument()
+  })
+
+  it('shows the switch on when consent is granted', () => {
+    setConsent('granted')
+    enableClassifyFlag()
+    renderSheet()
+    expect(classifySwitch()).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('declines immediately when turned off, without a disclosure', () => {
+    const { recordClassifyConsent, recordReceiptConsent } =
+      setConsent('granted')
+    enableClassifyFlag()
+    renderSheet()
+    fireEvent.click(classifySwitch())
+    expect(recordClassifyConsent).toHaveBeenCalledWith('declined')
+    expect(recordReceiptConsent).not.toHaveBeenCalled()
+    expect(
+      screen.queryByRole('button', { name: 'Activar categorías' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the disclosure before granting from the toggle', () => {
+    const { recordClassifyConsent, recordReceiptConsent } = setConsent(null)
+    enableClassifyFlag()
+    renderSheet()
+    fireEvent.click(classifySwitch())
+    expect(recordClassifyConsent).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('heading', { name: 'Categorías de productos' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Activar categorías' }))
+    expect(recordClassifyConsent).toHaveBeenCalledWith('granted')
+    expect(recordReceiptConsent).not.toHaveBeenCalled()
+    expect(classifySwitch()).toBeInTheDocument()
+  })
+
+  it('records a decline from the disclosure', () => {
+    const { recordClassifyConsent } = setConsent(null)
+    enableClassifyFlag()
+    renderSheet()
+    fireEvent.click(classifySwitch())
+    fireEvent.click(screen.getByRole('button', { name: 'Ahora no' }))
+    expect(recordClassifyConsent).toHaveBeenCalledWith('declined')
+  })
+
+  it('titles the disclosure and goes back to Ajustes on Escape without recording', () => {
+    const { recordClassifyConsent } = setConsent(null)
+    enableClassifyFlag()
+    const { onClose } = renderSheet()
+    fireEvent.click(classifySwitch())
+    expect(
+      screen.getByRole('dialog', { name: 'Categorías de productos' }),
+    ).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(recordClassifyConsent).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('opens each switch’s own disclosure', () => {
+    setConsent(null)
+    vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
+      isEnabled: () => true,
+    })
+    renderSheet()
+    fireEvent.click(
+      screen.getByRole('switch', { name: /leer tickets con ia/i }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Escaneo de tickets' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Activar categorías' }),
+    ).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(classifySwitch())
+    expect(
+      screen.getByRole('button', { name: 'Activar categorías' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Activar escaneo' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('toasts when the choice cannot be saved', async () => {
+    setConsent(
+      'granted',
+      vi.fn(async () => {
+        throw new Error('down')
+      }),
+    )
+    enableClassifyFlag()
+    const { onToast } = renderSheet()
+    fireEvent.click(classifySwitch())
+    await waitFor(() =>
+      expect(onToast).toHaveBeenCalledWith(
+        'No se pudo guardar tu preferencia. Inténtalo de nuevo.',
+      ),
+    )
   })
 })

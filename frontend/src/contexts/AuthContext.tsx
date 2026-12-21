@@ -15,13 +15,18 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ApiError, setReceiptConsent, syncUser } from '../lib/api'
+import {
+  ApiError,
+  setClassifyConsent,
+  setReceiptConsent,
+  syncUser,
+} from '../lib/api'
 import {
   clearCachedUser,
   loadCachedUser,
   saveCachedUser,
   type AuthUser,
-  type ReceiptConsent,
+  type Consent,
 } from '../lib/cachedUser'
 import { DEV_USER_ID } from '../lib/environment'
 import { getFirebaseAuth } from '../lib/firebase'
@@ -35,6 +40,7 @@ interface AuthContextValue {
   loading: boolean
   isWaitlisted: boolean
   recordReceiptConsent: (consent: 'granted' | 'declined') => Promise<void>
+  recordClassifyConsent: (consent: 'granted' | 'declined') => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -76,7 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             photo_url: string | null
             email: string
             features?: string[]
-            receipt_consent?: ReceiptConsent
+            receipt_consent?: Consent
+            classify_consent?: Consent
           }
           setUser({
             id: d.id,
@@ -85,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email: d.email,
             features: d.features ?? [],
             receiptConsent: d.receipt_consent ?? null,
+            classifyConsent: d.classify_consent ?? null,
           })
         })
         .catch(() => {})
@@ -104,7 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           photo_url: string | null
           email: string
           features?: string[]
-          receipt_consent?: ReceiptConsent
+          receipt_consent?: Consent
+          classify_consent?: Consent
         }
         if (disposed || firebaseUserRef.current !== fbUser) return
         const synced: AuthUser = {
@@ -114,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: data.email,
           features: data.features ?? [],
           receiptConsent: data.receipt_consent ?? null,
+          classifyConsent: data.classify_consent ?? null,
         }
         saveCachedUser(fbUser.uid, synced)
         setUser(synced)
@@ -173,18 +183,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void syncPushToken(getToken)
   }, [userId, getToken])
 
+  const storeUser = useCallback((change: Partial<AuthUser>) => {
+    setUser((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, ...change }
+      const uid = firebaseUserRef.current?.uid
+      if (uid) saveCachedUser(uid, next)
+      return next
+    })
+  }, [])
+
   const recordReceiptConsent = useCallback(
     async (consent: 'granted' | 'declined') => {
       await setReceiptConsent(getToken, consent)
-      setUser((prev) => {
-        if (!prev) return prev
-        const next = { ...prev, receiptConsent: consent }
-        const uid = firebaseUserRef.current?.uid
-        if (uid) saveCachedUser(uid, next)
-        return next
-      })
+      storeUser({ receiptConsent: consent })
     },
-    [getToken],
+    [getToken, storeUser],
+  )
+
+  const recordClassifyConsent = useCallback(
+    async (consent: 'granted' | 'declined') => {
+      await setClassifyConsent(getToken, consent)
+      storeUser({ classifyConsent: consent })
+    },
+    [getToken, storeUser],
   )
 
   const signIn = async () => {
@@ -206,6 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         isWaitlisted,
         recordReceiptConsent,
+        recordClassifyConsent,
       }}
     >
       {children}

@@ -181,6 +181,7 @@ beforeEach(() => {
       email: 'alice@example.com',
       features: [],
       receiptConsent: null,
+      classifyConsent: null,
     },
     getToken: mockGetToken,
     signIn: vi.fn(),
@@ -188,6 +189,7 @@ beforeEach(() => {
     loading: false,
     isWaitlisted: false,
     recordReceiptConsent: vi.fn(),
+    recordClassifyConsent: vi.fn(),
   })
   vi.mocked(FeatureFlagsContextModule.useFeatureFlags).mockReturnValue({
     isEnabled: () => true,
@@ -1476,6 +1478,7 @@ describe('targeted receipt attach (25b)', () => {
         email: 'alice@example.com',
         features: [],
         receiptConsent: 'granted',
+        classifyConsent: null,
       },
       getToken: mockGetToken,
       signIn: vi.fn(),
@@ -1483,6 +1486,7 @@ describe('targeted receipt attach (25b)', () => {
       loading: false,
       isWaitlisted: false,
       recordReceiptConsent: vi.fn(),
+      recordClassifyConsent: vi.fn(),
     })
     vi.mocked(api.getPurchases).mockResolvedValue({
       purchases: [closedTrip],
@@ -2161,6 +2165,7 @@ describe('receipt-scanning consent gate', () => {
         email: 'alice@example.com',
         features: [],
         receiptConsent: consent,
+        classifyConsent: null,
       },
       getToken: mockGetToken,
       signIn: vi.fn(),
@@ -2168,6 +2173,7 @@ describe('receipt-scanning consent gate', () => {
       loading: false,
       isWaitlisted: false,
       recordReceiptConsent,
+      recordClassifyConsent: vi.fn(),
     })
     return recordReceiptConsent
   }

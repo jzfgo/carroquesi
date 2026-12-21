@@ -14,6 +14,7 @@ import {
   getPriceHistory,
   issueApiKey,
   regenerateApiKey,
+  setClassifyConsent,
   shortcutFileUrl,
   submitFeedback,
   submitWaitlistSignup,
@@ -482,5 +483,19 @@ describe('apiFetch — connectivity evidence', () => {
     mockFetch.mockReturnValueOnce(mockResponse({ detail: 'boom' }, 500))
     await expect(getLists(mockGetToken)).rejects.toThrow()
     expect(isOnline()).toBe(true)
+  })
+})
+
+describe('setClassifyConsent', () => {
+  it('PUTs the choice to /users/me/classify-consent', async () => {
+    mockFetch.mockReturnValue(mockResponse({}))
+    await setClassifyConsent(mockGetToken, 'granted')
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${BACKEND_URL}/users/me/classify-consent`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ consent: 'granted' }),
+      }),
+    )
   })
 })
