@@ -169,6 +169,16 @@ def test_an_inherited_ean_does_not_find_the_pending_line_that_carries_it(client:
     assert response.json()["ean"] == MUSA
 
 
+def test_a_name_match_still_dedupes_when_an_ean_is_inherited(client: TestClient):
+    lst = _create_list(client)
+    _bought(client, lst["id"], "Mayonesa", brand="Musa", ean=MUSA)
+    _add(client, lst["id"], "Mayonesa", brand="Musa")
+
+    response = client.post(f"/lists/{lst['id']}/items", json={"name": "Mayonesa", "brand": "Musa"})
+
+    assert response.status_code == 409
+
+
 def test_a_rebuy_inherits_the_ean(client: TestClient, session: Session):
     lst = _create_list(client)
     old = _bought(client, lst["id"], "Mayonesa")

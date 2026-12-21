@@ -58,10 +58,9 @@ a line sold by weight inherit nothing, and neither does a rename
 either. The inherited EAN brings its format like a scanned one when the
 line has no size yet; a size the line already has stays, even a copied
 one, since it picked the EAN. The duplicate check ignores the inherited
-EAN, as it is a guess: only an EAN the client sent matches a pending
-line under another name. A 409 or a re-buy that returns a line with
-another name, for an EAN the user never gave, would make no sense to
-them.
+EAN, as it is a guess: only the EAN the client sent, or the one copied
+from the re-bought line, matches a pending line under another name. The
+user would not understand a refusal for an EAN they never gave.
 A format copied from another line, by EAN or by re-buy, is a guess on the
 new line, even when it was typed by hand on the line it came from. A typed
 format is protected only on the line it was typed on, so a format typed in
