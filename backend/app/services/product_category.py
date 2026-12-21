@@ -86,7 +86,7 @@ def place_from_ean(session: Session, item: ListItem) -> None:
             ListItem.name_folded == fold_name(item.name),
             col(ListItem.ean).is_not(None),
         )
-        .order_by(col(ListItem.created_at).desc())
+        .order_by(col(ListItem.created_at).desc(), col(ListItem.id).desc())
     ).all()
     for line in lines:
         if line.ean is None or fold_name(line.brand or "") != brand:
@@ -125,7 +125,7 @@ def fill_from_off(session: Session) -> FillSummary:
             col(BarcodeCache.categories_tags),
         )
         .join(BarcodeCache, col(BarcodeCache.ean) == col(ListItem.ean))
-        .order_by(col(ListItem.created_at).desc())
+        .order_by(col(ListItem.created_at).desc(), col(ListItem.id).desc())
     ).all()
     latest: dict[tuple[str, tuple[str, str]], str] = {}
     for list_id, name, brand, tags in rows:
@@ -142,15 +142,7 @@ def fill_from_off(session: Session) -> FillSummary:
     for (list_id, key), category in latest.items():
         row = stored.get((list_id, key))
         if row is None:
-            session.add(
-                ListProduct(
-                    list_id=list_id,
-                    name_folded=key[0],
-                    brand_folded=key[1],
-                    category=category,
-                    category_source=OFF,
-                )
-            )
+            _write(session, list_id, key, category, OFF, {TYPED}, known)
         elif row.category_source == TYPED and row.category in known:
             continue
         elif (row.category, row.category_source) == (category, OFF):

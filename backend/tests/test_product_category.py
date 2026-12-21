@@ -1,10 +1,12 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from app.core.config import get_settings
-from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct
+from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct, Purchase
 from app.db.session import get_session
 from app.routers import internal
 from app.services.product_category import category_from_tags, fill_from_off
@@ -219,6 +221,32 @@ def _line(session: Session, list_id: str, name: str, ean: str | None, **fields) 
     owner = session.get_one(List, list_id).owner_id
     session.add(ListItem(list_id=list_id, added_by=owner, name=name, ean=ean, **fields))
     session.commit()
+
+
+def test_a_line_that_inherits_an_ean_places_its_product(client: TestClient, session: Session):
+    list_id = _list(client)
+    _line(session, list_id, "Leche", LECHE, purchased_at=datetime.now(UTC))
+
+    item = _add(client, list_id, "Leche")
+
+    assert item["ean"] == LECHE
+    assert _rows(session) == {("leche", ""): ("en:whole-milks", "off")}
+
+
+def test_a_rebuy_places_its_product(client: TestClient, session: Session):
+    list_id = _list(client)
+    old = _bought(client, list_id, "Leche", ean=LECHE)
+    for row in session.exec(select(ListProduct)).all():
+        session.delete(row)
+    trip = session.get_one(Purchase, session.get_one(ListItem, old["id"]).purchase_id)
+    trip.closed_at = datetime.now(UTC) - timedelta(minutes=1)
+    session.add(trip)
+    session.commit()
+
+    response = client.post(f"/lists/{list_id}/purchases/{trip.id}/items/{old['id']}/rebuy")
+
+    assert response.status_code == 201
+    assert _rows(session) == {("leche", ""): ("en:whole-milks", "off")}
 
 
 def test_the_fill_places_products_from_cached_eans(client: TestClient, session: Session):

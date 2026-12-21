@@ -336,6 +336,8 @@ def rebuy_item(
         return read_item(session, existing)
 
     session.add(pending)
+    if pending.ean:
+        place_from_ean(session, pending)
     if stores:
         ensure_stores(session, lst.id, stores)
     lst.updated_at = now
