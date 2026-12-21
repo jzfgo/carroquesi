@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     receipt_storage_bucket: str = ""
     waitlist_enabled: bool = False
     report_trigger_token: str = ""
+    classify_trigger_token: str = ""
     report_default_timezone: str = "UTC"
     smtp_host: str = ""
     smtp_port: int = 465

@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.core.config import get_settings
 from app.dependencies import CurrentSession
 from app.services.monthly_report import run_monthly_reports
+from app.services.product_category import fill_from_off
 
 router = APIRouter(prefix="/internal", include_in_schema=False)
 
@@ -19,8 +20,11 @@ class MonthlyReportRun(BaseModel):
     stuck: list[str]
 
 
-def _require_trigger_token(token: str | None) -> None:
-    expected = get_settings().report_trigger_token
+class ClassifyRun(BaseModel):
+    placed_from_ean: int
+
+
+def _require_trigger_token(token: str | None, expected: str) -> None:
     if not expected:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     if token is None or not hmac.compare_digest(token.encode(), expected.encode()):
@@ -31,7 +35,7 @@ def trigger_monthly_reports(
     session: CurrentSession,
     x_trigger_token: Annotated[str | None, Header()] = None,
 ) -> MonthlyReportRun:
-    _require_trigger_token(x_trigger_token)
+    _require_trigger_token(x_trigger_token, get_settings().report_trigger_token)
     summary = run_monthly_reports(session, datetime.now(UTC))
     return MonthlyReportRun(
         sent=summary.sent,
@@ -42,3 +46,14 @@ def trigger_monthly_reports(
 
 
 router.post("/reports/monthly")(trigger_monthly_reports)
+
+
+def trigger_classify_products(
+    session: CurrentSession,
+    x_trigger_token: Annotated[str | None, Header()] = None,
+) -> ClassifyRun:
+    _require_trigger_token(x_trigger_token, get_settings().classify_trigger_token)
+    return ClassifyRun(placed_from_ean=fill_from_off(session).placed)
+
+
+router.post("/products/classify")(trigger_classify_products)

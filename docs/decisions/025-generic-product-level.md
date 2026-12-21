@@ -81,7 +81,9 @@ four Open\*Facts taxonomies (food, products, beauty, pet food), with
 their Spanish name. A category none of them has gets an id of our own,
 with the `cqs:` prefix, so it is never taken for a taxonomy id. Of the
 pilot's 393 ids, 340 came from the food taxonomy, 20 from Open Products
-Facts and Open Beauty Facts, and 33 from none. Open Prices takes only
+Facts and Open Beauty Facts, and 33 from none. A closer look found most
+of those 33 in a taxonomy under another name; the seeded vocabulary has
+7 `cqs:` ids. Open Prices takes only
 food taxonomy ids, so JAV-396 sends only those. All four taxonomies use
 the same `en:` prefix, and `categories.id` is unique. So an id found in
 more than one taxonomy is stored once, under `food` when the food

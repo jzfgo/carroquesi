@@ -5,10 +5,13 @@ from pydantic import ValidationError
 from sqlmodel import select
 
 from app.db.models import (
+    BarcodeCache,
+    Category,
     ChainArticleMapping,
     List,
     ListItem,
     ListMember,
+    ListProduct,
     ListStore,
     Purchase,
     ReceiptNameMapping,
@@ -2964,3 +2967,18 @@ def test_a_receipt_line_new_to_the_list_inherits_the_ean(client, session):
 
     lines = session.exec(select(ListItem).where(ListItem.name == "Mayonesa")).all()
     assert [line.ean for line in lines] == ["8410000000017", "8410000000017"]
+
+
+def test_a_new_receipt_item_with_an_ean_places_its_product(client, session):
+    session.add(Category(id="en:dark-chocolates", name_es="Chocolate negro", taxonomy="food"))
+    session.add(
+        BarcodeCache(ean="8412345678901", name="Chocolate", categories_tags=["en:dark-chocolates"])
+    )
+    session.commit()
+
+    response = client.post(f"/lists/{LIST_ID}/receipt-prices", json=_new_item_body())
+
+    assert response.status_code == 200
+    [row] = session.exec(select(ListProduct)).all()
+    assert (row.name_folded, row.brand_folded) == ("chocolate negro 85%", "valor")
+    assert (row.category, row.category_source) == ("en:dark-chocolates", "off")

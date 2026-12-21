@@ -13,6 +13,7 @@ from app.db.models import (
     ListInvite,
     ListItem,
     ListMember,
+    ListProduct,
     ListStore,
     Purchase,
     ReceiptScan,
@@ -256,6 +257,8 @@ def delete_list(
         session.delete(row)
     articles = select(ChainArticleMapping).where(ChainArticleMapping.list_id == lst.id)
     for row in session.exec(articles).all():
+        session.delete(row)
+    for row in session.exec(select(ListProduct).where(ListProduct.list_id == lst.id)).all():
         session.delete(row)
     session.flush()
     for trip in session.exec(select(Purchase).where(Purchase.list_id == lst.id)).all():
