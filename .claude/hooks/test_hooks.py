@@ -844,11 +844,22 @@ def test_codex_bridge() -> None:
         str(sorted(direct_names)),
         str(sorted(scripts)),
     )
-    matchers = {group["matcher"] for group in config["hooks"]["PreToolUse"]}
+    groups = config["hooks"]["PreToolUse"]
+    edit_group = next(
+        group
+        for group in groups
+        if any(".codex/hooks/bridge.py" in hook["command"] for hook in group["hooks"])
+    )
+    bash_group = next(group for group in groups if group is not edit_group)
     check(
-        "Codex matcher set",
-        str(sorted(matchers)),
-        str(sorted({"^Bash$", "^(apply_patch|Edit|Write)$"})),
+        "Codex edit bridge matcher",
+        edit_group["matcher"],
+        "^(apply_patch|Edit|Write)$",
+    )
+    check(
+        "Codex Bash hooks matcher",
+        bash_group["matcher"],
+        "^Bash$",
     )
     for handler in handlers:
         command = handler["command"]
@@ -872,7 +883,14 @@ def test_codex_bridge() -> None:
             text=True,
             cwd=root,
         )
-        return json.loads(proc.stdout)
+        try:
+            output = json.loads(proc.stdout)
+        except json.JSONDecodeError:
+            failures.append(f"codex bridge returned invalid JSON: {proc.stderr or proc.stdout}")
+            return {}
+        if proc.returncode != 0:
+            failures.append(f"codex bridge exited {proc.returncode}: {proc.stderr}")
+        return output
 
     with tempfile.TemporaryDirectory() as tmp:
         repo = pathlib.Path(tmp) / "repo"
@@ -928,6 +946,20 @@ def test_codex_bridge() -> None:
         )
         check(
             "second protected file in a multi-file patch blocks",
+            result.get("decision", "allow"),
+            "block",
+        )
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {
+                    "command": f"*** Update File: {tmp}/safe.py\n  *** Update File: {repo}/protected.py"
+                },
+            }
+        )
+        check(
+            "indented protected file header blocks",
             result.get("decision", "allow"),
             "block",
         )

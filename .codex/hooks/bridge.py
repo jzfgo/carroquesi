@@ -11,7 +11,8 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUDE_HOOKS = REPO_ROOT / ".claude" / "hooks"
 PATCH_PATH = re.compile(
-    r"^\*\*\* (?:Update|Add|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", re.MULTILINE
+    r"^[ \t]*\*\*\* (?:Update|Add|Delete) File: (.+)$|^[ \t]*\*\*\* Move to: (.+)$",
+    re.MULTILINE,
 )
 
 
@@ -46,10 +47,6 @@ def changed_paths(data: dict) -> list[str]:
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
         return []
-    for key in ("file_path", "path", "target_file"):
-        value = tool_input.get(key)
-        if isinstance(value, str) and value:
-            return [value]
     command = tool_input.get("command")
     if not isinstance(command, str):
         return []
