@@ -220,15 +220,17 @@ def _ask(batch: _Batch, products: Sequence[Product]) -> list[str | None]:
     while True:
         try:
             return _call(batch, products, 2**attempt if attempt else 0)
-        except OutOfTime:
-            if failed:
-                batch.reasons.add(failed)
-            raise
-        except (Unavailable, BadAnswer) as error:
+        except Unavailable as error:
+            if isinstance(error, OutOfTime) or attempt == RETRIES:
+                if failed:
+                    batch.reasons.add(failed)
+                raise
+            failed = error.reason
+        except BadAnswer as error:
             if attempt == RETRIES:
                 raise
             failed = error.reason
-            attempt += 1
+        attempt += 1
 
 
 def _settle(batch: _Batch, products: Sequence[Product]) -> list[Answer]:

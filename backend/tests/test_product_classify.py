@@ -553,6 +553,22 @@ def test_an_unavailable_batch_logs_its_failure(
     assert all("Leche" not in r.getMessage() for r in caplog.records)
 
 
+def test_an_unavailable_batch_logs_the_reason_of_an_earlier_attempt(
+    client: TestClient, session: Session, user: User, caplog
+):
+    _consent(session, user)
+    list_id = _list(client)
+    _add(client, list_id, "Leche")
+    replies = iter([BadAnswer(), BadAnswer(), Unavailable()])
+
+    with caplog.at_level(logging.INFO, logger="app.services.product_category"):
+        classify_with_ai(session, FakeClassifier(lambda products: next(replies)), deadline=inf)
+
+    assert [r.getMessage() for r in caplog.records] == [
+        f"classify list={list_id} sent=1 placed=0 none=0 failed=1 reason=malformed,unavailable"
+    ]
+
+
 @pytest.fixture(name="trigger")
 def trigger_fixture(session: Session, monkeypatch):
     monkeypatch.setattr(get_settings(), "classify_trigger_token", "s3cret")
