@@ -212,11 +212,13 @@ a 429 or 5xx. *(Amended 2026-12-21: a long run could outlive the request
 and leave a 504 in the scheduler's log.)*
 
 Each batch writes one log line: the list id, how many products were sent,
-placed, answered «none» and failed, and the reason of a failure, with
-the reason of any attempt that failed before it. Never names. *(Amended 2026-12-21: this replaces a database record of the
-products the AI could not place and a nightly email of their names to
-the administrators. In the pilot no batch failed and 1 % of products
-got «none», so the log is enough until those numbers grow.)*
+placed, answered «none» and failed, and the reason of a failure. When
+the batch stops the run, the line also gives the reason of any attempt
+that failed before it. Never names. *(Amended 2026-12-21: this replaces
+a database record of the products the AI could not place and a nightly
+email of their names to the administrators. In the pilot no batch
+failed and 1 % of products got «none», so the log is enough until those
+numbers grow.)*
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
