@@ -85,7 +85,8 @@ Facts and Open Beauty Facts, and 33 from none. Open Prices takes only
 food taxonomy ids, so JAV-396 sends only those. All four taxonomies use
 the same `en:` prefix, and `categories.id` is unique. So an id found in
 more than one taxonomy is stored once, under `food` when the food
-taxonomy has it, since that is the one Open Prices takes.)*
+taxonomy has it, since that is the one Open Prices takes, else under the
+first taxonomy that has it, in the order above.)*
 
 A taxonomy's Spanish name is used unless it is wrong («Salmóns»). Then
 the `categories` row holds the corrected name; no other field is needed.
@@ -96,14 +97,13 @@ are asked again.
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
 section maps to the vocabulary id that fits it best: an Open\*Facts id,
-or a `cqs:` one when none fits. A migration
-seeds the table. An admin panel will edit it; until then a change is a
-migration too.
+or a `cqs:` one when none fits. A migration seeds the table. An admin
+panel will edit it; until then a change is a migration too.
 
 - **From an EAN:** `categories_tags` lists a product's category with all
   its parents. The product takes the last tag, in the list's own order,
-  that is in the vocabulary. None found: no category from Open Food
-  Facts. *(Amended 2026-12-21: this replaces «the deepest tag». A
+  that is in the vocabulary. None found: no category from the EAN
+  lookup. *(Amended 2026-12-21: this replaces «the deepest tag». A
   product's tags often lie in several branches, so «the deepest» needs a
   rule to break ties. In the pilot, the last tag in the list's order
   agreed with the AI for 73 % of 60 products, the deepest in the tree for
@@ -137,8 +137,9 @@ one with the latest `created_at`, which a pending line has too.
 
 *(Amended 2026-12-21: in the pilot, where the `off` category and the AI
 disagreed, the AI was better in about 11 of 16 products. The order stays
-for now: only about 10 % of lines have an EAN, so this touches 2 to 3 %
-of them, and an `off` category needs no consent and is not a guess.
+for now: only about 10 % of lines get a category from their EAN, so this
+touches 2 to 3 % of them, and an `off` category needs no consent and is
+not a guess.
 Revisit it with JAV-400's data.)*
 
 ### Classifying products with no EAN
@@ -153,13 +154,13 @@ run of model calls. ADR-018 names it in an amendment.
 
 Each run works in two steps.
 
-1. **Fill from Open Food Facts,** for every list. A product with no
+1. **Fill from the EAN lookup,** for every list. A product with no
    `typed` category takes the vocabulary tag of its most recent line whose
    EAN has one in `barcode_cache`, over an `ai` guess or an older `off`
    category. This is the backfill for lines that got their EAN before this
    ships, and the catch-up for an EAN that was not cached yet when its line
    got it. No data leaves the backend, so no flag or consent gates it. No
-   product with an Open Food Facts category is sent to the AI.
+   product with a category from its EAN is sent to the AI.
 2. **Ask the AI,** only for each list whose owner has the flag and has
    given the consent (the owner decides for the list, as for
    `monthly_report` in ADR-018), and only when `CLASSIFY_MODEL`, the Gemini
