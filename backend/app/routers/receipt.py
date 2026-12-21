@@ -36,6 +36,7 @@ from app.services.pack_from_name import (
     fill_from_name,
     fill_from_receipt,
 )
+from app.services.product_category import place_from_ean
 from app.services.receipt_date import plausible_day
 from app.services.receipt_matcher import match_lines, normalise
 from app.services.store_key import store_key
@@ -416,6 +417,8 @@ def apply_receipt_prices(
         drop_format_when_weighed(line)
         session.add(line)
         session.flush()
+        if line.ean:
+            place_from_ean(session, line)
         if target is None:
             to_close.append(line.id)
         created += 1

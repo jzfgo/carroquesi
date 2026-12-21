@@ -81,9 +81,13 @@ four Open\*Facts taxonomies (food, products, beauty, pet food), with
 their Spanish name. A category none of them has gets an id of our own,
 with the `cqs:` prefix, so it is never taken for a taxonomy id. Of the
 pilot's 393 ids, 340 came from the food taxonomy, 20 from Open Products
-Facts and Open Beauty Facts, and 33 from none. Open Prices takes only
-food taxonomy ids, so JAV-396 sends only those. All four taxonomies use
-the same `en:` prefix, and `categories.id` is unique. So an id found in
+Facts and Open Beauty Facts, and 33 from none. A closer look found most
+of those 33 in a taxonomy under another name; the seeded vocabulary has
+7 `cqs:` ids. Open Prices takes only
+food taxonomy ids, so JAV-396 sends only those. All four taxonomies
+share one id space, and `categories.id` is unique. Most ids start with
+`en:`, but an id keeps the prefix its taxonomy gives it (`es:cava`,
+`xx:tofu`), since that is the string `categories_tags` holds. So an id found in
 more than one taxonomy is stored once, under `food` when the food
 taxonomy has it, since that is the one Open Prices takes, else under the
 first taxonomy that has it, in the order above.)*
@@ -108,9 +112,11 @@ panel will edit it; until then a change is a migration too.
   rule to break ties. In the pilot, the last tag in the list's order
   agreed with the AI for 73 % of 60 products, the deepest in the tree for
   60 %. It also needs no stored tree.)* It is written when a line
-  gets the EAN, on add or from its ficha, where the line already takes its
-  format from the EAN (ADR-019), and only when that line is the product's
-  most recent line whose EAN gives a category (see Precedence). So a
+  gets the EAN: on add or from its ficha, where the line already takes its
+  format from the EAN (ADR-019), on a re-buy, and on a close's or a
+  receipt's new line. The category written is
+  the one of the product's most recent line whose EAN gives one (see
+  Precedence), which may be another line than the one that got the EAN. So a
   product scanned today has its category at once. This write needs no flag
   or consent: no data leaves the backend. A refreshed `barcode_cache` entry
   reaches the stored category the next night (step 1 below).

@@ -17,6 +17,7 @@ from app.schemas.items import ItemCreate, ItemRead, ItemUpdate
 from app.services import trips
 from app.services.client_day import ClientTimezone
 from app.services.ean_inheritance import inherit_ean
+from app.services.fold import product_key
 from app.services.item_read import read_item, read_items
 from app.services.pack_from_name import (
     drop_format_when_weighed,
@@ -25,6 +26,7 @@ from app.services.pack_from_name import (
     undo_from_name,
 )
 from app.services.pending_duplicate import find_pending_duplicate
+from app.services.product_category import copy_on_rename, place_from_ean
 from app.services.push import notify_list_change
 from app.services.store_registry import ensure_stores
 
@@ -91,6 +93,8 @@ def add_item(
     if find_pending_duplicate(session, lst.id, item.name, item.ean) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Item already in list")
     session.add(item)
+    if item.ean:
+        place_from_ean(session, item)
     ensure_stores(session, lst.id, body.stores)
     _bump(lst, session)
     session.commit()
@@ -114,6 +118,7 @@ def update_item(
     if item is None or item.list_id != lst.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
     was_purchased = item.purchased_at is not None
+    key_before = product_key(item.name, item.brand)
     data = body.model_dump(exclude_unset=True)
     purchased = data.pop("purchased", None)
     corrected = _LINE_FIELDS if was_purchased else _FORMAT_FIELDS
@@ -174,6 +179,9 @@ def update_item(
     if not correction_only and not repeat_purchase:
         item.updated_at = datetime.now(UTC)
     session.add(item)
+    copy_on_rename(session, lst.id, key_before, product_key(item.name, item.brand))
+    if new_ean:
+        place_from_ean(session, item)
     _bump(lst, session)
     session.commit()
     session.refresh(item)
