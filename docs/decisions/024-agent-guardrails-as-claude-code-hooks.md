@@ -109,10 +109,10 @@ their worktree root under the conversation's `conversationId`, and `Stop`
 checks `cwd` plus only the worktrees that conversation edited (shell-only
 edits without an edit tool call rely on `cwd` or lefthook).
 
-**`test_hooks.py`** tests all hooks and the Antigravity bridge with no pytest,
-so it runs in a bare checkout. Each guard case is a bug that shipped, or the
-fix that caught it; the bridge cases cover the Antigravity contract and
-`.agents/hooks.json` wiring. The guarded strings are built at run time
+**`test_hooks.py`** tests all hooks and the Antigravity and Codex adapters with
+no pytest, so it runs in a bare checkout. Each guard case is a bug that
+shipped, or the fix that caught it; the bridge cases cover both payload
+contracts and their hook configuration. The guarded strings are built at run time
 (`"git wor" + "ktree "`), so reading the file in a shell does not trip the
 guard. A case whose answer depends on cwd passes `cwd` explicitly: left
 implicit, the `block_main_edits` fallback cases passed in a worktree and
@@ -131,7 +131,7 @@ failed on `main`.
 
 ## Consequences
 
-- The hooks run in Claude Code and Antigravity. Other agents still meet lefthook at commit time.
+- The hooks run in Claude Code, Antigravity, and Codex. Codex calls the shared hook scripts directly where its payload already matches their contract, and uses an adapter for patch path checks. Codex sessions start inside the worktree so Stop checks the tree that was edited. Other agents still meet lefthook at commit time.
 - A hook that cannot parse its payload allows the call, except where that
   would let a parsed call slip past the guard (a missing write path).
 - Prose stripping has to track bash quoting. A new prose-carrying flag goes

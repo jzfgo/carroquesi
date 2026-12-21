@@ -818,6 +818,101 @@ def test_agy_bridge() -> None:
     check("missing toolCall fails open", "allow" if res == {} else str(res), "allow")
 
 
+def test_codex_bridge() -> None:
+    print("\ncodex hooks")
+    root = HOOKS.parent.parent
+    config = json.loads((root / ".codex/hooks.json").read_text())
+    scripts = {
+        "block_no_verify.py",
+        "block_host_e2e.py",
+        "enforce_worktrunk.py",
+        "stop_checks.py",
+    }
+    handlers = [
+        handler
+        for groups in config["hooks"].values()
+        for group in groups
+        for handler in group["hooks"]
+    ]
+    for handler in handlers:
+        command = handler["command"]
+        if ".codex/hooks/bridge.py" in command:
+            target = root / ".codex/hooks/bridge.py"
+        else:
+            name = command.rsplit("/", 1)[-1].split('"', 1)[0]
+            target = root / ".claude/hooks" / name
+        check(
+            f"Codex hook target exists: {target.name}",
+            "ok" if target.is_file() else "missing",
+            "ok",
+        )
+    check(
+        "direct hooks cover four shared checks",
+        str(sum(".claude/hooks/" in handler["command"] for handler in handlers)),
+        str(len(scripts)),
+    )
+
+    bridge = root / ".codex/hooks/bridge.py"
+
+    def run(payload: dict) -> dict:
+        proc = subprocess.run(
+            [sys.executable, str(bridge), "block_main_edits.py"],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            cwd=root,
+        )
+        return json.loads(proc.stdout)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = pathlib.Path(tmp) / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", "-b", "develop", str(repo)], check=True)
+        (repo / "seed").write_text("x")
+        subprocess.run(["git", "-C", str(repo), "add", "seed"], check=True)
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-qm",
+                "init",
+            ],
+            check=True,
+        )
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {"command": "unrecognized patch format"},
+            }
+        )
+        check(
+            "unparseable patch path falls back to branch guard",
+            result.get("decision", "allow"),
+            "block",
+        )
+        result = run(
+            {
+                "cwd": str(repo),
+                "tool_name": "apply_patch",
+                "tool_input": {
+                    "command": f"*** Update File: {tmp}/safe.py\n*** Move to: {repo}/protected.py"
+                },
+            }
+        )
+        check(
+            "second protected path in a multi-file patch blocks",
+            result.get("decision", "allow"),
+            "block",
+        )
+
+
 if __name__ == "__main__":
     test_block_no_verify()
     test_block_host_e2e()
@@ -825,6 +920,7 @@ if __name__ == "__main__":
     test_block_main_edits()
     test_stop_checks()
     test_agy_bridge()
+    test_codex_bridge()
     print()
     if failures:
         print(f"{len(failures)} FAILURE(S):")
