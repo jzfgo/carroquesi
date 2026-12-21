@@ -1,6 +1,6 @@
 # ADR-025: A generic level for products, from Open Food Facts categories
 
-**Status:** Accepted  
+**Status:** Accepted, amended 2026-12-21 after the pilot  
 **Date:** 2026-12-20
 
 ## Context
@@ -14,6 +14,11 @@ questions in a chat (JAV-401) and Open Prices without a barcode (JAV-396).
 JAV-242 chose Open Food Facts' category taxonomy as that level, not one of
 our own. It is Open Prices' `category_tag`, and it comes with every EAN
 lookup (`barcode_cache.categories_tags`, JAV-393).
+
+*(Amended 2026-12-21: the pilot found grocery categories that Open Food
+Facts lacks. The vocabulary now also takes ids from the other Open\*Facts
+taxonomies and a few of our own; see Which categories. Open Food Facts
+stays the main source, and the only one Open Prices takes.)*
 
 The data in production on 2026-12-20 (5 lists, 1236 bought lines, 449
 products):
@@ -41,8 +46,8 @@ only by missing categories.
 
 A per-list product registry, `list_products`: `(list_id, name_folded,
 brand_folded)` unique, the two halves of `product_key`
-(`app/services/fold.py`), with `category` (an Open Food Facts category
-id) and `category_source` (`off`, `ai`, `typed`). Lines keep their text
+(`app/services/fold.py`), with `category` (an id from the vocabulary
+below) and `category_source` (`off`, `ai`, `typed`). Lines keep their text
 and resolve to a row through `product_key`, with no foreign key. A rename
 moves the line to another row. This is ADR-013's pattern.
 
@@ -62,23 +67,47 @@ its category. Deleting a list deletes its rows.
 
 ### Which categories
 
-A closed vocabulary of Open Food Facts category ids, a few hundred common
-grocery and household categories at one useful depth («en:whole-milks»,
+A closed vocabulary of category ids, a few hundred common grocery and
+household categories at one useful depth («en:whole-milks»,
 «en:fresh-tomatoes», «en:dishwasher-detergents»). It lives in a
-`categories` table: the Open Food Facts id and the Spanish name the app
-shows, taken from the taxonomy's own translation. A stored category that
-is not in `categories` counts as no category, whatever its source. So
-removing an entry writes nothing: its products are asked again.
+`categories` table: the id, the Spanish name the app shows, and the
+taxonomy the id comes from (`taxonomy`: `food`, `products`, `beauty`,
+`petfood` or `cqs`). These names differ from `category_source`, where
+`off` means «from an EAN lookup», whatever taxonomy the id is in.
+
+*(Amended 2026-12-21: the Open Food Facts food taxonomy has no
+household, hygiene or pet categories. So an id may come from any of the
+four Open\*Facts taxonomies (food, products, beauty, pet food), with
+their Spanish name. A category none of them has gets an id of our own,
+with the `cqs:` prefix, so it is never taken for a taxonomy id. Of the
+pilot's 393 ids, 340 came from the food taxonomy, 20 from Open Products
+Facts and Open Beauty Facts, and 33 from none. Open Prices takes only
+food taxonomy ids, so JAV-396 sends only those. All four taxonomies use
+the same `en:` prefix, and `categories.id` is unique. So an id found in
+more than one taxonomy is stored once, under `food` when the food
+taxonomy has it, since that is the one Open Prices takes, else under the
+first taxonomy that has it, in the order above.)*
+
+A taxonomy's Spanish name is used unless it is wrong («Salmóns»). Then
+the `categories` row holds the corrected name; no other field is needed.
+A stored category that is not in `categories` counts as no category,
+whatever its source. So removing an entry writes nothing: its products
+are asked again.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
-section maps to the Open Food Facts id that fits it best. A migration
-seeds the table. An admin panel will edit it; until then a change is a
-migration too.
+section maps to the vocabulary id that fits it best: an Open\*Facts id,
+or a `cqs:` one when none fits. A migration seeds the table. An admin
+panel will edit it; until then a change is a migration too.
 
 - **From an EAN:** `categories_tags` lists a product's category with all
-  its parents. The product takes the deepest tag found in the vocabulary.
-  None found: no category from Open Food Facts. It is written when a line
+  its parents. The product takes the last tag, in the list's own order,
+  that is in the vocabulary. None found: no category from the EAN
+  lookup. *(Amended 2026-12-21: this replaces «the deepest tag». A
+  product's tags often lie in several branches, so «the deepest» needs a
+  rule to break ties. In the pilot, the last tag in the list's order
+  agreed with the AI for 73 % of 60 products, the deepest in the tree for
+  60 %. It also needs no stored tree.)* It is written when a line
   gets the EAN, on add or from its ficha, where the line already takes its
   format from the EAN (ADR-019), and only when that line is the product's
   most recent line whose EAN gives a category (see Precedence). So a
@@ -86,7 +115,11 @@ migration too.
   or consent: no data leaves the backend. A refreshed `barcode_cache` entry
   reaches the stored category the next night (step 1 below).
 - **From the AI:** the model must choose from the vocabulary (an enum in
-  the response schema). It cannot invent a tag.
+  the response schema). It cannot invent a tag. *(Amended 2026-12-21: the
+  enum holds short codes, `c0`, `c1` …, and the prompt holds the table of
+  code and Spanish name. The backend maps each code back to its id.
+  Gemini refused an enum of the real ids above about 100 to 200 entries;
+  the limit is the schema's size, and 800 short codes pass.)*
 
 Using the whole taxonomy was considered. It needs no upkeep, but its
 depth varies by product, so two milks could land at different levels, and
@@ -102,6 +135,12 @@ its EAN any more. When a product's lines carry several EANs with
 different categories, the most recent line whose EAN gives one wins: the
 one with the latest `created_at`, which a pending line has too.
 
+*(Amended 2026-12-21: in the pilot, where the `off` category and the AI
+disagreed, the AI was better in about 11 of 16 products. The order stays
+for now: only about 10 % of lines get a category from their EAN, so this
+touches 2 to 3 % of them, and an `off` category needs no consent and is
+not a guess. Revisit it with JAV-400's data.)*
+
 ### Classifying products with no EAN
 
 The backend classifies once a night, through a second scheduled endpoint,
@@ -114,13 +153,13 @@ run of model calls. ADR-018 names it in an amendment.
 
 Each run works in two steps.
 
-1. **Fill from Open Food Facts,** for every list. A product with no
+1. **Fill from the EAN lookup,** for every list. A product with no
    `typed` category takes the vocabulary tag of its most recent line whose
    EAN has one in `barcode_cache`, over an `ai` guess or an older `off`
    category. This is the backfill for lines that got their EAN before this
    ships, and the catch-up for an EAN that was not cached yet when its line
    got it. No data leaves the backend, so no flag or consent gates it. No
-   product with an Open Food Facts category is sent to the AI.
+   product with a category from its EAN is sent to the AI.
 2. **Ask the AI,** only for each list whose owner has the flag and has
    given the consent (the owner decides for the list, as for
    `monthly_report` in ADR-018), and only when `CLASSIFY_MODEL`, the Gemini
@@ -154,16 +193,12 @@ the batch's size, so a smaller one gets through. A single product that
 still fails stays with no category and is tried again the next night. So
 one bad name, or one batch too large, never blocks its list.
 
-Every failure is logged with the list id, the count and the reason, never
-with names. A product the AI could not place, by a «none» or by a
-single-product failure, is also recorded in the database and reported by
-email to the app's administrators (the addresses in
-`ADMIN_NOTIFICATION_EMAIL`), names included, so they can fix the cause:
-the vocabulary, the prompt, or the name. The record holds only products
-the AI could not place, and only in lists whose current owner has the
-flag and the consent. A batch left pending after a 429 or a 5xx is not
-reported: the fault is the service's. How the record is kept and when the
-email goes out is left to the implementation plan.
+Each batch writes one log line: the list id, how many products were sent,
+placed, answered «none» and failed, and the reason of a failure. Never
+names. *(Amended 2026-12-21: this replaces a database record of the
+products the AI could not place and a nightly email of their names to
+the administrators. In the pilot no batch failed and 1 % of products
+got «none», so the log is enough until those numbers grow.)*
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
@@ -171,8 +206,12 @@ Run. ADR-004 called Gemini from the browser to keep the large receipt
 image off the backend and the API key out of the bundle. Neither applies
 here: a batch of names has no image, and the key stays server-side. The
 browser call has an on-device fallback; a backend call has none, and that
-is accepted. ADR-004 points here in an amendment, since it is no longer
-the only record of how Gemini is called. A backend call also lets a
+is accepted. *(Amended 2026-12-21: the canonical deployment uses
+`gemini-helium` on Vertex AI, which answers only in the `global` region,
+so names may be processed outside the EU. The consent text says so. The
+region is set with the client library's own settings, not one of ours.)*
+ADR-004 points here in an amendment, since it is no longer the only
+record of how Gemini is called. A backend call also lets a
 self-hosted deployment bring its own model later. It stays one AI
 provider.
 
@@ -191,14 +230,13 @@ The batch needs its own feature flag and a consent text: it sends product
 names, not a receipt. The consent is the owner's, stored on `users` beside
 `receipt_consent`, with its date, as ADR-004 records consent. The consent
 text says it covers every product in the list, including those other
-members typed. It also says that only the products the AI could not
-place are reviewed by hand: the app's administrators may see their names
-and analyse them, also with AI tools, to fix the cause. No other product
-is reviewed. After an ownership transfer, step 2 stops for the list until
-the new owner consents. A declined consent stops future runs and keeps
-the `ai` guesses already stored: consent gates future processing, not
-history (ADR-004). The list's products do leave the record of unplaced
-products.
+members typed, and that the names may be processed outside the EU.
+*(Amended 2026-12-21: the outside-the-EU clause is new. The clause that
+let administrators see and analyse the names of unplaced products is
+gone, with the record and the email it served.)* After an ownership
+transfer, step 2 stops for the list until the new owner consents. A
+declined consent stops future runs and keeps the `ai` guesses already
+stored: consent gates future processing, not history (ADR-004).
 
 ### Review
 
@@ -239,9 +277,8 @@ worth a new rule.
 
 ## Consequences
 
-- Two new tables, `list_products` and `categories`, plus a record of the
-  products the AI could not place (its shape is left to the plan), and a
-  consent column with its date on `users`. No change to `list_items`.
+- Two new tables, `list_products` and `categories`, and a consent column
+  with its date on `users`. No change to `list_items`.
 - A second scheduled endpoint, with its own token and scheduler entry
   (ADR-018).
 - One new AI path, server-side, with a flag and a consent text of its own.
@@ -256,11 +293,9 @@ worth a new rule.
   browser; moving it is a separate decision (ADR-004).
 - AGENTS.md is updated as each piece ships: the new tables and the
   consent column in Core Data Model, the classify endpoint in Scheduled
-  jobs, the nightly report to `ADMIN_NOTIFICATION_EMAIL` in Email, and the
-  `CLASSIFY_TRIGGER_TOKEN` and `CLASSIFY_MODEL` settings.
-- **Watch:** the vocabulary is an enum in the response schema, so a few
-  hundred ids make a large schema. If Gemini's schema limits refuse it,
-  batches get smaller, or the vocabulary is sent in the prompt and checked
-  on the way back.
+  jobs, and the `CLASSIFY_TRIGGER_TOKEN` and `CLASSIFY_MODEL` settings.
+- **Watch:** the enum of short codes grows with the vocabulary. 800 codes
+  passed in the pilot. Past Gemini's schema limit, the vocabulary goes in
+  the prompt only and the answer is checked on the way back.
 - **Watch:** if the products the AI answers «none» for grow, skip them
   until a vocabulary entry is added. That needs markers.
