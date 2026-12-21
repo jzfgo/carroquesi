@@ -101,7 +101,7 @@ ADR does not revisit that.
   decoders, and it drifts.
 - **Chain data in the database** — rejected for now: profiles change with code
   (decoders) and ship with releases. Self-hosters add a chain through the same
-  folder. Revisit if households need to define their own chains.
+  folder. Revisit if users need to define their own chains.
 
 ## Consequences
 

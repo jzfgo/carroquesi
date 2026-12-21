@@ -36,7 +36,7 @@ filed under an older trip (`scan_receipt` matches across a ±3 day window), and
 a scan row that commits before the user applies anything from it. Two tables,
 with a nullable FK from scan to purchase, because `ReceiptScan` is *parsed
 evidence* — what the OCR read, possibly wrong, possibly abandoned — and
-`Purchase` is *confirmed truth*, what the household says the shop was.
+`Purchase` is *confirmed truth*, what the list's members say the shop was.
 
 Collapsing them would let a bad OCR read on a re-scan overwrite a total
 someone confirmed, and there would be no error to signal it happened. That
@@ -61,14 +61,14 @@ change that introduces it.
 **The boundary is stamped at trip creation, in the purchaser's client
 timezone.** `tears_off_at` is the local midnight after `opened_at`, computed
 from the timezone the client declares in `X-Client-Timezone`
-([ADR-012](012-viewer-day-for-date-guards.md)) — members of a household are
+([ADR-012](012-viewer-day-for-date-guards.md)) — members of a list are
 assumed to share a zone, so whoever opens the trip speaks for it. Stamping an
 instant rather than computing the boundary at read time keeps every "is this
 trip still open" check a single comparison, gives the tear-off a schedulable
 instant instead of a polled predicate, and means a later policy change cannot
 re-file trips that have already torn off.
 
-The cancelled iteration hardcoded `Europe/Madrid` as "the household's zone".
+The cancelled iteration hardcoded `Europe/Madrid` as "the list's zone".
 This design rejects that: the app already resolves date rules from the
 client's declared zone, and a second timezone authority is exactly the kind
 of duplicated rule this entity exists to remove. Madrid appears in one place
@@ -117,9 +117,9 @@ header.
   at something nobody had said yet — and it merged two concurrent shoppers at
   two stores into one ticket, which no later UI phase could un-merge. A trip
   is something someone *says*, not something a window contains.
-- **A fixed household timezone (`Europe/Madrid`)** — the cancelled
+- **A fixed timezone (`Europe/Madrid`)** — the cancelled
   iteration's choice, rejected here: it duplicates the timezone rule ADR-012
-  already settled, and it files a trip on the wrong ticket for any household
+  already settled, and it files a trip on the wrong ticket for any list
   outside Spain, permanently.
 
 ## Consequences
