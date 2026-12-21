@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct, Purchase
 from app.db.session import get_session
 from app.routers import internal
+from app.services.classifier import get_classifier
 from app.services.product_category import category_from_tags, fill_from_off
 
 LECHE = "8410000000017"
@@ -304,6 +305,7 @@ def trigger_fixture(session: Session):
         yield session
 
     app.dependency_overrides[get_session] = _get_session
+    app.dependency_overrides[get_classifier] = lambda: None
     with TestClient(app) as client:
         yield client
 
@@ -337,7 +339,7 @@ def test_classify_fills_from_ean_with_the_right_token(
     resp = trigger.post("/internal/products/classify", headers={"X-Trigger-Token": "s3cret"})
 
     assert resp.status_code == 200
-    assert resp.json() == {"placed_from_ean": 1}
+    assert resp.json() == {"placed_from_ean": 1, "placed_by_ai": 0}
 
 
 def test_another_lists_lines_place_nothing(client: TestClient, session: Session, second_list):

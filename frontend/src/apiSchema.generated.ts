@@ -821,6 +821,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/classify-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Classify Consent
+         * @description Records the user's decision on sending the product names of the lists they own to the AI that guesses their categories. It covers every product of those lists, also the ones other members added. Sending the same decision again is fine: the timestamp moves to the latest one. A decline stops future runs and keeps the guesses already stored.
+         */
+        put: operations["set_classify_consent_users_me_classify_consent_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/receipt-consent": {
         parameters: {
             query?: never;
@@ -915,6 +935,14 @@ export interface components {
             reads_label_weight: boolean;
             /** Store Keys */
             store_keys: string[];
+        };
+        /** ClassifyConsentUpdate */
+        ClassifyConsentUpdate: {
+            /**
+             * Consent
+             * @enum {string}
+             */
+            consent: "granted" | "declined";
         };
         /** DueSuggestionRead */
         DueSuggestionRead: {
@@ -1770,6 +1798,8 @@ export interface components {
         };
         /** UserRead */
         UserRead: {
+            /** Classify Consent */
+            classify_consent?: ("granted" | "declined") | null;
             /** Display Name */
             display_name: string | null;
             /** Email */
@@ -3937,6 +3967,43 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_classify_consent_users_me_classify_consent_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifyConsentUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

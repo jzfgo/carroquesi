@@ -2,13 +2,14 @@ import hmac
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel
 
 from app.core.config import get_settings
 from app.dependencies import CurrentSession
+from app.services.classifier import Classifier, get_classifier
 from app.services.monthly_report import run_monthly_reports
-from app.services.product_category import fill_from_off
+from app.services.product_category import classify_with_ai, fill_from_off
 
 router = APIRouter(prefix="/internal", include_in_schema=False)
 
@@ -22,6 +23,7 @@ class MonthlyReportRun(BaseModel):
 
 class ClassifyRun(BaseModel):
     placed_from_ean: int
+    placed_by_ai: int
 
 
 def _require_trigger_token(token: str | None, expected: str) -> None:
@@ -48,12 +50,19 @@ def trigger_monthly_reports(
 router.post("/reports/monthly")(trigger_monthly_reports)
 
 
+def require_classify_token(x_trigger_token: Annotated[str | None, Header()] = None) -> None:
+    _require_trigger_token(x_trigger_token, get_settings().classify_trigger_token)
+
+
 def trigger_classify_products(
     session: CurrentSession,
-    x_trigger_token: Annotated[str | None, Header()] = None,
+    classifier: Annotated[Classifier | None, Depends(get_classifier)],
 ) -> ClassifyRun:
-    _require_trigger_token(x_trigger_token, get_settings().classify_trigger_token)
-    return ClassifyRun(placed_from_ean=fill_from_off(session).placed)
+    placed_from_ean = fill_from_off(session).placed
+    placed_by_ai = classify_with_ai(session, classifier) if classifier is not None else 0
+    return ClassifyRun(placed_from_ean=placed_from_ean, placed_by_ai=placed_by_ai)
 
 
-router.post("/products/classify")(trigger_classify_products)
+router.post("/products/classify", dependencies=[Depends(require_classify_token)])(
+    trigger_classify_products
+)

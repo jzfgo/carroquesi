@@ -10,7 +10,12 @@ class UserRead(BaseModel):
     photo_url: str | None
     features: list[str] = []
     receipt_consent: Literal["granted", "declined"] | None = None
+    classify_consent: Literal["granted", "declined"] | None = None
 
 
 class ReceiptConsentUpdate(BaseModel):
+    consent: Literal["granted", "declined"]
+
+
+class ClassifyConsentUpdate(BaseModel):
     consent: Literal["granted", "declined"]
