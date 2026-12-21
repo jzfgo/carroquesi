@@ -6,7 +6,6 @@ from sqlalchemy import case, nulls_last
 from sqlmodel import Session, col, select
 
 from app.db.models import (
-    BarcodeCache,
     List,
     ListItem,
     Purchase,
@@ -17,18 +16,17 @@ from app.dependencies import CurrentSession, MemberDep, MemberOrDefaultDep
 from app.schemas.items import ItemCreate, ItemRead, ItemUpdate
 from app.services import trips
 from app.services.client_day import ClientTimezone
+from app.services.ean_inheritance import inherit_ean
+from app.services.fold import product_key
 from app.services.item_read import read_item, read_items
 from app.services.pack_from_name import (
-    container_alone,
     drop_format_when_weighed,
     fill_from_name,
-    fill_from_off,
-    fill_size,
-    format_in_list,
+    format_from_ean,
     undo_from_name,
-    write_format,
 )
 from app.services.pending_duplicate import find_pending_duplicate
+from app.services.product_category import copy_on_rename, place_from_ean
 from app.services.push import notify_list_change
 from app.services.store_registry import ensure_stores
 
@@ -75,29 +73,6 @@ def get_items(
 router.get("", response_model=list[ItemRead])(get_items)
 
 
-def _take_format_of_ean(session: Session, item: ListItem, ean: str) -> None:
-    fill_size(item, format_in_list(session, item.list_id, ean), "copied")
-
-
-_GUESSED_FROM_A_CODE = ("off", "copied")
-
-
-def _format_from_ean(session: Session, item: ListItem, ean: str) -> None:
-    kept = None
-    if item.pack_source in _GUESSED_FROM_A_CODE:
-        kept = item.pack, item.pack_source, item.pack_container_source
-        own = item.pack_container_source not in _GUESSED_FROM_A_CODE
-        container = item.pack_container if own else None
-        source = item.pack_container_source
-        write_format(item, container_alone(container) if container else None, source, source)
-    cleared = item.pack
-    _take_format_of_ean(session, item, ean)
-    cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
-    fill_from_off(item, cached.quantity if cached else None)
-    if kept is not None and item.pack == cleared:
-        write_format(item, *kept)
-
-
 def add_item(
     body: ItemCreate,
     list_and_user: MemberOrDefaultDep,
@@ -111,12 +86,15 @@ def add_item(
         **pack_columns(body.pack.model_dump() if body.pack else None),
     )
     if body.ean:
-        _format_from_ean(session, item, body.ean)
+        format_from_ean(session, item, body.ean)
     fill_from_name(item)
+    inherit_ean(session, item)
     drop_format_when_weighed(item)
     if find_pending_duplicate(session, lst.id, item.name, item.ean) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Item already in list")
     session.add(item)
+    if item.ean:
+        place_from_ean(session, item)
     ensure_stores(session, lst.id, body.stores)
     _bump(lst, session)
     session.commit()
@@ -140,6 +118,7 @@ def update_item(
     if item is None or item.list_id != lst.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
     was_purchased = item.purchased_at is not None
+    key_before = product_key(item.name, item.brand)
     data = body.model_dump(exclude_unset=True)
     purchased = data.pop("purchased", None)
     corrected = _LINE_FIELDS if was_purchased else _FORMAT_FIELDS
@@ -172,7 +151,7 @@ def update_item(
     for field, value in data.items():
         setattr(item, field, value)
     if new_ean:
-        _format_from_ean(session, item, data["ean"])
+        format_from_ean(session, item, data["ean"])
     if "name" in data and "pack" not in body.model_fields_set:
         fill_from_name(item)
     drop_format_when_weighed(item)
@@ -200,6 +179,9 @@ def update_item(
     if not correction_only and not repeat_purchase:
         item.updated_at = datetime.now(UTC)
     session.add(item)
+    copy_on_rename(session, lst.id, key_before, product_key(item.name, item.brand))
+    if new_ean:
+        place_from_ean(session, item)
     _bump(lst, session)
     session.commit()
     session.refresh(item)

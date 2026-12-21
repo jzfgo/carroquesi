@@ -1,6 +1,6 @@
 # ADR-013: Per-list store registry for canonical display names
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-08-01
 
 ## Context

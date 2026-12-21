@@ -5,7 +5,8 @@
     "email": "alice@seed.local",
     "photo_url": null,
     "features": ["ai_receipt_scanning", "push_notifications"],
-    "receipt_consent": "granted"
+    "receipt_consent": "granted",
+    "classify_consent": null
   },
   "SEED_LISTS": [
     {
@@ -259,7 +260,8 @@
         "unit_price": 1.0,
         "quantity": null,
         "line_total": 1.0,
-        "pack": null
+        "pack": null,
+        "suggested_item_id": null
       }
     ],
     "target_purchase": null

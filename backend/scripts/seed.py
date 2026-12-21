@@ -1676,6 +1676,13 @@ SEED_FEATURES = [
         enabled=True,
         granted_by="admin",
     ),
+    UserFeature(
+        id="seed-feat-alice-product-classification",
+        user_id=ALICE_ID,
+        feature="ai_product_classification",
+        enabled=True,
+        granted_by="admin",
+    ),
 ]
 
 

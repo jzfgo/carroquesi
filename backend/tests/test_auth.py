@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -105,6 +106,50 @@ def test_users_me_carries_consent_decision(client: TestClient, session: Session,
     response = client.get("/users/me")
     assert response.status_code == 200
     assert response.json()["receipt_consent"] == "declined"
+
+
+@pytest.mark.parametrize("consent", ["granted", "declined"])
+def test_put_classify_consent_records_the_decision(
+    client: TestClient, session: Session, user: User, consent: str
+):
+    response = client.put("/users/me/classify-consent", json={"consent": consent})
+    assert response.status_code == 200
+    assert response.json()["classify_consent"] == consent
+    assert response.json()["receipt_consent"] is None
+
+    session.refresh(user)
+    assert user.classify_consent == consent
+    assert user.classify_consent_at is not None
+    assert user.receipt_consent is None
+
+
+def test_put_classify_consent_restamps_the_timestamp(
+    client: TestClient, session: Session, user: User
+):
+    client.put("/users/me/classify-consent", json={"consent": "granted"})
+    session.refresh(user)
+    user.classify_consent_at = datetime(2020, 1, 1, tzinfo=UTC)
+    session.add(user)
+    session.commit()
+
+    client.put("/users/me/classify-consent", json={"consent": "granted"})
+
+    session.refresh(user)
+    assert user.classify_consent_at > datetime(2020, 1, 1, tzinfo=UTC)
+
+
+def test_put_classify_consent_rejects_unknown_values(client: TestClient):
+    response = client.put("/users/me/classify-consent", json={"consent": "maybe"})
+    assert response.status_code == 422
+
+
+def test_users_me_carries_the_classify_consent(client: TestClient, session: Session, user: User):
+    assert client.get("/users/me").json()["classify_consent"] is None
+    user.classify_consent = "granted"
+    session.add(user)
+    session.commit()
+
+    assert client.get("/users/me").json()["classify_consent"] == "granted"
 
 
 def test_sync_returns_the_photo_and_the_users_own_flags(

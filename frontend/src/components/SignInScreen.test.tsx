@@ -16,6 +16,7 @@ beforeEach(() => {
     loading: false,
     isWaitlisted: false,
     recordReceiptConsent: vi.fn(),
+    recordClassifyConsent: vi.fn(),
   })
 })
 
@@ -40,6 +41,7 @@ describe('SignInScreen', () => {
       loading: false,
       isWaitlisted: false,
       recordReceiptConsent: vi.fn(),
+      recordClassifyConsent: vi.fn(),
     })
     render(<SignInScreen />)
     fireEvent.click(screen.getByRole('button', { name: /google/i }))

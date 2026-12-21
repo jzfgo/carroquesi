@@ -1,6 +1,6 @@
 # ADR-022: Concurrent writes meet at a constraint, not at a lock
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-12-01
 
 ## Context

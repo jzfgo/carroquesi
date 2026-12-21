@@ -1,6 +1,6 @@
 # ADR-009: A single service worker, built from source via injectManifest
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-07-23
 
 ## Context

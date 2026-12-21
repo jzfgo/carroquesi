@@ -42,6 +42,13 @@ class UnmatchedLine(BaseModel):
     quantity: float | None = None
     line_total: float
     pack: PackFormat | None = None
+    suggested_item_id: str | None = Field(
+        default=None,
+        description=(
+            "Closest free item scoring under the match threshold. Advisory: it reserves"
+            " nothing, and a later line may match the same item."
+        ),
+    )
 
 
 class ReceiptScanTargetPurchase(BaseModel):

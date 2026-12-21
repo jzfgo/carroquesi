@@ -3,7 +3,7 @@ import re
 from pydantic import ValidationError
 from sqlmodel import Session, case, col, select
 
-from app.db.models import ListItem, pack_columns
+from app.db.models import BarcodeCache, ListItem, pack_columns
 from app.schemas.items import ContentUnit, PackFormat
 
 _NUM = r"\d+(?:[.,]\d+)?"
@@ -325,3 +325,22 @@ def drop_format_when_weighed(item: ListItem) -> None:
         write_format(item, container_alone(typed), "manual", "manual")
         return
     write_format(item, None, None, None)
+
+
+_GUESSED_FROM_A_CODE = ("off", "copied")
+
+
+def format_from_ean(session: Session, item: ListItem, ean: str) -> None:
+    kept = None
+    if item.pack_source in _GUESSED_FROM_A_CODE:
+        kept = item.pack, item.pack_source, item.pack_container_source
+        own = item.pack_container_source not in _GUESSED_FROM_A_CODE
+        container = item.pack_container if own else None
+        source = item.pack_container_source
+        write_format(item, container_alone(container) if container else None, source, source)
+    cleared = item.pack
+    fill_size(item, format_in_list(session, item.list_id, ean), "copied")
+    cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
+    fill_from_off(item, cached.quantity if cached else None)
+    if kept is not None and item.pack == cleared:
+        write_format(item, *kept)

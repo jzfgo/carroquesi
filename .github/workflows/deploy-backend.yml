@@ -9,7 +9,8 @@ name: Deploy Backend
 #   FRONTEND_URL            e.g. https://your-app.web.app
 #   RECEIPT_STORAGE_BUCKET  e.g. your-app.firebasestorage.app
 #   SMTP_HOST, SMTP_PORT, SMTP_USER, EMAIL_FROM, EMAIL_REDIRECT_TO, ADMIN_NOTIFICATION_EMAIL  (email; empty host = off)
-#   Secrets: SMTP_PASSWORD, EMAIL_TOKEN_SECRET, REPORT_TRIGGER_TOKEN
+#   CLASSIFY_MODEL, GOOGLE_CLOUD_LOCATION  (product classification; empty model = AI step off)
+#   Secrets: SMTP_PASSWORD, EMAIL_TOKEN_SECRET, REPORT_TRIGGER_TOKEN, CLASSIFY_TRIGGER_TOKEN
 #   (the same names exist in both the Production and Staging environments)
 
 on:
@@ -75,6 +76,11 @@ jobs:
             RECEIPT_STORAGE_BUCKET=${{ vars.RECEIPT_STORAGE_BUCKET }}
             WAITLIST_ENABLED=${{ vars.WAITLIST_ENABLED }}
             REPORT_TRIGGER_TOKEN=${{ secrets.REPORT_TRIGGER_TOKEN }}
+            CLASSIFY_TRIGGER_TOKEN=${{ secrets.CLASSIFY_TRIGGER_TOKEN }}
+            CLASSIFY_MODEL=${{ vars.CLASSIFY_MODEL }}
+            GOOGLE_GENAI_USE_VERTEXAI=true
+            GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT }}
+            GOOGLE_CLOUD_LOCATION=${{ vars.GOOGLE_CLOUD_LOCATION || 'global' }}
             REPORT_DEFAULT_TIMEZONE=${{ vars.REPORT_DEFAULT_TIMEZONE || 'UTC' }}
             SMTP_HOST=${{ vars.SMTP_HOST }}
             SMTP_PORT=${{ vars.SMTP_PORT || '465' }}

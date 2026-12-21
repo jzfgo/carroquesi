@@ -232,11 +232,11 @@ for (const width of [360, 412]) {
     await expect(sheet).toBeVisible()
 
     const edge = width - GUTTER
-    const icon = await boxOf(sheet.locator('.receipt-consent__icon'))
-    const title = await boxOf(sheet.locator('.receipt-consent__title'))
-    const lastBody = await boxOf(sheet.locator('.receipt-consent__body').last())
-    const accept = await boxOf(sheet.locator('.receipt-consent__accept'))
-    const decline = await boxOf(sheet.locator('.receipt-consent__decline'))
+    const icon = await boxOf(sheet.locator('.consent__icon'))
+    const title = await boxOf(sheet.locator('.consent__title'))
+    const lastBody = await boxOf(sheet.locator('.consent__body').last())
+    const accept = await boxOf(sheet.locator('.consent__accept'))
+    const decline = await boxOf(sheet.locator('.consent__decline'))
 
     expect(icon.x).toBeCloseTo(GUTTER, 0)
     expect(title.x).toBeCloseTo(GUTTER, 0)

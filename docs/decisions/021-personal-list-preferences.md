@@ -1,6 +1,6 @@
 # ADR-021: A list's identity is shared, its orientation is personal
 
-**Status:** Superseded
+**Status:** Superseded  
 **Date:** 2026-11-30
 
 > **Superseded on 2026-12-14 (JAV-332).** The 2026-12 polish replaced the

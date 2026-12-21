@@ -13,6 +13,7 @@ const line: ReceiptLine = {
   quantity: null,
   line_total: 3.18,
   pack: null,
+  suggested_item_id: null,
 }
 
 const inCart: ItemRef = {
@@ -193,6 +194,7 @@ const chicken: ReceiptLine = {
   quantity: null,
   line_total: 3.05,
   pack: null,
+  suggested_item_id: null,
 }
 
 function renderDetail(initial?: LineState) {

@@ -1,6 +1,6 @@
 # ADR-020: Email goes out over plain SMTP
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-11-30
 
 ## Context

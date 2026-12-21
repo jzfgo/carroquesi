@@ -1,6 +1,6 @@
 # ADR-018: Scheduled jobs run through a token-guarded endpoint
 
-**Status:** Accepted
+**Status:** Accepted, second endpoint amended 2026-12-20  
 **Date:** 2026-11-04
 
 ## Context
@@ -24,6 +24,14 @@ the job. Cloud Scheduler calls it on Cloud Run; cron with `curl` calls it on
 an always-on host. It is guarded by a shared secret in the `X-Trigger-Token`
 header (`REPORT_TRIGGER_TOKEN`). An unset token turns the endpoint off with
 a 404. It is kept out of the OpenAPI schema, because no app client calls it.
+
+*(Amended 2026-12-20: a second job, the nightly product classification,
+has its own endpoint, `POST /internal/products/classify`, with its own
+token (`CLASSIFY_TRIGGER_TOKEN`) and scheduler entry, so a deployment can
+run one job without the other. It fires once a night: unlike the report,
+every extra firing costs a full run of model calls. It keeps no ledger,
+because its writes converge. Like the report endpoint, it is kept out of
+the OpenAPI schema. See ADR-025.)*
 
 **The trigger may fire as often as it likes.** Daily is the intended
 cadence. Each list's period is "last month" in its owner's zone, worked out

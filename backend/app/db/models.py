@@ -27,6 +27,8 @@ class User(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now)
     receipt_consent: str | None = None
     receipt_consent_at: datetime | None = None
+    classify_consent: str | None = None
+    classify_consent_at: datetime | None = None
     timezone: str | None = None
 
 
@@ -214,6 +216,28 @@ class BarcodeCache(SQLModel, table=True):
     )
     category: str | None = None
     created_at: datetime = Field(default_factory=_now)
+
+
+class Category(SQLModel, table=True):
+    __tablename__ = "categories"
+
+    id: str = Field(primary_key=True)
+    name_es: str
+    taxonomy: str
+
+
+class ListProduct(SQLModel, table=True):
+    __tablename__ = "list_products"
+    __table_args__ = (UniqueConstraint("list_id", "name_folded", "brand_folded"),)
+
+    id: str = Field(default_factory=_uuid, primary_key=True)
+    list_id: str = Field(foreign_key="lists.id")
+    name_folded: str
+    brand_folded: str
+    category: str
+    category_source: str
+    created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
 
 
 class ReceiptScan(SQLModel, table=True):

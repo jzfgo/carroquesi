@@ -1,6 +1,6 @@
 # ADR-007: Explicit per-user default list
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-07-18
 
 ## Context

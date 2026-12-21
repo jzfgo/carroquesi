@@ -11,6 +11,7 @@ from app.services.pack_from_name import format_in_name, name_without_format
 from app.services.store_key import store_key
 
 MATCH_THRESHOLD = 70
+SUGGEST_THRESHOLD = 55
 
 
 def normalise(text: str) -> str:
@@ -121,6 +122,9 @@ def match_lines(
                     quantity=line.quantity,
                     line_total=line.line_total,
                     pack=pack,
+                    suggested_item_id=(
+                        best_item.id if best_item and best_score >= SUGGEST_THRESHOLD else None
+                    ),
                 )
             )
 

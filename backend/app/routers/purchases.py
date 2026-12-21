@@ -23,7 +23,8 @@ from app.schemas.purchases import (
 from app.services import trips
 from app.services.article_mappings import remember_article
 from app.services.client_day import ClientTimezone
-from app.services.fold import fold_name
+from app.services.ean_inheritance import inherit_ean
+from app.services.fold import fold_name, product_key
 from app.services.item_read import read_item, read_items
 from app.services.money import reject_bad_amount, reject_bad_price, reject_bad_reduction
 from app.services.pack_from_name import (
@@ -33,6 +34,7 @@ from app.services.pack_from_name import (
     undo_from_name,
 )
 from app.services.pending_duplicate import find_pending_duplicate
+from app.services.product_category import copy_on_rename, place_from_ean
 from app.services.push import notify_list_change
 from app.services.quantity import line_amount
 from app.services.store_key import store_key
@@ -312,11 +314,6 @@ def rebuy_item(
     store = line.price_store or trip.store
     stores = [store] if store and store.strip() else []
 
-    existing = find_pending_duplicate(session, lst.id, line.name, line.ean)
-    if existing is not None:
-        response.status_code = status.HTTP_200_OK
-        return read_item(session, existing)
-
     pending = ListItem(
         list_id=lst.id,
         added_by=current_user.id,
@@ -332,7 +329,15 @@ def rebuy_item(
         pack_source="copied" if line.pack else None,
         pack_container_source="copied" if line.pack_container else None,
     )
+    inherit_ean(session, pending)
+    existing = find_pending_duplicate(session, lst.id, pending.name, pending.ean)
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return read_item(session, existing)
+
     session.add(pending)
+    if pending.ean:
+        place_from_ean(session, pending)
     if stores:
         ensure_stores(session, lst.id, stores)
     lst.updated_at = now
@@ -411,6 +416,7 @@ def close_purchase(
     for line in body.lines:
         item = session.get(ListItem, line.item_id)
         assert item is not None
+        key_before = product_key(item.name, item.brand)
         if line.price is not None:
             item.price = line.price
             item.price_per = line.price_per
@@ -436,6 +442,7 @@ def close_purchase(
             item.change_pack(line.pack.model_dump() if line.pack else None)
         drop_format_when_weighed(item)
         session.add(item)
+        copy_on_rename(session, lst.id, key_before, product_key(item.name, item.brand))
         if line.article:
             remember_article(
                 session,
@@ -468,8 +475,11 @@ def close_purchase(
             **pack_columns(new.pack.model_dump() if new.pack else None),
         )
         fill_from_name(line)
+        inherit_ean(session, line)
         drop_format_when_weighed(line)
         session.add(line)
+        if line.ean:
+            place_from_ean(session, line)
         if new.article:
             remember_article(
                 session,

@@ -1,6 +1,6 @@
 # ADR-008: Database backups
 
-**Status:** Accepted
+**Status:** Accepted  
 **Date:** 2026-07-23
 
 ## Context
