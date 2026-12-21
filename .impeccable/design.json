@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-19T16:30:34Z",
+  "generatedAt": "2026-12-21T23:29:03Z",
   "title": "Design System: CarroQueSí",
   "extensions": {
     "colorMeta": {
@@ -629,12 +629,12 @@
     "rules": [
       {
         "name": "The Grayscale Ink Rule",
-        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the members wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field label carries a quiet monospace glyph (`Aa`, `#`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a control; it echoes the Smart Input bar's sigils alongside the word rather than replacing it. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full.",
+        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the members wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field label carries a quiet monospace glyph (`Aa`, `#`, `≈`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a control; it echoes the Smart Input bar's sigils alongside the word rather than replacing it. `Aa` (Nombre) and `≈` (Categoría) have no sigil in the bar. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full.",
         "section": "colors"
       },
       {
         "name": "The Surface-Relative Ink Rule",
-        "body": "**The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract — it passes _over something_. Measured: `--ink-2` is valid on `--paper-0` (5.19:1 in light, 5.93:1 in dark), on `--surface` (5.46:1 / 5.44:1) and on `--ground` (4.75:1 in light, 6.66:1 in dark). The light ground is the tightest pairing: do not darken the ground beneath it or lighten `--ink-2` without measuring again. It is **not** valid on the recessed rungs (4.38:1 on `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1` (9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in `--ink-2`, which gives 5.46:1 in light and 5.44:1 in dark instead of decorative `--ink-3`. Single-character sigils use `--font-mono` at 17px / 500; `Aa` uses 14px / 500 at `-0.04em` tracking. The same duty applies to every new pairing: measure against the surface it will actually sit on, in both lights.",
+        "body": "**The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract — it passes _over something_. Measured: `--ink-2` is valid on `--paper-0` (5.19:1 in light, 5.93:1 in dark), on `--surface` (5.46:1 / 5.44:1) and on `--ground` (4.75:1 in light, 6.66:1 in dark). The light ground is the tightest pairing: do not darken the ground beneath it or lighten `--ink-2` without measuring again. It is **not** valid on the recessed rungs (4.38:1 on `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1` (9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in `--ink-2`, which gives 5.46:1 in light and 5.44:1 in dark instead of decorative `--ink-3`. Single-character sigils use `--font-mono` at 17px / 500; `≈` is one of them; `Aa` uses 14px / 500 at `-0.04em` tracking. The same duty applies to every new pairing: measure against the surface it will actually sit on, in both lights.",
         "section": "colors"
       },
       {

@@ -26,7 +26,12 @@ from app.services.pack_from_name import (
     undo_from_name,
 )
 from app.services.pending_duplicate import find_pending_duplicate
-from app.services.product_category import copy_on_rename, place_from_ean
+from app.services.product_category import (
+    copy_on_rename,
+    place_from_ean,
+    place_typed,
+    vocabulary,
+)
 from app.services.push import notify_list_change
 from app.services.store_registry import ensure_stores
 
@@ -122,8 +127,16 @@ def update_item(
     key_before = product_key(item.name, item.brand)
     data = body.model_dump(exclude_unset=True)
     purchased = data.pop("purchased", None)
+    picks_category = "category" in data
+    category = data.pop("category", None)
+    if picks_category and category not in vocabulary(session):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="unknown_category"
+        )
     corrected = _LINE_FIELDS if was_purchased else _FORMAT_FIELDS
-    correction_only = bool(data) and purchased is None and data.keys() <= corrected
+    correction_only = (
+        (bool(data) or picks_category) and purchased is None and data.keys() <= corrected
+    )
     repeat_purchase = (
         purchased is True
         and was_purchased
@@ -183,6 +196,8 @@ def update_item(
     copy_on_rename(session, lst.id, key_before, product_key(item.name, item.brand))
     if new_ean:
         place_from_ean(session, item)
+    if category is not None:
+        place_typed(session, lst.id, product_key(item.name, item.brand), category)
     _bump(lst, session)
     session.commit()
     session.refresh(item)

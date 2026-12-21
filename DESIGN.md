@@ -284,9 +284,9 @@ names, quantities, brands, shops, prices, totals are ink, with no UI glyph
 ever replacing a word of content. Icons live in the affordance — the circle,
 the chevron, the pencil. One declared exception sits in the item ficha's
 «Producto» section. Each field label carries a quiet monospace glyph (`Aa`,
-`#`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a
+`#`, `≈`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a
 control; it echoes the Smart Input bar's sigils alongside the word rather
-than replacing it. `tinta` and `verde` both resolve to `--ink-1` on
+than replacing it. `Aa` (Nombre) and `≈` (Categoría) have no sigil in the bar. `tinta` and `verde` both resolve to `--ink-1` on
 paper, and that is the point: the typography already encodes who wrote each
 line, so colour would repeat a signal that is carried better. This governs
 **content**, not controls — the status circle keeps its colour because it is
@@ -304,7 +304,7 @@ without measuring again. It is **not** valid on the recessed rungs (4.38:1 on
 (9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in
 `--ink-2`, which gives 5.46:1 in light and 5.44:1 in dark instead of
 decorative `--ink-3`. Single-character sigils use `--font-mono` at 17px / 500;
-`Aa` uses 14px / 500 at `-0.04em` tracking. The same duty
+`≈` is one of them; `Aa` uses 14px / 500 at `-0.04em` tracking. The same duty
 applies to every new pairing: measure against the surface it will actually
 sit on, in both lights.
 
@@ -779,8 +779,15 @@ overrides the chip rows in frames 10b/26a.
 - **Shared sigils:** `FIELD_SIGILS` in `frontend/src/lib/parseInput.ts` is the
   single definition of `#`, `+`, `*`, `@` and `|`. The parser, the Smart Input
   bar, the store filter and the item ficha's «Producto» rows all read it,
-  alongside `Aa` for the sigil-less name. Changing a sigil updates every
-  consumer together.
+  alongside `Aa` for the sigil-less name and `≈` for the category. Neither is
+  a sigil, and neither goes in `FIELD_SIGILS`: a name needs none, and a
+  category comes from a closed list, so typing it would save nothing. Changing
+  a sigil updates every consumer together.
+- **Suggestion badges:** a field value nobody typed, offered for review, sits
+  behind a badge (`.ficha__badge`) whose tooltip (`.ficha__tip`) carries ✕ and
+  ✓. The icon names the source: `Lightbulb` for Open Food Facts, `Sparkles`
+  for the AI. An AI guess also reads at weight 400 in `--ink-1`, so it never
+  looks like a fact.
 
 ### Navigation
 

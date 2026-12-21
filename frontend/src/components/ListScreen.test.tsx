@@ -173,6 +173,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.markListSeen).mockResolvedValue(null)
   vi.mocked(api.getChains).mockResolvedValue(chainsSnapshot)
+  vi.mocked(api.getCategories).mockResolvedValue([])
   vi.mocked(AuthContext.useAuth).mockReturnValue({
     user: {
       id: 'u1',

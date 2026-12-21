@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
+from app.schemas.categories import CategoryRead, CategorySource
+
 ContentUnit = Literal["g", "kg", "ml", "cl", "dl", "l"]
 
 ITEM_NAME_MAX_LENGTH = 200
@@ -62,6 +64,13 @@ class ItemUpdate(BaseModel):
     pack_source: PackSource | None = None
     undo_pack_from_name: bool = False
     ean: str | None = Field(default=None, pattern=r"^[0-9]{8}$|^[0-9]{13}$")
+    category: str | None = Field(
+        default=None,
+        description=(
+            "A category id from GET /categories, stored as typed for the line's product. "
+            "null is refused (422 unknown_category): a category cannot be cleared."
+        ),
+    )
 
 
 class ItemRead(BaseModel):
@@ -96,6 +105,8 @@ class ItemRead(BaseModel):
     purchase_has_receipt: bool = False
     purchase_store: str | None = None
     bought_by_weight: bool = False
+    category: CategoryRead | None = None
+    category_source: CategorySource | None = None
     added_by: str
     created_at: datetime
     updated_at: datetime

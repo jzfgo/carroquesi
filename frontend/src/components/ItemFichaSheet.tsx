@@ -4,16 +4,25 @@ import {
   Lightbulb,
   RotateCcw,
   ScanBarcode,
+  Sparkles,
   Tag,
   X,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { ApiError, getBarcode, getPriceHistory } from '../lib/api'
 import {
   type Catalogue,
   type CatalogueField,
   differingFields,
 } from '../lib/catalogueSuggestions'
+import { loadCategories, matchesCategory } from '../lib/categories'
 import { recentContainers } from '../lib/containers'
 import { defaultPriceStore } from '../lib/defaultPriceStore'
 import { foldText } from '../lib/foldText'
@@ -36,7 +45,13 @@ import { formatChartDate, PriceBand } from '../lib/priceChart'
 import { normalizeEntries } from '../lib/priceNormalization'
 import { buildRastroSegments } from '../lib/rastro'
 import { compareServerInstants } from '../lib/serverInstant'
-import type { ListItem, Member, PackSource, PriceEntry } from '../types'
+import type {
+  CategoryRead,
+  ListItem,
+  Member,
+  PackSource,
+  PriceEntry,
+} from '../types'
 import { CameraScanner } from './CameraScanner'
 import { ClearField } from './ClearField'
 import './ItemFichaSheet.css'
@@ -57,6 +72,7 @@ type SubState =
   | 'code'
   | 'confirm-code'
   | 'price'
+  | 'category'
 
 export interface ItemDraft {
   name?: string
@@ -67,6 +83,7 @@ export interface ItemDraft {
   pack_source?: PackSource
   undo_pack_from_name?: boolean
   ean?: string | null
+  category?: string
 }
 
 export interface FichaToast {
@@ -235,6 +252,7 @@ function ProductField({
   mono,
   source,
   note,
+  guess,
   onEdit,
   action,
   tip,
@@ -248,6 +266,7 @@ function ProductField({
   mono?: boolean
   source?: string
   note?: string
+  guess?: boolean
   onEdit: () => void
   action?: ReactNode
   tip?: ReactNode
@@ -260,6 +279,7 @@ function ProductField({
     'ficha__field-value',
     value !== null && mono ? 'ficha__field-value--mono' : null,
     value === null ? 'ficha__field-value--empty' : null,
+    value !== null && guess ? 'ficha__field-value--guess' : null,
   ]
     .filter(Boolean)
     .join(' ')
@@ -302,7 +322,15 @@ function ProductField({
       )}
     </div>
   ) : (
-    <button className="ficha__field ficha__field--tappable" onClick={onEdit}>
+    <button
+      className="ficha__field ficha__field--tappable"
+      aria-label={
+        guess && value !== null
+          ? `Cambiar ${label.toLowerCase()}. Sugerencia de la IA: ${value}`
+          : undefined
+      }
+      onClick={onEdit}
+    >
       <span className={glyphClass} aria-hidden="true">
         {glyph}
       </span>
@@ -325,6 +353,49 @@ function ProductField({
       {row}
       {action}
       {tip}
+    </div>
+  )
+}
+
+function CategoryOptions({
+  className,
+  eyebrow,
+  entries,
+  suggested,
+  onPick,
+}: {
+  className: string
+  eyebrow?: string
+  entries: CategoryRead[]
+  suggested?: boolean
+  onPick: (id: string) => void
+}) {
+  return (
+    <div className={className}>
+      {eyebrow && (
+        <div className="ficha__eyebrow ficha__section-eyebrow">{eyebrow}</div>
+      )}
+      <ul aria-label={eyebrow ?? 'Categorías'}>
+        {entries.map((entry) => (
+          <li key={entry.id}>
+            <button
+              type="button"
+              className="ficha__option"
+              onClick={() => onPick(entry.id)}
+            >
+              {suggested && (
+                <Sparkles
+                  size={14}
+                  strokeWidth={1.75}
+                  role="img"
+                  aria-label="Sugerencia de la IA"
+                />
+              )}
+              {entry.name}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -397,6 +468,12 @@ function changes(item: ListItem, draft: ItemDraft): ItemDraft {
     patch.ean = draft.ean
   }
   if (draft.undo_pack_from_name) patch.undo_pack_from_name = true
+  if (
+    draft.category !== undefined &&
+    (draft.category !== item.category?.id || item.category_source !== 'typed')
+  ) {
+    patch.category = draft.category
+  }
   return patch
 }
 
@@ -457,7 +534,7 @@ export function ItemFichaSheet({
   const [subState, setSubState] = useState<SubState>('main')
   const [draft, setDraft] = useState<ItemDraft>({})
   const shown: ListItem = useMemo(() => {
-    const line = { ...item, ...draft }
+    const line = { ...item, ...draft, category: item.category }
     if (!draft.brand || draft.brand === item.brand) return line
     return { ...line, stores: withOwnBrandStore(draft.brand, line.stores) }
   }, [item, draft])
@@ -500,7 +577,14 @@ export function ItemFichaSheet({
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
   const [ignored, setIgnored] = useState<Set<CatalogueField>>(new Set())
   const [undo, setUndo] = useState<Partial<Record<CatalogueField, Undo>>>({})
-  const [openTip, setOpenTip] = useState<CatalogueField | null>(null)
+  const [openTip, setOpenTip] = useState<CatalogueField | 'category' | null>(
+    null,
+  )
+  const [droppedGuess, setDroppedGuess] = useState(false)
+  const [categories, setCategories] = useState<CategoryRead[]>([])
+  const [categoriesFailed, setCategoriesFailed] = useState(false)
+  const [categoryQuery, setCategoryQuery] = useState('')
+  const categoryInputRef = useRef<HTMLInputElement>(null)
   const [fresh, setFresh] = useState<Set<CatalogueField>>(new Set())
   const hasFormat = item.price_per !== 'KILOGRAM'
   const boughtQty =
@@ -519,6 +603,25 @@ export function ItemFichaSheet({
       cancelled = true
     }
   }, [getToken, listId, item.id])
+
+  const fetchCategories = useCallback(
+    (isCancelled: () => boolean = () => false) => {
+      void loadCategories(getToken).then((all) => {
+        if (isCancelled()) return
+        setCategories(all)
+        setCategoriesFailed(all.length === 0)
+      })
+    },
+    [getToken],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    fetchCategories(() => cancelled)
+    return () => {
+      cancelled = true
+    }
+  }, [fetchCategories])
 
   useEffect(() => {
     if (!openTip) return
@@ -819,6 +922,109 @@ export function ItemFichaSheet({
     return { action, tip }
   }
 
+  const guess =
+    item.category && item.category_source === 'ai' && !droppedGuess
+      ? item.category
+      : null
+  const category: {
+    current: CategoryRead | null
+    guess: boolean
+    source?: string
+  } =
+    draft.category !== undefined
+      ? {
+          current: {
+            id: draft.category,
+            name:
+              draft.category === item.category?.id
+                ? item.category.name
+                : (categories.find((c) => c.id === draft.category)?.name ??
+                  draft.category),
+          },
+          guess: false,
+        }
+      : guess
+        ? { current: guess, guess: true }
+        : item.category && item.category_source !== 'ai'
+          ? {
+              current: item.category,
+              guess: false,
+              source: item.category_source === 'off' ? FROM_OFF : undefined,
+            }
+          : { current: null, guess: false }
+
+  function pickCategory(id: string) {
+    edit({ category: id })
+    go('main')
+  }
+
+  function categoryAction() {
+    if (!category.guess || !guess) return {}
+    const open = openTip === 'category'
+    const action = (
+      <button
+        type="button"
+        className={['ficha__badge', open ? 'ficha__badge--on' : null]
+          .filter(Boolean)
+          .join(' ')}
+        aria-label="Categoría sugerida por IA"
+        aria-expanded={open}
+        onClick={() => setOpenTip(open ? null : 'category')}
+      >
+        <span>
+          <Sparkles size={15} aria-hidden />
+        </span>
+      </button>
+    )
+    const tip = open && (
+      <div
+        className="ficha__tip"
+        role="group"
+        aria-label="Categoría sugerida por IA"
+      >
+        <span className="ficha__tip-arrow" aria-hidden />
+        <span className="ficha__tip-text">
+          <span className="ficha__tip-value">Sugerido por IA</span>
+        </span>
+        <span className="ficha__tip-actions">
+          <button
+            type="button"
+            className="ficha__disc ficha__disc--no"
+            aria-label="Ignorar"
+            onClick={() => {
+              setDroppedGuess(true)
+              setOpenTip(null)
+            }}
+          >
+            <X size={15} strokeWidth={2.4} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="ficha__disc ficha__disc--yes"
+            aria-label="Usar"
+            onClick={() => {
+              edit({ category: guess.id })
+              setOpenTip(null)
+            }}
+          >
+            <Check size={15} strokeWidth={2.4} aria-hidden />
+          </button>
+        </span>
+      </div>
+    )
+    return { action, tip }
+  }
+
+  const categoryTop = category.current
+    ? {
+        label: category.guess ? 'Sugerida' : 'Actual',
+        entry: category.current,
+      }
+    : null
+  const categoryMatches = categoryQuery.trim()
+    ? categories.filter((c) => matchesCategory(c.name, categoryQuery))
+    : categories
+
   const label =
     subState === 'rename'
       ? 'Renombrar producto'
@@ -836,7 +1042,9 @@ export function ItemFichaSheet({
                   ? '¿Cambiar el código?'
                   : subState === 'price'
                     ? 'Registrar compra'
-                    : shown.name
+                    : subState === 'category'
+                      ? 'Categoría'
+                      : shown.name
 
   const storeNames = shown.stores.map(displayStore)
   const rastroSegments = buildRastroSegments(item, members, entries)
@@ -902,6 +1110,20 @@ export function ItemFichaSheet({
                 empty="Sin marca"
                 onEdit={() => go('brand')}
                 {...catalogueAction('brand')}
+              />
+              <ProductField
+                glyph="≈"
+                label="Categoría"
+                value={category.current?.name ?? null}
+                empty="Sin categoría"
+                guess={category.guess}
+                source={category.source}
+                onEdit={() => {
+                  setCategoryQuery('')
+                  if (categoriesFailed) fetchCategories()
+                  go('category')
+                }}
+                {...categoryAction()}
               />
               <ProductField
                 glyph={FIELD_SIGILS.quantity}
@@ -1072,6 +1294,77 @@ export function ItemFichaSheet({
             >
               Hecho
             </button>
+          </div>
+        )}
+
+        {subState === 'category' && (
+          <div className="ficha ficha--sub">
+            <div className="ficha__header">
+              <div className="ficha__title">{shown.name}</div>
+              <div className="ficha__subtitle">Categoría</div>
+            </div>
+            <div className="ficha__input-row">
+              <ClearField
+                label="la búsqueda"
+                hasValue={categoryQuery.length > 0}
+                onClear={() => {
+                  setCategoryQuery('')
+                  categoryInputRef.current?.focus()
+                }}
+              >
+                <input
+                  ref={categoryInputRef}
+                  className="ficha__input"
+                  type="text"
+                  value={categoryQuery}
+                  onChange={(e) => setCategoryQuery(e.target.value)}
+                  placeholder="Buscar categoría"
+                  aria-label="Buscar categoría"
+                />
+              </ClearField>
+            </div>
+            {categoryQuery.trim() ? (
+              categoriesFailed ? (
+                <p className="ficha__options-none">
+                  No se pudieron cargar las categorías.
+                </p>
+              ) : categoryMatches.length > 0 ? (
+                <CategoryOptions
+                  className="ficha__options ficha__options--found"
+                  entries={categoryMatches}
+                  onPick={pickCategory}
+                />
+              ) : (
+                <p className="ficha__options-none">
+                  Ninguna categoría coincide con «{categoryQuery.trim()}».
+                  Prueba con una más general.
+                </p>
+              )
+            ) : (
+              <>
+                {categoryTop && (
+                  <CategoryOptions
+                    className="ficha__options"
+                    eyebrow={categoryTop.label}
+                    entries={[categoryTop.entry]}
+                    suggested={category.guess}
+                    onPick={pickCategory}
+                  />
+                )}
+                {categoriesFailed ? (
+                  <p className="ficha__options-none">
+                    No se pudieron cargar las categorías.
+                  </p>
+                ) : (
+                  <CategoryOptions
+                    className="ficha__options"
+                    eyebrow="Todas"
+                    entries={categories}
+                    onPick={pickCategory}
+                  />
+                )}
+              </>
+            )}
           </div>
         )}
 

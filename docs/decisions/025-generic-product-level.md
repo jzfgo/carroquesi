@@ -283,10 +283,11 @@ wherever it shows, until a member confirms it or types another one. A
 confirmation sets `typed`. Nothing waits for review: the history by
 generic product can use guesses, and it says so.
 
-In a second step, guesses are confirmed one at a time where the product
-already shows: its ficha, or a line in the receipt review («¿Leches
-enteras? Sí · Cambiar»). Guesses become facts over time, and nobody sits
-down to review.
+Guesses are confirmed one at a time where the product already shows: its
+item sheet (JAV-419). A «Categoría» row shows the guess behind a Sparkles
+badge; ✓ confirms it, ✕ hides it until the sheet opens again, and a picker
+changes it. The receipt review does not show the category. Guesses become
+facts over time, and nobody sits down to review.
 
 Options considered:
 
@@ -298,8 +299,8 @@ Options considered:
 - **Accept by confidence.** Rejected: the confidence a model states is
   not reliable, and it adds a branch.
 
-The confirmation surfaces are not designed yet. They need a design pass
-before JAV-400.
+A refusal is not stored, so a dropped guess comes back on the next open.
+Storing one is a separate change, if it proves annoying in use.
 
 ### Formats
 

@@ -452,6 +452,54 @@
   font-size: var(--fs-13-5);
 }
 
+.ficha__options {
+  padding-top: 16px;
+}
+
+.ficha__options + .ficha__options {
+  padding-top: 24px;
+}
+
+.ficha__options--found {
+  padding-top: 8px;
+}
+
+.ficha__options ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ficha__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px var(--gutter);
+  border: none;
+  background: none;
+  color: var(--ink-0);
+  font-family: inherit;
+  font-size: var(--fs-15);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ficha__option svg {
+  flex: none;
+  color: var(--ink-1);
+}
+
+.ficha__options-none {
+  margin: 16px 0 0;
+  padding: 0 var(--gutter);
+  font-size: var(--fs-14);
+  line-height: 1.45;
+  color: var(--ink-1);
+}
+
 .ficha--format .pack-field {
   padding: 0 var(--gutter);
 }
@@ -518,6 +566,11 @@
   font-style: italic;
   font-weight: 400;
   color: var(--ink-2);
+}
+
+.ficha__field-value--guess {
+  font-weight: 400;
+  color: var(--ink-1);
 }
 
 .ficha__field-source {

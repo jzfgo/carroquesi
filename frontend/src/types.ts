@@ -12,6 +12,7 @@ export type ReportPref = S['ReportPref']
 export type Suggestion = S['SuggestionRead']
 export type DueSuggestion = S['DueSuggestionRead']
 export type BarcodeRead = Required<S['BarcodeRead']>
+export type CategoryRead = S['CategoryRead']
 export type ChainRead = S['ChainRead']
 export type LabelRead = S['LabelRead']
 export type PriceEntry = Required<S['PriceEntry']>
