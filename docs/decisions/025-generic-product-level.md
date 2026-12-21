@@ -139,8 +139,7 @@ one with the latest `created_at`, which a pending line has too.
 disagreed, the AI was better in about 11 of 16 products. The order stays
 for now: only about 10 % of lines get a category from their EAN, so this
 touches 2 to 3 % of them, and an `off` category needs no consent and is
-not a guess.
-Revisit it with JAV-400's data.)*
+not a guess. Revisit it with JAV-400's data.)*
 
 ### Classifying products with no EAN
 
