@@ -1,0 +1,119 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-21T21:41:00Z"
+  },
+  "title": "Categoría del producto · JAV-419",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 402,
+      "h": 720,
+      "title": "1 · Ficha: sugerencia de la IA"
+    },
+    "Tooltip.dc.html": {
+      "x": 482,
+      "y": 0,
+      "w": 402,
+      "h": 720,
+      "title": "2 · Tooltip abierto: usar o ignorar"
+    },
+    "Confirmada.dc.html": {
+      "x": 964,
+      "y": 0,
+      "w": 402,
+      "h": 720,
+      "title": "3 · Tras confirmar (o elegir a mano), sin guardar"
+    },
+    "OFF.dc.html": {
+      "x": 1446,
+      "y": 0,
+      "w": 402,
+      "h": 720,
+      "title": "4 · Dato de Open Food Facts"
+    },
+    "Vacia.dc.html": {
+      "x": 1928,
+      "y": 0,
+      "w": 402,
+      "h": 720,
+      "title": "5 · Sin categoría"
+    },
+    "Larga.dc.html": {
+      "x": 2410,
+      "y": 0,
+      "w": 402,
+      "h": 720,
+      "title": "6 · Sugerencia con nombre largo"
+    },
+    "Selector.dc.html": {
+      "x": 0,
+      "y": 840,
+      "w": 402,
+      "h": 720,
+      "title": "7 · Selector: la sugerencia arriba, luego todas"
+    },
+    "Buscar.dc.html": {
+      "x": 482,
+      "y": 840,
+      "w": 402,
+      "h": 720,
+      "title": "8 · Selector: buscando"
+    },
+    "SinResultados.dc.html": {
+      "x": 964,
+      "y": 840,
+      "w": 402,
+      "h": 720,
+      "title": "9 · Selector: nada coincide"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Tooltip.dc.html",
+    "Confirmada.dc.html",
+    "OFF.dc.html",
+    "Vacia.dc.html",
+    "Larga.dc.html",
+    "Selector.dc.html",
+    "Buscar.dc.html",
+    "SinResultados.dc.html"
+  ],
+  "notes": {
+    "n419a": {
+      "x": 2892,
+      "y": 0,
+      "w": 340,
+      "fill": "orange",
+      "text": "Ficha (1–6)\n\n• «Categoría» va tras «Marca»: nombre, marca y categoría son del producto; el resto, de la línea.\n• Sugerencia de la IA: el nombre en peso normal (--ink-1), con el mismo círculo y tooltip que las sugerencias de Open Food Facts (JAV-257). Sparkles en vez de Lightbulb. Tocar la fila abre el selector.\n• El tooltip no se abre solo ni hay pulso: no acaba de llegar nada.\n• ✓ la confirma en el borrador. ✕ la descarta, como en Open Food Facts: el icono desaparece y la fila pasa a «Sin categoría» (frame 5). No es un cambio: no saca «Guardar» ni se envía, y la sugerencia vuelve al reabrir la ficha, porque el backend no guarda rechazos. Para corregirla, el selector.\n• Dato: el nombre en peso medio. «de Open Food Facts» solo si viene del EAN; escrita a mano no lleva nota.\n• Sin categoría: igual que «Sin marca». No explica si falta el flag, el consentimiento o que la IA no la encontró.\n• La puede editar cualquier miembro."
+    },
+    "n419b": {
+      "x": 1446,
+      "y": 840,
+      "w": 400,
+      "fill": "orange",
+      "text": "Selector (7–9)\n\n• Lista cerrada: se busca y se toca. Elegir vuelve a la ficha, como en «Renombrar». Sin «Hecho» y sin texto libre.\n• Sin búsqueda: arriba la actual («Sugerida» con Sparkles, o «Actual» si es un dato) y debajo todas, de la A a la Z.\n• Con búsqueda: las que tengan una palabra que empiece por lo escrito, sin tildes (foldText).\n• Elegir la sugerida equivale a ✓.\n• No hay «Quitar»: una categoría se cambia, no se borra."
+    },
+    "n419c": {
+      "x": 1928,
+      "y": 840,
+      "w": 400,
+      "fill": "blue",
+      "text": "Guardado (decidido 2026-12-21)\n\n• Va en el borrador y se escribe con «Guardar», como el resto de campos. Cerrar sin guardar lo descarta.\n• Guardar una confirmada o elegida la deja como `typed`: ni Open Food Facts ni la IA la pisan después.\n• Si en el mismo borrador cambia el nombre o la marca, la categoría se escribe en el producto nuevo, después de copiar la del antiguo.\n• Vale para todas las líneas del producto en esta lista.\n\nFuera de este pase: la revisión del ticket (13a/13b)."
+    },
+    "n419d": {
+      "x": 2410,
+      "y": 840,
+      "w": 340,
+      "fill": "orange",
+      "text": "Símbolo «≈» (decidido 2026-12-22): la categoría no tiene sigilo en la barra. Se rellena sola y es una lista cerrada, así que escribirla no ahorra nada. «≈» no se teclea y por eso no invita a probarlo, como «Aa». Si un día hiciera falta un sigilo, sería «=», y cambiaría en la ficha y en la barra a la vez."
+    }
+  },
+  "designSystems": []
+}

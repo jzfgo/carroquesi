@@ -56,6 +56,10 @@ disagree, the frames here win.
   its subtitle (decided), and four options for an icon or glyph before each
   «Producto» field label (open: the proposal is to drop them) (2026-12-19).
   Its README restates the rules and what each outcome changes in the design system.
+- `jav-419-product-category/` — approved frames for a product's category in
+  the item sheet (22a): the AI's guess with its badge and tooltip, a category
+  from Open Food Facts, no category, and the picker over the closed
+  vocabulary (2026-12-22). Its README restates the rules the frames encode.
 - `jav-234-close-and-review/` — one set of shared parts for closing a trip
   (10b/10d) and reviewing a receipt (13a/13b) (2026-11-11). It replaces those
   frames' header, table head, rows, total, help text, save button and
