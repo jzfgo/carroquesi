@@ -24,6 +24,7 @@ beforeEach(() => {
     loading: false,
     isWaitlisted: true,
     recordReceiptConsent: vi.fn(),
+    recordClassifyConsent: vi.fn(),
   })
 })
 
@@ -127,6 +128,7 @@ describe('WaitlistScreen', () => {
       loading: false,
       isWaitlisted: true,
       recordReceiptConsent: vi.fn(),
+      recordClassifyConsent: vi.fn(),
     })
 
     render(<WaitlistScreen />)

@@ -23,6 +23,7 @@ beforeEach(() => {
     loading: false,
     isWaitlisted: false,
     recordReceiptConsent: vi.fn(),
+    recordClassifyConsent: vi.fn(),
   })
 })
 

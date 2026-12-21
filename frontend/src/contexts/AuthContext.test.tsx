@@ -30,6 +30,7 @@ vi.mock('../lib/push', () => ({
 vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof Api>()),
   syncUser: vi.fn(),
+  setClassifyConsent: vi.fn(async () => undefined),
 }))
 
 const ALICE = { uid: 'fb-alice' } as FirebaseUser
@@ -40,6 +41,7 @@ const SYNCED = {
   email: 'alice@example.com',
   features: [],
   receipt_consent: null,
+  classify_consent: null,
 }
 
 let emitAuth: (user: FirebaseUser | null) => void
@@ -168,5 +170,54 @@ describe('AuthProvider', () => {
     act(() => emitAuth(ALICE))
     await waitFor(() => expect(Api.syncUser).toHaveBeenCalledTimes(3))
     expect(screen.getByText('loading')).toBeInTheDocument()
+  })
+})
+
+describe('classify consent', () => {
+  function ConsentProbe() {
+    const { user, recordClassifyConsent } = useAuth()
+    if (!user) return <p>no-user</p>
+    return (
+      <button
+        type="button"
+        onClick={() => void recordClassifyConsent('granted')}
+      >
+        classify:{String(user.classifyConsent)}
+      </button>
+    )
+  }
+
+  function renderConsent() {
+    render(
+      <AuthProvider>
+        <ConsentProbe />
+      </AuthProvider>,
+    )
+    act(() => emitAuth(ALICE))
+  }
+
+  it('reads the consent the server holds', async () => {
+    vi.mocked(Api.syncUser).mockResolvedValueOnce({
+      ...SYNCED,
+      classify_consent: 'declined',
+    })
+    renderConsent()
+    expect(await screen.findByText('classify:declined')).toBeInTheDocument()
+  })
+
+  it('records a choice on the server, in the profile and in the cache', async () => {
+    vi.mocked(Api.syncUser).mockResolvedValueOnce(SYNCED)
+    renderConsent()
+    const button = await screen.findByText('classify:null')
+    act(() => button.click())
+
+    expect(await screen.findByText('classify:granted')).toBeInTheDocument()
+    expect(Api.setClassifyConsent).toHaveBeenCalledWith(
+      expect.any(Function),
+      'granted',
+    )
+    expect(localStorage.getItem('cqs_user')).toContain(
+      '"classifyConsent":"granted"',
+    )
   })
 })

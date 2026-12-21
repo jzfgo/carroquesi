@@ -1,4 +1,4 @@
-export type ReceiptConsent = 'granted' | 'declined' | null
+export type Consent = 'granted' | 'declined' | null
 
 export interface AuthUser {
   id: string
@@ -6,7 +6,8 @@ export interface AuthUser {
   photoUrl: string | null
   email: string
   features: string[]
-  receiptConsent: ReceiptConsent
+  receiptConsent: Consent
+  classifyConsent: Consent
 }
 
 const KEY = 'cqs_user'

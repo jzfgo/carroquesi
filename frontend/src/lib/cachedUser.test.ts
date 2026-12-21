@@ -13,6 +13,7 @@ const user: AuthUser = {
   email: 'alice@example.com',
   features: [],
   receiptConsent: null,
+  classifyConsent: null,
 }
 
 beforeEach(() => {

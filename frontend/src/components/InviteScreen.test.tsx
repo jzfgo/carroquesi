@@ -47,6 +47,7 @@ const authedUser = {
   email: 'alice@example.com',
   features: [],
   receiptConsent: null,
+  classifyConsent: null,
 }
 
 function mockAuth(user: typeof authedUser | null = authedUser) {
@@ -58,6 +59,7 @@ function mockAuth(user: typeof authedUser | null = authedUser) {
     loading: false,
     isWaitlisted: false,
     recordReceiptConsent: vi.fn(),
+    recordClassifyConsent: vi.fn(),
   })
 }
 
@@ -133,6 +135,7 @@ test('calls signIn when not authenticated and button clicked', async () => {
     loading: false,
     isWaitlisted: false,
     recordReceiptConsent: vi.fn(),
+    recordClassifyConsent: vi.fn(),
   })
   vi.mocked(api.getInvitePreview).mockResolvedValue(previewData)
   render(<InviteScreen />)
@@ -278,6 +281,7 @@ test('renders WaitlistScreen with invite context when isWaitlisted is true', asy
     loading: false,
     isWaitlisted: true,
     recordReceiptConsent: vi.fn(),
+    recordClassifyConsent: vi.fn(),
   })
   vi.mocked(api.getInvitePreview).mockResolvedValue(previewData)
   render(<InviteScreen />)

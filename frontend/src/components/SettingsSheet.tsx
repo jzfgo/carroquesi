@@ -5,6 +5,7 @@ import { useFeatureFlags } from '../contexts/FeatureFlagsContext'
 import { useApplePlatform } from '../hooks/useApplePlatform'
 import { usePWAInstall } from '../hooks/usePWAInstall'
 import { issueApiKey, openShortcutImport, regenerateApiKey } from '../lib/api'
+import type { Consent } from '../lib/cachedUser'
 import { copyToClipboard } from '../lib/clipboard'
 import { FLAGS } from '../lib/featureFlags'
 import {
@@ -19,6 +20,7 @@ import {
   setPreference,
   type ThemePreference,
 } from '../lib/theme'
+import { ClassifyConsentBody } from './ClassifyConsentBody'
 import { ReceiptConsentBody } from './ReceiptConsentBody'
 import './SettingsSheet.css'
 import { Sheet, type SheetHandle } from './Sheet'
@@ -32,6 +34,13 @@ interface Props {
 
 const MASK = '••••••••••••••••'
 
+type ConsentKind = 'receipt' | 'classify'
+
+const CONSENT_LABELS: Record<ConsentKind, string> = {
+  receipt: 'Escaneo de tickets',
+  classify: 'Categorías de productos',
+}
+
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'Claro' },
   { value: 'dark', label: 'Oscuro' },
@@ -44,7 +53,13 @@ export function SettingsSheet({
   onToast,
   onClose,
 }: Props) {
-  const { user, getToken, signOut, recordReceiptConsent } = useAuth()
+  const {
+    user,
+    getToken,
+    signOut,
+    recordReceiptConsent,
+    recordClassifyConsent,
+  } = useAuth()
   const { isEnabled } = useFeatureFlags()
   const isApplePlatform = useApplePlatform()
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall()
@@ -86,23 +101,30 @@ export function SettingsSheet({
   const [confirming, setConfirming] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
 
-  const [consentPrompt, setConsentPrompt] = useState(false)
-  const receiptConsent = user?.receiptConsent ?? null
+  const [consentPrompt, setConsentPrompt] = useState<ConsentKind | null>(null)
+  const consents: Record<ConsentKind, Consent> = {
+    receipt: user?.receiptConsent ?? null,
+    classify: user?.classifyConsent ?? null,
+  }
+  const recorders = {
+    receipt: recordReceiptConsent,
+    classify: recordClassifyConsent,
+  }
 
-  const writeConsent = (consent: 'granted' | 'declined') => {
-    void recordReceiptConsent(consent).catch(() => {
+  const writeConsent = (kind: ConsentKind, consent: 'granted' | 'declined') => {
+    void recorders[kind](consent).catch(() => {
       onToast('No se pudo guardar tu preferencia. Inténtalo de nuevo.')
     })
   }
 
-  const handleConsentToggle = () => {
-    if (receiptConsent === 'granted') writeConsent('declined')
-    else setConsentPrompt(true)
+  const handleConsentToggle = (kind: ConsentKind) => {
+    if (consents[kind] === 'granted') writeConsent(kind, 'declined')
+    else setConsentPrompt(kind)
   }
 
   const handleConsentDecision = (consent: 'granted' | 'declined') => {
-    writeConsent(consent)
-    setConsentPrompt(false)
+    if (consentPrompt) writeConsent(consentPrompt, consent)
+    setConsentPrompt(null)
   }
 
   useEffect(() => {
@@ -151,6 +173,7 @@ export function SettingsSheet({
     (canReceivePush({ isIOS, isInstalled }) || (isIOS && !isInstalled))
   const showInstallRow = (isInstallable || isIOS) && !isInstalled
   const showReceiptScanning = isEnabled(FLAGS.AI_RECEIPT_SCANNING)
+  const showClassify = isEnabled(FLAGS.AI_PRODUCT_CLASSIFICATION)
 
   return (
     <Sheet
@@ -161,7 +184,7 @@ export function SettingsSheet({
         confirming
           ? 'Regenerar clave'
           : consentPrompt
-            ? 'Escaneo de tickets'
+            ? CONSENT_LABELS[consentPrompt]
             : 'Ajustes'
       }
       onClose={onClose}
@@ -169,7 +192,7 @@ export function SettingsSheet({
         confirming
           ? cancelConfirm
           : consentPrompt
-            ? () => setConsentPrompt(false)
+            ? () => setConsentPrompt(null)
             : undefined
       }
     >
@@ -197,8 +220,10 @@ export function SettingsSheet({
             Cancelar
           </button>
         </div>
-      ) : consentPrompt ? (
+      ) : consentPrompt === 'receipt' ? (
         <ReceiptConsentBody onDecision={handleConsentDecision} />
+      ) : consentPrompt === 'classify' ? (
+        <ClassifyConsentBody onDecision={handleConsentDecision} />
       ) : (
         <>
           <header className="settings-sheet__identity">
@@ -469,22 +494,53 @@ export function SettingsSheet({
 
           {showReceiptScanning && (
             <section className="settings-sheet__block">
-              <h3 className="settings-sheet__eyebrow">Escaneo de tickets</h3>
+              <h3 className="settings-sheet__eyebrow">
+                {CONSENT_LABELS.receipt}
+              </h3>
               <button
                 type="button"
                 role="switch"
-                aria-checked={receiptConsent === 'granted'}
+                aria-checked={consents.receipt === 'granted'}
                 className="settings-sheet__row settings-sheet__row--action"
-                onClick={handleConsentToggle}
+                onClick={() => handleConsentToggle('receipt')}
               >
                 <span className="settings-sheet__row-text">
                   <span className="settings-sheet__row-title">
                     Leer tickets con IA
                   </span>
                   <span className="settings-sheet__row-subtitle">
-                    {receiptConsent === 'granted'
+                    {consents.receipt === 'granted'
                       ? 'Leemos tus tickets con IA y los guardamos'
                       : 'Actívalo para leer un ticket desde una foto o un PDF'}
+                  </span>
+                </span>
+                <span className="settings-sheet__switch" aria-hidden="true">
+                  <span className="settings-sheet__knob" />
+                </span>
+              </button>
+            </section>
+          )}
+
+          {showClassify && (
+            <section className="settings-sheet__block">
+              <h3 className="settings-sheet__eyebrow">
+                {CONSENT_LABELS.classify}
+              </h3>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={consents.classify === 'granted'}
+                className="settings-sheet__row settings-sheet__row--action"
+                onClick={() => handleConsentToggle('classify')}
+              >
+                <span className="settings-sheet__row-text">
+                  <span className="settings-sheet__row-title">
+                    Clasificar productos con IA
+                  </span>
+                  <span className="settings-sheet__row-subtitle">
+                    {consents.classify === 'granted'
+                      ? 'Cada noche la IA agrupa por tipo los productos de tus listas'
+                      : 'Actívalo para agrupar por tipo los productos de tus listas'}
                   </span>
                 </span>
                 <span className="settings-sheet__switch" aria-hidden="true">

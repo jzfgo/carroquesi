@@ -22,6 +22,7 @@ function makeUser(features: string[] = []) {
     email: 'alice@example.com',
     features,
     receiptConsent: null,
+    classifyConsent: null,
   }
 }
 
@@ -37,6 +38,7 @@ describe('FeatureFlagsContext', () => {
       loading: false,
       isWaitlisted: false,
       recordReceiptConsent: vi.fn(),
+      recordClassifyConsent: vi.fn(),
     })
   })
 
@@ -53,6 +55,7 @@ describe('FeatureFlagsContext', () => {
       loading: false,
       isWaitlisted: false,
       recordReceiptConsent: vi.fn(),
+      recordClassifyConsent: vi.fn(),
     })
     render(
       <FeatureFlagsProvider>
@@ -80,6 +83,7 @@ describe('FeatureFlagsContext', () => {
       loading: false,
       isWaitlisted: false,
       recordReceiptConsent: vi.fn(),
+      recordClassifyConsent: vi.fn(),
     })
     render(
       <FeatureFlagsProvider>
@@ -128,6 +132,7 @@ describe('FeatureFlagsContext', () => {
       loading: false,
       isWaitlisted: false,
       recordReceiptConsent: vi.fn(),
+      recordClassifyConsent: vi.fn(),
     })
 
     rerender(
