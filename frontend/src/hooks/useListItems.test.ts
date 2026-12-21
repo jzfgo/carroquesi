@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../lib/api'
 import { ApiError } from '../lib/api'
+import { loadCategories } from '../lib/categories'
 import { reportRequestOutcome } from '../lib/connectivity'
 import type { ListItem } from '../types'
 import { useListItems } from './useListItems'
@@ -1415,6 +1416,34 @@ describe('useListItems — correctItem', () => {
 
     expect(result.current.items[0]).toMatchObject({
       category: { id: 'en:milks', name: 'Leches' },
+      category_source: 'typed',
+    })
+  })
+
+  it('names another picked category from the vocabulary', async () => {
+    vi.mocked(api.getCategories).mockResolvedValue([
+      { id: 'en:waters', name: 'Aguas' },
+    ])
+    await loadCategories(mockGetToken)
+    vi.mocked(api.getListItems).mockResolvedValue([
+      {
+        ...item1,
+        category: { id: 'en:milks', name: 'Leches' },
+        category_source: 'ai',
+      },
+    ] as never)
+    vi.mocked(api.updateItem).mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+
+    act(() => {
+      void result.current.correctItem('item-1', { category: 'en:waters' })
+    })
+
+    expect(result.current.items[0]).toMatchObject({
+      category: { id: 'en:waters', name: 'Aguas' },
       category_source: 'typed',
     })
   })

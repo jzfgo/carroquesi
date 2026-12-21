@@ -73,6 +73,28 @@ def test_an_item_reads_its_products_category_and_source(client: TestClient, sess
     assert items["Pan"]["category_source"] is None
 
 
+def test_the_brand_is_part_of_the_product(client: TestClient, session: Session):
+    list_id = _list(client)
+    owner = session.get_one(List, list_id).owner_id
+    for brand in ("Pascual", "Puleva"):
+        session.add(ListItem(list_id=list_id, added_by=owner, name="Leche", brand=brand))
+    session.add(
+        ListProduct(
+            list_id=list_id,
+            name_folded="leche",
+            brand_folded="pascual",
+            category="en:milks",
+            category_source="typed",
+        )
+    )
+    session.commit()
+
+    lines = client.get(f"/lists/{list_id}/items").json()
+
+    by_brand = {line["brand"]: line["category"] for line in lines}
+    assert by_brand == {"Pascual": {"id": "en:milks", "name": "Leches"}, "Puleva": None}
+
+
 def test_a_stored_category_out_of_the_vocabulary_reads_as_none(
     client: TestClient, session: Session
 ):
@@ -140,6 +162,17 @@ def test_a_picked_category_is_stored_as_typed(client: TestClient, session: Sessi
     assert response.json()["category"] == {"id": "en:milks", "name": "Leches"}
     assert response.json()["category_source"] == "typed"
     assert _rows(session) == {"leche": ("en:milks", "typed")}
+
+
+def test_a_pick_lands_on_the_lines_name_and_brand(client: TestClient, session: Session):
+    list_id = _list(client)
+    item = _add(client, list_id, "Leche", brand="Pascual")
+
+    client.patch(f"/lists/{list_id}/items/{item['id']}", json={"category": "en:milks"})
+
+    session.expire_all()
+    row = session.exec(select(ListProduct)).one()
+    assert (row.name_folded, row.brand_folded) == ("leche", "pascual")
 
 
 @pytest.mark.parametrize("category", ["en:unknown", None])
