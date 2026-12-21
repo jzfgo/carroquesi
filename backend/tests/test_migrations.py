@@ -471,3 +471,53 @@ def test_drop_user_list_prefs_migration_drops_and_recreates(
         (("user_id",), "users", ("id",)),
         (("list_id",), "lists", ("id",)),
     }
+
+
+def _categories(conn: sa.Connection) -> dict[str, str]:
+    rows = conn.execute(sa.text("SELECT id, name_es FROM categories")).all()
+    return {row.id: row.name_es for row in rows}
+
+
+def _insert_list_product(conn: sa.Connection, list_id: str, name: str, source: str) -> None:
+    now = datetime(2026, 1, 1, 0, 0, 0)
+    conn.execute(
+        sa.text(
+            "INSERT INTO list_products "
+            "(id, list_id, name_folded, brand_folded, category, category_source, "
+            " created_at, updated_at) "
+            "VALUES (:id, :list_id, :name, '', 'en:beef', :source, :now, :now)"
+        ),
+        {"id": str(uuid.uuid4()), "list_id": list_id, "name": name, "source": source, "now": now},
+    )
+
+
+def test_widen_categories_migration_reshapes_the_vocabulary_and_forgets_ai_guesses(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "a7c4e91b2d36"
+    command.upgrade(alembic_config, pre_rev)
+    list_id = str(uuid.uuid4())
+    engine = _engine(file_db_url)
+    with engine.begin() as conn:
+        before = _categories(conn)
+        _insert_household(conn, list_id)
+        for source in ("ai", "off", "typed"):
+            _insert_list_product(conn, list_id, f"producto {source}", source)
+
+    command.upgrade(alembic_config, "head")
+
+    with engine.begin() as conn:
+        after = _categories(conn)
+        sources = conn.execute(sa.text("SELECT category_source FROM list_products")).scalars()
+        assert sorted(sources) == ["off", "typed"]
+    assert len(before) == 393
+    assert len(after) == 523
+    assert len(set(after.values())) == len(after)
+    assert "en:lentils" not in after
+    assert after["en:canned-lentils"] == "Lentejas cocidas"
+    assert after["en:beef"] == "Carne de vacuno"
+
+    command.downgrade(alembic_config, pre_rev)
+
+    with engine.begin() as conn:
+        assert _categories(conn) == before

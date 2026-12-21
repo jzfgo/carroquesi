@@ -104,6 +104,17 @@ section maps to the vocabulary id that fits it best: an Open\*Facts id,
 or a `cqs:` one when none fits. A migration seeds the table. An admin
 panel will edit it; until then a change is a migration too.
 
+*(Amended 2026-12-21, JAV-420: the vocabulary was checked against the
+online sections of five chains: Consum, Dia, Carrefour, Alcampo and
+Mercadona. The comparison, section by section, is in
+[Categorías de CarroQueSí frente a los supermercados](https://claude.ai/artifact/TD122FoVZFdLPzqtGQU5RR).
+It added 142 categories, mostly household, hygiene and pets, and split
+those too coarse to compare prices (dried and cooked pulses, dry and
+wet pet food). It removed 12 that overlapped others and renamed 5.
+The vocabulary has 523 entries, 25 of them `cqs:`. The same migration
+deleted every `ai` guess, so the nightly classify asks again: it only
+asks about products with no category.)*
+
 - **From an EAN:** `categories_tags` lists a product's category with all
   its parents. The product takes the last tag, in the list's own order,
   that is in the vocabulary. None found: no category from the EAN
