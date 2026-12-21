@@ -1172,7 +1172,7 @@ export interface components {
             brand?: string | null;
             /**
              * Category
-             * @description A category id from GET /categories, stored as typed for the line's product.
+             * @description A category id from GET /categories, stored as typed for the line's product. null is refused (422 unknown_category): a category cannot be cleared.
              */
             category?: string | null;
             /** Ean */

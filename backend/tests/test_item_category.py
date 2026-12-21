@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event
 from sqlmodel import Session, select
 
-from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct
+from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct, Purchase
 from app.services.product_category import fill_from_off
 
 LECHE = "8410000000017"
@@ -189,6 +189,18 @@ def test_a_category_out_of_the_vocabulary_is_refused(
     assert _rows(session) == {}
 
 
+def test_a_pick_beside_a_new_ean_wins_over_the_eans_category(client: TestClient, session: Session):
+    list_id = _list(client)
+    item = _add(client, list_id, "Leche")
+
+    response = client.patch(
+        f"/lists/{list_id}/items/{item['id']}", json={"ean": LECHE, "category": "en:waters"}
+    )
+
+    assert response.json()["category_source"] == "typed"
+    assert _rows(session) == {"leche": ("en:waters", "typed")}
+
+
 def test_accepting_the_guess_survives_the_nightly_fill(client: TestClient, session: Session):
     list_id = _list(client)
     item = _add(client, list_id, "Leche", ean=LECHE)
@@ -267,3 +279,25 @@ def test_a_category_only_save_does_not_stamp_the_line_but_bumps_the_list(
     assert line is not None and lst is not None
     assert line.updated_at == aged
     assert lst.updated_at > list_before
+
+
+def test_a_category_only_save_on_a_closed_trip_does_not_stamp_the_line(
+    client: TestClient, session: Session
+):
+    list_id = _list(client)
+    item = _add(client, list_id, "Leche")
+    url = f"/lists/{list_id}/items/{item['id']}"
+    client.patch(url, json={"purchased": True})
+    line = session.get_one(ListItem, item["id"])
+    trip = session.get_one(Purchase, line.purchase_id)
+    trip.closed_at = datetime.now(UTC) - timedelta(days=2)
+    session.add(trip)
+    session.commit()
+    aged = _aged(session, item["id"])
+
+    response = client.patch(url, json={"category": "en:milks"})
+
+    assert response.status_code == 200
+    assert response.json()["category_source"] == "typed"
+    session.expire_all()
+    assert session.get_one(ListItem, item["id"]).updated_at == aged

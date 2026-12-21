@@ -13,12 +13,17 @@ ORPHAN_PURCHASE_ENDS_AT = datetime(1970, 1, 1, tzinfo=UTC)
 
 
 def _categories(
-    session: Session, list_ids: set[str]
+    session: Session, items: Sequence[ListItem]
 ) -> dict[tuple[str, tuple[str, str]], tuple[CategoryRead, str]]:
+    keys = [product_key(item.name, item.brand) for item in items]
     rows = session.exec(
         select(ListProduct, col(Category.name_es))
         .join(Category, col(Category.id) == col(ListProduct.category))
-        .where(col(ListProduct.list_id).in_(list_ids))
+        .where(
+            col(ListProduct.list_id).in_({item.list_id for item in items}),
+            col(ListProduct.name_folded).in_({name for name, _ in keys}),
+            col(ListProduct.brand_folded).in_({brand for _, brand in keys}),
+        )
     ).all()
     return {
         (row.list_id, (row.name_folded, row.brand_folded)): (
@@ -55,7 +60,7 @@ def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
     ).all()
     weighed_eans = {(list_id, ean) for list_id, _, _, ean in weighed if ean}
     weighed_products = {(list_id, product_key(name, brand)) for list_id, name, brand, _ in weighed}
-    categories = _categories(session, {item.list_id for item in items})
+    categories = _categories(session, items)
 
     reads = []
     for item in items:

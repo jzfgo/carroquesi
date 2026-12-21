@@ -66,7 +66,10 @@ class ItemUpdate(BaseModel):
     ean: str | None = Field(default=None, pattern=r"^[0-9]{8}$|^[0-9]{13}$")
     category: str | None = Field(
         default=None,
-        description="A category id from GET /categories, stored as typed for the line's product.",
+        description=(
+            "A category id from GET /categories, stored as typed for the line's product. "
+            "null is refused (422 unknown_category): a category cannot be cleared."
+        ),
     )
 
 
