@@ -1049,6 +1049,35 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     expect(screen.queryByRole('button', { name: 'Quitar código' })).toBeNull()
   })
 
+  it('shows the code of a created line when it is opened again', async () => {
+    const { onConfirm } = renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'leer código' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    fireEvent.click(openRow('MANI DULCE'))
+    expect(screen.getByText('8410000000123')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar código' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [, , newItems] = onConfirm.mock.calls[0]
+    expect(newItems).toEqual([expect.objectContaining({ ean: null })])
+  })
+
+  it('hides the scanned code while a pending item is picked', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'leer código' }))
+    fireEvent.click(screen.getAllByRole('radio')[0])
+    expect(screen.queryByText('8410000000123')).toBeNull()
+  })
+
   it('saves no code when a suggestion is picked without a scan', async () => {
     const onFetchSuggestions = vi.fn(async () => [
       { name: 'Cacahuetes', brand: 'Otra', stores: [] },

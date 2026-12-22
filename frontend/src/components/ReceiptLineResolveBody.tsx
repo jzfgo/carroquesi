@@ -321,7 +321,7 @@ export function ReceiptLineResolveBody({
               </button>
             )}
           </div>
-          {scannedCode && parsed.ean == null && (
+          {scannedCode && radioId == null && parsed.ean == null && (
             <div className="rss-create__code">
               <ScanBarcode size={14} aria-hidden="true" />
               <span className="rss-create__code-value">{scannedCode}</span>
