@@ -1075,6 +1075,30 @@ def test_receipt_prices_upsert_folds_spelling_variants(client, session):
     assert rows[0].use_count == 2
 
 
+def test_a_scan_prefers_the_scanners_own_name_over_another_members(
+    client, session, user, other_user
+):
+    session.add(ListMember(list_id=LIST_ID, user_id=other_user.id))
+    for name, confirmed_by, day in [("Lejía", user.id, 1), ("Suavizante", other_user.id, 2)]:
+        session.add(ListItem(id=name, list_id=LIST_ID, name=name, added_by=user.id))
+        session.add(
+            ReceiptNameMapping(
+                store="mercadona",
+                receipt_name="xq zt",
+                item_name=name,
+                confirmed_by=confirmed_by,
+                updated_at=datetime(2026, 4, day, tzinfo=UTC),
+            )
+        )
+    session.commit()
+
+    body = _unit_body()
+    body["lines"][0]["name"] = "XQ ZT"
+    response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
+
+    assert [m["item_id"] for m in response.json()["matched"]] == ["Lejía"]
+
+
 def test_mapping_written_by_apply_is_found_by_the_next_scan(client, session, user):
     session.add(
         ListItem(

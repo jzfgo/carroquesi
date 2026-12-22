@@ -624,3 +624,37 @@ def test_split_categories_migration_forgets_only_the_guesses_it_must(
 
     with engine.begin() as conn:
         assert _categories(conn) == before
+
+
+def test_receipt_mappings_migration_keeps_one_name_per_person(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "b81d6f3a27ce"
+    command.upgrade(alembic_config, pre_rev)
+    engine = _engine(file_db_url)
+    insert = sa.text(
+        "INSERT INTO receipt_name_mappings (id, store, receipt_name, item_name, confirmed_by, "
+        "use_count, created_at, updated_at) VALUES (:id, 'dia', 'lche', :id, :user, 1, :at, :at)"
+    )
+    names = sa.text("SELECT item_name FROM receipt_name_mappings ORDER BY item_name")
+    old = {"id": "old", "user": "user-a", "at": datetime(2026, 1, 1)}
+    new = {"id": "new", "user": "user-b", "at": datetime(2026, 2, 1)}
+    with engine.begin() as conn:
+        _insert_household(conn, "a")
+        _insert_household(conn, "b")
+        conn.execute(insert, old)
+
+    command.upgrade(alembic_config, "c4a7e19d5b83")
+
+    with engine.begin() as conn:
+        conn.execute(insert, new)
+        assert conn.execute(names).scalars().all() == ["new", "old"]
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(insert, {**new, "id": "again"})
+
+    command.downgrade(alembic_config, pre_rev)
+
+    with engine.begin() as conn:
+        assert conn.execute(names).scalars().all() == ["new"]
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(insert, old)
