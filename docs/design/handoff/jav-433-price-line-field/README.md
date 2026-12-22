@@ -74,8 +74,9 @@ The frames load `./support.js`, which is not here: open them as plain HTML.
 ## Not in these frames
 
 - Correcting the bought quantity. This is on purpose: it is a quantity error,
-  not a price one. «Registrar compra» could; this editor cannot, and «Cantidad»
-  does not change it either.
-- The store of the price. A price change leaves the saved one as it is.
-- Two states with no frame of their own: «Hecho» disabled, and €/kg with no
-  weight, which has no «Importe» line. The rules above cover them.
+  not a price one. Closing the purchase (10d) and reviewing its receipt (13b)
+  set it. This editor does not, and «Cantidad» does not change it either.
+- The store of the price. A price change leaves the saved one as it is, and the
+  sheet does not show it when it differs from the purchase's.
+- Two states with no frame of their own: «Hecho» disabled, on a closed purchase
+  with the field empty; and €/kg with no weight, which has no «Importe» line.
