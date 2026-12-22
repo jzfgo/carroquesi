@@ -394,7 +394,7 @@ test('a purchased record can still correct its product fields', () => {
 })
 
 test('edit sub-steps have no Cancelar button', () => {
-  renderSheet({}, { onSavePrice: vi.fn(async () => true) })
+  renderSheet({ purchased: true })
   for (const name of [
     /nombre/i,
     /marca/i,
@@ -402,7 +402,7 @@ test('edit sub-steps have no Cancelar button', () => {
     /formato/i,
     /tiendas/i,
     /^código/i,
-    /registrar un precio/i,
+    /^precio/i,
   ]) {
     fireEvent.click(screen.getByRole('button', { name }))
     expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull()
@@ -623,27 +623,161 @@ test('a weighed line has no Formato row', () => {
   expect(screen.queryByText('Formato')).not.toBeInTheDocument()
 })
 
-test('a record with no price yet still offers «Registrar un precio»', async () => {
-  const onSavePrice = vi.fn(async () => true)
-  renderSheet({ purchased: true }, { onSavePrice })
+const OPEN = '2999-01-01T00:00:00Z'
+const CLOSED = '2026-07-23T00:00:00Z'
 
-  fireEvent.click(
-    await screen.findByRole('button', { name: /registrar un precio/i }),
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-  await waitFor(() =>
-    expect(onSavePrice).toHaveBeenCalledWith(0.89, null, 'Mercadona', null),
-  )
-  expect(await screen.findByText('Producto')).toBeInTheDocument()
+const priceRow = () => screen.getByRole('button', { name: /^precio/i })
+const priceInput = () => screen.getByRole('textbox', { name: 'Precio' })
+const unit = (name: string) => screen.getByRole('radio', { name })
+const done = () => screen.getByRole('button', { name: 'Hecho' })
+
+function typePrice(value: string) {
+  fireEvent.change(priceInput(), { target: { value } })
+}
+
+test('a pending line has no «En esta compra»', () => {
+  renderSheet()
+  expect(screen.queryByText('En esta compra')).not.toBeInTheDocument()
 })
 
-test('without a price entry and no history, the ficha shows no entry row', async () => {
-  renderSheet()
+test('a bought line shows its price, amount, store and date', () => {
+  renderSheet({
+    purchased: true,
+    purchased_at: '2026-07-22T10:00:00Z',
+    purchase_store: 'Ahorramas',
+  })
+  expect(screen.getByText('En esta compra')).toBeInTheDocument()
+  expect(screen.getByText(/^Ahorramas · 22 jul/)).toBeInTheDocument()
+  expect(priceRow()).toHaveTextContent(/0,89\s€\/ud6 ud · 5,34\s€$/)
+})
 
-  await waitFor(() => expect(getPriceHistory).toHaveBeenCalled())
+test.each([
+  ['no price', { price: null }, /Sin precio$/],
+  ['no quantity', { quantity: null }, /0,89\s€\/ud$/],
+  [
+    'per kilo with no weight',
+    { price: 5.95, price_per: 'KILOGRAM' as const, quantity: '2 L' },
+    /5,95\s€\/kg$/,
+  ],
+  [
+    'the bought weight wins over the quantity',
+    {
+      price: 5.95,
+      price_per: 'KILOGRAM' as const,
+      quantity: '1 kg',
+      purchased_quantity: '1.12 kg',
+    },
+    /5,95\s€\/kg1,12 kg · 6,66\s€$/,
+  ],
+])('the price row with %s', (_, over, text) => {
+  renderSheet({ purchased: true, ...over })
+  expect(priceRow()).toHaveTextContent(text)
+})
+
+test('the price and another field are saved in one request', async () => {
+  const { onSave } = renderSheet({
+    purchased: true,
+    purchase_ends_at: CLOSED,
+  })
+  fireEvent.click(priceRow())
+  typePrice('1,02')
+  expect(screen.getByText(/^6,12\s€$/)).toBeInTheDocument()
+  fireEvent.click(done())
+  expect(priceRow()).toHaveTextContent(/1,02\s€\/ud/)
+  expect(onSave).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Nombre del producto' }),
+    { target: { value: 'Leche' } },
+  )
+  fireEvent.click(done())
+  await saveDraft()
+
+  expect(onSave).toHaveBeenCalledTimes(1)
+  expect(onSave).toHaveBeenCalledWith({
+    name: 'Leche',
+    price: 1.02,
+    price_per: null,
+  })
+})
+
+test('an untouched price saves nothing, whatever its decimals', () => {
+  renderSheet({ purchased: true, price: 1.234 })
+  fireEvent.click(priceRow())
+  expect(priceInput()).toHaveValue('1,23')
+  fireEvent.click(done())
   expect(
-    screen.queryByRole('button', { name: /registrar un precio/i }),
+    screen.queryByRole('button', { name: 'Guardar' }),
   ).not.toBeInTheDocument()
+})
+
+test('changing the unit keeps the number and drops an amount with no weight', async () => {
+  const { onSave } = renderSheet({ purchased: true })
+  fireEvent.click(priceRow())
+  expect(screen.getByText('Importe')).toBeInTheDocument()
+  fireEvent.click(unit('€/kg'))
+  expect(priceInput()).toHaveValue('0,89')
+  expect(screen.queryByText('Importe')).not.toBeInTheDocument()
+  fireEvent.click(done())
+  expect(screen.queryByText('Formato')).not.toBeInTheDocument()
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ price: 0.89, price_per: 'KILOGRAM' })
+})
+
+test.each([
+  ['500 g', '€/kg'],
+  ['1,2 kg', '€/kg'],
+  ['6', '€/ud'],
+  ['2 L', '€/ud'],
+  ['500 ml', '€/ud'],
+  [null, '€/ud'],
+])('with no price, a quantity of %s opens on %s', (quantity, name) => {
+  renderSheet({ purchased: true, price: null, quantity })
+  fireEvent.click(priceRow())
+  expect(unit(name)).toHaveAttribute('aria-checked', 'true')
+})
+
+test('a price opens on its own unit, not on the one of the quantity', () => {
+  renderSheet({ purchased: true, quantity: '500 g' })
+  fireEvent.click(priceRow())
+  expect(unit('€/ud')).toHaveAttribute('aria-checked', 'true')
+})
+
+test('an open purchase can lose its price', async () => {
+  const { onSave } = renderSheet({ purchased: true, purchase_ends_at: OPEN })
+  fireEvent.click(priceRow())
+  typePrice('')
+  fireEvent.click(done())
+  expect(priceRow()).toHaveTextContent('Sin precio')
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ price: null, price_per: null })
+})
+
+test('a closed purchase cannot lose its price', () => {
+  renderSheet({ purchased: true, purchase_ends_at: CLOSED })
+  fireEvent.click(priceRow())
+  typePrice('')
+  expect(done()).toBeDisabled()
+  fireEvent.keyDown(priceInput(), { key: 'Enter' })
+  expect(priceInput()).toBeInTheDocument()
+})
+
+test.each(['0', 'abc'])('«%s» is not a price', (value) => {
+  renderSheet({ purchased: true, purchase_ends_at: OPEN })
+  fireEvent.click(priceRow())
+  typePrice(value)
+  expect(done()).toBeDisabled()
+})
+
+test('«Último precio» keeps the saved price while the draft waits', () => {
+  renderSheet({ purchased: true })
+  fireEvent.click(priceRow())
+  typePrice('3')
+  fireEvent.click(done())
+  expect(screen.getByText('Último precio').parentElement).toHaveTextContent(
+    /0,89/,
+  )
 })
 
 const leche = {
@@ -1664,12 +1798,4 @@ test('the price block opens the history, and a dismiss comes back', async () => 
   expect(screen.getByText(/^2 compras desde/)).toBeInTheDocument()
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(await screen.findByText('Producto')).toBeInTheDocument()
-})
-
-test('a saved price reloads the history', async () => {
-  renderSheet({ purchased: true }, { onSavePrice: vi.fn(async () => true) })
-  await waitFor(() => expect(getPriceHistory).toHaveBeenCalledTimes(1))
-  fireEvent.click(screen.getByRole('button', { name: /registrar un precio/i }))
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-  await waitFor(() => expect(getPriceHistory).toHaveBeenCalledTimes(2))
 })

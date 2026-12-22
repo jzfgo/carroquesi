@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { ListItem, Member, PriceEntry } from '../types'
+import type { ListItem, Member, PriceHistoryEntry } from '../types'
 import { buildRastro } from './rastro'
 
 function item(over: Partial<ListItem> = {}): ListItem {
@@ -36,8 +36,11 @@ function member(displayName: string): Member {
   }
 }
 
-function entry(over: Partial<PriceEntry> = {}): PriceEntry {
+function entry(over: Partial<PriceHistoryEntry> = {}): PriceHistoryEntry {
   return {
+    name: 'Leche entera',
+    brand: null,
+    own: true,
     amount: 5.34,
     is_sin_precio: false,
     reduced: false,
@@ -54,7 +57,7 @@ function entry(over: Partial<PriceEntry> = {}): PriceEntry {
 const members = new Map<string, Member>([['u1', member('Marta')]])
 
 test('the full sentence names the adder, the span, and the price range', () => {
-  const entries: PriceEntry[] = [
+  const entries: PriceHistoryEntry[] = [
     entry({ purchased_at: '2026-03-05T10:00:00Z', amount: 5.2 }),
     entry({ purchased_at: '2026-04-10T10:00:00Z', amount: 5.1 }),
     entry({ purchased_at: '2026-05-01T10:00:00Z', amount: 5.3 }),

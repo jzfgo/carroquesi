@@ -926,6 +926,32 @@
             ],
             "title": "Pack Source"
           },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null clears the price; refused (422) once the line's purchase is closed.",
+            "title": "Price"
+          },
+          "price_per": {
+            "anyOf": [
+              {
+                "const": "KILOGRAM",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Travels with price: refused on its own.",
+            "title": "Price Per"
+          },
           "purchased": {
             "anyOf": [
               {
@@ -936,17 +962,6 @@
               }
             ],
             "title": "Purchased"
-          },
-          "purchased_quantity": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchased Quantity"
           },
           "quantity": {
             "anyOf": [
@@ -1584,142 +1599,6 @@
         "title": "ParsedLine",
         "type": "object"
       },
-      "PriceCreate": {
-        "properties": {
-          "amount": {
-            "exclusiveMinimum": 0.0,
-            "title": "Amount",
-            "type": "number"
-          },
-          "price_per": {
-            "anyOf": [
-              {
-                "const": "KILOGRAM",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Per"
-          },
-          "store": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Store"
-          }
-        },
-        "required": [
-          "amount"
-        ],
-        "title": "PriceCreate",
-        "type": "object"
-      },
-      "PriceEntry": {
-        "properties": {
-          "amount": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "is_sin_precio": {
-            "default": false,
-            "title": "Is Sin Precio",
-            "type": "boolean"
-          },
-          "pack": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PackFormat"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "price_before": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Before"
-          },
-          "price_per": {
-            "anyOf": [
-              {
-                "const": "KILOGRAM",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Per"
-          },
-          "purchased_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchased At"
-          },
-          "quantity": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Quantity"
-          },
-          "reduced": {
-            "default": false,
-            "title": "Reduced",
-            "type": "boolean"
-          },
-          "store": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Store"
-          }
-        },
-        "required": [
-          "amount",
-          "price_per",
-          "store"
-        ],
-        "title": "PriceEntry",
-        "type": "object"
-      },
       "PriceHistoryEntry": {
         "properties": {
           "amount": {
@@ -1831,12 +1710,12 @@
           }
         },
         "required": [
-          "amount",
-          "price_per",
-          "store",
           "name",
           "brand",
-          "own"
+          "own",
+          "amount",
+          "price_per",
+          "store"
         ],
         "title": "PriceHistoryEntry",
         "type": "object"
@@ -6091,101 +5970,6 @@
       }
     },
     "/lists/{list_id}/items/{item_id}/prices": {
-      "delete": {
-        "operationId": "delete_price_lists__list_id__items__item_id__prices_delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "list_id",
-            "required": true,
-            "schema": {
-              "title": "List Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "item_id",
-            "required": true,
-            "schema": {
-              "title": "Item Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-dev-user-id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Dev-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-dev-is-admin",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Dev-Is-Admin"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-api-key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Api-Key"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Delete Price",
-        "tags": [
-          "prices"
-        ]
-      },
       "get": {
         "operationId": "get_price_history_lists__list_id__items__item_id__prices_get",
         "parameters": [
@@ -6284,230 +6068,6 @@
           }
         ],
         "summary": "Get Price History",
-        "tags": [
-          "prices"
-        ]
-      },
-      "patch": {
-        "operationId": "update_price_lists__list_id__items__item_id__prices_patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "list_id",
-            "required": true,
-            "schema": {
-              "title": "List Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "item_id",
-            "required": true,
-            "schema": {
-              "title": "Item Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-dev-user-id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Dev-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-dev-is-admin",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Dev-Is-Admin"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-api-key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Api-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PriceCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceEntry"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Update Price",
-        "tags": [
-          "prices"
-        ]
-      },
-      "post": {
-        "operationId": "create_price_lists__list_id__items__item_id__prices_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "list_id",
-            "required": true,
-            "schema": {
-              "title": "List Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "item_id",
-            "required": true,
-            "schema": {
-              "title": "Item Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-dev-user-id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Dev-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-dev-is-admin",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Dev-Is-Admin"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-api-key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Api-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PriceCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceEntry"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Price",
         "tags": [
           "prices"
         ]

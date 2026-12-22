@@ -1,0 +1,57 @@
+.pills {
+  position: relative;
+  display: grid;
+}
+
+.pills button {
+  position: relative;
+  min-height: var(--hit-min);
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: var(--fs-13-5);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-1);
+  cursor: pointer;
+  transition: color var(--dur-base) var(--ease-out);
+}
+
+.pills button[aria-checked='true'] {
+  font-weight: 600;
+  color: var(--ink-0);
+}
+
+.pills__pill {
+  position: absolute;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+.pills--segmented {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--bg-sunken);
+}
+
+.pills--segmented .pills__pill {
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  box-sizing: border-box;
+  width: calc((100% - 9px) / 2);
+  border-top: 1px solid var(--edge-lit-2);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transform: translateX(calc(var(--at) * (100% + 3px)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pills button,
+  .pills__pill {
+    transition: none;
+  }
+}

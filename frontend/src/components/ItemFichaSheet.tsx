@@ -22,10 +22,17 @@ import {
   differingFields,
 } from '../lib/catalogueSuggestions'
 import { loadCategories, matchesCategory } from '../lib/categories'
+import { formatLocalDate } from '../lib/chartDate'
 import { recentContainers } from '../lib/containers'
-import { defaultPriceStore } from '../lib/defaultPriceStore'
 import { foldText } from '../lib/foldText'
-import { type PackFormat, parseQuantityFactor } from '../lib/itemCost'
+import { formatAmount, formatUnitPrice } from '../lib/formatPrice'
+import { formatQuantityInline } from '../lib/formatQuantity'
+import { isTripOpen } from '../lib/isTripOpen'
+import {
+  lineAmount,
+  type PackFormat,
+  parseQuantityFactor,
+} from '../lib/itemCost'
 import { withOwnBrandStore } from '../lib/ownBrands'
 import {
   formatPack,
@@ -47,8 +54,8 @@ import { CameraScanner } from './CameraScanner'
 import { ClearField } from './ClearField'
 import './ItemFichaSheet.css'
 import { LastPriceBlock } from './LastPriceBlock'
-import LogPurchaseForm from './LogPurchaseForm'
 import { PackFormatField } from './PackFormatField'
+import { type LinePrice, PriceField } from './PriceField'
 import { PriceHistoryView } from './PriceHistoryView'
 import { Sheet, type SheetHandle } from './Sheet'
 import { StoreEditor } from './StoreEditor'
@@ -77,6 +84,8 @@ export interface ItemDraft {
   undo_pack_from_name?: boolean
   ean?: string | null
   category?: string
+  price?: LinePrice['price']
+  price_per?: LinePrice['price_per']
 }
 
 export interface FichaToast {
@@ -93,12 +102,6 @@ interface Props {
   listItems: ListItem[]
   purchased?: boolean
   onSave: (patch: ItemDraft) => Promise<ListItem | null>
-  onSavePrice?: (
-    amount: number,
-    pricePer: 'KILOGRAM' | null,
-    store: string | null,
-    purchasedQuantity: string | null,
-  ) => Promise<boolean>
   onToast: (toast: FichaToast) => void
   onClose: () => void
 }
@@ -352,6 +355,13 @@ function changes(item: ListItem, draft: ItemDraft): ItemDraft {
   ) {
     patch.category = draft.category
   }
+  if (
+    draft.price !== undefined &&
+    (draft.price !== item.price || draft.price_per !== item.price_per)
+  ) {
+    patch.price = draft.price
+    patch.price_per = draft.price_per
+  }
   return patch
 }
 
@@ -404,7 +414,6 @@ export function ItemFichaSheet({
   listItems,
   purchased,
   onSave,
-  onSavePrice,
   onToast,
   onClose,
 }: Props) {
@@ -434,7 +443,6 @@ export function ItemFichaSheet({
   const [renameValue, setRenameValue] = useState(item.name)
   const renameInputRef = useRef<HTMLInputElement>(null)
   const [history, setHistory] = useState<PriceHistoryResponse | null>(null)
-  const [pricesSaved, setPricesSaved] = useState(0)
   const trimmed = renameValue.trim()
   const suggestions = useMemo(
     () =>
@@ -465,11 +473,15 @@ export function ItemFichaSheet({
   const [categoryQuery, setCategoryQuery] = useState('')
   const categoryInputRef = useRef<HTMLInputElement>(null)
   const [fresh, setFresh] = useState<Set<CatalogueField>>(new Set())
-  const hasFormat = item.price_per !== 'KILOGRAM'
+  const hasFormat = shown.price_per !== 'KILOGRAM'
   const boughtQty =
     item.purchased && item.purchased_quantity != null
       ? item.purchased_quantity
-      : item.quantity
+      : shown.quantity
+  const amount =
+    shown.price != null
+      ? lineAmount(shown.price, shown.price_per, boughtQty)
+      : null
 
   useEffect(() => {
     let cancelled = false
@@ -481,7 +493,7 @@ export function ItemFichaSheet({
     return () => {
       cancelled = true
     }
-  }, [getToken, listId, item.id, pricesSaved])
+  }, [getToken, listId, item.id])
 
   const fetchCategories = useCallback(
     (isCancelled: () => boolean = () => false) => {
@@ -923,13 +935,19 @@ export function ItemFichaSheet({
                 : subState === 'confirm-code'
                   ? '¿Cambiar el código?'
                   : subState === 'price'
-                    ? 'Registrar compra'
+                    ? 'Precio'
                     : subState === 'category'
                       ? 'Categoría'
                       : subState === 'history'
                         ? 'Historial de precios'
                         : shown.name
 
+  const purchaseMeta = [
+    item.purchase_store ? displayStore(item.purchase_store) : null,
+    item.purchased_at ? formatLocalDate(item.purchased_at) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const storeNames = shown.stores.map(displayStore)
   const rastroSegments = buildRastroSegments(
     item,
@@ -963,10 +981,9 @@ export function ItemFichaSheet({
 
             <LastPriceBlock
               history={history}
-              item={shown}
+              item={item}
               displayStore={displayStore}
               onOpen={() => go('history')}
-              onLogPrice={onSavePrice ? () => go('price') : undefined}
             />
 
             <div className="ficha__section">
@@ -1079,6 +1096,32 @@ export function ItemFichaSheet({
                 }
               />
             </div>
+
+            {purchased && (
+              <div className="ficha__section">
+                <div className="ficha__section-head">
+                  <span className="ficha__eyebrow">En esta compra</span>
+                  <span className="ficha__section-meta">{purchaseMeta}</span>
+                </div>
+                <ProductField
+                  glyph="€"
+                  label="Precio"
+                  value={
+                    shown.price != null
+                      ? formatUnitPrice(shown.price, shown.price_per)
+                      : null
+                  }
+                  empty="Sin precio"
+                  mono
+                  note={
+                    amount !== null && boughtQty
+                      ? `${formatQuantityInline(boughtQty)} · ${formatAmount(amount)}`
+                      : undefined
+                  }
+                  onEdit={() => go('price')}
+                />
+              </div>
+            )}
 
             {rastroSegments.length > 0 && (
               <div className="ficha__section">
@@ -1422,20 +1465,20 @@ export function ItemFichaSheet({
           </div>
         )}
 
-        {subState === 'price' && onSavePrice && (
+        {subState === 'price' && (
           <div className="ficha ficha--sub">
-            <LogPurchaseForm
-              item={shown}
-              displayStore={displayStore}
-              initialAmount={shown.price}
-              initialStore={defaultPriceStore(item)}
-              initialPurchasedQuantity={shown.purchased_quantity ?? null}
-              onSave={(amount, pricePer, store, qty) => {
-                void onSavePrice(amount, pricePer, store, qty).then((ok) => {
-                  if (!ok) return
-                  setPricesSaved((n) => n + 1)
-                  go('main')
-                })
+            <div className="ficha__header">
+              <div className="ficha__title">{shown.name}</div>
+              <div className="ficha__subtitle">Precio</div>
+            </div>
+            <PriceField
+              price={shown.price}
+              pricePer={shown.price_per}
+              quantity={boughtQty}
+              clearable={isTripOpen(item.purchase_ends_at)}
+              onDone={(price) => {
+                edit(price)
+                go('main')
               }}
             />
           </div>

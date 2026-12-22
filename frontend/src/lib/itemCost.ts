@@ -110,6 +110,21 @@ export function deriveUnit(quantity: string | null): {
   }
 }
 
+export function isWeight(quantity: string | null): boolean {
+  return measure(quantity)?.basis === 'kg'
+}
+
+export function lineAmount(
+  price: number,
+  pricePer: string | null,
+  quantity: string | null,
+): number | null {
+  if (!quantity) return null
+  if (pricePer === 'KILOGRAM' && !isWeight(quantity)) return null
+  const factor = parseQuantityFactor(quantity, pricePer)
+  return factor === null ? null : price * factor
+}
+
 export interface CostSummary {
   total: number
   partial: boolean

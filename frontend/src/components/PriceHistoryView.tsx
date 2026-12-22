@@ -1,12 +1,5 @@
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { formatChartDate } from '../lib/chartDate'
 import {
   formatBasisPrice,
@@ -37,6 +30,7 @@ import {
   seriesColor,
 } from '../lib/priceHistory'
 import type { PriceHistoryResponse } from '../types'
+import { PillRadios } from './PillRadios'
 import './PriceHistoryView.css'
 
 const BOX: ChartBox = {
@@ -73,62 +67,6 @@ function sinceText(purchases: Purchase[], today: string): string {
   const month = FULL_MONTH.format(new Date(`${first}T00:00:00Z`))
   const year = first.slice(0, 4)
   return ` desde ${month}${year === today.slice(0, 4) ? '' : ` de ${year}`}`
-}
-
-function PillRadios<T extends string>({
-  className,
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  className: string
-  label: string
-  options: { value: T; label: string }[]
-  value: T
-  onChange: (value: T) => void
-}) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([])
-  const current = options.findIndex((o) => o.value === value)
-
-  function onKeyDown(event: KeyboardEvent) {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
-      event.key
-    ]
-    if (!step) return
-    event.preventDefault()
-    const next = (current + step + options.length) % options.length
-    onChange(options[next].value)
-    refs.current[next]?.focus()
-  }
-
-  return (
-    <div className={className} role="radiogroup" aria-label={label}>
-      <span
-        className="phv__pill"
-        style={{ '--at': current } as React.CSSProperties}
-        aria-hidden
-      />
-      {options.map((option, i) => (
-        <button
-          key={option.value}
-          ref={(el) => {
-            refs.current[i] = el
-          }}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          tabIndex={option.value === value ? 0 : -1}
-          onClick={() => {
-            if (option.value !== value) onChange(option.value)
-          }}
-          onKeyDown={onKeyDown}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 function FormatFilter({
@@ -556,7 +494,7 @@ export function PriceHistoryView({
       </div>
       {hasBrands && (
         <PillRadios
-          className="phv__views"
+          className="pills--segmented phv__views"
           label="Agrupar por"
           options={VIEWS}
           value={view}

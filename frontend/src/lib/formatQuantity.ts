@@ -37,6 +37,12 @@ export function formatQuantity(quantity: string): string {
   return p ? `${p.value} ${p.unit}` : quantity
 }
 
+export function formatQuantityInline(quantity: string): string {
+  const p = parse(quantity)
+  if (!p) return quantity
+  return `${p.value} ${p.unit === 'L' ? 'L' : p.unit.toLowerCase()}`
+}
+
 export function formatQuantityColumn(quantity: string): string {
   const p = parse(quantity)
   if (!p) return quantity

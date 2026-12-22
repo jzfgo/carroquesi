@@ -1,0 +1,169 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session
+
+from app.db.models import ListItem, Purchase
+
+
+@pytest.fixture(name="list_id")
+def list_id_fixture(client: TestClient) -> str:
+    return client.post("/lists", json={"name": "Casa"}).json()["id"]
+
+
+def _line(client: TestClient, list_id: str, *, bought: bool = True, **fields) -> tuple[str, str]:
+    item = client.post(f"/lists/{list_id}/items", json={"name": "Leche", **fields}).json()
+    url = f"/lists/{list_id}/items/{item['id']}"
+    if bought:
+        client.patch(url, json={"purchased": True})
+    return url, item["id"]
+
+
+def _row(session: Session, item_id: str) -> ListItem:
+    row = session.get_one(ListItem, item_id)
+    session.refresh(row)
+    return row
+
+
+def _end_trip(session: Session, item_id: str, field: str) -> None:
+    trip = session.get_one(Purchase, _row(session, item_id).purchase_id)
+    setattr(trip, field, datetime.now(UTC) - timedelta(hours=1))
+    session.add(trip)
+    session.commit()
+
+
+def _lose_trip(session: Session, item_id: str) -> None:
+    row = _row(session, item_id)
+    row.purchase_id = None
+    session.add(row)
+    session.commit()
+
+
+def test_a_price_and_another_field_are_saved_in_one_request(client: TestClient, list_id: str):
+    url, _ = _line(client, list_id)
+
+    saved = client.patch(url, json={"price": 1.02, "price_per": None, "brand": "Río"}).json()
+
+    assert (saved["price"], saved["price_per"], saved["brand"]) == (1.02, None, "Río")
+
+
+def test_a_price_can_be_per_kilo_with_a_quantity_that_is_no_weight(
+    client: TestClient, list_id: str
+):
+    url, _ = _line(client, list_id, quantity="2")
+
+    saved = client.patch(url, json={"price": 5.95, "price_per": "KILOGRAM"}).json()
+
+    assert (saved["price"], saved["price_per"], saved["quantity"]) == (5.95, "KILOGRAM", "2")
+
+
+def test_a_price_sent_without_its_unit_keeps_the_unit(client: TestClient, list_id: str):
+    url, _ = _line(client, list_id, price=5.95, price_per="KILOGRAM")
+
+    assert client.patch(url, json={"price": 6.10}).json()["price_per"] == "KILOGRAM"
+
+
+def test_a_price_change_leaves_its_store(client: TestClient, list_id: str):
+    url, _ = _line(client, list_id, price=1.02, price_store="Lidl")
+
+    assert client.patch(url, json={"price": 1.05}).json()["price_store"] == "Lidl"
+
+
+def test_a_corrected_price_replaces_its_history_entry(
+    client: TestClient, session: Session, list_id: str
+):
+    url, item_id = _line(client, list_id, price=1.02)
+    _end_trip(session, item_id, "closed_at")
+    [before] = client.get(f"{url}/prices").json()["entries"]
+
+    assert client.patch(url, json={"price": 1.20}).status_code == 200
+
+    [after] = client.get(f"{url}/prices").json()["entries"]
+    assert after == {**before, "amount": 1.20}
+
+
+def test_a_price_change_on_a_bought_line_keeps_updated_at(
+    client: TestClient, session: Session, list_id: str
+):
+    url, item_id = _line(client, list_id)
+    row = _row(session, item_id)
+    row.updated_at = datetime.now(UTC) - timedelta(days=2)
+    session.add(row)
+    session.commit()
+    before = _row(session, item_id).updated_at
+
+    client.patch(url, json={"price": 1.02, "price_per": None})
+
+    assert _row(session, item_id).updated_at == before
+
+
+@pytest.mark.parametrize("bought", [True, False], ids=["open-cart", "pending"])
+def test_clearing_a_price_empties_every_price_field(
+    client: TestClient, session: Session, list_id: str, bought: bool
+):
+    url, item_id = _line(
+        client, list_id, bought=bought, price=5.95, price_per="KILOGRAM", price_store="Lidl"
+    )
+    row = _row(session, item_id)
+    row.price_reduced, row.price_before = True, 7.0
+    session.add(row)
+    session.commit()
+
+    assert client.patch(url, json={"price": None}).status_code == 200
+
+    row = _row(session, item_id)
+    assert (row.price, row.price_per, row.price_store) == (None, None, None)
+    assert (row.price_reduced, row.price_before) == (False, None)
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        lambda session, item_id: _end_trip(session, item_id, "closed_at"),
+        lambda session, item_id: _end_trip(session, item_id, "tears_off_at"),
+        _lose_trip,
+    ],
+    ids=["closed", "torn-off", "no-trip"],
+)
+def test_a_price_cannot_be_cleared_once_the_purchase_ended(
+    client: TestClient, session: Session, list_id: str, end
+):
+    url, item_id = _line(client, list_id, price=1.02)
+    end(session, item_id)
+
+    assert client.patch(url, json={"price": None, "brand": "Río"}).status_code == 422
+
+    row = _row(session, item_id)
+    assert (row.price, row.brand) == (1.02, None)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"price": 0},
+        {"price": -1},
+        {"price_per": "KILOGRAM"},
+        {"price_per": None},
+        {"price": None, "price_per": "KILOGRAM"},
+    ],
+)
+def test_an_incomplete_or_worthless_price_is_refused(client: TestClient, list_id: str, patch: dict):
+    url, _ = _line(client, list_id, price=1.02)
+
+    assert client.patch(url, json=patch).status_code == 422
+
+
+def test_a_non_member_cannot_change_a_price(
+    client: TestClient, other_client: TestClient, list_id: str
+):
+    url, _ = _line(client, list_id)
+
+    assert other_client.patch(url, json={"price": 1.02}).status_code == 403
+
+
+@pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
+def test_the_price_history_is_read_only(client: TestClient, list_id: str, method: str):
+    url, _ = _line(client, list_id)
+
+    assert client.request(method, f"{url}/prices", json={"amount": 1}).status_code == 405

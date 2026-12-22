@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -130,16 +131,37 @@ def test_a_line_closed_without_a_price_drops_what_a_label_said(
     assert (row.price, row.price_reduced, row.price_before) == (None, False, None)
 
 
-def test_a_price_typed_by_hand_is_not_the_labels(client: TestClient, session: Session):
+def _reduced(client: TestClient) -> tuple[str, str]:
     list_id = _list(client)
     item = _tap(client, list_id, "Contramuslo")
     _close(client, list_id, _weighed(item, reduced=True, price_before=12.60))
+    return f"/lists/{list_id}/items/{item['id']}", item["id"]
 
-    response = client.patch(
-        f"/lists/{list_id}/items/{item['id']}/prices",
-        json={"amount": 9.50, "price_per": "KILOGRAM", "store": "Mercadona"},
-    )
 
-    assert response.status_code == 200
-    row = _row(session, item["id"])
-    assert (row.price, row.price_reduced, row.price_before) == (9.50, False, None)
+@pytest.mark.parametrize(
+    "patch",
+    [{"price": 9.50}, {"price": 9.50, "price_per": "KILOGRAM"}, {"price": 8.82, "price_per": None}],
+    ids=["amount", "amount-and-unit", "unit-only"],
+)
+def test_a_changed_price_is_no_longer_reduced(client: TestClient, session: Session, patch: dict):
+    url, item_id = _reduced(client)
+
+    assert client.patch(url, json=patch).status_code == 200
+
+    row = _row(session, item_id)
+    assert row.price == patch["price"]
+    assert (row.price_reduced, row.price_before) == (False, None)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [{"brand": "Hacendado"}, {"price": 8.82, "price_per": "KILOGRAM", "brand": "Hacendado"}],
+    ids=["other-field", "same-price"],
+)
+def test_an_unchanged_price_stays_reduced(client: TestClient, session: Session, patch: dict):
+    url, item_id = _reduced(client)
+
+    assert client.patch(url, json=patch).status_code == 200
+
+    row = _row(session, item_id)
+    assert (row.price_reduced, row.price_before) == (True, 12.60)

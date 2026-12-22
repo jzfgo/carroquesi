@@ -668,9 +668,9 @@ def _lines_of(client: TestClient, list_id: str) -> dict:
 
 
 def _price_per_kilo(client: TestClient, list_id: str, item_id: str) -> None:
-    client.post(
-        f"/lists/{list_id}/items/{item_id}/prices",
-        json={"amount": 8.82, "price_per": "KILOGRAM"},
+    client.patch(
+        f"/lists/{list_id}/items/{item_id}",
+        json={"price": 8.82, "price_per": "KILOGRAM"},
     )
 
 
@@ -829,7 +829,7 @@ def test_a_price_per_unit_keeps_the_guessed_format(client: TestClient):
     lst = _list(client)
     item = _item(client, lst["id"], name="Agua 6x1,5L")
 
-    client.post(f"/lists/{lst['id']}/items/{item['id']}/prices", json={"amount": 3.48})
+    _patch(client, lst["id"], item["id"], {"price": 3.48})
 
     assert _lines_of(client, lst["id"])["Agua"]["pack"] == SIX_BY_ONE_AND_A_HALF
 

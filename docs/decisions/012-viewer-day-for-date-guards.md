@@ -80,3 +80,6 @@ The day in a date-based guard is the **viewer's calendar day**.
   consumed when a trip's `tears_off_at` is stamped at creation, no longer
   each time a guard fires. `isSameCalendarDay` is gone with the guards;
   its frontend successor is `lib/isTripOpen.ts`.
+- **Update (JAV-433):** `DELETE …/prices` is gone. A price is cleared with
+  `price: null` on `PATCH /lists/{id}/items/{item_id}`, which refuses it
+  once the trip has ended.

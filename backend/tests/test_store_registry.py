@@ -68,20 +68,6 @@ def test_item_update_registers_new_stores(client: TestClient, session: Session):
     assert [(r.store_key, r.display_name) for r in rows] == [("lidl", "Lidl")]
 
 
-def test_price_write_registers_store(client: TestClient, session: Session):
-    lst = _create_list(client)
-    item = client.post(f"/lists/{lst['id']}/items", json={"name": "Pan"}).json()
-    client.post(
-        f"/lists/{lst['id']}/items/{item['id']}/prices",
-        json={"amount": 1.25, "price_per": None, "store": "Carrefour Express"},
-    )
-
-    rows = session.exec(select(ListStore).where(ListStore.list_id == lst["id"])).all()
-    assert [(r.store_key, r.display_name) for r in rows] == [
-        ("carrefourexpress", "Carrefour Express")
-    ]
-
-
 def test_get_stores_lists_registry(client: TestClient, session: Session):
     lst = _create_list(client)
     client.post(f"/lists/{lst['id']}/items", json={"name": "Pan", "stores": ["Lidl", "Día"]})

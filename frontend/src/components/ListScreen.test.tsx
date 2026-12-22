@@ -165,7 +165,6 @@ const emptyHookResult = {
   addItem: vi.fn(),
   correctItem: vi.fn(async (): Promise<ListItem | null> => null),
   removeItem: vi.fn(),
-  savePrice: vi.fn(),
   retry: vi.fn(),
 }
 
@@ -1851,17 +1850,16 @@ describe('price logging from the ficha', () => {
     items: [record],
   }
 
-  async function openLogPurchaseSheet(
-    savePriceMock: ReturnType<
+  async function correctThePrice(
+    correctItem: ReturnType<
       typeof useListItemsModule.useListItems
-    >['savePrice'],
+    >['correctItem'],
   ) {
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [record],
-      savePrice: savePriceMock,
+      correctItem,
     })
-
     vi.mocked(api.getPurchases).mockResolvedValue({
       purchases: [trip],
       total: 1,
@@ -1869,60 +1867,38 @@ describe('price logging from the ficha', () => {
 
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
     fireEvent.click(await screen.findByRole('button', { name: /manzanas/i }))
-    fireEvent.click(
-      await screen.findByRole('button', { name: /registrar un precio/i }),
-    )
-    expect(
-      screen.getByRole('dialog', { name: 'Registrar compra' }),
-    ).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /^precio/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Precio' }), {
+      target: { value: '2,95' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
   }
 
-  it('an untouched save sends the item’s price and its trip’s store, then closes', async () => {
-    const savePriceMock = vi.fn(async () => {})
-    await openLogPurchaseSheet(savePriceMock)
+  it('saves the price with the line, reloads the stack, then closes', async () => {
+    const correctItem = vi.fn(async () => ({ ...record, price: 2.95 }))
+    await correctThePrice(correctItem)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(savePriceMock).toHaveBeenCalledWith(
-      'i1',
-      3.15,
-      null,
-      'Alcampo',
-      null,
-    )
+    expect(correctItem).toHaveBeenCalledWith('i1', {
+      price: 2.95,
+      price_per: null,
+    })
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Registrar compra' }),
+        screen.queryByRole('button', { name: 'Guardar' }),
       ).not.toBeInTheDocument(),
     )
+    expect(vi.mocked(api.getPurchases).mock.calls.length).toBeGreaterThan(1)
   })
 
-  it('an offline save toasts, keeps the sheet open, and records nothing', async () => {
-    const savePriceMock = vi.fn(async () => {})
-    await openLogPurchaseSheet(savePriceMock)
+  it('a failed save keeps the sheet open with its draft', async () => {
+    const correctItem = vi.fn(async () => null)
+    await correctThePrice(correctItem)
 
-    act(() => reportRequestOutcome(false))
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión')
-    expect(
-      screen.getByRole('dialog', { name: 'Registrar compra' }),
-    ).toBeInTheDocument()
-    expect(savePriceMock).not.toHaveBeenCalled()
-  })
-
-  it('a failed save toasts and keeps the sheet open', async () => {
-    const savePriceMock = vi.fn(() => Promise.reject(new Error('network')))
-    await openLogPurchaseSheet(savePriceMock)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No se pudo guardar el precio',
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled(),
     )
-    expect(
-      screen.getByRole('dialog', { name: 'Registrar compra' }),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/2,95\s€\/ud/)).toBeInTheDocument()
   })
 })
 

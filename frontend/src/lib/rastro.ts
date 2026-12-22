@@ -1,4 +1,4 @@
-import type { ListItem, PriceEntry } from '../types'
+import type { ListItem, PriceHistoryEntry } from '../types'
 import { formatChartDate } from './chartDate'
 import { formatFigure, unitPriceSuffix } from './formatPrice'
 
@@ -34,7 +34,7 @@ function datePart(iso: string | null | undefined): string | null {
 export function buildRastroSegments(
   item: ListItem,
   members: MemberLookup,
-  entries: PriceEntry[],
+  entries: PriceHistoryEntry[],
 ): RastroSegment[] {
   const clauses: RastroSegment[][] = []
 
@@ -67,7 +67,7 @@ export function buildRastroSegments(
   }
 
   const allPriced = entries.filter(
-    (e): e is PriceEntry & { amount: number } => e.amount !== null,
+    (e): e is PriceHistoryEntry & { amount: number } => e.amount !== null,
   )
   const priced = allPriced.filter((e) => !e.reduced)
   const skipped = priced.length < allPriced.length
@@ -97,7 +97,7 @@ export function buildRastroSegments(
 export function buildRastro(
   item: ListItem,
   members: MemberLookup,
-  entries: PriceEntry[],
+  entries: PriceHistoryEntry[],
 ): string {
   return buildRastroSegments(item, members, entries)
     .map((s) => (typeof s === 'string' ? s : s.b))
