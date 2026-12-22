@@ -96,7 +96,9 @@ A taxonomy's Spanish name is used unless it is wrong («Salmóns»). Then
 the `categories` row holds the corrected name; no other field is needed.
 A stored category that is not in `categories` counts as no category,
 whatever its source. So removing an entry writes nothing: its products
-are asked again.
+are asked again, those chosen by hand included. The exception is an entry
+that means the same as another one: its products move to that one, so a
+choice made by hand is kept.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
@@ -114,6 +116,26 @@ wet pet food). It removed 12 that overlapped others and renamed 5.
 The vocabulary has 523 entries, 25 of them `cqs:`. The same migration
 deleted every `ai` guess, so the nightly classify asks again: it only
 asks about products with no category.)*
+
+A category is too broad when its products do not replace each other at
+home: its price history then shows a change of product as a change of
+price. It is split when at least one of the parts is bought more than
+once; otherwise there is no price to follow.
+
+*(Amended 2026-12-22, JAV-434: the rule above, applied to the products
+the pilot lists hold. The vocabulary has 528 entries, 28 of them `cqs:`.)*
+
+| Category | Decision |
+| -- | -- |
+| Limpiadores del hogar | Replaced by «Limpiadores multiusos». JAV-420 had already given every other use its own category. A product set to it by hand has no category until it is placed again |
+| Papelería | «Papel de regalo» and «Libros para colorear y de pegatinas» split off. Office supplies stay together: nobody follows the price of a stapler |
+| Carne de vacuno | «Filetes de vacuno», «Solomillo, entrecot y chuletón» and «Vacuno para guisar» split off. It stays for the other cuts |
+| Comida para gatos | Left. JAV-420 split it into dry, wet and treats; it stays for names that do not say which |
+| Huevos | «Huevos de gallina» removed: it is the same product, and it cut the history in two. Egg whites are apart since JAV-420 |
+| Cepillos de dientes | «Cepillos de dientes infantiles» split off |
+| Hamburguesas | Left: they replace each other and their prices are close |
+
+The backend guesses a category from one of two places:
 
 - **From an EAN:** `categories_tags` lists a product's category with all
   its parents. The product takes the last tag, in the list's own order,
