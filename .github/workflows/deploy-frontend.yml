@@ -5,6 +5,13 @@ on:
     branches: [main, develop]
     paths:
       - "frontend/**"
+      # Nothing below reaches the Vite build. Order matters: an exclusion only
+      # works after the pattern it narrows.
+      - "!frontend/tests/**"
+      - "!frontend/playwright.config.ts"
+      - "!frontend/**/*.md"
+      - "!frontend/src/**/*.test.ts"
+      - "!frontend/src/**/*.test.tsx"
       - ".github/workflows/deploy-frontend.yml"
   # Manual deploys (first staging deploy, re-deploys without a code change).
   # Pick the branch in the dispatch UI; the environment follows the ref.

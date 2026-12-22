@@ -38,7 +38,6 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
       tooling: ${{ steps.filter.outputs.tooling }}
-      e2e: ${{ steps.filter.outputs.e2e }}
 
     # Only what `gh pr diff` and the PR files API need. Stated explicitly so
     # the job does not inherit — or silently lose — its capability from a
@@ -63,9 +62,10 @@ jobs:
           # "run everything". `CI gate` catches this case too.
           #
           # `--name-only` lists only a renamed file's new path, so the old
-          # paths are added from the files API: renaming `frontend/src/a.ts`
-          # to `a.md` must still run E2E. They are added only to a non-empty
-          # list, so a failed diff still reaches the classifier as empty.
+          # paths are added from the files API: a file moved out of an area
+          # must still run that area's checks. They are added only to a
+          # non-empty list, so a failed diff still reaches the classifier as
+          # empty.
           set +e
           files=$(gh pr diff "$PR" --repo "$REPO" --name-only)
           if [ -n "$files" ]; then
@@ -164,7 +164,7 @@ jobs:
         run: uv run pytest
 
   tooling:
-    name: Repo tooling (guardrail hooks + CI filter)
+    name: Repo tooling (guardrail hooks + CI filter + e2e pre-push)
     needs: changes
     if: needs.changes.outputs.tooling == 'true'
     runs-on: ubuntu-latest
@@ -172,9 +172,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Deliberately no uv/pnpm setup: these guard the agent's own tooling and
-      # the CI filter itself, and must run on a bare checkout with only system
-      # python3. Do not add a dependency to either test — needing one is a sign
+      # Deliberately no uv/pnpm setup: these guard the repo's own tooling, and
+      # must run on a bare checkout with only system python3. Do not add a
+      # dependency to any of these tests — needing one is a sign
       # the thing under test belongs in a script, not embedded somewhere that
       # requires a parser to reach.
       - name: Test guardrail hooks
@@ -182,6 +182,9 @@ jobs:
 
       - name: Test CI changed-area filter
         run: python3 scripts/test-ci-changed-areas.py
+
+      - name: Test e2e pre-push hook
+        run: python3 scripts/test-pre-push-e2e.py
 
       - name: Test comment ratchet
         run: python3 scripts/test-comment-ratchet.py
@@ -192,82 +195,6 @@ jobs:
       - name: Comment ratchet
         run: python3 scripts/comment_ratchet.py
 
-  # E2E. Shares the `changes` classifier with everything else rather than
-  # carrying its own `paths:` list — two encodings of one rule drift, and the
-  # previous pair already had (SHARED covered all of .github/workflows/, the
-  # paths list only covered playwright.yml).
-  #
-  # Gated on `e2e`, the frontend area minus Markdown: no spec renders a .md
-  # file, and the frontend job already runs Prettier over them. Not on the
-  # backend area because these specs never touch a real backend: no
-  # FastAPI process or Postgres runs here, and tests/fixtures.ts mocks every
-  # backend route from tests/fixtures.json. A Python change cannot fail them.
-  # What covers that gap is a backend contract test, which validates those
-  # fixtures against the response model each route really declares — so a
-  # response-shape change fails the backend job. That is also why the backend
-  # area matches fixtures.json as well as backend/.
-  playwright:
-    name: Playwright Tests
-    needs: changes
-    if: needs.changes.outputs.e2e == 'true'
-    timeout-minutes: 60
-    runs-on: ubuntu-latest
-    # The job runs inside the Playwright image — the same one the committed
-    # baselines are regenerated in — so there is no browser download and no
-    # apt run to hang (2026-08-19: the azure apt mirror crawled and wedged
-    # several runs, one to the full job cap). It also renders screenshots in
-    # the environment the baselines came from, instead of leaning on the
-    # pixel budget to absorb a runner-vs-container difference. The tag must
-    # match the installed @playwright/test; a step below refuses a mismatch.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
-    defaults:
-      run:
-        working-directory: frontend
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: frontend/package.json
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: frontend/.nvmrc
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Image must match the installed Playwright
-        # A drifted pair fails loudly here, not as a browser-not-found error
-        # mid-suite (or worse, a subtly different render). The workflow file
-        # is the single place the tag is written; this greps it back out.
-        run: |
-          got="$(node -p "require('@playwright/test/package.json').version")"
-          if ! grep -q "mcr.microsoft.com/playwright:v${got}-noble" ../.github/workflows/ci.yml; then
-            echo "::error::@playwright/test is ${got} but this job's container image is a different version. Update the image tag in ci.yml."
-            exit 1
-          fi
-
-      - name: Run Playwright tests
-        env:
-          # The job runs as root but Actions points $HOME at /github/home,
-          # owned by the image's pwuser — Firefox refuses to launch under a
-          # HOME the current user does not own. This is Playwright's own
-          # documented workaround for containerised Actions jobs.
-          HOME: /root
-        run: pnpm exec playwright test
-
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: playwright-report
-          path: frontend/playwright-report/
-          retention-days: 30
-
   # The single required status check. Every job above is free to be renamed,
   # split, or skipped without touching the repository ruleset.
   #
@@ -275,15 +202,6 @@ jobs:
   # it, an upstream failure would skip this job, and a skipped required check
   # reports SUCCESS. With it, `changes` blowing up fails the gate instead of
   # silently waving the PR through.
-  #
-  # `playwright` is deliberately ABSENT from `needs`. E2E is advisory today —
-  # a PR can merge with it red. Adding it here makes it blocking, which is a
-  # real policy change and should be made on purpose, not inherited from the
-  # refactor that moved it into this file. The flakiness that was being
-  # assessed had one cause, an empty offline-queue drain that re-read the list
-  # and overwrote a write the test had just made; it is fixed, and the suite
-  # then ran clean on first attempt across sixteen runs with retries off. That
-  # is a reason to consider promoting this, not a promotion.
   ci-gate:
     name: CI gate
     needs: [changes, frontend, backend, tooling]

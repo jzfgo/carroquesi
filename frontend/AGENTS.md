@@ -4,14 +4,15 @@
 
 ## E2E Testing (Playwright)
 
-Run with `just frontend test-e2e-container`. The host recipe (`just frontend test-e2e`, alias `corepack pnpm test:e2e`) is for Ubuntu 24.04 only, as in CI: elsewhere WebKit cannot run and host fonts fail the screenshots, and a guardrail hook denies it. Config: `frontend/playwright.config.ts`. Tests live in `frontend/tests/`.
+Run with `just frontend test-e2e-container`. The host recipe (`just frontend test-e2e`, alias `corepack pnpm test:e2e`) is for Ubuntu 24.04 only: elsewhere WebKit cannot run and host fonts fail the screenshots, and a guardrail hook denies it. Config: `frontend/playwright.config.ts`. Tests live in `frontend/tests/`. The pre-push hook runs the suite when a push can change its result; CI never runs it. The root `AGENTS.md` lists what that leaves uncovered.
 
 Key gotchas:
 
 - Runs against the **preview build** (`npm run build && npm run preview`), not the dev server — changes must be built first
 - Default port is `4173`; override with `FRONTEND_PORT_E2E` / `FRONTEND_URL_E2E`
 - The config hardcodes `VITE_DEV_USER_ID` (default `seed-alice`; override it to switch users) and `VITE_BACKEND_URL`. `VITE_DEV_USER_ID` alone drives the auth bypass, entirely client-side: `AuthContext.tsx` skips Firebase when it is set, and `api.ts` sends `X-Dev-User-Id`. **`DEV_AUTH_BYPASS` plays no part in an E2E run** — `webServer` starts the preview build and nothing else, and `fixtures.ts` intercepts every `localhost:8000` call and fulfils it from `fixtures.json`. That file is typed here and schema-checked from the backend suite; `frontend/tests/README.md` explains what each half catches
-- Uses `loadEnvFile()` which does **not** expand `${VAR}` syntax — config explicitly overrides `VITE_BACKEND_URL` to work around this
+- On the host, Playwright reuses a server that already answers on that port, so a preview left running from another worktree gets tested instead of yours. The container has its own network and is not affected
+- The build under test ignores your `.env` files. `webServer.env` sets every `VITE_*` key the app reads, because Vite puts process variables above them; an empty string means unset. It sets `NODE_ENV` too, which Vite also takes from those files. A new key goes there as well, and `src/lib/environment.test.ts` fails without it. Set overrides in the shell, not in `.env`; the container recipe does not pass them on
 - Browsers: Chromium, Firefox, WebKit, Mobile Chrome (Pixel 10), Mobile Safari (iPhone 17)
 - Service workers are blocked (`serviceWorkers: 'block'`). The specs test the app and API contract, not offline behaviour. An active worker proxies fetches, and on WebKit that made route mocks fail at random: POST and PATCH requests fired from a click got "no-response"
 - The Firebase config in `playwright.config.ts` is dummy values. The SDK must initialise when the module loads, and the auth bypass means it never calls Firebase

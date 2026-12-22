@@ -8,5 +8,5 @@ description: Commit, push, and open a squash-merge PR
    - Backend (`backend/app/services/**` or `backend/app/routers/**`): `just backend mutation "<dotted.module>.*"` for each changed module
    Add tests for any real assertion gaps in the changed lines; do not block on known equivalent or deliberate best-effort survivors
 3. Stage and commit with a clear message
-4. Push and open a PR with `gh pr create --base develop` (squash-merge manually when ready). The explicit base is insurance against tooling that guesses. Do **not** touch `CHANGELOG.md` — it is generated on a release branch cut from `develop` at release time, never on a feature branch
+4. Push (with a timeout of at least 10 minutes: the pre-push hook may run the e2e suite) and open a PR with `gh pr create --base develop` (squash-merge manually when ready). The explicit base is insurance against tooling that guesses. Do **not** touch `CHANGELOG.md` — it is generated on a release branch cut from `develop` at release time, never on a feature branch
 5. Report PR URL. Merging follows the merge rule in the root `AGENTS.md` (Git Workflow)

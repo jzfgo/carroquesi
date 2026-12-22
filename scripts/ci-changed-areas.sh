@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #
-# Classify a list of changed files into the CI areas that need checking.
+# Classify a list of changed files into the areas that need checking. ci.yml
+# gates its jobs on frontend, backend and tooling; the pre-push hook
+# (scripts/pre_push_e2e.py) runs the e2e suite on e2e.
 #
 # Reads newline-separated repo-relative paths on STDIN.
 # Writes `key=value` lines on STDOUT, one per area:
@@ -53,8 +55,8 @@ FRONTEND='^(frontend/|backend/openapi\.json)'
 BACKEND='^(backend/|frontend/tests/fixtures\.json|frontend/src/lib/[A-Za-z]+Vectors\.json)'
 TOOLING='^(\.claude/hooks/|scripts/|\.agents/skills/devserver/)'
 # E2E covers the frontend area minus Markdown: no spec renders a .md file, and
-# the frontend job still runs Prettier over them. Playwright is the slowest job
-# and sometimes hangs, so a docs-only frontend diff should not wait on it.
+# the frontend job runs Prettier over them. The suite blocks the push while it
+# runs, so a docs-only frontend diff should not wait on it.
 DOCS='\.md$'
 
 emit() {
