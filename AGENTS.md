@@ -77,9 +77,16 @@ Frontend-only conventions (item row, sheets, offline, reconcile, stack, theme, t
 
 ### E2E Testing (Playwright)
 
-Run with `just frontend test-e2e-container`, which runs the suite in the Playwright image the baselines come from and passes its arguments to `playwright test`. Running on the host (`just frontend test-e2e`, `corepack pnpm test:e2e`) works only on Ubuntu 24.04, as in CI: elsewhere WebKit does not start and host fonts fail the screenshots, and a guardrail hook denies it. It runs against the **preview build**, not the dev server — changes must be built first.
+Run with `just frontend test-e2e-container`, which runs the suite in the Playwright image the baselines come from and passes its arguments to `playwright test`. Running on the host (`just frontend test-e2e`, `corepack pnpm test:e2e`) works only on Ubuntu 24.04: elsewhere WebKit does not start and host fonts fail the screenshots, and a guardrail hook denies it. It runs against the **preview build**, not the dev server — changes must be built first.
 
-Visual regression: key screens are checked via `toHaveScreenshot()` (wrapped in the `expectScreenshot` helper in `fixtures.ts`), baselines committed under `frontend/tests/*-snapshots/`. Only `chromium`/`Mobile Chrome` carry baselines. Regenerate with `just frontend update-snapshots`, which runs the container every committed baseline came out of — not a stand-in for CI, which renders on its own runner and is why there is a pixel budget at all. See `frontend/tests/README.md`. Three rules there are easy to breach by accident: the tolerance is an absolute pixel count, never a ratio; anything a screenshot shows must be deterministic — pin the clock before capturing a screen that prints a date; and the suite's timezone is pinned in `playwright.config.ts`, so every committed baseline is Madrid-rendered. Unpinning it or changing the zone hands the render environment back to the machine, which is how a baseline comes to pass while depicting the wrong day. The pin covers the **browser** only — Playwright does not touch the Node runner's `TZ`, and the vitest suite still runs at the machine's zone, so unit tests that touch dates have to be made zone-less themselves.
+**The suite runs only on your machine; CI does not have it.** The pre-push hook in `lefthook.yml` (`scripts/pre_push_e2e.py`) runs it on every push whose diff against `origin/develop` sets `e2e=true` in `scripts/ci-changed-areas.sh`, and a failure blocks the push. It tests the files on disk, so it refuses a commit that is not this worktree's HEAD and a `frontend/` with uncommitted changes. What follows from that:
+
+- **An agent runs `git push` with a timeout of at least 10 minutes.** The suite takes over a minute, and runs from different worktrees take turns
+- Dependabot PRs, commits made on GitHub and PRs from forks never run the suite by themselves. Their failures show up on the next push that touches the frontend, or in the release. Before merging a frontend dependency bump, check it out and run `just frontend test-e2e-container`
+- lefthook installs a new hook when it syncs, on the next commit, or with `just setup`. A clone that has done neither pushes without the suite
+- On an ARM Mac the amd64 image is emulated, so the suite takes longer
+
+Visual regression: key screens are checked via `toHaveScreenshot()` (wrapped in the `expectScreenshot` helper in `fixtures.ts`), baselines committed under `frontend/tests/*-snapshots/`. Only `chromium`/`Mobile Chrome` carry baselines. Regenerate with `just frontend update-snapshots`, which runs the container every committed baseline came out of. See `frontend/tests/README.md`. Three rules there are easy to breach by accident: the tolerance is an absolute pixel count, never a ratio; anything a screenshot shows must be deterministic — pin the clock before capturing a screen that prints a date; and the suite's timezone is pinned in `playwright.config.ts`, so every committed baseline is Madrid-rendered. Unpinning it or changing the zone hands the render environment back to the machine, which is how a baseline comes to pass while depicting the wrong day. The pin covers the **browser** only — Playwright does not touch the Node runner's `TZ`, and the vitest suite still runs at the machine's zone, so unit tests that touch dates have to be made zone-less themselves.
 
 A screenshot is also a weak guard for a small visual affordance: a real one can cost far less than the tolerance, so the budget lets it vanish silently. When the thing under test _is_ a style rule, assert the computed style as well.
 
@@ -156,13 +163,14 @@ Hooks in `.claude/hooks/` (wired in `.claude/settings.json` for Claude Code, `.a
 - **Create a worktree before touching any file** — `git fetch origin develop`, then `wt switch --create <branch> --base origin/develop --no-cd --yes --format=json`, then `EnterWorktree` with the path it reports (in Claude Code), start Codex from that worktree, or pass the worktree path directly to file tools (in Antigravity). `--base origin/develop` matters because `wt` does not fetch: the local `develop` is often behind, and a branch cut from it opens a PR that conflicts and never runs CI. `--yes` approves the repo's start hooks, whose prompt aborts the command when nothing can answer it. Edits are denied by _target path_, so this holds even when the session is rooted somewhere else, and worktree lifecycle goes through `wt` rather than raw `git worktree`.
 - **`--no-verify` and `LEFTHOOK=0` are denied** — fix the failing hook instead of skipping it.
 - **The e2e suite runs in the container** — off Ubuntu 24.04, `playwright test`, `test:e2e` and `test-e2e` are denied; use `just frontend test-e2e-container <args>`.
+- **A push that can change e2e results runs the whole suite first** — give `git push` at least 10 minutes. See _E2E Testing_.
 - **A turn does not end on a lint failure** — changed Python and TypeScript are re-checked when the agent tries to stop, and the turn is continued to fix them. It forces one continuation, not a loop; lefthook is the backstop at commit time.
 
 The staged-file checks are in `lefthook.yml`.
 
 ### CI
 
-All PR checks live in `.github/workflows/ci.yml`. `CI gate` is the only required status check, and `ci.yml` must never get `paths:`. The full contract is in the `ci` skill (`.agents/skills/ci/SKILL.md`), which Claude Code loads automatically when working on CI files (through its `.claude/rules/` symlink).
+All PR checks live in `.github/workflows/ci.yml`, except the e2e suite, which runs in the pre-push hook. `CI gate` is the only required status check, and `ci.yml` must never get `paths:`. The full contract is in the `ci` skill (`.agents/skills/ci/SKILL.md`), which Claude Code loads automatically when working on CI files (through its `.claude/rules/` symlink).
 
 ### Architecture Decision Records
 
@@ -172,7 +180,7 @@ When introducing a new significant tradeoff (a new infrastructure dependency, a 
 
 ### Git Workflow
 
-- Feature PRs target `develop` (the repo default branch) and are squash-merged; every push to `develop` deploys **staging**
+- Feature PRs target `develop` (the repo default branch) and are squash-merged; a push to `develop` that changes what an app is built from deploys **staging**
 - Production ships only through the deploy PR `develop` → `main`, merged with a **merge commit** (the `main` ruleset allows nothing else); pushes to `main` deploy **production**. The merge commit keeps `develop` an ancestor of `main`, so `develop` is never reset. A squash would give `main` a commit `develop` lacks, and every later deploy PR would conflict
 - Nothing else targets `main`: a fix for production lands on `develop` and ships in a release. A PR straight into `main` leaves a change staging never ran and the changelog never lists
 - Use squash merge for every PR into `develop`, release version PRs included
@@ -181,7 +189,7 @@ When introducing a new significant tradeoff (a new infrastructure dependency, a 
 - When a push or fetch over SSH hangs, go over HTTPS with gh's credentials: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push https://github.com/<owner>/<repo>.git HEAD:<branch>`. With an explicit URL, a rebased branch needs `--force-with-lease=<branch>:<remote-sha>`, since a bare `--force-with-lease` has no tracking ref to compare. `gh api repos/:owner/:repo/git/ref/heads/<branch> --jq .object.sha` reads the remote SHA
 - Branch names are short and conventional (`feat/offline-read-cache`, `fix/push-priming-feedback`), not the long name Linear suggests. The issue ID goes in the PR title
 - Linear marks an issue Done when a PR that names its ID merges. In the title or branch name the bare ID is enough. In the body it needs a closing keyword («Closes JAV-xx», one line per issue): a bare ID there links nothing, so a PR that closes several issues lists each with its own keyword. A PR that does only part of an issue must leave the ID out and link the work from a Linear comment instead
-- Dependabot PRs get no Claude review: the `@claude` workflow runs only for owners, members and collaborators. Do not ask for one. Bring a stale one up to date with `gh pr update-branch <n> --rebase`. That push is not Dependabot's, so Dependabot stops rebasing or recreating the PR on its own
+- Dependabot PRs get no Claude review and no e2e run: the `@claude` workflow runs only for owners, members and collaborators. Do not ask for one. Bring a stale one up to date with `gh pr update-branch <n> --rebase`. That push is not Dependabot's, so Dependabot stops rebasing or recreating the PR on its own
 - When asked to 'update X', assume this includes committing and pushing unless stated otherwise
 - Always check git status for untracked changes before assuming worktree is clean
 - If the current worktree contains unrelated or unexpected changes, stop and ask before proceeding

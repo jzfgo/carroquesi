@@ -105,3 +105,18 @@ pre-commit:
           exit 0
         fi
         gitleaks git --staged --no-banner --redact
+
+# The e2e suite runs here and nowhere else: CI does not have it. The script
+# decides whether the pushed commits need it. `follow` streams the output;
+# without it lefthook shows nothing until the suite ends.
+pre-push:
+  follow: true
+  jobs:
+    - name: e2e
+      use_stdin: true
+      # Naming the script through {files} keeps lefthook from skipping the job.
+      # Without a file template it runs a pre-push job only when the current
+      # branch has files to push that still exist, so a commit that only
+      # deletes files, or a push of another branch, would skip the suite.
+      files: echo scripts/pre_push_e2e.py
+      run: python3 {files}

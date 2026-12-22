@@ -51,7 +51,7 @@ not start and the screenshots fail on fonts, so a host run reports failures
 that are not the change's. The docs already said this, and a session still
 ran `npx playwright test` directly, past every recipe the docs name. The
 host is read from `/etc/os-release`; a missing file counts as another host.
-Ubuntu 24.04 is allowed because CI and the container run there. Text that
+Ubuntu 24.04 is allowed because the container runs it. Text that
 only mentions the commands is blanked first, with the same rule as
 `enforce_worktrunk.py` below, imported from `prose.py`.
 

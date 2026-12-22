@@ -144,7 +144,14 @@ next model release.
 
 ```bash
 git push -u origin chore/release-X.Y.Z
+git rev-parse HEAD   # → <tested-sha>
 ```
+
+Give the push a timeout of at least 10 minutes. It touches `frontend/package.json`,
+so the pre-push hook runs the whole e2e suite, the only run this release gets: CI
+does not have it, and the deploy PR comes from no push. Note the SHA as
+`<tested-sha>` once the push succeeds. If the branch gets more commits, the last
+one pushed counts.
 
 Do not tag locally. The tag goes on the squashed commit in `develop` (step 11);
 a tag here would point at a commit that squash-merging discards.
@@ -195,8 +202,28 @@ git log -1 --format='%H %s' origin/develop   # → <sha> chore: release X.Y.Z (#
 ```
 
 If the tip is anything else, stop and ask the user. Otherwise note that full SHA:
-it is the release commit, used again in steps 10 and 11. Then open the deploy PR
-from `develop` itself:
+it is the release commit, `<release-sha>`, used again in steps 10 and 11.
+
+Then check that the release commit has the tree the e2e suite passed on in step 7:
+
+```bash
+git diff --quiet <tested-sha> <release-sha> && echo same-tree
+```
+
+If `same-tree` does not print, another PR merged into `develop` between the
+release branch and its merge, and the suite never ran on the result. Run it on the
+release commit, in a temporary worktree:
+
+```bash
+wt switch --create chore/e2e-X.Y.Z --base <release-sha> --no-cd --format=json --yes
+just --justfile <path>/justfile --working-directory <path> frontend test-e2e-container
+wt remove chore/e2e-X.Y.Z
+```
+
+`<path>` is the one `wt` reports. If the suite fails, do not open the deploy PR:
+stop and tell the user. The fix goes into `develop` through a normal PR.
+
+Then open the deploy PR from `develop` itself:
 
 ```bash
 gh pr create \

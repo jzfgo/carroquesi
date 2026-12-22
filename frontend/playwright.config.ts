@@ -8,8 +8,6 @@ if (existsSync(ENV_FILE)) {
   loadEnvFile(ENV_FILE)
 }
 
-const IS_CI = process.env.CI
-
 const FRONTEND_PORT = process.env.FRONTEND_PORT_E2E ?? '4173'
 const FRONTEND_URL = process.env.FRONTEND_URL_E2E || 'http://localhost:4173'
 
@@ -25,9 +23,6 @@ const VITE_FIREBASE_APP_ID = '1:000000000000:web:0000000000000000000000'
 
 export default defineConfig({
   testDir: './tests',
-  forbidOnly: !!IS_CI,
-  retries: IS_CI ? 2 : 0,
-  workers: IS_CI ? 2 : undefined,
   reporter: 'html',
   use: {
     baseURL: FRONTEND_URL,
@@ -66,7 +61,7 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npm run preview -- --port ${FRONTEND_PORT}`,
     url: FRONTEND_URL,
-    reuseExistingServer: !IS_CI,
+    reuseExistingServer: true,
     env: {
       VITE_DEV_USER_ID,
       VITE_BACKEND_URL,

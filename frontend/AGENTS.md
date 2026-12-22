@@ -4,7 +4,7 @@
 
 ## E2E Testing (Playwright)
 
-Run with `just frontend test-e2e-container`. The host recipe (`just frontend test-e2e`, alias `corepack pnpm test:e2e`) is for Ubuntu 24.04 only, as in CI: elsewhere WebKit cannot run and host fonts fail the screenshots, and a guardrail hook denies it. Config: `frontend/playwright.config.ts`. Tests live in `frontend/tests/`.
+Run with `just frontend test-e2e-container`. The host recipe (`just frontend test-e2e`, alias `corepack pnpm test:e2e`) is for Ubuntu 24.04 only: elsewhere WebKit cannot run and host fonts fail the screenshots, and a guardrail hook denies it. Config: `frontend/playwright.config.ts`. Tests live in `frontend/tests/`. The pre-push hook runs the suite when a push can change its result; CI never runs it. The root `AGENTS.md` lists what that leaves uncovered.
 
 Key gotchas:
 
