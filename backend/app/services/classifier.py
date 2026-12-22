@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-import httpx
+import httpx2
 from google import genai
 from google.genai import errors, types
 
@@ -137,7 +137,7 @@ class GeminiClassifier:
             if error.code == 429 or error.code >= 500:
                 raise Unavailable from error
             raise
-        except httpx.TransportError as error:
+        except httpx2.TransportError as error:
             raise Unavailable from error
         check(response)
         return parse(response.text, len(products), vocabulary)

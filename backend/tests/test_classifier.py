@@ -1,6 +1,7 @@
 import json
+import socket
 
-import httpx
+import httpx2
 import pytest
 from google.genai import errors, types
 
@@ -187,12 +188,27 @@ def test_a_busy_or_failing_service_is_unavailable(monkeypatch, code):
         gemini.classify([Product("Leche", None)], VOCABULARY)
 
 
-@pytest.mark.parametrize("error", [httpx.ConnectError("down"), httpx.ReadTimeout("slow")])
+@pytest.mark.parametrize("error", [httpx2.ConnectError("down"), httpx2.ReadTimeout("slow")])
 def test_a_lost_connection_or_a_timeout_is_unavailable(monkeypatch, error):
     gemini, _ = _gemini(monkeypatch, error)
 
     with pytest.raises(Unavailable):
         gemini.classify([Product("Leche", None)], VOCABULARY)
+
+
+@pytest.mark.parametrize("listening", [False, True], ids=["refused", "silent"])
+def test_the_real_client_reports_a_dead_server_as_unavailable(monkeypatch, listening):
+    monkeypatch.setattr(classifier, "TIMEOUT_MS", 200)
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "false")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test")
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        if listening:
+            server.listen()
+        monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.getsockname()[1]}")
+
+        with pytest.raises(Unavailable):
+            GeminiClassifier("gemini-test").classify([Product("Leche", None)], VOCABULARY)
 
 
 def test_a_rejected_request_is_not_retried_as_unavailable(monkeypatch):
