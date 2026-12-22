@@ -1,12 +1,4 @@
 import { defineConfig, devices } from '@playwright/test'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { loadEnvFile } from 'node:process'
-
-const ENV_FILE = join(import.meta.dirname, '.env')
-if (existsSync(ENV_FILE)) {
-  loadEnvFile(ENV_FILE)
-}
 
 const FRONTEND_PORT = process.env.FRONTEND_PORT_E2E ?? '4173'
 const FRONTEND_URL = process.env.FRONTEND_URL_E2E || 'http://localhost:4173'
@@ -71,6 +63,12 @@ export default defineConfig({
       VITE_FIREBASE_STORAGE_BUCKET,
       VITE_FIREBASE_MESSAGING_SENDER_ID,
       VITE_FIREBASE_APP_ID,
+      VITE_FIREBASE_MEASUREMENT_ID: '',
+      VITE_FIREBASE_VAPID_KEY: '',
+      VITE_RECAPTCHA_SITE_KEY: '',
+      VITE_APPCHECK_DEBUG_TOKEN: '',
+      VITE_WAITLIST_ENABLED: '',
+      VITE_ENVIRONMENT_LABEL: '',
     },
   },
 })

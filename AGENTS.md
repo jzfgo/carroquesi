@@ -90,7 +90,7 @@ Visual regression: key screens are checked via `toHaveScreenshot()` (wrapped in 
 
 A screenshot is also a weak guard for a small visual affordance: a real one can cost far less than the tolerance, so the budget lets it vanish silently. When the thing under test _is_ a style rule, assert the computed style as well.
 
-The remaining gotchas — ports, dev-auth setup, the `loadEnvFile()` `${VAR}` non-expansion, and the browser matrix — are in `frontend/AGENTS.md`.
+The remaining gotchas — ports, dev-auth setup, the `VITE_*` keys the config pins, and the browser matrix — are in `frontend/AGENTS.md`.
 
 ### Store names
 

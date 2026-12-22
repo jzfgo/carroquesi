@@ -43,6 +43,7 @@ The `changes` job adds a renamed file's old path from the files API, because `--
 - **A Python change does not run it.** No backend runs in the suite: `frontend/tests/fixtures.ts` mocks every route from `fixtures.json`, and a backend contract test checks that file against the real response models.
 - **The hook refuses what it cannot test.** The container mounts `frontend/` from disk, so the pushed commit must be this worktree's HEAD, with nothing uncommitted under `frontend/`. No `docker` on PATH also blocks the push, since no CI job would catch the failure.
 - **Runs take turns.** Every worktree shares the container's `node_modules` volume. The `_playwright-container` recipe holds a lock in the shared git directory through `scripts/run_locked.py`, so a run started by hand waits too.
+- **The diff is against `origin/develop`, not the branch's remote SHA.** So a branch that touches the frontend runs the suite on every push. The remote SHA may be a commit the hook never tested, such as one the `@claude` workflow pushed.
 - **`--retries=0` stays.** Retries absorb real defects as well as noise. `frontend/tests/README.md` records the bug they hid.
 
 Nothing in GitHub runs the suite, so Dependabot PRs, commits made on GitHub, commits the `@claude` workflow pushes and PRs from forks do not get it. The root `AGENTS.md` says what to do about them, and [ADR-026](../../../docs/decisions/026-e2e-suite-in-the-pre-push-hook.md) says why the suite is not in CI.
