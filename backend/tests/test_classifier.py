@@ -207,8 +207,10 @@ def test_the_real_client_reports_a_dead_server_as_unavailable(monkeypatch, liste
             server.listen()
         monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.getsockname()[1]}")
 
-        with pytest.raises(Unavailable):
+        with pytest.raises(Unavailable) as raised:
             GeminiClassifier("gemini-test").classify([Product("Leche", None)], VOCABULARY)
+
+    assert isinstance(raised.value.__cause__, httpx2.TransportError)
 
 
 def test_a_rejected_request_is_not_retried_as_unavailable(monkeypatch):
