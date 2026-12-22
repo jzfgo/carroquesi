@@ -80,7 +80,7 @@ test('a weighed line has no format to suggest', () => {
   ).toEqual([])
 })
 
-test.each(['off', 'copied'] as const)(
+test.each(['openfoodfacts', 'copied'] as const)(
   'a guessed format (%s) counts as empty, never suggested',
   (pack_source) => {
     expect(

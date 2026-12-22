@@ -662,7 +662,7 @@ test('the Código row types a code by hand and fills only empty fields', async (
     ean: '8480000118325',
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
   expect(onToast).toHaveBeenCalledWith({
     lead: 'Código guardado.',
@@ -684,14 +684,14 @@ test('the scan button reads a code with the same flow', async () => {
     ean: '8480000118325',
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 })
 
 test.each([
   ['manual', 'brik'],
   ['name', 'brik'],
-  ['off', null],
+  ['openfoodfacts', null],
   ['copied', null],
 ] as const)(
   'a new code keeps the container unless another code gave it (%s)',
@@ -700,7 +700,7 @@ test.each([
     const { onSave } = renderSheet({
       ...blank,
       pack: { count: 1, content: 1, unit: 'l', container: 'brik' },
-      pack_source: 'off',
+      pack_source: 'openfoodfacts',
       pack_container_source: source,
     })
 
@@ -713,7 +713,7 @@ test.each([
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         pack: container ? { ...leche.pack, container } : leche.pack,
-        pack_source: 'off',
+        pack_source: 'openfoodfacts',
       }),
     )
   },
@@ -813,12 +813,12 @@ test('another code on the line asks before replacing it', async () => {
     ean: '8480000118325',
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 })
 
 test.each([
-  ['off' as const, true, 'Formato añadido desde Open Food Facts.'],
+  ['openfoodfacts' as const, true, 'Formato añadido desde Open Food Facts.'],
   ['copied' as const, true, 'Formato añadido desde Open Food Facts.'],
   ['manual' as const, false, ''],
 ])(
@@ -967,7 +967,7 @@ test('a new code whose list format matches the current one still relabels it', a
     ...blank,
     ean: '8480000118318',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 
   fireEvent.click(
@@ -990,7 +990,7 @@ test('rescanning the line own code keeps the format source it had', async () => 
     ean: leche.ean,
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 
   fireEvent.click(
@@ -1131,7 +1131,7 @@ test('a taken suggestion can be undone while the sheet is open', async () => {
     ean: '8480000118325',
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 })
 
@@ -1220,7 +1220,7 @@ test('a different format keeps the typed one and is offered with its source', as
   await saveDraft()
   expect(onSave).toHaveBeenCalledWith({
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
     ean: '8480000118325',
   })
   expect(onToast).toHaveBeenCalledWith({
@@ -1237,7 +1237,7 @@ test('opening the sheet looks nothing up: no suggestion without a scan', async (
 })
 
 test.each([
-  ['off' as const, 'de Open Food Facts'],
+  ['openfoodfacts' as const, 'de Open Food Facts'],
   ['copied' as const, 'de tu lista'],
 ])('a format with source %s says where it came from', (pack_source, label) => {
   renderSheet({
@@ -1397,7 +1397,7 @@ test('an AI guess reads in normal weight behind a Sparkles badge, tip closed', (
 })
 
 test('a category from Open Food Facts is a fact with its source', () => {
-  renderSheet({ ...guessed, category_source: 'off' })
+  renderSheet({ ...guessed, category_source: 'openfoodfacts' })
 
   expect(screen.getByText('Leches')).not.toHaveClass(
     'ficha__field-value--guess',

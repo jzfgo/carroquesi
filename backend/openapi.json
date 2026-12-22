@@ -593,7 +593,7 @@
               {
                 "enum": [
                   "typed",
-                  "off",
+                  "openfoodfacts",
                   "ai"
                 ],
                 "type": "string"
@@ -661,7 +661,7 @@
                   "manual",
                   "name",
                   "receipt",
-                  "off",
+                  "openfoodfacts",
                   "copied"
                 ],
                 "type": "string"
@@ -679,7 +679,7 @@
                   "manual",
                   "name",
                   "receipt",
-                  "off",
+                  "openfoodfacts",
                   "copied"
                 ],
                 "type": "string"
@@ -915,7 +915,7 @@
                   "manual",
                   "name",
                   "receipt",
-                  "off",
+                  "openfoodfacts",
                   "copied"
                 ],
                 "type": "string"

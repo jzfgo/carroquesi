@@ -7,7 +7,7 @@ from pytest_httpx import HTTPXMock
 from sqlmodel import Session, select
 
 from app.db.models import BarcodeCache, ListItem, User
-from app.services.off_product import FIELDS
+from app.services.openfoodfacts_product import FIELDS
 
 OFF_MAHOU = {
     "status": "success",
@@ -60,7 +60,7 @@ def test_valid_ean8_accepted(client: TestClient, httpx_mock: HTTPXMock):
     assert client.get("/barcode/12345678").status_code == 200
 
 
-def test_returns_product_from_off(client: TestClient, httpx_mock: HTTPXMock):
+def test_returns_product_from_openfoodfacts(client: TestClient, httpx_mock: HTTPXMock):
     httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_MAHOU)
     data = client.get("/barcode/8411327122016").json()
     assert data["name"] == "Cerveza especial"
@@ -295,7 +295,7 @@ def test_off_is_called_with_our_headers_and_a_timeout(client: TestClient, monkey
         calls.append(kwargs)
         return httpx.Response(404, json=OFF_NOT_FOUND)
 
-    monkeypatch.setattr("app.services.off_product.httpx.get", fake_get)
+    monkeypatch.setattr("app.services.openfoodfacts_product.httpx.get", fake_get)
     client.get(f"/barcode/{_EAN13}")
 
     expected = {"params": {"fields": FIELDS}, "headers": HEADERS, "timeout": 5.0}

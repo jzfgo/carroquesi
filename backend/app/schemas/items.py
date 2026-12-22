@@ -10,7 +10,7 @@ ContentUnit = Literal["g", "kg", "ml", "cl", "dl", "l"]
 ITEM_NAME_MAX_LENGTH = 200
 CONTAINER_MAX_LENGTH = 40
 
-PackSource = Literal["manual", "name", "receipt", "off", "copied"]
+PackSource = Literal["manual", "name", "receipt", "openfoodfacts", "copied"]
 
 
 class PackFormat(BaseModel):

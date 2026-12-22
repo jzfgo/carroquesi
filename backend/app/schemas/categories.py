@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-CategorySource = Literal["typed", "off", "ai"]
+CategorySource = Literal["typed", "openfoodfacts", "ai"]
 
 
 class CategoryRead(BaseModel):

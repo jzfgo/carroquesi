@@ -30,12 +30,12 @@ FIELDS = ",".join(
 )
 
 
-class OffUnavailable(Exception):
+class OpenFoodFactsUnavailable(Exception):
     pass
 
 
 @dataclass(frozen=True)
-class OffProduct:
+class OpenFoodFactsProduct:
     name: str
     brand: str | None
     stores: str | None
@@ -44,7 +44,7 @@ class OffProduct:
     category: str | None
 
 
-def _read(product: dict) -> OffProduct | None:
+def _read(product: dict) -> OpenFoodFactsProduct | None:
     name = (
         product.get("product_name_es")
         or product.get("product_name")
@@ -55,7 +55,7 @@ def _read(product: dict) -> OffProduct | None:
     if not name:
         return None
     brand = (product.get("brands") or "").split(",")[0].strip() or None
-    return OffProduct(
+    return OpenFoodFactsProduct(
         name=name,
         brand=brand,
         stores=product.get("stores") or None,
@@ -65,7 +65,7 @@ def _read(product: dict) -> OffProduct | None:
     )
 
 
-def fetch_product(ean: str) -> OffProduct | None:
+def fetch_product(ean: str) -> OpenFoodFactsProduct | None:
     unanswered = False
     for url_template in SISTER_SITES:
         try:
@@ -79,7 +79,7 @@ def fetch_product(ean: str) -> OffProduct | None:
             unanswered = True
             continue
         if resp.status_code == 429:
-            raise OffUnavailable
+            raise OpenFoodFactsUnavailable
         if resp.status_code not in ANSWER_STATUSES:
             unanswered = True
             continue
@@ -99,5 +99,5 @@ def fetch_product(ean: str) -> OffProduct | None:
             return found
 
     if unanswered:
-        raise OffUnavailable
+        raise OpenFoodFactsUnavailable
     return None

@@ -47,7 +47,7 @@ only by missing categories.
 A per-list product registry, `list_products`: `(list_id, name_folded,
 brand_folded)` unique, the two halves of `product_key`
 (`app/services/fold.py`), with `category` (an id from the vocabulary
-below) and `category_source` (`off`, `ai`, `typed`). Lines keep their text
+below) and `category_source` (`openfoodfacts`, `ai`, `typed`). Lines keep their text
 and resolve to a row through `product_key`, with no foreign key. A rename
 moves the line to another row. This is ADR-013's pattern.
 
@@ -55,7 +55,7 @@ It is per list because a product key is a list's own text: «Leche» in one
 list need not be «Leche» in another. A shared table keyed by text would
 leak one list's naming into another (JAV-242, «each list stays isolated»).
 What is objective stays shared and keyed by EAN:
-`barcode_cache.categories_tags`, the source of every `off` category.
+`barcode_cache.categories_tags`, the source of every `openfoodfacts` category.
 
 A row is created when its product first needs a category, not for every
 product. A product with no row has no category. A rename to a product key
@@ -73,7 +73,7 @@ household categories at one useful depth («en:whole-milks»,
 `categories` table: the id, the Spanish name the app shows, and the
 taxonomy the id comes from (`taxonomy`: `food`, `products`, `beauty`,
 `petfood` or `cqs`). These names differ from `category_source`, where
-`off` means «from an EAN lookup», whatever taxonomy the id is in.
+`openfoodfacts` means «from an EAN lookup», whatever taxonomy the id is in.
 
 *(Amended 2026-12-21: the Open Food Facts food taxonomy has no
 household, hygiene or pet categories. So an id may come from any of the
@@ -145,17 +145,17 @@ from a few hundred options than from thousands.
 
 ### Precedence
 
-`typed` beats `off` beats `ai`: from the most deterministic source to the
+`typed` beats `openfoodfacts` beats `ai`: from the most deterministic source to the
 least. A typed category is never replaced. An EAN that gives a category
-replaces one from the AI. An `off` category stays when no line carries
+replaces one from the AI. An `openfoodfacts` category stays when no line carries
 its EAN any more. When a product's lines carry several EANs with
 different categories, the most recent line whose EAN gives one wins: the
 one with the latest `created_at`, which a pending line has too.
 
-*(Amended 2026-12-21: in the pilot, where the `off` category and the AI
+*(Amended 2026-12-21: in the pilot, where the `openfoodfacts` category and the AI
 disagreed, the AI was better in about 11 of 16 products. The order stays
 for now: only about 10 % of lines get a category from their EAN, so this
-touches 2 to 3 % of them, and an `off` category needs no consent and is
+touches 2 to 3 % of them, and an `openfoodfacts` category needs no consent and is
 not a guess. Revisit it with JAV-400's data.)*
 
 ### Classifying products with no EAN
@@ -172,7 +172,7 @@ Each run works in two steps.
 
 1. **Fill from the EAN lookup,** for every list. A product with no
    `typed` category takes the vocabulary tag of its most recent line whose
-   EAN has one in `barcode_cache`, over an `ai` guess or an older `off`
+   EAN has one in `barcode_cache`, over an `ai` guess or an older `openfoodfacts`
    category. This is the backfill for lines that got their EAN before this
    ships, and the catch-up for an EAN that was not cached yet when its line
    got it. No data leaves the backend, so no flag or consent gates it. No
@@ -187,7 +187,7 @@ Each run works in two steps.
    A product is a candidate when one of the list's lines names it, pending
    or bought, and it has no category. A category is written as `ai` only
    if, at the time of the write, the row still has no category or still
-   has `ai`. So an `off` or `typed` category stored while the batch runs
+   has `ai`. So an `openfoodfacts` or `typed` category stored while the batch runs
    is never overwritten. A «none» writes nothing to `list_products`. The
    first run reaches every product the list already has.
 

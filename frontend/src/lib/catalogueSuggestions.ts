@@ -33,7 +33,7 @@ export function differingFields(
       )
     }
     if (line.price_per === 'KILOGRAM') return false
-    if (line.pack_source === 'off' || line.pack_source === 'copied') {
+    if (line.pack_source === 'openfoodfacts' || line.pack_source === 'copied') {
       return false
     }
     const pack = line.pack ?? null

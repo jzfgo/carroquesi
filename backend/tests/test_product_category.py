@@ -10,7 +10,7 @@ from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct, P
 from app.db.session import get_session
 from app.routers import internal
 from app.services.classifier import get_classifier
-from app.services.product_category import category_from_tags, fill_from_off
+from app.services.product_category import category_from_tags, fill_from_openfoodfacts
 
 LECHE = "8410000000017"
 LECHE_OTRA = "8410000000024"
@@ -90,7 +90,7 @@ def test_a_line_added_with_an_ean_places_its_product(client: TestClient, session
 
     _add(client, list_id, "Leche Entera", brand="Pascual", ean=LECHE)
 
-    assert _rows(session) == {("leche entera", "pascual"): ("en:whole-milks", "off")}
+    assert _rows(session) == {("leche entera", "pascual"): ("en:whole-milks", "openfoodfacts")}
 
 
 def test_an_ean_with_no_known_tag_writes_nothing(client: TestClient, session: Session):
@@ -108,7 +108,7 @@ def test_an_ean_set_from_the_ficha_replaces_an_ai_guess(client: TestClient, sess
 
     client.patch(f"/lists/{list_id}/items/{item['id']}", json={"ean": LECHE})
 
-    assert _rows(session) == {("leche", ""): ("en:whole-milks", "off")}
+    assert _rows(session) == {("leche", ""): ("en:whole-milks", "openfoodfacts")}
 
 
 def test_an_ean_never_replaces_a_typed_category(client: TestClient, session: Session):
@@ -128,7 +128,7 @@ def test_a_typed_category_out_of_the_vocabulary_counts_as_none(
 
     _add(client, list_id, "Leche", ean=LECHE)
 
-    assert _rows(session) == {("leche", ""): ("en:whole-milks", "off")}
+    assert _rows(session) == {("leche", ""): ("en:whole-milks", "openfoodfacts")}
 
 
 def test_the_most_recent_line_with_a_category_wins(client: TestClient, session: Session):
@@ -138,7 +138,7 @@ def test_the_most_recent_line_with_a_category_wins(client: TestClient, session: 
 
     _add(client, list_id, "Leche", ean=LECHE_OTRA)
 
-    assert _rows(session) == {("leche", ""): ("en:skimmed-milks", "off")}
+    assert _rows(session) == {("leche", ""): ("en:skimmed-milks", "openfoodfacts")}
 
 
 def test_a_rename_copies_the_category_and_its_source(client: TestClient, session: Session):
@@ -168,11 +168,11 @@ def test_a_rename_keeps_the_new_products_own_category(client: TestClient, sessio
 def test_a_brand_change_is_a_rename(client: TestClient, session: Session):
     list_id = _list(client)
     item = _add(client, list_id, "Leche")
-    _store(session, list_id, "leche", "en:milks", "off")
+    _store(session, list_id, "leche", "en:milks", "openfoodfacts")
 
     client.patch(f"/lists/{list_id}/items/{item['id']}", json={"brand": "Pascual"})
 
-    assert _rows(session)[("leche", "pascual")] == ("en:milks", "off")
+    assert _rows(session)[("leche", "pascual")] == ("en:milks", "openfoodfacts")
 
 
 def test_a_close_line_rename_copies_the_category(client: TestClient, session: Session):
@@ -205,7 +205,7 @@ def test_a_close_new_item_with_an_ean_places_its_product(client: TestClient, ses
     )
 
     assert response.status_code == 200
-    assert _rows(session) == {("leche", ""): ("en:whole-milks", "off")}
+    assert _rows(session) == {("leche", ""): ("en:whole-milks", "openfoodfacts")}
 
 
 @pytest.mark.usefixtures("foreign_keys_enforced")
@@ -231,7 +231,7 @@ def test_a_line_that_inherits_an_ean_places_its_product(client: TestClient, sess
     item = _add(client, list_id, "Leche")
 
     assert item["ean"] == LECHE
-    assert _rows(session) == {("leche", ""): ("en:whole-milks", "off")}
+    assert _rows(session) == {("leche", ""): ("en:whole-milks", "openfoodfacts")}
 
 
 def test_a_rebuy_places_its_product(client: TestClient, session: Session):
@@ -247,7 +247,7 @@ def test_a_rebuy_places_its_product(client: TestClient, session: Session):
     response = client.post(f"/lists/{list_id}/purchases/{trip.id}/items/{old['id']}/rebuy")
 
     assert response.status_code == 201
-    assert _rows(session) == {("leche", ""): ("en:whole-milks", "off")}
+    assert _rows(session) == {("leche", ""): ("en:whole-milks", "openfoodfacts")}
 
 
 def test_the_fill_places_products_from_cached_eans(client: TestClient, session: Session):
@@ -256,9 +256,9 @@ def test_the_fill_places_products_from_cached_eans(client: TestClient, session: 
     _line(session, list_id, "Cosa", NADA)
     _line(session, list_id, "Pan", None)
 
-    assert fill_from_off(session).placed == 1
+    assert fill_from_openfoodfacts(session).placed == 1
 
-    assert _rows(session) == {("leche", "pascual"): ("en:whole-milks", "off")}
+    assert _rows(session) == {("leche", "pascual"): ("en:whole-milks", "openfoodfacts")}
 
 
 def test_the_fill_replaces_ai_and_keeps_typed(client: TestClient, session: Session):
@@ -268,10 +268,10 @@ def test_the_fill_replaces_ai_and_keeps_typed(client: TestClient, session: Sessi
     _store(session, list_id, "leche", "en:milks", "ai")
     _store(session, list_id, "desnatada", "en:milks", "typed")
 
-    assert fill_from_off(session).placed == 1
+    assert fill_from_openfoodfacts(session).placed == 1
 
     assert _rows(session) == {
-        ("leche", ""): ("en:whole-milks", "off"),
+        ("leche", ""): ("en:whole-milks", "openfoodfacts"),
         ("desnatada", ""): ("en:milks", "typed"),
     }
 
@@ -279,9 +279,9 @@ def test_the_fill_replaces_ai_and_keeps_typed(client: TestClient, session: Sessi
 def test_a_second_fill_writes_nothing(client: TestClient, session: Session):
     list_id = _list(client)
     _line(session, list_id, "Leche", LECHE)
-    fill_from_off(session)
+    fill_from_openfoodfacts(session)
 
-    assert fill_from_off(session).placed == 0
+    assert fill_from_openfoodfacts(session).placed == 0
 
 
 def test_the_fill_keeps_each_list_apart(client: TestClient, session: Session, second_list):
@@ -289,7 +289,7 @@ def test_the_fill_keeps_each_list_apart(client: TestClient, session: Session, se
     _line(session, list_id, "Leche", LECHE)
     _line(session, second_list["id"], "Leche", LECHE_OTRA)
 
-    fill_from_off(session)
+    fill_from_openfoodfacts(session)
 
     session.expire_all()
     by_list = {row.list_id: row.category for row in session.exec(select(ListProduct)).all()}
@@ -371,7 +371,7 @@ def test_a_line_of_another_brand_is_skipped(client: TestClient, session: Session
 
     assert _add(client, list_id, "Leche", ean=NADA)["ean"] == NADA
 
-    assert _rows(session)[("leche", "")] == ("en:whole-milks", "off")
+    assert _rows(session)[("leche", "")] == ("en:whole-milks", "openfoodfacts")
 
 
 def test_a_rename_never_replaces_an_ai_guess(client: TestClient, session: Session):
@@ -393,12 +393,12 @@ def test_the_fill_takes_each_products_most_recent_line(client: TestClient, sessi
     _line(session, list_id, "Yogur", LECHE_OTRA)
     _line(session, list_id, "Batido", LECHE)
 
-    assert fill_from_off(session).placed == 3
+    assert fill_from_openfoodfacts(session).placed == 3
 
     assert _rows(session) == {
-        ("leche", ""): ("en:skimmed-milks", "off"),
-        ("yogur", ""): ("en:skimmed-milks", "off"),
-        ("batido", ""): ("en:whole-milks", "off"),
+        ("leche", ""): ("en:skimmed-milks", "openfoodfacts"),
+        ("yogur", ""): ("en:skimmed-milks", "openfoodfacts"),
+        ("batido", ""): ("en:whole-milks", "openfoodfacts"),
     }
 
 
@@ -409,20 +409,20 @@ def test_the_fill_goes_on_past_a_typed_product(client: TestClient, session: Sess
     _line(session, list_id, "Leche", LECHE)
     _line(session, list_id, "Yogur", LECHE)
 
-    assert fill_from_off(session).placed == 2
+    assert fill_from_openfoodfacts(session).placed == 2
 
-    assert _rows(session)[("batido", "")] == ("en:whole-milks", "off")
-    assert _rows(session)[("yogur", "")] == ("en:whole-milks", "off")
+    assert _rows(session)[("batido", "")] == ("en:whole-milks", "openfoodfacts")
+    assert _rows(session)[("yogur", "")] == ("en:whole-milks", "openfoodfacts")
 
 
 def test_the_fill_goes_on_past_a_product_already_placed(client: TestClient, session: Session):
     list_id = _list(client)
-    _store(session, list_id, "leche", "en:whole-milks", "off")
+    _store(session, list_id, "leche", "en:whole-milks", "openfoodfacts")
     _line(session, list_id, "Batido", LECHE)
     _line(session, list_id, "Leche", LECHE)
     _line(session, list_id, "Yogur", LECHE)
 
-    assert fill_from_off(session).placed == 2
+    assert fill_from_openfoodfacts(session).placed == 2
 
 
 def test_another_lists_row_is_left_alone(client: TestClient, session: Session, second_list):

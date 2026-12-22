@@ -6,7 +6,7 @@ from sqlalchemy import event
 from sqlmodel import Session, select
 
 from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct, Purchase
-from app.services.product_category import fill_from_off
+from app.services.product_category import fill_from_openfoodfacts
 
 LECHE = "8410000000017"
 
@@ -138,7 +138,7 @@ def test_a_list_read_does_not_query_per_line(client: TestClient, session: Sessio
     one = _statements(session, lambda: client.get(f"/lists/{list_id}/items"))
     for name in ("Agua", "Pan", "Huevos"):
         _add(client, list_id, name)
-        _store(session, list_id, name.lower(), "en:waters", "off")
+        _store(session, list_id, name.lower(), "en:waters", "openfoodfacts")
 
     assert _statements(session, lambda: client.get(f"/lists/{list_id}/items")) == one
 
@@ -210,7 +210,7 @@ def test_accepting_the_guess_survives_the_nightly_fill(client: TestClient, sessi
     session.commit()
 
     client.patch(f"/lists/{list_id}/items/{item['id']}", json={"category": "en:milks"})
-    fill_from_off(session)
+    fill_from_openfoodfacts(session)
 
     assert _rows(session) == {"leche": ("en:milks", "typed")}
 
