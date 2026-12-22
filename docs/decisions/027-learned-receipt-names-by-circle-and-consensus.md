@@ -30,8 +30,9 @@ fits, it falls back to the fuzzy match.
 
 **People who share a list are one voice.** Voters for a name are grouped by
 the lists they share today. The link is transitive among those voters: if A
-shares a list with B, and B with C, the three are one voice. Only today's lists count, so someone who
-left a list, or belongs to none, is a voice of their own.
+shares a list with B, and B with C, the three are one voice. Only today's
+lists count, so someone who left a list, or belongs to none, is a voice of
+their own.
 
 **Names are compared as the matcher compares them:** without case, accents
 or format, so «Limón» and «LIMON 1L» add up.
