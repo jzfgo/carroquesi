@@ -596,6 +596,25 @@ def test_the_endpoint_reports_the_ai_placements(
     assert resp.json() == {"placed_from_ean": 0, "placed_by_ai": 1}
 
 
+def test_the_endpoint_logs_the_start_and_the_end_of_a_run(
+    trigger, client: TestClient, session: Session, user: User, caplog, monkeypatch
+):
+    app, triggered = trigger
+    monkeypatch.setattr(internal, "time", SimpleNamespace(monotonic=iter([100.0, 103.6]).__next__))
+    _consent(session, user)
+    _add(client, _list(client), "Leche")
+    app.dependency_overrides[get_classifier] = FakeClassifier
+
+    with caplog.at_level(logging.INFO, logger="app.routers.internal"):
+        triggered.post("/internal/products/classify", headers={"X-Trigger-Token": "s3cret"})
+
+    messages = [r.getMessage() for r in caplog.records if r.name == "app.routers.internal"]
+    assert messages == [
+        "classify run started",
+        "classify run done placed_from_ean=0 placed_by_ai=1 seconds=4",
+    ]
+
+
 def test_the_endpoint_skips_the_ai_with_no_model(
     trigger, client: TestClient, session: Session, user: User, monkeypatch
 ):
