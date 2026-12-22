@@ -136,7 +136,7 @@ function chart(rows,k,r,open){
   return {lines,bands,text:'Entre '+eur(lo)+' y '+eur(hi)+' €/L'};
 }
 class Component extends DCLogic {
-  constructor(p){super(p);this.state={k:'t',r:'1a',f:[],pop:false,open:'Ahorramas',all:false,c:0,l:0,e:0};}
+  constructor(p){super(p);this.state={k:'t',r:'1a',f:[],pop:false,open:null,all:false,c:0,l:0,e:0};}
   renderVals(){
     const s=this.state,set=o=>this.setState(o),ki=s.k==='t'?2:1;
     const rows=DATA.filter(e=>!s.f.length||s.f.includes(e[5]));
@@ -148,7 +148,7 @@ class Component extends DCLogic {
     return {
       isT:s.k==='t',isM:s.k==='m',cT:s.k==='t'?'var(--i0)':'var(--i1)',cM:s.k==='m'?'var(--i0)':'var(--i1)',
       segX:s.k==='t'?'translateX(0)':'translateX(calc(100% + 3px))',
-      goT:go('t','Ahorramas'),goM:go('m','Central Lechera Asturiana'),
+      goT:go('t',null),goM:go('m',null),
       pop:s.pop,popR:s.pop?'rotate(180deg)':'rotate(0deg)',togglePop:()=>set({pop:!s.pop}),
       fLabel:s.f.length?Object.keys(cnt).filter(x=>s.f.includes(x)).length>2?s.f.length+' formatos':['1 L','1,5 L','6 × 200 ml'].filter(x=>s.f.includes(x)).join(', '):'Todos',
       formats:['1 L','1,5 L','6 × 200 ml'].map(n=>{const on=s.f.includes(n);return {name:n,n:cnt[n],on,cls:on?'bx on':'bx',pick:()=>set({f:on?s.f.filter(x=>x!==n):[...s.f,n],c:s.c+1,l:s.l+1})};}),

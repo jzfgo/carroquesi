@@ -60,8 +60,10 @@ React from a CDN.
 - «Por tienda» or «Por marca», with the segmented control of Ajustes ›
   Apariencia. It opens on «Por tienda». The control shows only with two
   written brands or more; «Sin marca» does not count.
-- One row per store or brand, latest purchase first. A tap opens its
-  purchases; one row is open at a time. Past four, «Ver las 20» shows them all.
+- One row per store or brand, latest purchase first. Every row is closed on
+  entry and after a change of view; the frames have one open to show its
+  purchases. A tap opens a row, and only one is open at a time. It shows
+  four purchases; with five or more, «Ver las 20» shows them all.
 - Each purchase says what the group does not: the brand in «Por tienda», the
   store in «Por marca». It adds the product's name when the category holds
   several.
@@ -74,22 +76,21 @@ React from a CDN.
 ## The chart
 
 - One line per store or brand: the mean price of each step. The band goes from
-  the minimum to the maximum. In «Por marca» only the open row has a band. The
-  open row's line is thicker.
+  the minimum to the maximum. In «Por marca» only the open row has a
+  band, so with every row closed there are none. The open row's line is
+  thicker.
 - Smooth monotone cubic curves: they pass through every mean and never go past
   the values.
-- Between two purchases that are far apart, a dashed line at the last price.
-  Only time decides it, not the store. Nothing is drawn before the first
+- Between two purchases that are far apart, a dashed line holds the last
+  price, then bends into the next mean over the last 26px at most. Only time decides it, not the store. Nothing is drawn before the first
   purchase or after the last.
 - Fixed ranges that end today. The axis does not change with the data.
 
-  | Range          | Step    | Dashed when there is | Note                               |
-  | -------------- | ------- | -------------------- | ---------------------------------- |
-  | 1 año, 6 meses | month   | an empty month       | «Meses sin compras: …»             |
-  | 3 meses        | 15 days | an empty step        | «Quincenas sin compras: …»         |
-  | 1 mes          | day     | more than 7 days     | «Más de una semana sin compras: …» |
-
-  Every note ends in «se mantiene el último precio.»
+  | Range          | Step    | Dashed when there is | Note                                                           |
+  | -------------- | ------- | -------------------- | -------------------------------------------------------------- |
+  | 1 año, 6 meses | month   | an empty month       | «Meses sin compras: se mantiene el último precio.»             |
+  | 3 meses        | 15 days | an empty step        | «Quincenas sin compras: se mantiene el último precio.»         |
+  | 1 mes          | day     | more than 7 days     | «Más de una semana sin compras: se mantiene el último precio.» |
 
 - First range shown: the shortest one that holds the category's first
   purchase, or 1 año. The item sheet's chart uses the same one.
@@ -167,5 +168,4 @@ Eight, in this order, from the most bought store or brand to the least:
 - Reduced prices and purchases with no price. The rules of
   `jav-226-markdowns/` still hold: a reduced price is marked in the list and
   stays out of the lines, the bands and «Entre … y …».
-- Which row is open on entry. The frames have one open to show its purchases.
 - Whether categories become generic names (JAV-434).
