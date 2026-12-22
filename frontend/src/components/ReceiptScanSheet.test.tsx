@@ -1006,6 +1006,49 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     ])
   })
 
+  it('shows the scanned code under the name field', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    expect(screen.queryByRole('button', { name: 'Quitar código' })).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'leer código' }))
+    expect(screen.getByText('8410000000123')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Quitar código' }),
+    ).toBeInTheDocument()
+  })
+
+  it('saves no code once the scanned one is removed', async () => {
+    const { onConfirm } = renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'leer código' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar código' }))
+    expect(screen.queryByText('8410000000123')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [, , newItems] = onConfirm.mock.calls[0]
+    expect(newItems).toEqual([expect.objectContaining({ ean: null })])
+  })
+
+  it('hides the scanned code when a code is typed in the name', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'leer código' }))
+    fireEvent.change(screen.getByPlaceholderText(/Nombre del producto/), {
+      target: { value: 'Cacahuetes |8410000000999' },
+    })
+    expect(screen.queryByRole('button', { name: 'Quitar código' })).toBeNull()
+  })
+
   it('saves no code when a suggestion is picked without a scan', async () => {
     const onFetchSuggestions = vi.fn(async () => [
       { name: 'Cacahuetes', brand: 'Otra', stores: [] },
