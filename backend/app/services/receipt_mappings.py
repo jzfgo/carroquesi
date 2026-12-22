@@ -70,6 +70,8 @@ def learned_names(
         )
         .order_by(col(ReceiptNameMapping.updated_at).desc())
     ).all()
+    if not rows:
+        return {}
     votes: dict[str, dict[str, str]] = {}
     for receipt_name, item_name, voter in rows:
         votes.setdefault(receipt_name, {})[voter] = normalise(name_without_format(item_name))

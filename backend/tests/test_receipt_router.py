@@ -1099,6 +1099,26 @@ def test_a_scan_prefers_the_scanners_own_name_over_another_members(
     assert [m["item_id"] for m in response.json()["matched"]] == ["Lejía"]
 
 
+def test_a_scan_uses_a_name_three_strangers_agree_on(client, session, user):
+    session.add(ListItem(id="item-lejia", list_id=LIST_ID, name="Lejía", added_by=user.id))
+    for n in range(3):
+        session.add(
+            ReceiptNameMapping(
+                store="mercadona",
+                receipt_name="xq zt",
+                item_name="Lejía",
+                confirmed_by=f"stranger-{n}",
+            )
+        )
+    session.commit()
+
+    body = _unit_body()
+    body["lines"][0]["name"] = "XQ ZT"
+    response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
+
+    assert [m["item_id"] for m in response.json()["matched"]] == ["item-lejia"]
+
+
 def test_mapping_written_by_apply_is_found_by_the_next_scan(client, session, user):
     session.add(
         ListItem(

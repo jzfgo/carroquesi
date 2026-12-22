@@ -105,6 +105,14 @@ def test_the_crowd_name_with_more_voices_comes_first(session: Session):
     assert _learned(session) == ["lejia", "leche"]
 
 
+def test_a_tie_in_the_crowd_goes_to_the_newest_name(session: Session):
+    for n in range(3):
+        _confirm(session, f"a-{n}", "Leche")
+        _confirm(session, f"b-{n}", "Lejía", day=1)
+
+    assert _learned(session) == ["lejia", "leche"]
+
+
 def test_two_from_one_list_do_not_silence_the_others(session: Session):
     for day, (user, list_id) in enumerate([("d", "l1"), ("c", "l3"), ("b", "l2"), ("a", "l1")]):
         _join(session, list_id, user)
