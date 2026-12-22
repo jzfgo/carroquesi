@@ -1,4 +1,4 @@
-from app.schemas.prices import PriceCreate, PriceEntry, PriceHistoryResponse
+from app.schemas.prices import PriceCreate, PriceEntry, PriceHistoryEntry, PriceHistoryResponse
 
 
 def test_price_create_defaults():
@@ -22,14 +22,16 @@ def test_price_create_rejects_zero():
 
 
 def test_price_history_response_structure():
-    entry = PriceEntry(amount=1.99, price_per=None, store="Mercadona")
-    resp = PriceHistoryResponse(entries=[entry])
+    entry = PriceHistoryEntry(
+        name="Leche", brand=None, own=True, amount=1.99, price_per=None, store="Mercadona"
+    )
+    resp = PriceHistoryResponse(entries=[entry], category=None, store_order=["mercadona"])
     assert len(resp.entries) == 1
     assert resp.entries[0].amount == 1.99
 
 
 def test_price_history_empty():
-    resp = PriceHistoryResponse(entries=[])
+    resp = PriceHistoryResponse(entries=[], category=None, store_order=[])
     assert resp.entries == []
 
 

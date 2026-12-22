@@ -26,6 +26,10 @@ const entry = (amount: number, store: string, day: string) => ({
   quantity: null,
   reduced: false,
   price_before: null,
+  pack: null,
+  name: CAFE.name,
+  brand: CAFE.brand,
+  own: true,
 })
 
 async function boxOf(locator: Locator) {
@@ -53,7 +57,7 @@ async function openFicha(
   await page.route(new RegExp(`/items/${CAFE.id}/prices`), (route) =>
     route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ entries }),
+      body: JSON.stringify({ entries, category: null, store_order: [] }),
     }),
   )
   await page.goto(`/lists/${LIST_ID}`)
@@ -63,7 +67,7 @@ async function openFicha(
     .locator('.item-card__body')
     .click()
   const ficha = page.locator('.item-ficha-sheet')
-  await expect(ficha.locator('.phb__store-row').first()).toBeVisible()
+  await expect(ficha.locator('.ficha__section').first()).toBeVisible()
   return ficha
 }
 
@@ -72,8 +76,7 @@ test.use({ reducedMotion: 'reduce' })
 for (const width of [360, 412]) {
   test(`the ficha sits on the grid at ${width}px`, async ({ page }) => {
     const ficha = await openFicha(page, width)
-    await ficha.locator('.phb__store-row').first().click()
-    await expect(ficha.locator('.phb__record').first()).toBeVisible()
+    await expect(ficha.locator('button.ficha__last')).toBeVisible()
 
     const amountEnd = width - AMOUNT_END
     expect((await boxOf(ficha.locator('.ficha__title'))).x).toBeCloseTo(
@@ -104,20 +107,12 @@ for (const width of [360, 412]) {
     for (let i = 0; i < labelCount; i++) {
       expect((await boxOf(labels.nth(i))).x).toBeCloseTo(LABEL_X, 0)
     }
-    expect(right(await boxOf(ficha.locator('.phb__store-price')))).toBeCloseTo(
-      amountEnd,
-      0,
-    )
-    expect(
-      right(await boxOf(ficha.locator('.phb__record-figure'))),
-    ).toBeCloseTo(amountEnd, 0)
     expect(
       right(await boxOf(ficha.locator('.ficha__field-value'))),
     ).toBeCloseTo(amountEnd, 0)
-    expect(right(await boxOf(ficha.locator('.phb__chevron')))).toBeCloseTo(
-      width - GUTTER,
-      0,
-    )
+    expect(
+      right(await boxOf(ficha.locator('.ficha__last-chevron'))),
+    ).toBeCloseTo(width - GUTTER, 0)
     expect(
       right(await boxOf(ficha.locator('.ficha__field-chevron'))),
     ).toBeCloseTo(width - GUTTER, 0)
@@ -137,11 +132,11 @@ for (const width of [360, 412]) {
     expect(lastEyebrow.y - bottom(title)).toBeCloseTo(GROUP_GAP, 0)
 
     const sections = ficha.locator('.ficha__section')
-    const history = await boxOf(ficha.locator('.phb'))
+    const price = await boxOf(ficha.locator('.ficha__last'))
     const product = await boxOf(
       sections.nth(0).locator('.ficha__section-eyebrow'),
     )
-    expect(product.y - bottom(history)).toBeCloseTo(GROUP_GAP, 0)
+    expect(product.y - bottom(price)).toBeCloseTo(GROUP_GAP, 0)
     const productSection = await boxOf(sections.nth(0))
     const trail = await boxOf(
       sections.nth(1).locator('.ficha__section-eyebrow'),
@@ -152,13 +147,46 @@ for (const width of [360, 412]) {
   test(`a ficha with no last price keeps the group gap at ${width}px`, async ({
     page,
   }) => {
-    const ficha = await openFicha(page, width, [
-      { ...entry(0, 'Mercadona', '07-01'), amount: null, is_sin_precio: true },
-    ])
+    const ficha = await openFicha(page, width, [])
     await expect(ficha.locator('.ficha__last')).toHaveCount(0)
     const title = await boxOf(ficha.locator('.ficha__title'))
-    const firstRow = await boxOf(ficha.locator('.phb__store-row'))
-    expect(firstRow.y - bottom(title)).toBeCloseTo(GROUP_GAP, 0)
+    const product = await boxOf(ficha.locator('.ficha__section-eyebrow'))
+    expect(product.y - bottom(title)).toBeCloseTo(GROUP_GAP, 0)
+  })
+
+  test(`the history sits on the grid at ${width}px`, async ({ page }) => {
+    const ficha = await openFicha(page, width)
+    await ficha.locator('button.ficha__last').click()
+    await ficha.locator('.phv__row').first().click()
+
+    const edge = width - GUTTER
+    const chart = await boxOf(ficha.locator('.phv__chart'))
+    expect(chart.x).toBeCloseTo(0, 0)
+    expect(chart.width).toBeCloseTo(width, 0)
+    expect((await boxOf(ficha.locator('.ficha__title'))).x).toBeCloseTo(
+      GUTTER,
+      0,
+    )
+    const dot = await boxOf(ficha.locator('.phv__lead'))
+    expect(dot.x).toBeCloseTo(GUTTER, 0)
+    expect(dot.width).toBeCloseTo(10, 0)
+    for (const text of ['.phv__name', '.phv__record-date']) {
+      expect((await boxOf(ficha.locator(text))).x).toBeCloseTo(42, 0)
+    }
+    for (const figure of ['.phv__price', '.phv__record-figure']) {
+      expect(right(await boxOf(ficha.locator(figure)))).toBeCloseTo(edge, 0)
+    }
+    for (const radio of await ficha.getByRole('radio').all()) {
+      expect((await boxOf(radio)).height).toBeGreaterThanOrEqual(44)
+    }
+    await expect(ficha.locator('.phv__draw')).toHaveCSS(
+      'animation-name',
+      'none',
+    )
+    await expect(ficha.locator('.phv__pill').first()).toHaveCSS(
+      'transition-property',
+      'none',
+    )
   })
 
   test(`the ficha's steps sit on the grid at ${width}px`, async ({ page }) => {

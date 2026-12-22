@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.categories import CategoryRead
 from app.schemas.items import PackFormat
 
 
@@ -24,5 +25,13 @@ class PriceEntry(BaseModel):
     pack: PackFormat | None = None
 
 
+class PriceHistoryEntry(PriceEntry):
+    name: str
+    brand: str | None
+    own: bool
+
+
 class PriceHistoryResponse(BaseModel):
-    entries: list[PriceEntry]
+    entries: list[PriceHistoryEntry]
+    category: CategoryRead | None
+    store_order: list[str]
