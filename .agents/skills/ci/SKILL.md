@@ -37,7 +37,7 @@ The `changes` job adds a renamed file's old path from the files API, because `--
 
 ## The e2e suite runs before the push, not in CI
 
-`lefthook.yml` runs `scripts/pre_push_e2e.py` on every push. It classifies each pushed commit's diff against `origin/develop` with the same `scripts/ci-changed-areas.sh`, and runs the container suite when `e2e=true`. Do not add a second list of paths. If git or the classifier fails, the suite runs.
+`lefthook.yml` runs `scripts/pre_push_e2e.py` on every push. It classifies each pushed commit's diff against `origin/develop` with the same `scripts/ci-changed-areas.sh`, and runs the container suite when `e2e=true`. Do not add a second list of paths. If the classification fails, in git or in the script, the suite runs.
 
 - **`e2e` is the frontend area with every `*.md` left out.** No spec renders a `.md`. A failure while leaving the Markdown out sets `e2e=true`. The hook diffs with `--no-renames`, so a `.ts` renamed to `.md` still runs the suite.
 - **A Python change does not run it.** No backend runs in the suite: `frontend/tests/fixtures.ts` mocks every route from `fixtures.json`, and a backend contract test checks that file against the real response models.
@@ -45,7 +45,7 @@ The `changes` job adds a renamed file's old path from the files API, because `--
 - **Runs take turns.** Every worktree shares the container's `node_modules` volume. The `_playwright-container` recipe holds a lock in the shared git directory through `scripts/run_locked.py`, so a run started by hand waits too.
 - **`--retries=0` stays.** Retries absorb real defects as well as noise. `frontend/tests/README.md` records the bug they hid.
 
-Nothing in GitHub runs the suite, so Dependabot PRs, commits made on GitHub and PRs from forks do not get it. The root `AGENTS.md` says what to do about each.
+Nothing in GitHub runs the suite, so Dependabot PRs, commits made on GitHub, commits the `@claude` workflow pushes and PRs from forks do not get it. The root `AGENTS.md` says what to do about them, and [ADR-026](../../../docs/decisions/026-e2e-suite-in-the-pre-push-hook.md) says why the suite is not in CI.
 
 ## Deploys
 

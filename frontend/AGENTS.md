@@ -11,6 +11,7 @@ Key gotchas:
 - Runs against the **preview build** (`npm run build && npm run preview`), not the dev server — changes must be built first
 - Default port is `4173`; override with `FRONTEND_PORT_E2E` / `FRONTEND_URL_E2E`
 - The config hardcodes `VITE_DEV_USER_ID` (default `seed-alice`; override it to switch users) and `VITE_BACKEND_URL`. `VITE_DEV_USER_ID` alone drives the auth bypass, entirely client-side: `AuthContext.tsx` skips Firebase when it is set, and `api.ts` sends `X-Dev-User-Id`. **`DEV_AUTH_BYPASS` plays no part in an E2E run** — `webServer` starts the preview build and nothing else, and `fixtures.ts` intercepts every `localhost:8000` call and fulfils it from `fixtures.json`. That file is typed here and schema-checked from the backend suite; `frontend/tests/README.md` explains what each half catches
+- On the host, Playwright reuses a server that already answers on that port, so a preview left running from another worktree gets tested instead of yours. The container has its own network and is not affected
 - Uses `loadEnvFile()` which does **not** expand `${VAR}` syntax — config explicitly overrides `VITE_BACKEND_URL` to work around this
 - Browsers: Chromium, Firefox, WebKit, Mobile Chrome (Pixel 10), Mobile Safari (iPhone 17)
 - Service workers are blocked (`serviceWorkers: 'block'`). The specs test the app and API contract, not offline behaviour. An active worker proxies fetches, and on WebKit that made route mocks fail at random: POST and PATCH requests fired from a click got "no-response"

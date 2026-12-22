@@ -82,7 +82,7 @@ Run with `just frontend test-e2e-container`, which runs the suite in the Playwri
 **The suite runs only on your machine; CI does not have it.** The pre-push hook in `lefthook.yml` (`scripts/pre_push_e2e.py`) runs it on every push whose diff against `origin/develop` sets `e2e=true` in `scripts/ci-changed-areas.sh`, and a failure blocks the push. It tests the files on disk, so it refuses a commit that is not this worktree's HEAD and a `frontend/` with uncommitted changes. What follows from that:
 
 - **An agent runs `git push` with a timeout of at least 10 minutes.** The suite takes over a minute, and runs from different worktrees take turns
-- Dependabot PRs, commits made on GitHub and PRs from forks never run the suite by themselves. Their failures show up on the next push that touches the frontend, or in the release. Before merging a frontend dependency bump, check it out and run `just frontend test-e2e-container`
+- Dependabot PRs, commits made on GitHub (`gh pr update-branch` included), commits the `@claude` workflow pushes and PRs from forks never run the suite by themselves. Their failures show up on the next push that touches the frontend, or in the release. Before merging a frontend dependency bump, or a frontend change a bot pushed, check it out and run `just frontend test-e2e-container`. See [ADR-026](docs/decisions/026-e2e-suite-in-the-pre-push-hook.md)
 - lefthook installs a new hook when it syncs, on the next commit, or with `just setup`. A clone that has done neither pushes without the suite
 - On an ARM Mac the amd64 image is emulated, so the suite takes longer
 

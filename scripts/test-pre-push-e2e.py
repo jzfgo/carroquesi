@@ -171,6 +171,26 @@ with tempfile.TemporaryDirectory() as tmp:
     except subprocess.TimeoutExpired:
         report("a terminal on stdin does not hang", ["timed out"])
     os.close(primary)
+
+    env["FAKE_GIT"] = json.dumps({"changed": APP, "dirty": "", "no_base": False})
+    executable(pathlib.Path(tmp) / "docker", "#!/bin/sh\n")
+    executable(pathlib.Path(tmp) / "just", "#!/bin/sh\necho started\nexec sleep 30\n")
+    hook = subprocess.Popen(
+        [sys.executable, str(SCRIPTS / "pre_push_e2e.py")],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        start_new_session=True,
+    )
+    assert hook.stdout
+    while hook.stdout.readline() not in ("started\n", ""):
+        pass
+    os.killpg(hook.pid, signal.SIGINT)
+    _, stderr = hook.communicate(timeout=10)
+    ok = hook.returncode == 130 and "Traceback" not in stderr
+    report("Ctrl-C blocks the push quietly", [] if ok else [f"{hook.returncode} {stderr}"])
     os.close(terminal)
 
 print("\nrun_locked.py\n")
@@ -185,6 +205,7 @@ def hold(lock: pathlib.Path, seconds: str) -> subprocess.Popen[str]:
         locked(lock, "sh", "-c", f"echo $$; exec sleep {seconds}"),
         stdout=subprocess.PIPE,
         text=True,
+        start_new_session=True,
     )
 
 
@@ -223,6 +244,13 @@ with tempfile.TemporaryDirectory() as tmp:
     holder.terminate()
     status = holder.wait(timeout=10)
     report("SIGTERM reaches the command", [] if status == 143 else [f"exited {status}"])
+
+    holder = hold(lock, "30")
+    assert holder.stdout
+    holder.stdout.readline()
+    os.killpg(holder.pid, signal.SIGINT)
+    status = holder.wait(timeout=10)
+    report("Ctrl-C ends the run", [] if status == 130 else [f"exited {status}"])
 
 print()
 if failures:

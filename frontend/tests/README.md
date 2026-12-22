@@ -9,7 +9,7 @@ The host recipe, `just frontend test-e2e` (alias: `corepack pnpm test:e2e`), is 
 The suite runs only on a developer's machine. CI does not have it.
 
 - **On `git push`.** The pre-push hook (`scripts/pre_push_e2e.py`) runs every browser when the pushed commits can change the result: anything under `frontend/` except Markdown, `backend/openapi.json`, or shared tooling. `scripts/ci-changed-areas.sh` holds the rule. A failure blocks the push.
-- **By hand**, with `just frontend test-e2e-container`. Do this before merging a frontend dependency bump: Dependabot PRs, commits made on GitHub and PRs from forks do not go through the hook. A failure they bring in shows up on the next push that touches the frontend, or in the release.
+- **By hand**, with `just frontend test-e2e-container`. Do this before merging a frontend dependency bump, or a frontend change a bot pushed: Dependabot PRs, commits made on GitHub, commits the `@claude` workflow pushes and PRs from forks do not go through the hook. A failure they bring in shows up on the next push that touches the frontend, or in the release.
 
 The hook tests the files on disk. It refuses to run when the pushed commit is not this worktree's HEAD, or when `frontend/` has uncommitted changes. It runs with `--retries=0`, and keeps a trace of each failed test in `frontend/test-results/`.
 
