@@ -9,7 +9,9 @@ JAV-434: splits the categories whose products do not replace each other
 
 «Huevos de gallina» becomes «Huevos» on every product, typed ones
 included. The `ai` guesses of the split categories are deleted, so the
-nightly classify asks again. Any other `typed` category stays as it is.
+nightly classify asks again. No other row is written. One in «Limpiadores
+del hogar», typed or not, counts as having no category, since its id is
+gone, and the nightly classify can place it again.
 The downgrade restores the vocabulary, but not those guesses nor which
 products were «Huevos de gallina».
 """
@@ -74,12 +76,6 @@ def upgrade() -> None:
     op.execute(
         list_products.delete().where(
             list_products.c.category.in_(SPLIT), list_products.c.category_source == "ai"
-        )
-    )
-    op.execute(
-        list_products.delete().where(
-            list_products.c.category == "en:household-cleaning-products",
-            list_products.c.category_source != "typed",
         )
     )
 

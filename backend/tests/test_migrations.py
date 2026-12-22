@@ -590,6 +590,7 @@ def test_split_categories_migration_forgets_only_the_guesses_it_must(
         ("en:hamburgers", "ai"),
         ("en:household-cleaning-products", "ai"),
         ("en:household-cleaning-products", "openfoodfacts"),
+        ("en:household-cleaning-products", "typed"),
         ("en:chicken-eggs", "openfoodfacts"),
         ("en:chicken-eggs", "typed"),
     ]
@@ -610,11 +611,14 @@ def test_split_categories_migration_forgets_only_the_guesses_it_must(
         ("en:eggs", "openfoodfacts"),
         ("en:eggs", "typed"),
         ("en:hamburgers", "ai"),
+        ("en:household-cleaning-products", "ai"),
+        ("en:household-cleaning-products", "openfoodfacts"),
+        ("en:household-cleaning-products", "typed"),
         ("en:toothbrushes", "typed"),
     ]
     assert len(after) == 528
     assert len(set(after.values())) == len(after)
-    assert {category for category, _ in rows} <= set(after)
+    assert {category for category, _ in rows} - set(after) == {"en:household-cleaning-products"}
 
     command.downgrade(alembic_config, pre_rev)
 
