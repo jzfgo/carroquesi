@@ -1,16 +1,26 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
-from app.schemas.categories import CategoryRead, CategorySource
+from app.schemas.categories import CategoryRead, CategorySource, openfoodfacts_from_legacy_off
 
 ContentUnit = Literal["g", "kg", "ml", "cl", "dl", "l"]
 
 ITEM_NAME_MAX_LENGTH = 200
 CONTAINER_MAX_LENGTH = 40
 
-PackSource = Literal["manual", "name", "receipt", "openfoodfacts", "copied"]
+PackSource = Annotated[
+    Literal["manual", "name", "receipt", "openfoodfacts", "copied"],
+    BeforeValidator(openfoodfacts_from_legacy_off),
+]
 
 
 class PackFormat(BaseModel):

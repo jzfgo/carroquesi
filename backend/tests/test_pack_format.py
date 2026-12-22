@@ -574,6 +574,37 @@ def test_a_catalogue_format_taken_from_a_suggestion_keeps_its_source(client: Tes
     assert taken["ean"] == "8410188011128"
 
 
+def test_a_cached_client_taking_a_catalogue_format_as_off_stores_openfoodfacts(
+    client: TestClient, session: Session
+):
+    lst = _list(client)
+    item = _item(client, lst["id"])
+
+    body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "off", "ean": "8410188011128"}
+    taken = _patch(client, lst["id"], item["id"], body)
+
+    assert taken.status_code == 200
+    assert taken.json()["pack_source"] == "openfoodfacts"
+    assert session.get_one(ListItem, item["id"]).pack_source == "openfoodfacts"
+
+
+def test_a_format_stored_as_off_reads_as_openfoodfacts(client: TestClient, session: Session):
+    lst = _list(client)
+    item = _item(client, lst["id"])
+    row = session.get_one(ListItem, item["id"])
+    row.pack_count = 6
+    row.pack_source = "off"
+    row.pack_container = "botella"
+    row.pack_container_source = "off"
+    session.add(row)
+    session.commit()
+
+    read = client.get(f"/lists/{lst['id']}/items").json()[0]
+
+    assert read["pack_source"] == "openfoodfacts"
+    assert read["pack_container_source"] == "openfoodfacts"
+
+
 def test_taking_a_catalogue_format_wins_over_the_lists_own_line(
     client: TestClient, session: Session
 ):

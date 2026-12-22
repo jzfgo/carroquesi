@@ -1,20 +1,23 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+from pydantic import TypeAdapter
 from sqlmodel import Session, col, select
 
 from app.db.models import Category, ListItem, ListProduct, Purchase, ReceiptScan
-from app.schemas.categories import CategoryRead
+from app.schemas.categories import CategoryRead, CategorySource
 from app.schemas.items import ItemRead
 from app.services import trips
 from app.services.fold import product_key
 
 ORPHAN_PURCHASE_ENDS_AT = datetime(1970, 1, 1, tzinfo=UTC)
 
+_CATEGORY_SOURCE: TypeAdapter[CategorySource] = TypeAdapter(CategorySource)
+
 
 def _categories(
     session: Session, items: Sequence[ListItem]
-) -> dict[tuple[str, tuple[str, str]], tuple[CategoryRead, str]]:
+) -> dict[tuple[str, tuple[str, str]], tuple[CategoryRead, CategorySource]]:
     keys = [product_key(item.name, item.brand) for item in items]
     rows = session.exec(
         select(ListProduct, col(Category.name_es))
@@ -28,7 +31,7 @@ def _categories(
     return {
         (row.list_id, (row.name_folded, row.brand_folded)): (
             CategoryRead(id=row.category, name=name_es),
-            row.category_source,
+            _CATEGORY_SOURCE.validate_python(row.category_source),
         )
         for row, name_es in rows
     }

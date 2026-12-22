@@ -73,6 +73,14 @@ def test_an_item_reads_its_products_category_and_source(client: TestClient, sess
     assert items["Pan"]["category_source"] is None
 
 
+def test_a_category_stored_as_off_reads_as_openfoodfacts(client: TestClient, session: Session):
+    list_id = _list(client)
+    _add(client, list_id, "Leche")
+    _store(session, list_id, "leche", "en:milks", "off")
+
+    assert _items(client, list_id)["Leche"]["category_source"] == "openfoodfacts"
+
+
 def test_the_brand_is_part_of_the_product(client: TestClient, session: Session):
     list_id = _list(client)
     owner = session.get_one(List, list_id).owner_id
