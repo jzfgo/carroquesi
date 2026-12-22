@@ -111,6 +111,16 @@ def test_the_category_never_reaches_another_list(client, session, list_id):
     assert history["store_order"] == ["ahorramas"]
 
 
+def test_a_brand_another_list_placed_stays_out(client, session, list_id):
+    other = client.post("/lists", json={"name": "Playa"}).json()["id"]
+    rio = _buy(client, list_id, "Leche entera", "Río", 1.02, "Ahorramas")
+    _buy(client, list_id, "Leche entera", "Pascual", 1.79, "Mercadona")
+    _place(session, list_id, "Leche entera", "Río", WHOLE)
+    _place(session, other, "Leche entera", "Pascual", WHOLE)
+
+    assert [e["brand"] for e in _history(client, list_id, rio)["entries"]] == ["Río"]
+
+
 def test_stores_rank_by_purchases_in_the_whole_list_by_key(client, list_id):
     milk = _buy(client, list_id, "Leche", None, 1.02, "Lidl")
     _buy(client, list_id, "Agua", None, 0.5, "Aldi")
