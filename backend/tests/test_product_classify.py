@@ -198,7 +198,7 @@ def test_products_with_a_category_are_not_sent(client: TestClient, session: Sess
     for name in ("Leche", "Pan", "Agua", "Sal", "Arroz"):
         _add(client, list_id, name)
     _store(session, list_id, "leche", MILKS, "typed")
-    _store(session, list_id, "pan", BREADS, "off")
+    _store(session, list_id, "pan", BREADS, "openfoodfacts")
     _store(session, list_id, "agua", MILKS, "ai")
     _store(session, list_id, "sal", "en:gone", "typed")
     classifier = FakeClassifier(lambda products: [None] * len(products))
@@ -236,7 +236,7 @@ def test_each_product_is_sent_once_with_its_latest_spelling(
     assert _names(classifier) == [["Leche"]]
 
 
-@pytest.mark.parametrize("source", ["typed", "off"])
+@pytest.mark.parametrize("source", ["typed", "openfoodfacts"])
 def test_a_category_stored_while_the_batch_runs_is_kept(
     client: TestClient, session: Session, user: User, source: str
 ):
@@ -623,7 +623,7 @@ def test_the_ean_step_counts_against_the_deadline(
         clock[0] += product_category.RUN_SECONDS
         return SimpleNamespace(placed=0)
 
-    monkeypatch.setattr(internal, "fill_from_off", slow_fill)
+    monkeypatch.setattr(internal, "fill_from_openfoodfacts", slow_fill)
 
     resp = triggered.post("/internal/products/classify", headers={"X-Trigger-Token": "s3cret"})
 

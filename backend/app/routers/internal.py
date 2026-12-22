@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.dependencies import CurrentSession
 from app.services.classifier import Classifier, get_classifier
 from app.services.monthly_report import run_monthly_reports
-from app.services.product_category import classify_with_ai, fill_from_off, run_deadline
+from app.services.product_category import classify_with_ai, fill_from_openfoodfacts, run_deadline
 
 router = APIRouter(prefix="/internal", include_in_schema=False)
 
@@ -59,7 +59,7 @@ def trigger_classify_products(
     classifier: Annotated[Classifier | None, Depends(get_classifier)],
 ) -> ClassifyRun:
     deadline = run_deadline()
-    placed_from_ean = fill_from_off(session).placed
+    placed_from_ean = fill_from_openfoodfacts(session).placed
     placed_by_ai = (
         classify_with_ai(session, classifier, deadline=deadline) if classifier is not None else 0
     )

@@ -504,7 +504,7 @@ def test_widen_categories_migration_reshapes_the_vocabulary_and_forgets_ai_guess
         for source in ("ai", "off", "typed"):
             _insert_list_product(conn, list_id, f"producto {source}", source)
 
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "cf85e7ffe79b")
 
     with engine.begin() as conn:
         after = _categories(conn)
@@ -521,3 +521,46 @@ def test_widen_categories_migration_reshapes_the_vocabulary_and_forgets_ai_guess
 
     with engine.begin() as conn:
         assert _categories(conn) == before
+
+
+def _sources(conn: sa.Connection) -> tuple[list, list]:
+    items = conn.execute(sa.text("SELECT pack_source, pack_container_source FROM list_items"))
+    products = conn.execute(sa.text("SELECT category_source FROM list_products")).scalars()
+    return sorted(items.all(), key=repr), list(products)
+
+
+def test_rename_off_source_migration_rewrites_every_source_column(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "cf85e7ffe79b"
+    command.upgrade(alembic_config, pre_rev)
+    list_id = str(uuid.uuid4())
+    engine = _engine(file_db_url)
+    with engine.begin() as conn:
+        _insert_household(conn, list_id)
+        for pack, container in (("off", "off"), ("off", "manual"), ("copied", None)):
+            item_id = _insert_unpurchased_item(conn, list_id)
+            conn.execute(
+                sa.text(
+                    "UPDATE list_items SET pack_source = :pack, pack_container_source = :container "
+                    "WHERE id = :id"
+                ),
+                {"pack": pack, "container": container, "id": item_id},
+            )
+        _insert_list_product(conn, list_id, "leche", "off")
+        before = _sources(conn)
+
+    command.upgrade(alembic_config, "head")
+
+    with engine.begin() as conn:
+        items, products = _sources(conn)
+    assert items == sorted(
+        [("openfoodfacts", "openfoodfacts"), ("openfoodfacts", "manual"), ("copied", None)],
+        key=repr,
+    )
+    assert products == ["openfoodfacts"]
+
+    command.downgrade(alembic_config, pre_rev)
+
+    with engine.begin() as conn:
+        assert _sources(conn) == before

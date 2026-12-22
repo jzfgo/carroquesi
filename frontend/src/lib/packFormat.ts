@@ -124,7 +124,7 @@ export function samePack(a: PackFormat | null, b: PackFormat | null): boolean {
 }
 
 export function fromACode(source: string | null | undefined): boolean {
-  return source === 'off' || source === 'copied'
+  return source === 'openfoodfacts' || source === 'copied'
 }
 
 export function fromTheName(line: {

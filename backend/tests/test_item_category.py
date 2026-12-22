@@ -6,7 +6,7 @@ from sqlalchemy import event
 from sqlmodel import Session, select
 
 from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct, Purchase
-from app.services.product_category import fill_from_off
+from app.services.product_category import fill_from_openfoodfacts
 
 LECHE = "8410000000017"
 
@@ -71,6 +71,14 @@ def test_an_item_reads_its_products_category_and_source(client: TestClient, sess
     assert items["Leche"]["category_source"] == "ai"
     assert items["Pan"]["category"] is None
     assert items["Pan"]["category_source"] is None
+
+
+def test_a_category_stored_as_off_reads_as_openfoodfacts(client: TestClient, session: Session):
+    list_id = _list(client)
+    _add(client, list_id, "Leche")
+    _store(session, list_id, "leche", "en:milks", "off")
+
+    assert _items(client, list_id)["Leche"]["category_source"] == "openfoodfacts"
 
 
 def test_the_brand_is_part_of_the_product(client: TestClient, session: Session):
@@ -138,7 +146,7 @@ def test_a_list_read_does_not_query_per_line(client: TestClient, session: Sessio
     one = _statements(session, lambda: client.get(f"/lists/{list_id}/items"))
     for name in ("Agua", "Pan", "Huevos"):
         _add(client, list_id, name)
-        _store(session, list_id, name.lower(), "en:waters", "off")
+        _store(session, list_id, name.lower(), "en:waters", "openfoodfacts")
 
     assert _statements(session, lambda: client.get(f"/lists/{list_id}/items")) == one
 
@@ -210,7 +218,7 @@ def test_accepting_the_guess_survives_the_nightly_fill(client: TestClient, sessi
     session.commit()
 
     client.patch(f"/lists/{list_id}/items/{item['id']}", json={"category": "en:milks"})
-    fill_from_off(session)
+    fill_from_openfoodfacts(session)
 
     assert _rows(session) == {"leche": ("en:milks", "typed")}
 

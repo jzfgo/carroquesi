@@ -23,7 +23,7 @@ from app.services.fold import fold_name, product_key
 logger = logging.getLogger(__name__)
 
 TYPED = "typed"
-OFF = "off"
+OPENFOODFACTS = "openfoodfacts"
 AI = "ai"
 FLAG = "ai_product_classification"
 BATCH_SIZE = 100
@@ -95,7 +95,7 @@ def _write(
     return _set(row, category, source)
 
 
-def _off_category(session: Session, ean: str, known: set[str]) -> str | None:
+def _openfoodfacts_category(session: Session, ean: str, known: set[str]) -> str | None:
     tags = session.exec(select(BarcodeCache.categories_tags).where(BarcodeCache.ean == ean)).first()
     return category_from_tags(tags, known)
 
@@ -115,9 +115,9 @@ def place_from_ean(session: Session, item: ListItem) -> None:
     for line in lines:
         if line.ean is None or fold_name(line.brand or "") != brand:
             continue
-        if (category := _off_category(session, line.ean, known)) is not None:
+        if (category := _openfoodfacts_category(session, line.ean, known)) is not None:
             key = product_key(item.name, item.brand)
-            _write(session, item.list_id, key, category, OFF, {TYPED}, known)
+            _write(session, item.list_id, key, category, OPENFOODFACTS, {TYPED}, known)
             return
 
 
@@ -130,7 +130,7 @@ def copy_on_rename(
     source = _row(session, list_id, old)
     if source is None or source.category not in known:
         return
-    everything = {TYPED, OFF, AI}
+    everything = {TYPED, OPENFOODFACTS, AI}
     _write(session, list_id, new, source.category, source.category_source, everything, known)
 
 
@@ -143,7 +143,7 @@ class FillSummary:
     placed: int
 
 
-def fill_from_off(session: Session) -> FillSummary:
+def fill_from_openfoodfacts(session: Session) -> FillSummary:
     known = vocabulary(session)
     rows = session.exec(
         select(
@@ -170,9 +170,9 @@ def fill_from_off(session: Session) -> FillSummary:
     for (list_id, key), category in latest.items():
         row = stored.get((list_id, key))
         if row is None:
-            placed += _write(session, list_id, key, category, OFF, {TYPED}, known)
+            placed += _write(session, list_id, key, category, OPENFOODFACTS, {TYPED}, known)
         elif not (row.category_source == TYPED and row.category in known):
-            placed += _set(row, category, OFF)
+            placed += _set(row, category, OPENFOODFACTS)
     session.commit()
     return FillSummary(placed=placed)
 
@@ -324,7 +324,7 @@ def _classify_batch(
         elif answer is None:
             none += 1
         else:
-            placed += _write(session, list_id, key, answer, AI, {TYPED, OFF}, known)
+            placed += _write(session, list_id, key, answer, AI, {TYPED, OPENFOODFACTS}, known)
     session.commit()
     logger.info(
         "classify list=%s sent=%d placed=%d none=%d failed=%d reason=%s",

@@ -326,7 +326,7 @@ def test_a_scanned_ean_brings_the_size_open_food_facts_gives(
     item = _item(client, lst["id"], ean="8410188011128")
 
     assert item["pack"] == pack
-    assert session.get_one(ListItem, item["id"]).pack_source == "off"
+    assert session.get_one(ListItem, item["id"]).pack_source == "openfoodfacts"
 
 
 @pytest.mark.parametrize("quantity", [None, "1 pack", "500 g (2 x 250 g)"])
@@ -458,7 +458,7 @@ def test_a_code_added_later_brings_the_size_open_food_facts_gives(
     scanned = _patch(client, lst["id"], item["id"], {"ean": "8410188011128"}).json()
 
     assert scanned["pack"] == SIX_BY_ONE_AND_A_HALF
-    assert scanned["pack_source"] == "off"
+    assert scanned["pack_source"] == "openfoodfacts"
 
 
 def test_a_code_added_later_never_replaces_a_format(client: TestClient, session: Session):
@@ -520,7 +520,7 @@ def test_a_new_code_replaces_the_format_the_old_code_guessed(client: TestClient,
     rescanned = _patch(client, lst["id"], item["id"], {"ean": OTHER_EAN}).json()
 
     assert rescanned["pack"] == {"count": 1, "content": 5, "unit": "l", "container": None}
-    assert rescanned["pack_source"] == "off"
+    assert rescanned["pack_source"] == "openfoodfacts"
 
 
 def test_a_new_code_with_no_size_keeps_the_old_guess(client: TestClient, session: Session):
@@ -532,7 +532,7 @@ def test_a_new_code_with_no_size_keeps_the_old_guess(client: TestClient, session
     rescanned = _patch(client, lst["id"], item["id"], {"ean": OTHER_EAN}).json()
 
     assert rescanned["pack"] == SIX_BY_ONE_AND_A_HALF
-    assert rescanned["pack_source"] == "off"
+    assert rescanned["pack_source"] == "openfoodfacts"
 
 
 def test_a_new_code_never_replaces_the_format_in_the_name(client: TestClient, session: Session):
@@ -566,12 +566,43 @@ def test_a_catalogue_format_taken_from_a_suggestion_keeps_its_source(client: Tes
         {"pack": {"count": 1, "content": 1, "unit": "l", "container": None}},
     )
 
-    body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "off", "ean": "8410188011128"}
+    body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "openfoodfacts", "ean": "8410188011128"}
     taken = _patch(client, lst["id"], item["id"], body).json()
 
     assert taken["pack"] == SIX_BY_ONE_AND_A_HALF
-    assert taken["pack_source"] == "off"
+    assert taken["pack_source"] == "openfoodfacts"
     assert taken["ean"] == "8410188011128"
+
+
+def test_a_cached_client_taking_a_catalogue_format_as_off_stores_openfoodfacts(
+    client: TestClient, session: Session
+):
+    lst = _list(client)
+    item = _item(client, lst["id"])
+
+    body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "off", "ean": "8410188011128"}
+    taken = _patch(client, lst["id"], item["id"], body)
+
+    assert taken.status_code == 200
+    assert taken.json()["pack_source"] == "openfoodfacts"
+    assert session.get_one(ListItem, item["id"]).pack_source == "openfoodfacts"
+
+
+def test_a_format_stored_as_off_reads_as_openfoodfacts(client: TestClient, session: Session):
+    lst = _list(client)
+    item = _item(client, lst["id"])
+    row = session.get_one(ListItem, item["id"])
+    row.pack_count = 6
+    row.pack_source = "off"
+    row.pack_container = "botella"
+    row.pack_container_source = "off"
+    session.add(row)
+    session.commit()
+
+    read = client.get(f"/lists/{lst['id']}/items").json()[0]
+
+    assert read["pack_source"] == "openfoodfacts"
+    assert read["pack_container_source"] == "openfoodfacts"
 
 
 def test_taking_a_catalogue_format_wins_over_the_lists_own_line(
@@ -584,11 +615,11 @@ def test_taking_a_catalogue_format_wins_over_the_lists_own_line(
     item = _item(client, lst["id"], name="Agua mineral")
     _patch(client, lst["id"], item["id"], {"ean": "8410188011128"})
 
-    body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "off", "ean": "8410188011128"}
+    body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "openfoodfacts", "ean": "8410188011128"}
     taken = _patch(client, lst["id"], item["id"], body).json()
 
     assert taken["pack"] == SIX_BY_ONE_AND_A_HALF
-    assert taken["pack_source"] == "off"
+    assert taken["pack_source"] == "openfoodfacts"
     assert taken["ean"] == "8410188011128"
 
 
@@ -597,7 +628,7 @@ def test_a_source_without_a_format_changes_nothing(client: TestClient):
     item = _item(client, lst["id"])
     _patch(client, lst["id"], item["id"], {"pack": SIX_BY_ONE_AND_A_HALF})
 
-    after = _patch(client, lst["id"], item["id"], {"pack_source": "off"}).json()
+    after = _patch(client, lst["id"], item["id"], {"pack_source": "openfoodfacts"}).json()
 
     assert after["pack_source"] == "manual"
 
@@ -607,7 +638,7 @@ def test_a_source_never_relabels_the_format_it_comes_with(client: TestClient):
     item = _item(client, lst["id"])
     _patch(client, lst["id"], item["id"], {"pack": SIX_BY_ONE_AND_A_HALF})
 
-    body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "off"}
+    body = {"pack": SIX_BY_ONE_AND_A_HALF, "pack_source": "openfoodfacts"}
     after = _patch(client, lst["id"], item["id"], body).json()
 
     assert after["pack_source"] == "manual"
@@ -749,7 +780,7 @@ def test_a_price_per_kilo_never_puts_a_code_format_in_the_name(
     _cache(session, "1 kg")
     lst = _list(client)
     item = _item(client, lst["id"], name="Ternera", quantity="2", ean="8410188011128")
-    assert item["pack_source"] == "off"
+    assert item["pack_source"] == "openfoodfacts"
 
     _price_per_kilo(client, lst["id"], item["id"])
 
@@ -775,7 +806,7 @@ def test_a_price_per_kilo_drops_a_format_a_code_brought(client: TestClient, sess
     _cache(session, "1 kg")
     lst = _list(client)
     item = _item(client, lst["id"], name="Ternera", ean="8410188011128")
-    assert item["pack_source"] == "off"
+    assert item["pack_source"] == "openfoodfacts"
 
     _price_per_kilo(client, lst["id"], item["id"])
 

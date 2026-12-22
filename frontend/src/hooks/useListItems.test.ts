@@ -1370,7 +1370,7 @@ describe('useListItems — correctItem', () => {
       ean: '8480000118325',
       brand: 'Hacendado',
       pack: SIX,
-      pack_source: 'off',
+      pack_source: 'openfoodfacts',
     }
     vi.mocked(api.updateItem).mockResolvedValue(saved as never)
     const { result } = renderHook(() =>

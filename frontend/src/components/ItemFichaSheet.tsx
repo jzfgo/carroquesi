@@ -111,7 +111,7 @@ interface Props {
 }
 
 const EAN = /^(\d{8}|\d{13})$/
-const FROM_OFF = 'de Open Food Facts'
+const FROM_OPENFOODFACTS = 'de Open Food Facts'
 const FROM_LIST = 'de tu lista'
 const FROM_NAME = 'del nombre'
 
@@ -477,11 +477,11 @@ function changes(item: ListItem, draft: ItemDraft): ItemDraft {
   return patch
 }
 
-type FilledPack = 'off' | 'copied' | null
+type FilledPack = 'openfoodfacts' | 'copied' | null
 
 function filledPack(before: ListItem, saved: ListItem): FilledPack {
   const source = saved.pack_source
-  if (source !== 'off' && source !== 'copied') return null
+  if (source !== 'openfoodfacts' && source !== 'copied') return null
   if (!saved.pack) return null
   if (before.pack && samePack(before.pack, saved.pack)) return null
   return source
@@ -503,14 +503,14 @@ function codeToast(
           : 'Open Food Facts no lo conoce, así que no hay más datos que añadir.',
     }
   }
-  if (brand && pack === 'off') {
+  if (brand && pack === 'openfoodfacts') {
     return { lead, message: 'Marca y formato añadidos desde Open Food Facts.' }
   }
   if (brand && pack === 'copied') {
     return { lead, message: `Marca añadida desde Open Food Facts. ${copied}` }
   }
   if (brand) return { lead, message: 'Marca añadida desde Open Food Facts.' }
-  if (pack === 'off') {
+  if (pack === 'openfoodfacts') {
     return { lead, message: 'Formato añadido desde Open Food Facts.' }
   }
   if (pack === 'copied') return { lead, message: copied }
@@ -551,7 +551,7 @@ export function ItemFichaSheet({
     ean: string
     known: boolean | null
     brand: string | null
-    pack: { value: PackFormat; source: 'off' | 'copied' } | null
+    pack: { value: PackFormat; source: 'openfoodfacts' | 'copied' } | null
   } | null>(null)
   const [renameValue, setRenameValue] = useState(item.name)
   const renameInputRef = useRef<HTMLInputElement>(null)
@@ -703,13 +703,13 @@ export function ItemFichaSheet({
     const canFillPack =
       hasFormat &&
       (!hasSize(now.pack) ||
-        now.pack_source === 'off' ||
+        now.pack_source === 'openfoodfacts' ||
         now.pack_source === 'copied')
     const offered =
       product?.list_pack != null
         ? { value: product.list_pack, source: 'copied' as const }
         : product?.pack != null
-          ? { value: product.pack, source: 'off' as const }
+          ? { value: product.pack, source: 'openfoodfacts' as const }
           : null
     const ownContainer =
       !hasSize(now.pack) || !fromACode(now.pack_container_source)
@@ -812,7 +812,7 @@ export function ItemFichaSheet({
       ...u,
       [field]: { before, source: shown.pack_source ?? null },
     }))
-    write(field, value, 'off')
+    write(field, value, 'openfoodfacts')
     setOpenTip(null)
   }
 
@@ -895,7 +895,7 @@ export function ItemFichaSheet({
               <span className="ficha__tip-value">
                 {value != null ? showValue(value) : ''}
               </span>
-              <span className="ficha__tip-src">{FROM_OFF}</span>
+              <span className="ficha__tip-src">{FROM_OPENFOODFACTS}</span>
             </>
           )}
         </span>
@@ -949,7 +949,10 @@ export function ItemFichaSheet({
           ? {
               current: item.category,
               guess: false,
-              source: item.category_source === 'off' ? FROM_OFF : undefined,
+              source:
+                item.category_source === 'openfoodfacts'
+                  ? FROM_OPENFOODFACTS
+                  : undefined,
             }
           : { current: null, guess: false }
 
@@ -1140,8 +1143,8 @@ export function ItemFichaSheet({
                   empty="Sin formato"
                   mono
                   source={
-                    shown.pack_source === 'off'
-                      ? FROM_OFF
+                    shown.pack_source === 'openfoodfacts'
+                      ? FROM_OPENFOODFACTS
                       : shown.pack_source === 'copied'
                         ? FROM_LIST
                         : packFromName

@@ -1104,7 +1104,7 @@ export interface components {
             brand: string | null;
             category?: components["schemas"]["CategoryRead"] | null;
             /** Category Source */
-            category_source?: ("typed" | "off" | "ai") | null;
+            category_source?: ("typed" | "openfoodfacts" | "ai") | null;
             /**
              * Created At
              * Format: date-time
@@ -1125,9 +1125,9 @@ export interface components {
             name_as_entered?: string | null;
             pack?: components["schemas"]["PackFormat"] | null;
             /** Pack Container Source */
-            pack_container_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
+            pack_container_source?: ("manual" | "name" | "receipt" | "openfoodfacts" | "copied") | null;
             /** Pack Source */
-            pack_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
+            pack_source?: ("manual" | "name" | "receipt" | "openfoodfacts" | "copied") | null;
             /** Price */
             price: number | null;
             /** Price Before */
@@ -1181,7 +1181,7 @@ export interface components {
             name?: string | null;
             pack?: components["schemas"]["PackFormat"] | null;
             /** Pack Source */
-            pack_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
+            pack_source?: ("manual" | "name" | "receipt" | "openfoodfacts" | "copied") | null;
             /** Purchased */
             purchased?: boolean | null;
             /** Purchased Quantity */

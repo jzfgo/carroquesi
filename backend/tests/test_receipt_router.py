@@ -2410,7 +2410,7 @@ def test_a_receipt_per_kilo_drops_the_format_the_line_guessed(client, session):
     item.pack_count = 1
     item.pack_content = 1
     item.pack_content_unit = "kg"
-    item.pack_source = "off"
+    item.pack_source = "openfoodfacts"
     session.add(item)
     session.commit()
 
@@ -2981,4 +2981,4 @@ def test_a_new_receipt_item_with_an_ean_places_its_product(client, session):
     assert response.status_code == 200
     [row] = session.exec(select(ListProduct)).all()
     assert (row.name_folded, row.brand_folded) == ("chocolate negro 85%", "valor")
-    assert (row.category, row.category_source) == ("en:dark-chocolates", "off")
+    assert (row.category, row.category_source) == ("en:dark-chocolates", "openfoodfacts")
