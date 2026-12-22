@@ -1,0 +1,72 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-22T18:50:00Z"
+  },
+  "title": "El precio, un campo más de la línea · JAV-433",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "ficha.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 402,
+      "h": 740,
+      "title": "1 · Ficha: el precio, un campo de esta compra"
+    },
+    "ficha-sin-precio.dc.html": {
+      "x": 482,
+      "y": 0,
+      "w": 402,
+      "h": 740,
+      "title": "2 · Ficha: línea comprada sin precio"
+    },
+    "editor-por-unidad.dc.html": {
+      "x": 964,
+      "y": 0,
+      "w": 402,
+      "h": 340,
+      "title": "3 · Editor: por unidad"
+    },
+    "editor-por-kilo.dc.html": {
+      "x": 1446,
+      "y": 0,
+      "w": 402,
+      "h": 340,
+      "title": "4 · Editor: por kilo"
+    }
+  },
+  "order": [
+    "ficha.dc.html",
+    "ficha-sin-precio.dc.html",
+    "editor-por-unidad.dc.html",
+    "editor-por-kilo.dc.html"
+  ],
+  "notes": {
+    "n433a": {
+      "x": 0,
+      "y": 800,
+      "w": 402,
+      "fill": "orange",
+      "text": "La ficha (1, 2)\n\n• Bloque propio, «En esta compra», tras «Producto»: el precio es de la compra, no del producto. A la derecha, su tienda y su fecha, que no se editan aquí: se cambian en «Corregir la compra».\n• Solo en líneas compradas, en el carro o en una compra cerrada. Las pendientes no llevan el bloque.\n• Debajo del precio, lo comprado y el importe. Sin cantidad comprada, solo el precio.\n• «€» no es un sigilo de la barra, como «≈» y «Aa».\n• «Registrar un precio» y «Registrar compra» desaparecen."
+    },
+    "n433b": {
+      "x": 964,
+      "y": 400,
+      "w": 402,
+      "fill": "orange",
+      "text": "El editor (3, 4)\n\n• Un campo, el precio, y su unidad: €/ud o €/kg. No pide la cantidad.\n• Si la línea ya tiene precio, se abre en la unidad de ese precio.\n• Si no tiene, la decide la cantidad: con un peso (500 g, 1,2 kg), €/kg; con unidades, litros o sin cantidad, €/ud. Siempre se puede cambiar.\n• Gramos: €/kg, como en la etiqueta y el ticket. No hay €/L: lo calcula la app con el formato.\n• Importe: sale solo, con lo comprado o, si no se sabe, con «Cantidad». En €/kg sin ningún peso, no sale.\n• Cambiar la unidad no convierte el número.\n• «Hecho» lo deja en el borrador y se escribe con «Guardar», junto al resto. Cerrar sin guardar lo descarta.\n• Sin tienda. Lo comprado tampoco se corrige aquí."
+    },
+    "n433c": {
+      "x": 1446,
+      "y": 400,
+      "w": 402,
+      "fill": "blue",
+      "text": "Reglas\n\n• Borrar el precio: solo con la compra abierta. Con el campo vacío, «Hecho» deja «Sin precio». En una compra cerrada se corrige pero no se borra (regla actual, ADR-014): con el campo vacío, «Hecho» se desactiva.\n• Rebajas: si cambia el precio, desaparece «Antes …». Si no cambia, se conserva.\n• Corregir un precio no añade una entrada al historial: cambia la de esa compra.\n\nDatos de ejemplo."
+    }
+  },
+  "designSystems": []
+}

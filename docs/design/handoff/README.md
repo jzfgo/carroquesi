@@ -64,6 +64,10 @@ disagree, the frames here win.
   category: the item sheet's price block (22a), the history by store and by
   brand with its chart, the format filter, and an animated prototype
   (2026-12-22). Its README restates the rules the frames encode.
+- `jav-433-price-line-field/` — approved frames for the price of a bought line
+  as one more field of the item sheet (22a): its block, with and without a
+  price, and the editor per unit and per kilo (2026-12-22). Its README restates
+  the rules the frames encode.
 - `jav-234-close-and-review/` — one set of shared parts for closing a trip
   (10b/10d) and reviewing a receipt (13a/13b) (2026-11-11). It replaces those
   frames' header, table head, rows, total, help text, save button and
