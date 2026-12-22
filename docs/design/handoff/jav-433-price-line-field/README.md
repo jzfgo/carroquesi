@@ -73,6 +73,9 @@ The frames load `./support.js`, which is not here: open them as plain HTML.
 
 ## Not in these frames
 
-- Correcting the bought quantity. «Registrar compra» could; this editor cannot,
-  and «Cantidad» does not change it either.
-- The store of the price.
+- Correcting the bought quantity. This is on purpose: it is a quantity error,
+  not a price one. «Registrar compra» could; this editor cannot, and «Cantidad»
+  does not change it either.
+- The store of the price. A price change leaves the saved one as it is.
+- Two states with no frame of their own: «Hecho» disabled, and €/kg with no
+  weight, which has no «Importe» line. The rules above cover them.
