@@ -55,6 +55,7 @@ export default defineConfig({
     url: FRONTEND_URL,
     reuseExistingServer: true,
     env: {
+      NODE_ENV: 'production',
       VITE_DEV_USER_ID,
       VITE_BACKEND_URL,
       VITE_FIREBASE_API_KEY,
