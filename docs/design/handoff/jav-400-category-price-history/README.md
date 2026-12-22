@@ -163,8 +163,9 @@ Eight, in this order, from the most bought store or brand to the least:
 
 ## Not in these frames
 
-- «Registrar un precio». It leaves the history once the price is a field of
-  the line (JAV-433).
+- «Registrar un precio». It stays as a row of the item sheet, right under the
+  price block, until the price is a field of the line (JAV-433). It is not
+  inside the history.
 - Reduced prices and purchases with no price. The rules of
   `jav-226-markdowns/` still hold: a reduced price is marked in the list and
   stays out of the lines, the bands and «Entre … y …».
