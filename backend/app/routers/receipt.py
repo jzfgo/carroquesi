@@ -8,7 +8,6 @@ from app.db.models import (
     List,
     ListItem,
     Purchase,
-    ReceiptNameMapping,
     ReceiptScan,
     User,
     pack_columns,
@@ -38,7 +37,8 @@ from app.services.pack_from_name import (
 )
 from app.services.product_category import place_from_ean
 from app.services.receipt_date import plausible_day
-from app.services.receipt_matcher import match_lines, normalise
+from app.services.receipt_mappings import learned_names, remember_receipt_name
+from app.services.receipt_matcher import match_lines
 from app.services.store_key import store_key
 from app.services.store_registry import ensure_stores
 from app.services.trips import in_scope_predicate, open_trip_for
@@ -215,7 +215,14 @@ def scan_receipt(
             ).all()
         )
 
-    matched, unmatched = match_lines(body.lines, body.store, candidates, session)
+    learned = learned_names(
+        session,
+        list_id=list_id,
+        user_id=current_user.id,
+        store=body.store,
+        receipt_names=[line.name for line in body.lines],
+    )
+    matched, unmatched = match_lines(body.lines, candidates, learned)
 
     store = body.store
     if store is None and matched:
@@ -448,30 +455,15 @@ def apply_receipt_prices(
     )
 
     for m in body.mappings:
-        m_store = store_key(m.store)
-        m_receipt_name = normalise(m.receipt_name)
-        stmt = select(ReceiptNameMapping).where(
-            ReceiptNameMapping.store == m_store,
-            ReceiptNameMapping.receipt_name == m_receipt_name,
+        remember_receipt_name(
+            session,
+            store=m.store,
+            receipt_name=m.receipt_name,
+            item_name=m.item_name,
+            item_brand=m.item_brand,
+            user_id=current_user.id,
+            now=now,
         )
-        existing = session.exec(stmt).first()
-        if existing:
-            existing.use_count += 1
-            existing.item_name = m.item_name
-            existing.item_brand = m.item_brand
-            existing.confirmed_by = current_user.id
-            existing.updated_at = now
-            session.add(existing)
-        else:
-            session.add(
-                ReceiptNameMapping(
-                    store=m_store,
-                    receipt_name=m_receipt_name,
-                    item_name=m.item_name,
-                    item_brand=m.item_brand,
-                    confirmed_by=current_user.id,
-                )
-            )
 
     closed_trip: Purchase | None = None
     if to_close:

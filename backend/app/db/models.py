@@ -263,7 +263,7 @@ class ReceiptScan(SQLModel, table=True):
 
 class ReceiptNameMapping(SQLModel, table=True):
     __tablename__ = "receipt_name_mappings"
-    __table_args__ = (UniqueConstraint("store", "receipt_name"),)
+    __table_args__ = (UniqueConstraint("store", "receipt_name", "confirmed_by"),)
 
     id: str = Field(default_factory=_uuid, primary_key=True)
     store: str
