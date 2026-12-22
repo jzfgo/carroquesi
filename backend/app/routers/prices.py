@@ -175,5 +175,6 @@ def _store_order(session: Session, list_id: str) -> list[str]:
     ).all()
     counts: Counter[str] = Counter()
     for name, count in rows:
-        counts[store_key(name)] += count
+        if key := store_key(name):
+            counts[key] += count
     return sorted(counts, key=lambda key: (-counts[key], key))

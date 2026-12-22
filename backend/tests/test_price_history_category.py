@@ -26,7 +26,7 @@ def _buy(client, list_id, name, brand, amount, store):
     return item["id"]
 
 
-def _place(session, list_id, name, brand, category):
+def _place(session, list_id, name, brand, category, source="typed"):
     folded_name, folded_brand = product_key(name, brand)
     session.add(
         ListProduct(
@@ -34,7 +34,7 @@ def _place(session, list_id, name, brand, category):
             name_folded=folded_name,
             brand_folded=folded_brand,
             category=category,
-            category_source="typed",
+            category_source=source,
         )
     )
     session.commit()
@@ -60,6 +60,39 @@ def test_two_brands_of_a_category_share_a_history_from_either_sheet(client, sess
             ("Leche", "Pascual", 1.79),
         }
         assert [e["brand"] for e in history["entries"] if e["own"]] == [own]
+
+
+def test_a_guessed_category_counts_like_any_other(client, session, list_id):
+    rio = _buy(client, list_id, "Leche entera", "Río", 1.02, "Ahorramas")
+    _buy(client, list_id, "Leche", "Pascual", 1.79, "Mercadona")
+    _place(session, list_id, "Leche entera", "Río", WHOLE, "ai")
+    _place(session, list_id, "Leche", "Pascual", WHOLE, "ai")
+
+    history = _history(client, list_id, rio)
+    assert history["category"]["id"] == WHOLE
+    assert {e["brand"] for e in history["entries"]} == {"Río", "Pascual"}
+
+
+def test_a_purchase_with_no_price_of_another_product_is_listed(client, session, list_id):
+    rio = _buy(client, list_id, "Leche entera", "Río", 1.02, "Ahorramas")
+    pascual = client.post(
+        f"/lists/{list_id}/items", json={"name": "Leche", "brand": "Pascual"}
+    ).json()
+    client.patch(f"/lists/{list_id}/items/{pascual['id']}", json={"purchased": True})
+    _place(session, list_id, "Leche entera", "Río", WHOLE)
+    _place(session, list_id, "Leche", "Pascual", WHOLE)
+
+    other = next(e for e in _history(client, list_id, rio)["entries"] if not e["own"])
+    assert (other["brand"], other["amount"], other["is_sin_precio"]) == ("Pascual", None, True)
+
+
+def test_own_ignores_case_and_accents(client, session, list_id):
+    rio = _buy(client, list_id, "Leche entera", "Río", 1.02, "Ahorramas")
+    _buy(client, list_id, "LECHE ENTERA", "rio", 1.05, "Ahorramas")
+    _place(session, list_id, "Leche entera", "Río", WHOLE)
+
+    entries = _history(client, list_id, rio)["entries"]
+    assert [(e["brand"], e["own"]) for e in entries] == [("Río", True), ("rio", True)]
 
 
 def test_a_brand_with_no_category_stays_out(client, session, list_id):
@@ -128,6 +161,14 @@ def test_stores_rank_by_purchases_in_the_whole_list_by_key(client, list_id):
     _buy(client, list_id, "Café", None, 0.5, "MERCADONA ")
 
     assert _history(client, list_id, milk)["store_order"] == ["mercadona", "aldi", "lidl"]
+
+
+def test_a_blank_store_takes_no_rank(client, list_id):
+    milk = _buy(client, list_id, "Leche", None, 1.02, "Lidl")
+    _buy(client, list_id, "Agua", None, 0.5, "")
+    _buy(client, list_id, "Pan", None, 0.5, " ")
+
+    assert _history(client, list_id, milk)["store_order"] == ["lidl"]
 
 
 def test_the_trip_store_counts_when_the_line_has_none(client, session, list_id):

@@ -33,7 +33,10 @@ list: another list's prices never show.
 **The price history covers the category when there is one** (JAV-400,
 amended 2026-12-22). With a category ([ADR-025](025-generic-product-level.md)),
 the history holds every product of that category in the list, whatever its
-name, brand or format, so two brands of whole milk compare. A product with no
+name, brand or format, so two brands of whole milk compare. The source of the
+category does not matter: a guess from the AI counts like any other, and the
+item sheet marks it as a guess. A wrong guess mixes the history on screen until
+someone corrects the category; it changes no stored price. A product with no
 category, or with one that is not in the vocabulary, keeps a history of its
 own. The product key does not change: it finds the product's category, and it
 marks which purchases are this product's (`own`). The measure is the one most

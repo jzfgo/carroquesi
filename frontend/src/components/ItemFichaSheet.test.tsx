@@ -1637,6 +1637,17 @@ test('a product with no price shows the last of the category and whose it is', a
   expect(lastAmount()).toMatch(/^1,79\s€\/ud$/)
 })
 
+test('purchases with no price at all leave no price block', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    entries: [{ ...history.entries[0], amount: null, is_sin_precio: true }],
+  })
+  renderSheet({ price: null })
+  expect(await screen.findByText(/Comprado una vez/)).toBeInTheDocument()
+  expect(screen.queryByText('Último precio')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Ver el historial/ })).toBeNull()
+})
+
 test('the price block opens the history, and a dismiss comes back', async () => {
   vi.mocked(getPriceHistory).mockResolvedValueOnce({
     ...history,
