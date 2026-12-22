@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Historial animado: prototipo</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&amp;family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1a3fa0}a:hover{color:#2c56c1}
+button{all:unset;box-sizing:border-box;cursor:pointer}
+button:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
+.n{display:block;font-size:15px;line-height:1.3;font-weight:500;color:var(--i0)}
+.m{display:block;margin-top:1px;font-size:11.5px;line-height:1.35;color:var(--i2)}
+.p{font:600 14px/1.2 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;color:var(--i0);white-space:nowrap}
+.ch{width:14px;height:14px;display:block;fill:none;stroke:var(--i3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.note{display:flex;gap:8px;align-items:center;margin:0;padding:16px 16px 0;font-size:11.5px;line-height:1.4;color:var(--i2)}
+.rec{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;min-height:44px}
+.rec .d{display:block;font-size:13px;line-height:1.3;color:var(--i1)}
+.rec .f{display:block;margin-top:2px;font-size:11px;line-height:1.3;color:var(--i2)}
+.rec .v{text-align:right}
+.rec .v b{display:block;font:600 13.5px/1.3 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;color:var(--i0)}
+.rec .v i{display:block;margin-top:2px;font:400 11px/1.3 'JetBrains Mono',monospace;color:var(--i2)}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;box-sizing:border-box;margin:0 16px;padding:3px;border-radius:11px;background:var(--g)}
+.seg button{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--i1)}
+.seg .on{background:var(--s);box-shadow:0 1px 2px rgb(21 22 27 / 14%);font-weight:600;color:var(--i0)}
+.more{display:flex;align-items:center;min-height:44px;font-size:14px;color:var(--a)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;flex:none}
+.rg{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 16px 0}
+.rg button{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:13px;font-weight:500;color:var(--i2)}
+.rg span{display:flex;align-items:center;justify-content:center;width:100%;height:32px;border-radius:16px}
+.rg .on{font-weight:600;color:var(--i0)}.rg .on span{background:var(--g)}
+.fb{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--i2)}
+.fb b{font-weight:500;color:var(--i0)}
+.cb{position:relative;display:flex;justify-content:space-between;align-items:center;padding:8px 16px 2px;font-size:12.5px;color:var(--i2)}
+.pop{position:absolute;z-index:3;top:50px;left:8px;width:280px;padding:6px 0;border-radius:12px;background:var(--s);box-shadow:0 2px 4px rgb(21 22 27 / 12%),0 16px 32px -8px rgb(21 22 27 / 28%)}
+.pop button{display:grid;grid-template-columns:20px 1fr auto;gap:12px;align-items:center;width:100%;min-height:44px;padding:0 16px;font-size:15px;color:var(--i0)}
+.pop i{font-style:normal;font-size:12px;color:var(--i2)}
+.bx{width:20px;height:20px;box-sizing:border-box;border:1.5px solid var(--i3);border-radius:5px;display:flex;align-items:center;justify-content:center}
+.bx.on{background:var(--i0);border-color:var(--i0)}
+.bx svg{width:14px;height:14px;fill:none;stroke:var(--s);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.w{display:grid;grid-template-columns:10px 1fr auto;column-gap:16px;align-items:center;width:100%;min-height:52px;padding:6px 16px}
+.w .n,.w .m{display:flex;align-items:center}
+.w .ld{align-self:start;display:flex;flex-direction:column}
+.w .ld>span{display:flex;align-items:center;width:10px;justify-content:center;overflow:visible}
+.w .ld .a{height:19.5px}.w .ld .b{height:15.5px;margin-top:1px}
+.w .dot{margin:0;position:relative;top:1.5px}
+.w .ld .b svg{position:relative;top:1.5px}
+.w svg{flex:none;display:block;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.scr{overflow-y:auto;scrollbar-width:none}
+.seg{position:relative}.seg button,.rg button{position:relative;z-index:1;transition:color .2s cubic-bezier(.2,.8,.2,1)}
+.pill{position:absolute;top:3px;left:3px;width:calc((100% - 9px)/2);height:calc(100% - 6px);border-radius:8px;background:var(--s);box-shadow:0 1px 2px rgb(21 22 27 / 14%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.rg{position:relative}.rg .rp{position:absolute;top:6px;left:0;width:25%;height:32px;border-radius:16px;background:var(--g);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.cv{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.fold{display:grid;transition:grid-template-rows .32s cubic-bezier(.2,.8,.2,1)}.fold>div{overflow:hidden;min-height:0}
+.w:active,.seg button:active,.rg button:active,.fb:active,.more:active{transform:scale(.99)}
+.w{transition:transform .12s cubic-bezier(.2,.8,.2,1)}
+@keyframes drawA{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes drawB{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes bandA{from{opacity:0}}@keyframes bandB{from{opacity:0}}
+@keyframes inA{from{opacity:0;transform:translateY(10px)}}@keyframes inB{from{opacity:0;transform:translateY(10px)}}
+@keyframes popin{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+.pop{animation:popin .2s cubic-bezier(.2,.8,.2,1);transform-origin:top left}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="--g:#efeff0;--s:#fff;--p2:#d9d9da;--i0:#15161b;--i1:#353742;--i2:#666976;--i3:#94969f;--a:#1a3fa0;--area:rgb(53 55 66 / 10%);width:402px;height:940px;box-sizing:border-box;background:var(--g);padding-top:24px;font-family:'Geist',system-ui,sans-serif">
+<div class="scr" style="position:relative;height:916px;background:var(--s);border-radius:16px 16px 0 0;box-shadow:0 -1px 3px rgb(21 22 27 / 8%)">
+<div style="display:flex;justify-content:center;padding:8px 0 12px"><span style="width:36px;height:4px;border-radius:2px;background:var(--p2)"></span></div>
+<div style="padding:0 16px 16px"><h1 style="margin:0;font:400 24px/1.2 'Bree Serif',Georgia,serif;color:var(--i0)"><span style="color:var(--i2)">Categoría:</span> Leche entera</h1><div style="margin-top:3px;font-size:13px;line-height:1.4;color:var(--i2)">33 compras desde abril</div></div>
+<div class="seg" role="radiogroup" aria-label="Agrupar por"><span class="pill" aria-hidden="true" style="transform:{{segX}}"></span>
+<button role="radio" aria-checked="{{isT}}" style="color:{{cT}}" onClick="{{goT}}">Por tienda</button><button role="radio" aria-checked="{{isM}}" style="color:{{cM}}" onClick="{{goM}}">Por marca</button></div>
+<div class="cb"><button class="fb" aria-haspopup="true" aria-expanded="{{pop}}" onClick="{{togglePop}}"><span>Formato</span><b>{{fLabel}}</b><svg class="ch cv" viewBox="0 0 24 24" aria-hidden="true" style="transform:{{popR}}"><path d="m6 9 6 6 6-6"></path></svg></button><span>{{range}}</span>
+<sc-if value="{{pop}}" hint-placeholder-val="{{ false }}"><button aria-label="Cerrar la lista de formatos" style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:2;cursor:default" onClick="{{togglePop}}"></button><div class="pop" role="group" aria-label="Formatos"><sc-for list="{{formats}}" as="q" hint-placeholder-count="3"><button role="checkbox" aria-checked="{{q.on}}" onClick="{{q.pick}}"><span class="{{q.cls}}"><sc-if value="{{q.on}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span><span>{{q.name}}</span><i>{{q.n}} compras</i></button></sc-for><button style="grid-template-columns:1fr;color:var(--a);font-size:14px" onClick="{{clear}}">Ver todos</button></div></sc-if></div>
+<div style="animation:{{draw}}"><svg viewBox="0 0 402 150" role="img" aria-label="{{alt}}" style="width:402px;height:150px;display:block"><g style="animation:{{band}}"><sc-for list="{{bands}}" as="b" hint-placeholder-count="2"><path d="{{b.d}}" style="fill:{{b.c}};fill-opacity:.14;opacity:{{b.o}};transition:opacity .2s"></path></sc-for></g><sc-for list="{{lines}}" as="l" hint-placeholder-count="4"><path d="{{l.d}}" style="{{l.st}}"></path></sc-for></svg></div>
+<div style="display:flex;justify-content:space-between;padding:4px 16px 0;font:400 11px/1.4 'JetBrains Mono',monospace;color:var(--i2)"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span></div>
+<div class="rg" role="radiogroup" aria-label="Periodo"><span class="rp" aria-hidden="true" style="transform:{{rgX}}"></span><sc-for list="{{ranges}}" as="g" hint-placeholder-count="4"><button role="radio" aria-checked="{{g.on}}" style="color:{{g.c}}" onClick="{{g.pick}}">{{g.name}}</button></sc-for></div>
+<p class="note"><svg viewBox="0 0 20 4" width="20" height="4" aria-hidden="true" style="flex:none"><path d="M1,2 H19" style="stroke:var(--i1);stroke-width:1.5;stroke-dasharray:2 4;stroke-linecap:round"></path></svg><span>{{note}}</span></p>
+<div style="padding:12px 0 16px"><sc-for list="{{rows}}" as="r" hint-placeholder-count="3"><div style="animation:{{r.an}}"><button class="w" aria-expanded="{{r.open}}" onClick="{{r.pick}}"><span class="ld"><span class="a"><span class="dot" style="background:{{r.c}}"></span></span><span class="b"><svg class="cv" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;stroke:var(--i2);stroke-width:2;transform:{{r.rot}}"><path d="m9 6 6 6-6 6"></path></svg></span></span><span><span class="n">{{r.name}}</span><span class="m">{{r.meta}}</span></span><span class="p">{{r.price}}</span></button>
+<div class="fold" style="grid-template-rows:{{r.fold}}"><div inert="{{r.inert}}"><div style="padding:0 16px 8px 42px"><sc-for list="{{r.recs}}" as="e" hint-placeholder-count="4"><div class="rec" style="animation:{{e.an}}"><span><span class="d">{{e.d}}</span><span class="f">{{e.f}}</span></span><span class="v"><b>{{e.v}}</b><i>{{e.u}}</i></span></div></sc-for><sc-if value="{{r.more}}" hint-placeholder-val="{{ true }}"><button class="more" onClick="{{r.all}}">{{r.moreT}}</button></sc-if></div></div></div></div></sc-for></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":402,"height":940}}'>
+const DATA=[["2026-12-21", "Central Lechera Asturiana", "Mercadona", 1.97, 1.3133, "1,5 L"], ["2026-12-20", "Central Lechera Asturiana", "Ahorramas", 2.35, 1.9583, "6 × 200 ml"], ["2026-12-20", "Río", "Ahorramas", 1.02, 1.02, "1 L"], ["2026-12-12", "Central Lechera Asturiana", "Mercadona", 1.71, 1.425, "6 × 200 ml"], ["2026-11-30", "Central Lechera Asturiana", "Ahorramas", 1.97, 1.3133, "1,5 L"], ["2026-11-19", "Central Lechera Asturiana", "ALDI", 1.97, 1.3133, "1,5 L"], ["2026-11-12", "Central Lechera Asturiana", "Mercadona", 1.97, 1.3133, "1,5 L"], ["2026-11-03", "Central Lechera Asturiana", "Ahorramas", 1.97, 1.3133, "1,5 L"], ["2026-10-31", "Alipende", "Ahorramas", 0.96, 0.96, "1 L"], ["2026-10-21", "Sin marca", "Ahorramas", 1.89, 1.26, "1,5 L"], ["2026-10-15", "Central Lechera Asturiana", "Mercadona", 1.89, 1.26, "1,5 L"], ["2026-10-11", "Pascual", "Ahorramas", 1.79, 1.1933, "1,5 L"], ["2026-10-07", "Sin marca", "Mercadona", 1.29, 1.29, "1 L"], ["2026-09-30", "Sin marca", "Mercadona", 1.29, 1.29, "1 L"], ["2026-09-26", "Central Lechera Asturiana", "Ahorramas", 2.35, 1.9583, "6 × 200 ml"], ["2026-09-26", "Lauki", "Ahorramas", 1.05, 1.05, "1 L"], ["2026-08-02", "Río", "Ahorramas", 1.02, 1.02, "1 L"], ["2026-07-28", "Sin marca", "Mercadona", 1.29, 1.29, "1 L"], ["2026-07-25", "Sin marca", "Ahorramas", 1.02, 1.02, "1 L"], ["2026-07-21", "Sin marca", "Ahorramas", 1.05, 1.05, "1 L"], ["2026-07-18", "Sin marca", "Ahorramas", 1.05, 1.05, "1 L"], ["2026-07-15", "Sin marca", "Mercadona", 1.24, 1.24, "1 L"], ["2026-07-12", "Sin marca", "Ahorramas", 1.14, 1.14, "1 L"], ["2026-06-23", "Sin marca", "Mercadona", 1.29, 1.29, "1 L"], ["2026-06-17", "Lauki", "Ahorramas", 1.05, 1.05, "1 L"], ["2026-06-07", "Río", "Ahorramas", 1.04, 1.04, "1 L"], ["2026-06-01", "Central Lechera Asturiana", "Mercadona", 1.29, 1.29, "1 L"], ["2026-05-25", "Lauki", "Ahorramas", 1.04, 1.04, "1 L"], ["2026-05-19", "Lauki", "Ahorramas", 1.04, 1.04, "1 L"], ["2026-04-25", "Lauki", "Ahorramas", 1.04, 1.04, "1 L"], ["2026-04-20", "Lauki", "Ahorramas", 1.04, 1.04, "1 L"], ["2026-04-15", "Central Lechera Asturiana", "Mercadona", 1.29, 1.29, "1 L"], ["2026-04-11", "Central Lechera Asturiana", "Mercadona", 1.99, 1.3267, "1,5 L"]];
+const MES='ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
+const COL={t:{Mercadona:'#f47230',Ahorramas:'#257de0',ALDI:'#00b894'},m:{'Central Lechera Asturiana':'#257de0',Lauki:'#f47230','Río':'#00b894',Alipende:'#f2a600',Pascual:'#ee7fac','Sin marca':'#666976'}};
+const RG=[['1m','1 mes'],['3m','3 meses'],['6m','6 meses'],['1a','1 año']];
+const AX={'1m':['22 nov','7 dic','22 dic'],'3m':['23 sep','nov','22 dic'],'6m':['jul','sep','dic'],'1a':['ene','jun','dic']};
+const NOTE={'1m':'Más de una semana sin compras','3m':'Quincenas sin compras','6m':'Meses sin compras','1a':'Meses sin compras'};
+const HOY=Date.UTC(2026,11,22);
+const eur=v=>v.toFixed(2).replace('.',',');
+const dia=s=>{const p=s.split('-');return Number(p[2])+' '+MES[Number(p[1])-1];};
+function slot(s,r){
+  const p=s.split('-').map(Number);
+  if(r==='1a')return [p[1]-1,(p[1]-1)/11];
+  if(r==='6m')return p[1]<7?null:[p[1]-7,(p[1]-7)/5];
+  const n=Math.round((HOY-Date.UTC(p[0],p[1]-1,p[2]))/864e5);
+  if(r==='3m'){if(n>90)return null;const i=5-Math.min(5,Math.floor(n/15));return [i,i/5];}
+  return n>30?null:[30-n,(30-n)/30];
+}
+function mono(P,st){
+  const f=v=>v.toFixed(1);let o=st+f(P[0][0])+','+f(P[0][1]);const n=P.length;if(n===1)return o;
+  const d=[];for(let i=0;i<n-1;i++)d.push((P[i+1][1]-P[i][1])/(P[i+1][0]-P[i][0]));
+  const m=[d[0]];for(let i=0;i<n-2;i++)m.push(d[i]*d[i+1]<=0?0:2*d[i]*d[i+1]/(d[i]+d[i+1]));m.push(d[n-2]);
+  for(let i=0;i<n-1;i++){const h=(P[i+1][0]-P[i][0])/3;o+=' C'+f(P[i][0]+h)+','+f(P[i][1]+m[i]*h)+' '+f(P[i+1][0]-h)+','+f(P[i+1][1]-m[i+1]*h)+' '+f(P[i+1][0])+','+f(P[i+1][1]);}
+  return o;
+}
+function chart(rows,k,r,open){
+  const ki=k==='t'?2:1,S={},V=[];
+  rows.forEach(e=>{const z=slot(e[0],r);if(!z)return;const s=S[e[ki]]=S[e[ki]]||{};(s[z[0]]=s[z[0]]||{u:z[1],v:[]}).v.push(e[4]);V.push(e[4]);});
+  if(!V.length)return {lines:[],bands:[],text:'Sin compras'};
+  const lo=Math.min(...V),hi=Math.max(...V),sp=Math.max(hi-lo,(hi+lo)/4),top=(hi+lo+sp)/2,gap=r==='1m'?7:1;
+  const X=u=>u*402,DX=u=>Math.min(395,Math.max(7,u*402)),Y=v=>8+(top-v)/sp*134;
+  const lines=[],bands=[];
+  Object.keys(S).sort((a,b)=>(a===open)-(b===open)).forEach(n=>{
+    const c=COL[k][n],w=n===open?2.5:1.75;
+    const q=Object.keys(S[n]).map(Number).sort((a,b)=>a-b).map(i=>{const v=S[n][i].v;return {i,u:S[n][i].u,a:v.reduce((x,y)=>x+y,0)/v.length,l:Math.min(...v),h:Math.max(...v)};});
+    const runs=[[q[0]]];for(let i=1;i<q.length;i++)(q[i].i-q[i-1].i<=gap?runs[runs.length-1].push(q[i]):runs.push([q[i]]));
+    const o=k==='t'||n===open?1:0;
+    runs.forEach(R=>{
+      if(R.length>1)bands.push({c,o,d:mono(R.map(p=>[X(p.u),Y(p.h)]),'M')+' '+mono(R.map(p=>[X(p.u),Y(p.l)]).reverse(),'L')+' Z'});
+      else if(R[0].h>R[0].l){const x=DX(R[0].u);bands.push({c,o,d:'M'+(x-3)+','+Y(R[0].h)+' H'+(x+3)+' V'+Y(R[0].l)+' H'+(x-3)+' Z'});}
+    });
+    for(let i=1;i<runs.length;i++){const A=runs[i-1][runs[i-1].length-1],B=runs[i][0],xa=X(A.u),xb=X(B.u),ya=Y(A.a),yb=Y(B.a),g=Math.min(26,(xb-xa)*.6);
+      lines.push({d:'M'+xa+','+ya+' H'+(xb-g)+' C'+(xb-g/2)+','+ya+' '+(xb-g/2)+','+yb+' '+xb+','+yb,st:{fill:'none',stroke:c,strokeWidth:1.5,strokeDasharray:'2 4',strokeLinecap:'round'}});}
+    runs.forEach(R=>{
+      if(R.length>1)lines.push({d:mono(R.map(p=>[X(p.u),Y(p.a)]),'M'),st:{fill:'none',stroke:c,strokeWidth:w,strokeLinecap:'round',strokeLinejoin:'round',transition:'stroke-width .2s'}});
+      else{const x=DX(R[0].u),y=Y(R[0].a);lines.push({d:'M'+(x-4)+','+y+' a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z',st:{fill:c,stroke:'none'}});}
+    });
+  });
+  return {lines,bands,text:'Entre '+eur(lo)+' y '+eur(hi)+' €/L'};
+}
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={k:'t',r:'1a',f:[],pop:false,open:'Ahorramas',all:false,c:0,l:0,e:0};}
+  renderVals(){
+    const s=this.state,set=o=>this.setState(o),ki=s.k==='t'?2:1;
+    const rows=DATA.filter(e=>!s.f.length||s.f.includes(e[5]));
+    const G=chart(rows,s.k,s.r,s.open),ab=n=>n%2?'B':'A',eo='cubic-bezier(.2,.8,.2,1)';
+    const go=(k,open)=>()=>{if(k!==s.k)set({k,open,all:false,pop:false,c:s.c+1,l:s.l+1});};
+    const cnt={};DATA.forEach(e=>cnt[e[5]]=(cnt[e[5]]||0)+1);
+    const names=[];rows.forEach(e=>names.includes(e[ki])||names.push(e[ki]));
+    const ri=RG.findIndex(g=>g[0]===s.r);
+    return {
+      isT:s.k==='t',isM:s.k==='m',cT:s.k==='t'?'var(--i0)':'var(--i1)',cM:s.k==='m'?'var(--i0)':'var(--i1)',
+      segX:s.k==='t'?'translateX(0)':'translateX(calc(100% + 3px))',
+      goT:go('t','Ahorramas'),goM:go('m','Central Lechera Asturiana'),
+      pop:s.pop,popR:s.pop?'rotate(180deg)':'rotate(0deg)',togglePop:()=>set({pop:!s.pop}),
+      fLabel:s.f.length?Object.keys(cnt).filter(x=>s.f.includes(x)).length>2?s.f.length+' formatos':['1 L','1,5 L','6 × 200 ml'].filter(x=>s.f.includes(x)).join(', '):'Todos',
+      formats:['1 L','1,5 L','6 × 200 ml'].map(n=>{const on=s.f.includes(n);return {name:n,n:cnt[n],on,cls:on?'bx on':'bx',pick:()=>set({f:on?s.f.filter(x=>x!==n):[...s.f,n],c:s.c+1,l:s.l+1})};}),
+      clear:()=>set({f:[],pop:false,c:s.c+(s.f.length?1:0),l:s.l+(s.f.length?1:0)}),
+      range:G.text,lines:G.lines,bands:G.bands,alt:'Precio medio por litro, una línea por '+(s.k==='t'?'tienda':'marca')+'. '+G.text,
+      draw:'draw'+ab(s.c)+' .7s cubic-bezier(.4,0,.2,1) backwards',band:'band'+ab(s.c)+' .4s '+eo+' .35s backwards',
+      ax0:AX[s.r][0],ax1:AX[s.r][1],ax2:AX[s.r][2],
+      ranges:RG.map(g=>({name:g[1],on:g[0]===s.r,c:g[0]===s.r?'var(--i0)':'var(--i2)',pick:()=>g[0]!==s.r&&set({r:g[0],c:s.c+1})})),
+      rgX:'translateX('+ri*100+'%)',note:NOTE[s.r]+': se mantiene el último precio.',
+      rows:names.map((n,i)=>{
+        const R=rows.filter(e=>e[ki]===n),open=s.open===n,show=open&&s.all?R:R.slice(0,4);
+        return {name:n,c:COL[s.k][n],meta:R.length+(R.length===1?' compra':' compras')+' · última '+dia(R[0][0]),price:eur(R[0][4])+' €/L',open,
+          rot:open?'rotate(90deg)':'rotate(0deg)',fold:open?'1fr':'0fr',inert:open?undefined:'',
+          an:'in'+ab(s.l)+' .32s '+eo+' '+(80+Math.min(i,7)*45)+'ms backwards',
+          pick:()=>set({open:open?null:n,all:false,e:s.e+1}),
+          recs:show.map((e,j)=>({d:dia(e[0]),f:(s.k==='t'?e[1]:e[2])+' · '+e[5],v:eur(e[4])+' €/L',u:eur(e[3])+' €/ud',an:open?'in'+ab(s.e+s.l)+' .28s '+eo+' '+(60+Math.min(j,7)*35)+'ms backwards':'none'})),
+          more:open&&R.length>4||!open&&R.length>4,moreT:open&&s.all?'Ver menos':'Ver las '+R.length,all:()=>set({all:!s.all})};
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

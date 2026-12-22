@@ -1,0 +1,174 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-22T14:03:00Z"
+  },
+  "title": "Historial de precios por categoría · JAV-400",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "ficha.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 402,
+      "h": 720,
+      "title": "1 · Ficha: último precio del producto, gráfico de la categoría"
+    },
+    "ficha-3-meses.dc.html": {
+      "x": 482,
+      "y": 0,
+      "w": 402,
+      "h": 720,
+      "title": "2 · Ficha con menos de 3 meses de datos"
+    },
+    "por-tienda.dc.html": {
+      "x": 964,
+      "y": 0,
+      "w": 402,
+      "h": 900,
+      "title": "3 · Historial por tienda, 1 año"
+    },
+    "por-tienda-3-meses.dc.html": {
+      "x": 1446,
+      "y": 0,
+      "w": 402,
+      "h": 900,
+      "title": "4 · Por tienda, 3 meses"
+    },
+    "por-tienda-1-mes.dc.html": {
+      "x": 1928,
+      "y": 0,
+      "w": 402,
+      "h": 900,
+      "title": "5 · Por tienda, 1 mes"
+    },
+    "por-tienda-oscuro.dc.html": {
+      "x": 2410,
+      "y": 0,
+      "w": 402,
+      "h": 900,
+      "title": "6 · Por tienda, en oscuro"
+    },
+    "por-marca.dc.html": {
+      "x": 2892,
+      "y": 0,
+      "w": 402,
+      "h": 1060,
+      "title": "7 · Historial por marca, 1 año"
+    },
+    "por-marca-oscuro.dc.html": {
+      "x": 3374,
+      "y": 0,
+      "w": 402,
+      "h": 1060,
+      "title": "8 · Por marca, en oscuro"
+    },
+    "formatos.dc.html": {
+      "x": 0,
+      "y": 1220,
+      "w": 402,
+      "h": 900,
+      "title": "9 · Elegir formatos"
+    },
+    "un-formato.dc.html": {
+      "x": 482,
+      "y": 1220,
+      "w": 402,
+      "h": 900,
+      "title": "10 · Un solo formato elegido: 1 L"
+    },
+    "cervezas.dc.html": {
+      "x": 964,
+      "y": 1220,
+      "w": 402,
+      "h": 1000,
+      "title": "11 · Cervezas: compras sin precio por litro, en gris"
+    },
+    "hamburguesas.dc.html": {
+      "x": 1446,
+      "y": 1220,
+      "w": 402,
+      "h": 880,
+      "title": "12 · Hamburguesas: por unidad, sin marcas"
+    },
+    "limpiadores.dc.html": {
+      "x": 1928,
+      "y": 1220,
+      "w": 402,
+      "h": 1000,
+      "title": "13 · Limpiadores del hogar: por unidad y por marca"
+    },
+    "papel-de-cocina.dc.html": {
+      "x": 2410,
+      "y": 1220,
+      "w": 402,
+      "h": 840,
+      "title": "14 · Papel de cocina: una sola marca, sin control"
+    },
+    "prototipo.dc.html": {
+      "x": 2892,
+      "y": 1220,
+      "w": 402,
+      "h": 940,
+      "title": "15 · Prototipo animado: tócalo",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "ficha.dc.html",
+    "ficha-3-meses.dc.html",
+    "por-tienda.dc.html",
+    "por-tienda-3-meses.dc.html",
+    "por-tienda-1-mes.dc.html",
+    "por-tienda-oscuro.dc.html",
+    "por-marca.dc.html",
+    "por-marca-oscuro.dc.html",
+    "formatos.dc.html",
+    "un-formato.dc.html",
+    "cervezas.dc.html",
+    "hamburguesas.dc.html",
+    "limpiadores.dc.html",
+    "papel-de-cocina.dc.html",
+    "prototipo.dc.html"
+  ],
+  "notes": {
+    "n400c": {
+      "x": 0,
+      "y": 2380,
+      "w": 402,
+      "fill": "orange",
+      "text": "La ficha y la entrada (1, 2)\n\n• En grande, el último precio de este producto (nombre y marca), con su formato, tienda y fecha.\n• El gráfico es de toda la categoría: la línea es la media de cada tramo; la banda, del mínimo al máximo. Va sin rótulo.\n• Si el producto no tiene ningún precio, sale el último de la categoría, con su marca o su nombre en una línea encima del formato.\n• El bloque entero abre el historial. El galón va a la derecha del gráfico, en la misma columna que los de «Producto».\n• Si la categoría es una sugerencia de la IA, lo dice la fila «Categoría».\n• Sin ningún precio, no hay bloque. Sin compras en el último año, no hay gráfico.\n• El historial es de la categoría. Un producto sin categoría muestra el suyo propio, y el título es su nombre, sin «Categoría:»."
+    },
+    "n400d": {
+      "x": 482,
+      "y": 2380,
+      "w": 402,
+      "fill": "blue",
+      "text": "El historial (3–8)\n\n• Título: «Categoría:» en gris y el nombre, tal como está en el vocabulario. Si no cabe, pasa a dos líneas.\n• «Por tienda» o «Por marca», con el control de Apariencia de Ajustes. Se abre en «Por tienda». El control solo sale con 2 marcas escritas o más: «Sin marca» no cuenta.\n• Una fila por tienda o marca, de la compra más reciente a la más antigua. Al tocarla se abre con sus compras; solo hay una abierta. Con más de 4, «Ver las 20».\n• Cada compra dice lo que falta en el grupo: la marca en «Por tienda», la tienda en «Por marca». Lleva el nombre del producto cuando la categoría tiene varios.\n• A la izquierda, el punto de color junto al nombre y, debajo, el galón gris junto al resumen: cerrado, a la derecha; abierto, hacia abajo. El punto mide 10 px, con 16 px a cada lado. Los nombres y las compras empiezan a 42 px y los precios llegan al margen de 16 px.\n• Una fila sin ninguna línea en el gráfico no lleva punto."
+    },
+    "n400e": {
+      "x": 964,
+      "y": 2380,
+      "w": 402,
+      "fill": "orange",
+      "text": "El gráfico\n\n• Una línea por tienda o por marca: el precio medio de cada tramo. La banda va del mínimo al máximo del tramo. En «Por marca» solo la lleva la fila abierta. La línea de la fila abierta se engrosa.\n• Curva suave que pasa por cada media y nunca se sale de sus valores (cúbica monótona).\n• Entre dos compras separadas, línea discontinua a la altura del último precio. Solo depende del tiempo. Antes de la primera compra y después de la última no se dibuja nada.\n• Periodos fijos hasta hoy. 1 año y 6 meses: por mes. 3 meses: cada 15 días. 1 mes: por día.\n• Periodo inicial, según la primera compra de la categoría: el más corto que la incluye; si hace más de 6 meses, 1 año. Lo usan igual la ficha y el historial.\n• El periodo cambia el gráfico, «Entre … y …» y la nota de la línea discontinua: «Meses», «Quincenas» o «Más de una semana» sin compras. La lista muestra siempre todas las compras.\n• Medida: la que tengan más compras de la categoría: €/L, €/kg, €/ud de un pack o €/ud. Las compras sin esa medida salen en gris en la lista y no entran en el gráfico.\n• Por unidad: debajo, «Por unidad, sin contar el tamaño», y no hay botón «Formato».\n• El eje abarca al menos un 50 % del precio central (el punto medio entre mínimo y máximo), centrado. «Entre … y …» dice los valores reales.\n• De borde a borde de la pantalla. Un punto suelto en el borde se mete 7 px."
+    },
+    "n400f": {
+      "x": 1446,
+      "y": 2380,
+      "w": 402,
+      "fill": "orange",
+      "text": "Formatos (9, 10)\n\n• Un botón «Formato» con lo elegido, encima del gráfico. Sin filtro dice «Todos», y así se abre siempre: no se recuerda.\n• Sale una lista de casillas, del formato más comprado al menos, con sus compras en pequeño. Se pueden marcar varios. El gráfico cambia al momento y la lista sigue abierta hasta tocar fuera.\n• Ninguna casilla marcada = todos. «Ver todos» las desmarca.\n• Si lo elegido no cabe en el botón: «3 formatos».\n• Filtra el gráfico y la lista: número de compras, último precio y compras de cada fila. Una tienda o marca sin esos formatos no sale.\n• Lo vendido a peso es una casilla más, «A peso». Con un solo formato no hay botón.\n• La ficha usa siempre todos.\n\nColores\n\n• Ocho fijos, de la tienda o marca más comprada a la menos (claro / oscuro): azul #257de0 / #338ced, naranja #f47230 / #e76624, turquesa #00b894 / #00a888, amarillo #f2a600 / #d28e05, rosa #ee7fac / #e24d8b, verde #008a17 / #0aac23, violeta #6a4ce2 / #9887ef, rojo #ec4647 / #eb6263.\n• De la novena en adelante, gris. «Sin marca», también gris, y no gasta color.\n• En las tiendas cuenta toda la lista: cada una lleva el mismo color en todas las categorías. En las marcas, solo la categoría.\n• Nunca se elige por el color de la cadena.\n• El punto de cada fila hace de leyenda."
+    },
+    "n400m": {
+      "x": 1928,
+      "y": 2380,
+      "w": 402,
+      "fill": "orange",
+      "text": "Movimiento (15)\n\n• Controles: la pastilla se desliza por debajo de los nombres. 320 ms (--dur-slow), --ease-out. Igual en tienda/marca y en los periodos.\n• Gráfico: se dibuja de izquierda a derecha en 700 ms; las bandas aparecen al final. Al entrar y al cambiar vista, periodo o formato.\n• Lista: las filas entran en cascada, 45 ms entre una y otra, subiendo 10 px. Solo cuando cambian los datos de la lista: al cambiar de periodo no se mueve.\n• Abrir una fila: se despliega, el galón gira y sus compras entran en cascada. Su línea se engrosa sin volver a dibujar el gráfico.\n• Con «reducir movimiento» en el sistema, todo cambia sin animación.\n• Se puede tocar en mitad de una animación: nunca bloquea.\n\nQué cambia en DESIGN.md\n\n• Una excepción a «dentro de la hoja, solo tinta»: las series de un gráfico llevan color.\n• Una duración nueva, 700 ms, solo para dibujar gráficos."
+    }
+  }
+}
