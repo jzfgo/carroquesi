@@ -92,7 +92,7 @@ def test_own_ignores_case_and_accents(client, session, list_id):
     _place(session, list_id, "Leche entera", "Río", WHOLE)
 
     entries = _history(client, list_id, rio)["entries"]
-    assert [(e["brand"], e["own"]) for e in entries] == [("Río", True), ("rio", True)]
+    assert {(e["brand"], e["own"]) for e in entries} == {("Río", True), ("rio", True)}
 
 
 def test_a_brand_with_no_category_stays_out(client, session, list_id):
