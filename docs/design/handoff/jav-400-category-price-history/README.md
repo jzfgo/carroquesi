@@ -62,8 +62,9 @@ React from a CDN.
   written brands or more; «Sin marca» does not count.
 - One row per store or brand, latest purchase first. Every row is closed on
   entry and after a change of view; the frames have one open to show its
-  purchases. A tap opens a row, and only one is open at a time. It shows
-  four purchases; with five or more, «Ver las 20» shows them all.
+  purchases. A tap opens a row, and only one is open at a time. It shows four
+  purchases; with five or more, «Ver las 20» shows them all, and «Ver menos»
+  goes back.
 - Each purchase says what the group does not: the brand in «Por tienda», the
   store in «Por marca». It adds the product's name when the category holds
   several.
@@ -81,9 +82,10 @@ React from a CDN.
   thicker.
 - Smooth monotone cubic curves: they pass through every mean and never go past
   the values.
-- Between two purchases that are far apart, a dashed line holds the last
-  price, then bends into the next mean over the last 26px at most. Only time decides it, not the store. Nothing is drawn before the first
-  purchase or after the last.
+- Between two purchases that are far apart, a dashed line holds the last price,
+  then bends into the next mean over the last 26px at most. Only time decides
+  it, not the store. Nothing is drawn before the first purchase or after the
+  last.
 - Fixed ranges that end today. The axis does not change with the data.
 
   | Range          | Step    | Dashed when there is | Note                                                           |
@@ -105,7 +107,8 @@ React from a CDN.
   the minimum and the maximum. The data is centred in it. A few cents do not
   look like a crash. «Entre … y …» gives the real values.
 - The chart goes from edge to edge of the screen; text and controls keep the
-  16px gutter. A lone dot on the edge moves in to 7px.
+  16px gutter. A lone dot on the edge moves in to 7px; its dashed line still
+  runs to the edge.
 
 ## Formats
 

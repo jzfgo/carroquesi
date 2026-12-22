@@ -165,7 +165,7 @@ class Component extends DCLogic {
           an:'in'+ab(s.l)+' .32s '+eo+' '+(80+Math.min(i,7)*45)+'ms backwards',
           pick:()=>set({open:open?null:n,all:false,e:s.e+1}),
           recs:show.map((e,j)=>({d:dia(e[0]),f:(s.k==='t'?e[1]:e[2])+' · '+e[5],v:eur(e[4])+' €/L',u:eur(e[3])+' €/ud',an:open?'in'+ab(s.e+s.l)+' .28s '+eo+' '+(60+Math.min(j,7)*35)+'ms backwards':'none'})),
-          more:open&&R.length>4||!open&&R.length>4,moreT:open&&s.all?'Ver menos':'Ver las '+R.length,all:()=>set({all:!s.all})};
+          more:R.length>4,moreT:open&&s.all?'Ver menos':'Ver las '+R.length,all:()=>set({all:!s.all})};
       })
     };
   }
