@@ -1,8 +1,8 @@
 {
   "skills": {
     "fastapi": {
-      "commit": "a11076c7e22a1d756f3641e7e4a8d8b4b886b229",
-      "computedHash": "a5529d014b102d93a927eac9f3a04645884090d71ba728de56115a5c244a47af",
+      "commit": "2d6a88492474311028f2e5d98b7995a6b3b7f114",
+      "computedHash": "c7352a891661cb363b34efb64ff6d5156dec150f3959f52d6582f054e1502cec",
       "skillPath": "fastapi/.agents/skills/fastapi/SKILL.md",
       "source": "fastapi/fastapi",
       "sourceType": "github"
@@ -15,8 +15,8 @@
       "sourceType": "github"
     },
     "worktrunk": {
-      "commit": "d4effa5009ceeeccf57de27d1368b4a8df2e46e0",
-      "computedHash": "d6b8d203d79348606ecd002ebf0a1d1f9654d023a7020f8da6abb9bebe8c4c6f",
+      "commit": "d940647157a0db0b0c213f3cb0e9fac9ca5b3cb3",
+      "computedHash": "df094c3f8397f32589fc2f779167963d443a07e20a30ea7bf0033ea22ab0e388",
       "skillPath": "skills/worktrunk/SKILL.md",
       "source": "max-sixty/worktrunk",
       "sourceType": "github"
