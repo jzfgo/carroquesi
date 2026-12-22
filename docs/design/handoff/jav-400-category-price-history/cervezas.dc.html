@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cervezas por marca</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&amp;family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1a3fa0}a:hover{color:#2c56c1}
+button{all:unset;box-sizing:border-box;cursor:pointer}
+button:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
+.n{display:block;font-size:15px;line-height:1.3;font-weight:500;color:var(--i0)}
+.m{display:block;margin-top:1px;font-size:11.5px;line-height:1.35;color:var(--i2)}
+.p{font:600 14px/1.2 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;color:var(--i0);white-space:nowrap}
+.p.left{font-weight:400;color:var(--i2)}
+.ch{width:14px;height:14px;display:block;fill:none;stroke:var(--i3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.note{display:flex;gap:8px;align-items:center;margin:0;padding:16px 16px 0;font-size:11.5px;line-height:1.4;color:var(--i2)}
+.rec{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;min-height:44px}
+.rec .d{display:block;font-size:13px;line-height:1.3;color:var(--i1)}
+.rec .f{display:block;margin-top:2px;font-size:11px;line-height:1.3;color:var(--i2)}
+.rec .v{text-align:right}
+.rec .v b{display:block;font:600 13.5px/1.3 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;color:var(--i0)}
+.rec .v i{display:block;margin-top:2px;font:400 11px/1.3 'JetBrains Mono',monospace;color:var(--i2)}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;box-sizing:border-box;margin:0 16px;padding:3px;border-radius:11px;background:var(--g)}
+.seg button{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--i1)}
+.seg .on{background:var(--s);box-shadow:0 1px 2px rgb(21 22 27 / 14%);font-weight:600;color:var(--i0)}
+.more{display:flex;align-items:center;min-height:44px;font-size:14px;color:var(--a)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;flex:none}
+.rg{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 16px 0}
+.rg button{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:13px;font-weight:500;color:var(--i2)}
+.rg span{display:flex;align-items:center;justify-content:center;width:100%;height:32px;border-radius:16px}
+.rg .on{font-weight:600;color:var(--i0)}.rg .on span{background:var(--g)}
+.fb{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--i2)}
+.fb b{font-weight:500;color:var(--i0)}
+.cb{position:relative;display:flex;justify-content:space-between;align-items:center;padding:8px 16px 2px;font-size:12.5px;color:var(--i2)}
+.bx{width:20px;height:20px;box-sizing:border-box;border:1.5px solid var(--i3);border-radius:5px;display:flex;align-items:center;justify-content:center}
+.bx.on{background:var(--i0);border-color:var(--i0)}
+.bx svg{width:14px;height:14px;fill:none;stroke:var(--s);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.w{display:grid;grid-template-columns:10px 1fr auto;column-gap:16px;align-items:center;width:100%;min-height:52px;padding:6px 16px}
+.w .n,.w .m{display:flex;align-items:center}
+.w .ld{align-self:start;display:flex;flex-direction:column}
+.w .ld>span{display:flex;align-items:center;width:10px;justify-content:center;overflow:visible}
+.w .ld .a{height:19.5px}.w .ld .b{height:15.5px;margin-top:1px}
+.w .dot{margin:0;position:relative;top:1.5px}
+.w .ld .b svg{position:relative;top:1.5px}
+.w svg{flex:none;display:block;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</helmet>
+<div style="--g:#efeff0;--s:#fff;--p2:#d9d9da;--i0:#15161b;--i1:#353742;--i2:#666976;--i3:#94969f;--a:#1a3fa0;--area:rgb(53 55 66 / 10%);--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;width:402px;height:1000px;box-sizing:border-box;background:var(--g);padding-top:24px;font-family:'Geist',system-ui,sans-serif">
+<div style="height:976px;background:var(--s);border-radius:16px 16px 0 0;box-shadow:0 -1px 3px rgb(21 22 27 / 8%);overflow:hidden">
+<div style="display:flex;justify-content:center;padding:8px 0 12px"><span style="width:36px;height:4px;border-radius:2px;background:var(--p2)"></span></div>
+<div style="padding:0 16px 16px"><h1 style="margin:0;font:400 24px/1.2 'Bree Serif',Georgia,serif;color:var(--i0)"><span style="color:var(--i2)">Categoría:</span> Cervezas</h1><div style="margin-top:3px;font-size:13px;line-height:1.4;color:var(--i2)">30 compras desde marzo</div></div>
+<div class="seg" role="radiogroup" aria-label="Agrupar por"><button role="radio" aria-checked="false" class="">Por tienda</button><button role="radio" aria-checked="true" class="on">Por marca</button></div><div class="cb"><button class="fb" aria-haspopup="true" aria-expanded="false"><span>Formato</span><b>Todos</b><svg class="ch" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><span>Entre 2,76 y 4,50 €/L</span></div><svg viewBox="0 0 402 170" role="img" aria-label="Precio medio al mes por litro en 1 año, una línea por marca" style="width:402px;height:170px;display:block"><path d="M255.8,127.7 C268.0,88.7 280.2,10.8 292.4,10.8 C304.5,10.8 316.7,106.1 328.9,106.1 C341.1,106.1 353.3,106.1 365.5,106.1 C377.6,106.1 389.8,106.1 402.0,106.1 L402.0,106.1 C389.8,116.2 377.6,136.3 365.5,136.3 C353.3,136.3 341.1,136.3 328.9,136.3 C316.7,136.3 304.5,106.1 292.4,106.1 C280.2,106.1 268.0,128.2 255.8,139.2 Z" style="fill:var(--c1);fill-opacity:.14"></path><circle cx="182.7" cy="84.6" r="4" style="fill:var(--i2)"></circle><circle cx="146.2" cy="76.8" r="4" style="fill:var(--c2)"></circle><path d="M255.8,131.5 C268.0,115.1 280.2,82.3 292.4,82.3 C304.5,82.3 316.7,116.4 328.9,116.4 C341.1,116.4 353.3,113.8 365.5,112.2 C377.6,110.5 389.8,108.1 402.0,106.1" style="stroke:var(--c1);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round"></path><text x="16" y="166" text-anchor="start" style="font:400 11px 'JetBrains Mono',monospace;fill:var(--i2)">ene</text><text x="183" y="166" text-anchor="middle" style="font:400 11px 'JetBrains Mono',monospace;fill:var(--i2)">jun</text><text x="386" y="166" text-anchor="end" style="font:400 11px 'JetBrains Mono',monospace;fill:var(--i2)">dic</text></svg><div class="rg" role="radiogroup" aria-label="Periodo"><button role="radio" aria-checked="false" class=""><span>1 mes</span></button><button role="radio" aria-checked="false" class=""><span>3 meses</span></button><button role="radio" aria-checked="false" class=""><span>6 meses</span></button><button role="radio" aria-checked="true" class="on"><span>1 año</span></button></div><p class="note"><svg viewBox="0 0 20 4" width="20" height="4" aria-hidden="true" style="flex:none"><path d="M1,2 H19" style="stroke:var(--i1);stroke-width:1.5;stroke-dasharray:2 4;stroke-linecap:round"></path></svg><span>Meses sin compras: se mantiene el último precio.</span></p><div style="padding-top:12px"><button class="w" aria-expanded="true"><span class="ld"><span class="a"><span class="dot" style="background:var(--c1)"></span></span><span class="b"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;stroke:var(--i2);stroke-width:2"><path d="m6 9 6 6 6-6"></path></svg></span></span><span><span class="n">Estrella Galicia</span><span class="m">22 compras · última 13 dic</span></span><span class="p">3,21 €/L</span></button><div style="padding:0 16px 8px 42px"><div class="rec"><span><span class="d">13 dic</span><span class="f">Cerveza especial mini · Ahorramas · 6 × 20 cl</span></span><span class="v"><b>3,21 €/L</b><i>3,85 €/ud</i></span></div><div class="rec"><span><span class="d">30 nov</span><span class="f">Cerveza especial · Ahorramas · 6 × 20 cl</span></span><span class="v"><b>3,21 €/L</b><i>3,85 €/ud</i></span></div><div class="rec"><span><span class="d">22 nov</span><span class="f">Cerveza especial · Ahorramas · 6 × 20 cl</span></span><span class="v"><b>3,21 €/L</b><i>3,85 €/ud</i></span></div><div class="rec"><span><span class="d">17 nov</span><span class="f">Cerveza especial · Ahorramas · 6 × 20 cl</span></span><span class="v"><b>3,21 €/L</b><i>3,85 €/ud</i></span></div><button class="more">Ver las 22</button></div><button class="w" aria-expanded="false"><span class="ld"><span class="a"><span class="dot" style="background:var(--i2)"></span></span><span class="b"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;stroke:var(--i2);stroke-width:2"><path d="m9 6 6 6-6 6"></path></svg></span></span><span><span class="n">Sin marca</span><span class="m">2 compras · última 18 jun</span></span><span class="p">3,50 €/L</span></button><button class="w" aria-expanded="false"><span class="ld"><span class="a"></span><span class="b"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;stroke:var(--i2);stroke-width:2"><path d="m9 6 6 6-6 6"></path></svg></span></span><span><span class="n">Damm</span><span class="m">3 compras · última 16 may</span></span><span class="p left">1,39 €/ud</span></button><button class="w" aria-expanded="false"><span class="ld"><span class="a"><span class="dot" style="background:var(--c2)"></span></span><span class="b"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;stroke:var(--i2);stroke-width:2"><path d="m9 6 6 6-6 6"></path></svg></span></span><span><span class="n">Mahou</span><span class="m">2 compras · última 11 may</span></span><span class="p left">1,19 €/ud</span></button><button class="w" aria-expanded="false"><span class="ld"><span class="a"></span><span class="b"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;stroke:var(--i2);stroke-width:2"><path d="m9 6 6 6-6 6"></path></svg></span></span><span><span class="n">Naturepils</span><span class="m">1 compra · última 10 mar</span></span><span class="p left">2,01 €/ud</span></button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":402,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
