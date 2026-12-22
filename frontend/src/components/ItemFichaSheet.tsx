@@ -5,7 +5,6 @@ import {
   RotateCcw,
   ScanBarcode,
   Sparkles,
-  Tag,
   X,
 } from 'lucide-react'
 import {
@@ -26,12 +25,7 @@ import { loadCategories, matchesCategory } from '../lib/categories'
 import { recentContainers } from '../lib/containers'
 import { defaultPriceStore } from '../lib/defaultPriceStore'
 import { foldText } from '../lib/foldText'
-import { formatAmount, formatUnitPrice, savedPercent } from '../lib/formatPrice'
-import {
-  type PackFormat,
-  parseQuantityFactor,
-  unitPrice,
-} from '../lib/itemCost'
+import { type PackFormat, parseQuantityFactor } from '../lib/itemCost'
 import { withOwnBrandStore } from '../lib/ownBrands'
 import {
   formatPack,
@@ -41,23 +35,21 @@ import {
   samePack,
 } from '../lib/packFormat'
 import { FIELD_SIGILS } from '../lib/parseInput'
-import { formatChartDate, PriceBand } from '../lib/priceChart'
-import { normalizeEntries } from '../lib/priceNormalization'
 import { buildRastroSegments } from '../lib/rastro'
-import { compareServerInstants } from '../lib/serverInstant'
 import type {
   CategoryRead,
   ListItem,
   Member,
   PackSource,
-  PriceEntry,
+  PriceHistoryResponse,
 } from '../types'
 import { CameraScanner } from './CameraScanner'
 import { ClearField } from './ClearField'
 import './ItemFichaSheet.css'
+import { LastPriceBlock } from './LastPriceBlock'
 import LogPurchaseForm from './LogPurchaseForm'
 import { PackFormatField } from './PackFormatField'
-import { PriceHistoryBlock } from './PriceHistoryBlock'
+import { PriceHistoryView } from './PriceHistoryView'
 import { Sheet, type SheetHandle } from './Sheet'
 import { StoreEditor } from './StoreEditor'
 import { TagEditor } from './TagEditor'
@@ -72,6 +64,7 @@ type SubState =
   | 'code'
   | 'confirm-code'
   | 'price'
+  | 'history'
   | 'category'
 
 export interface ItemDraft {
@@ -126,122 +119,7 @@ interface Undo {
   source: PackSource | null
 }
 
-interface LatestPrice {
-  amount: number
-  pricePer: 'KILOGRAM' | null
-  store: string | null
-  purchasedAt: string | null
-  quantity: string | null
-  before: number | null
-  pack: PackFormat | null
-}
-
-function latestPrice(
-  entries: PriceEntry[],
-  item: ListItem,
-): LatestPrice | null {
-  const priced = entries
-    .filter((e): e is PriceEntry & { amount: number } => e.amount !== null)
-    .sort((a, b) => {
-      if (!a.purchased_at && !b.purchased_at) return 0
-      if (!a.purchased_at) return 1
-      if (!b.purchased_at) return -1
-      return compareServerInstants(b.purchased_at, a.purchased_at)
-    })
-  const top = priced[0]
-  if (top) {
-    return {
-      amount: top.amount,
-      pricePer: top.price_per,
-      store: top.store,
-      purchasedAt: top.purchased_at ?? null,
-      quantity: top.quantity ?? item.quantity,
-      before: top.price_before ?? null,
-      pack: top.pack ?? null,
-    }
-  }
-  if (item.price != null) {
-    return {
-      amount: item.price,
-      pricePer: item.price_per,
-      store: item.price_store ?? item.stores[0] ?? null,
-      purchasedAt: item.purchased_at,
-      quantity: item.quantity,
-      before: item.price_before ?? null,
-      pack: item.pack ?? null,
-    }
-  }
-  return null
-}
-
 const FROM_NAME_NOTE = 'Sacado del nombre del producto. Corrígelo si no es así.'
-
-const BASIS_UNIT = { kg: 'kg', l: 'L', ud: 'ud', unit: 'ud' } as const
-
-function LastPriceBlock({
-  entries,
-  item,
-  displayStore,
-}: {
-  entries: PriceEntry[]
-  item: ListItem
-  displayStore: (raw: string) => string
-}) {
-  const latest = latestPrice(entries, item)
-  if (!latest) return null
-
-  const unitSuffix = latest.pricePer === 'KILOGRAM' ? '/kg' : '/ud'
-  const pack = latest.pricePer === 'KILOGRAM' ? null : latest.pack
-  const shelf = hasSize(pack)
-    ? unitPrice(latest.amount, null, null, pack)
-    : null
-  const headline = shelf ? shelf.value : latest.amount
-  const headlineSuffix = shelf ? `/${BASIS_UNIT[shelf.basis]}` : unitSuffix
-  const sub = [
-    shelf ? formatUnitPrice(latest.amount, latest.pricePer) : null,
-    pack ? formatPack(pack) : null,
-    latest.store ? displayStore(latest.store) : null,
-    latest.purchasedAt ? formatChartDate(latest.purchasedAt) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  const curve = normalizeEntries(entries).entries
-
-  return (
-    <div className="ficha__last">
-      <span className="ficha__last-figures">
-        <span className="ficha__eyebrow">Último precio</span>
-        <span className="ficha__last-amount">
-          {formatAmount(headline)}
-          <span className="ficha__last-unit">{headlineSuffix}</span>
-        </span>
-        {sub && <span className="ficha__last-sub">{sub}</span>}
-        {latest.before != null && latest.before > latest.amount && (
-          <span className="ficha__before">
-            <Tag size={13} strokeWidth={2.2} aria-hidden />
-            <span>
-              Antes{' '}
-              <span className="ficha__before-figure">
-                {formatAmount(latest.before)}
-                {unitSuffix}
-              </span>{' '}
-              · {savedPercent(latest.before, latest.amount)} % menos
-            </span>
-          </span>
-        )}
-      </span>
-      <PriceBand
-        records={curve}
-        width={120}
-        height={42}
-        pad={6}
-        strokeWidth={1.5}
-        className="ficha__last-curve"
-      />
-    </div>
-  )
-}
 
 function ProductField({
   glyph,
@@ -555,7 +433,8 @@ export function ItemFichaSheet({
   } | null>(null)
   const [renameValue, setRenameValue] = useState(item.name)
   const renameInputRef = useRef<HTMLInputElement>(null)
-  const [entries, setEntries] = useState<PriceEntry[]>([])
+  const [history, setHistory] = useState<PriceHistoryResponse | null>(null)
+  const [pricesSaved, setPricesSaved] = useState(0)
   const trimmed = renameValue.trim()
   const suggestions = useMemo(
     () =>
@@ -596,13 +475,13 @@ export function ItemFichaSheet({
     let cancelled = false
     getPriceHistory(getToken, listId, item.id)
       .then((data) => {
-        if (!cancelled) setEntries(data.entries)
+        if (!cancelled) setHistory(data)
       })
       .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [getToken, listId, item.id])
+  }, [getToken, listId, item.id, pricesSaved])
 
   const fetchCategories = useCallback(
     (isCancelled: () => boolean = () => false) => {
@@ -1047,10 +926,16 @@ export function ItemFichaSheet({
                     ? 'Registrar compra'
                     : subState === 'category'
                       ? 'Categoría'
-                      : shown.name
+                      : subState === 'history'
+                        ? 'Historial de precios'
+                        : shown.name
 
   const storeNames = shown.stores.map(displayStore)
-  const rastroSegments = buildRastroSegments(item, members, entries)
+  const rastroSegments = buildRastroSegments(
+    item,
+    members,
+    history?.entries.filter((e) => e.own) ?? [],
+  )
   const typedCode = codeDraft.replace(/\s/g, '')
 
   return (
@@ -1077,18 +962,12 @@ export function ItemFichaSheet({
             </div>
 
             <LastPriceBlock
-              entries={entries}
+              history={history}
               item={shown}
               displayStore={displayStore}
+              onOpen={() => go('history')}
+              onLogPrice={onSavePrice ? () => go('price') : undefined}
             />
-
-            {(entries.length > 0 || onSavePrice) && (
-              <PriceHistoryBlock
-                entries={entries}
-                displayStore={displayStore}
-                onLogPrice={onSavePrice ? () => go('price') : undefined}
-              />
-            )}
 
             <div className="ficha__section">
               <div className="ficha__eyebrow ficha__section-eyebrow">
@@ -1533,6 +1412,16 @@ export function ItemFichaSheet({
           </div>
         )}
 
+        {subState === 'history' && history && (
+          <div className="ficha ficha--sub">
+            <PriceHistoryView
+              history={history}
+              productName={item.name}
+              displayStore={displayStore}
+            />
+          </div>
+        )}
+
         {subState === 'price' && onSavePrice && (
           <div className="ficha ficha--sub">
             <LogPurchaseForm
@@ -1543,7 +1432,9 @@ export function ItemFichaSheet({
               initialPurchasedQuantity={shown.purchased_quantity ?? null}
               onSave={(amount, pricePer, store, qty) => {
                 void onSavePrice(amount, pricePer, store, qty).then((ok) => {
-                  if (ok) go('main')
+                  if (!ok) return
+                  setPricesSaved((n) => n + 1)
+                  go('main')
                 })
               }}
             />

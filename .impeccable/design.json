@@ -456,6 +456,11 @@
         "name": "dur-slow",
         "value": "320ms",
         "purpose": "Sheet and filter-bar transitions."
+      },
+      {
+        "name": "dur-draw",
+        "value": "700ms",
+        "purpose": "Drawing a chart, and nothing else."
       }
     ],
     "hitTargets": [
@@ -629,7 +634,7 @@
     "rules": [
       {
         "name": "The Grayscale Ink Rule",
-        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the members wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field label carries a quiet monospace glyph (`Aa`, `#`, `≈`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a control; it echoes the Smart Input bar's sigils alongside the word rather than replacing it. `Aa` (Nombre) and `≈` (Categoría) have no sigil in the bar. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full.",
+        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the members wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field label carries a quiet monospace glyph (`Aa`, `#`, `≈`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a control; it echoes the Smart Input bar's sigils alongside the word rather than replacing it. `Aa` (Nombre) and `≈` (Categoría) have no sigil in the bar. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full. One more exception is the series of a chart: the price history draws one line per store or brand in the chart colours (`--chart-1` to `--chart-8`), and the dot on each row is the legend. The names and figures beside them stay ink.",
         "section": "colors"
       },
       {

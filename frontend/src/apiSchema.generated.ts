@@ -1436,10 +1436,45 @@ export interface components {
             /** Store */
             store: string | null;
         };
+        /** PriceHistoryEntry */
+        PriceHistoryEntry: {
+            /** Amount */
+            amount: number | null;
+            /** Brand */
+            brand: string | null;
+            /**
+             * Is Sin Precio
+             * @default false
+             */
+            is_sin_precio: boolean;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            pack?: components["schemas"]["PackFormat"] | null;
+            /** Price Before */
+            price_before?: number | null;
+            /** Price Per */
+            price_per: "KILOGRAM" | null;
+            /** Purchased At */
+            purchased_at?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Reduced
+             * @default false
+             */
+            reduced: boolean;
+            /** Store */
+            store: string | null;
+        };
         /** PriceHistoryResponse */
         PriceHistoryResponse: {
+            category: components["schemas"]["CategoryRead"] | null;
             /** Entries */
-            entries: components["schemas"]["PriceEntry"][];
+            entries: components["schemas"]["PriceHistoryEntry"][];
+            /** Store Order */
+            store_order: string[];
         };
         /** PricePatch */
         PricePatch: {

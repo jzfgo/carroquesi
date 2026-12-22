@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/node-24-green" alt="Node">
 </p>
 
-A collaborative grocery shopping list. Multiple users share lists, mark items as purchased, and get smart product suggestions based on purchase history. Includes price logging with per-item history, barcode lookup, AI-powered receipt scanning, and running cost totals per shopping session.
+A collaborative grocery shopping list. Multiple users share lists, mark items as purchased, and get smart product suggestions based on purchase history. Includes price logging with a price history per product category, barcode lookup, AI-powered receipt scanning, and running cost totals per shopping session.
 
 ## Architecture
 

@@ -80,14 +80,22 @@ async function installClosedTrip(page: Page) {
       if (route.request().method() !== 'GET') return route.fallback()
       return route.fulfill(
         asJson({
+          category: null,
+          store_order: ['mercadona'],
           entries: [
             {
+              name: ITEM_MANTEQUILLA.name,
+              brand: ITEM_MANTEQUILLA.brand,
+              own: true,
               amount: null,
               is_sin_precio: true,
               price_per: null,
               store: 'Mercadona',
               purchased_at: ITEM_MANTEQUILLA.purchased_at,
               quantity: null,
+              reduced: false,
+              price_before: null,
+              pack: null,
             },
           ],
         }),

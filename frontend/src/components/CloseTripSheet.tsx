@@ -218,7 +218,10 @@ export function CloseTripSheet({
       getPriceHistory(getToken, listId, line.item_id)
         .then((r) => {
           if (!cancelled)
-            setHistories((h) => ({ ...h, [line.item_id!]: r.entries }))
+            setHistories((h) => ({
+              ...h,
+              [line.item_id!]: r.entries.filter((e) => e.own),
+            }))
         })
         .catch(() => {})
     }

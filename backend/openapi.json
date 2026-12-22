@@ -1720,18 +1720,158 @@
         "title": "PriceEntry",
         "type": "object"
       },
+      "PriceHistoryEntry": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "is_sin_precio": {
+            "default": false,
+            "title": "Is Sin Precio",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "pack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Before"
+          },
+          "price_per": {
+            "anyOf": [
+              {
+                "const": "KILOGRAM",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Per"
+          },
+          "purchased_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchased At"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "reduced": {
+            "default": false,
+            "title": "Reduced",
+            "type": "boolean"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          }
+        },
+        "required": [
+          "amount",
+          "price_per",
+          "store",
+          "name",
+          "brand",
+          "own"
+        ],
+        "title": "PriceHistoryEntry",
+        "type": "object"
+      },
       "PriceHistoryResponse": {
         "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "entries": {
             "items": {
-              "$ref": "#/components/schemas/PriceEntry"
+              "$ref": "#/components/schemas/PriceHistoryEntry"
             },
             "title": "Entries",
+            "type": "array"
+          },
+          "store_order": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Store Order",
             "type": "array"
           }
         },
         "required": [
-          "entries"
+          "entries",
+          "category",
+          "store_order"
         ],
         "title": "PriceHistoryResponse",
         "type": "object"

@@ -200,7 +200,11 @@ beforeEach(() => {
   vi.mocked(api.getDueSuggestions).mockResolvedValue([])
   vi.mocked(api.getPurchases).mockResolvedValue({ purchases: [], total: 0 })
   vi.mocked(api.getPurchaseItems).mockResolvedValue([])
-  vi.mocked(api.getPriceHistory).mockResolvedValue({ entries: [] })
+  vi.mocked(api.getPriceHistory).mockResolvedValue({
+    entries: [],
+    category: null,
+    store_order: [],
+  })
 })
 
 afterEach(() => {

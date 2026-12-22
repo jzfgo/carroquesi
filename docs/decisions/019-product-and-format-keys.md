@@ -1,7 +1,7 @@
 # ADR-019: Name and brand name the product; the EAN names the format
 
 **Status:** Accepted  
-**Date:** 2026-11-15
+**Date:** 2026-11-15 (amended 2026-12-22: the price history covers a category)
 
 ## Context
 
@@ -29,6 +29,18 @@ one product. One helper builds the key (`product_key` in
 `app/services/fold.py`), and the price history, the insights and
 `bought_by_weight` all use it. The price history reads only the item's own
 list: another list's prices never show.
+
+**The price history covers the category when there is one** (JAV-400,
+amended 2026-12-22). With a category ([ADR-025](025-generic-product-level.md)),
+the history holds every product of that category in the list, whatever its
+name, brand or format, so two brands of whole milk compare. The source of the
+category does not matter: a guess from the AI counts like any other, and the
+item sheet marks it as a guess. A wrong guess mixes the history on screen until
+someone corrects the category; it changes no stored price. A product with no
+category, or with one that is not in the vocabulary, keeps a history of its
+own. The product key does not change: it finds the product's category, and it
+marks which purchases are this product's (`own`). The measure is the one most
+purchases have, and the price of the package counts as one.
 
 **The EAN names the format.** What belongs to the format still keys on the
 EAN first (`bought_by_weight`). Scanning an EAN resolves to name, brand and

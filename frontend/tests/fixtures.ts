@@ -296,6 +296,9 @@ async function installApiMocks(page: Page): Promise<void> {
               ? [
                   {
                     ...SEED_PRICE_ENTRY,
+                    name: item.name,
+                    brand: item.brand,
+                    own: true,
                     amount: item.price,
                     price_per: item.price_per,
                     store: item.price_store,

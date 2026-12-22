@@ -9,7 +9,9 @@ vi.mock('../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/api')>()
   return {
     ...actual,
-    getPriceHistory: vi.fn(() => Promise.resolve({ entries: [] })),
+    getPriceHistory: vi.fn(() =>
+      Promise.resolve({ entries: [], category: null, store_order: [] }),
+    ),
     getBarcode: vi.fn(),
   }
 })
@@ -36,8 +38,13 @@ vi.mock('./CameraScanner', () => ({
 }))
 
 const history: PriceHistoryResponse = {
+  category: null,
+  store_order: ['mercadona'],
   entries: [
     {
+      name: 'Leche entera',
+      brand: 'Puleva',
+      own: true,
       amount: 0.89,
       is_sin_precio: false,
       reduced: false,
@@ -49,6 +56,12 @@ const history: PriceHistoryResponse = {
       store: 'Mercadona',
     },
   ],
+}
+
+const NO_HISTORY: PriceHistoryResponse = {
+  entries: [],
+  category: null,
+  store_order: [],
 }
 
 const item: ListItem = {
@@ -128,7 +141,7 @@ async function saveDraft() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(getPriceHistory).mockResolvedValue({ entries: [] })
+  vi.mocked(getPriceHistory).mockResolvedValue(NO_HISTORY)
 })
 
 test('renders the four blocks: último precio, price history, producto fields, and rastro', async () => {
@@ -140,7 +153,7 @@ test('renders the four blocks: último precio, price history, producto fields, a
     screen.getByRole('dialog', { name: 'Leche entera' }),
   ).toBeInTheDocument()
 
-  await waitFor(() => expect(screen.getByText(/1 precio/)).toBeInTheDocument())
+  await screen.findByRole('button', { name: /Ver el historial/ })
 
   expect(screen.getByText('Producto')).toBeInTheDocument()
   for (const label of ['Nombre', 'Marca', 'Cantidad', 'Tiendas', 'Código']) {
@@ -155,8 +168,12 @@ test('renders the four blocks: último precio, price history, producto fields, a
 
 test('a reduced last price with a known old price shows it and the saving', async () => {
   vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
     entries: [
       {
+        name: 'Leche entera',
+        brand: 'Puleva',
+        own: true,
         amount: 8.82,
         is_sin_precio: false,
         reduced: true,
@@ -181,10 +198,11 @@ test('a reduced last price with a known old price shows it and the saving', asyn
 
 test('a reduced price without an old price reads like any other', async () => {
   vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
     entries: [{ ...history.entries[0], reduced: true }],
   })
   renderSheet()
-  await waitFor(() => expect(screen.getByText(/1 precio/)).toBeInTheDocument())
+  await screen.findByRole('button', { name: /Ver el historial/ })
   expect(screen.queryByText(/Antes/)).not.toBeInTheDocument()
 })
 
@@ -454,6 +472,9 @@ test('does not render «Volver a comprar» or «Eliminar producto» inside the f
 })
 
 const water = {
+  name: 'Leche entera',
+  brand: 'Puleva',
+  own: true,
   amount: 3.48,
   is_sin_precio: false,
   reduced: false,
@@ -466,7 +487,10 @@ const water = {
 }
 
 test('with a format, «Último precio» is the shelf-label price', async () => {
-  vi.mocked(getPriceHistory).mockResolvedValueOnce({ entries: [water] })
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    entries: [water],
+  })
   renderSheet()
   expect(
     await screen.findByText(
@@ -475,9 +499,7 @@ test('with a format, «Último precio» is the shelf-label price', async () => {
         /^0,39\s€\/L$/.test(el.textContent ?? ''),
     ),
   ).toBeInTheDocument()
-  expect(
-    screen.getByText(/3,48\s€\/ud · 6 × 1,5 L · Mercadona/),
-  ).toBeInTheDocument()
+  expect(screen.getByText(/^6 × 1,5 L · Mercadona/)).toBeInTheDocument()
 })
 
 test('the Formato row shows the format and opens its editor', () => {
@@ -1575,4 +1597,79 @@ test('picking the typed category it already has is no change', async () => {
   expect(
     screen.queryByRole('button', { name: 'Guardar' }),
   ).not.toBeInTheDocument()
+})
+
+const pascual = {
+  ...history.entries[0],
+  name: 'Leche',
+  brand: 'Pascual',
+  own: false,
+  amount: 1.79,
+  purchased_at: '2026-07-25T10:00:00Z',
+}
+const MILKS = { id: 'en:milks', name: 'Leches' }
+
+const lastAmount = () =>
+  document.querySelector('.ficha__last-amount')?.textContent
+
+test('the large price and the trail are this product’s, not the category’s', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    category: MILKS,
+    entries: [...history.entries, pascual],
+  })
+  renderSheet()
+  await screen.findByRole('button', {
+    name: /Ver el historial de la categoría Leches/,
+  })
+  expect(lastAmount()).toMatch(/^0,89\s€\/ud$/)
+  expect(screen.getByText(/Comprado una vez/)).toBeInTheDocument()
+})
+
+test('a product with no price shows the last of the category and whose it is', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    category: MILKS,
+    entries: [{ ...pascual, brand: null, name: 'Leche fresca' }],
+  })
+  renderSheet({ price: null })
+  expect(await screen.findByText('Leche fresca')).toBeInTheDocument()
+  expect(lastAmount()).toMatch(/^1,79\s€\/ud$/)
+})
+
+test('purchases with no price at all leave no price block', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    entries: [{ ...history.entries[0], amount: null, is_sin_precio: true }],
+  })
+  renderSheet({ price: null })
+  expect(await screen.findByText(/Comprado una vez/)).toBeInTheDocument()
+  expect(screen.queryByText('Último precio')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Ver el historial/ })).toBeNull()
+})
+
+test('the price block opens the history, and a dismiss comes back', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    category: MILKS,
+    entries: [...history.entries, pascual],
+  })
+  renderSheet()
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Ver el historial/ }),
+  )
+  expect(
+    screen.getByRole('heading', { name: 'Categoría: Leches' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/^2 compras desde/)).toBeInTheDocument()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(await screen.findByText('Producto')).toBeInTheDocument()
+})
+
+test('a saved price reloads the history', async () => {
+  renderSheet({ purchased: true }, { onSavePrice: vi.fn(async () => true) })
+  await waitFor(() => expect(getPriceHistory).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole('button', { name: /registrar un precio/i }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(getPriceHistory).toHaveBeenCalledTimes(2))
 })

@@ -276,6 +276,25 @@ The paper rungs below share the paper's chroma and hue:
   inactive marks, never words. Its two remaining `::placeholder` consumers are
   a recorded WCAG 1.4.3 defect, tracked on the epic.
 
+### Chart series
+
+Eight fixed colours, given in order from the most bought store or brand to the
+least. From the ninth on, and for «Sin marca» and «Sin tienda», the series is
+`--ink-2`. Stores rank over the whole list, so each keeps its colour in every
+category. Brands rank within the category. A colour is never chosen to match a
+chain's own.
+
+|             | Light     | Dark      |
+| ----------- | --------- | --------- |
+| `--chart-1` | `#257de0` | `#338ced` |
+| `--chart-2` | `#f47230` | `#e76624` |
+| `--chart-3` | `#00b894` | `#00a888` |
+| `--chart-4` | `#f2a600` | `#d28e05` |
+| `--chart-5` | `#ee7fac` | `#e24d8b` |
+| `--chart-6` | `#008a17` | `#0aac23` |
+| `--chart-7` | `#6a4ce2` | `#9887ef` |
+| `--chart-8` | `#ec4647` | `#eb6263` |
+
 ### Named Rules
 
 **The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`).
@@ -292,6 +311,9 @@ line, so colour would repeat a signal that is carried better. This governs
 **content**, not controls — the status circle keeps its colour because it is
 an affordance reporting its own state, not ink on paper. Outside a sheet the
 palette applies in full.
+One more exception is the series of a chart: the price history draws one line
+per store or brand in the chart colours (`--chart-1` to `--chart-8`), and the
+dot on each row is the legend. The names and figures beside them stay ink.
 
 **The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que
 hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract —
@@ -473,7 +495,7 @@ screen, sheet and sheet-like surface shares one grid:
   the column does too (16 · 34 · 16: text at 66px). A heading with no leading
   element starts on the gutter. In the item ficha's «Producto» section, a
   10px gap (`--ficha-gap`) puts the field labels at 44px (16 · 18 · 10). The
-  title, eyebrows, «Historial» and «Rastro» keep the 16px gutter. Only the six
+  title, eyebrows, price block and «Rastro» keep the 16px gutter. Only the six
   «Producto» rows carry leading glyphs, so they read as a self-contained group.
 - **Trailing column.** The edit pencil's glyph ends on the right gutter.
   Chevrons, the fold chevron and the sheet's item count centre on the
@@ -700,8 +722,9 @@ paints above them.
 
 ### Motion
 
-`--dur-fast` 120ms, `--dur-base` 200ms, `--dur-slow` 320ms; `--ease-out` by
-default, `--ease-spring` for sheets only. Press is scale 0.97 on buttons, 0.99
+`--dur-fast` 120ms, `--dur-base` 200ms, `--dur-slow` 320ms, and
+`--dur-draw` 700ms, only for drawing a chart; `--ease-out` by default,
+`--ease-spring` for sheets only. Press is scale 0.97 on buttons, 0.99
 on cards, ~120ms ease-out, **no colour change** — a finger covers it. Sheets
 open with `--ease-spring` at 320ms. No parallax, no scroll-jacking, no
 `backdrop-filter`.

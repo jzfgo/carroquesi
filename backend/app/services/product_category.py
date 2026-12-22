@@ -9,6 +9,7 @@ from sqlmodel import Session, col, select
 
 from app.db.models import BarcodeCache, Category, ListItem, ListProduct, User
 from app.db.models import List as ListModel
+from app.schemas.categories import CategoryRead
 from app.services.classifier import (
     TIMEOUT_MS,
     BadAnswer,
@@ -52,6 +53,23 @@ def _row(session: Session, list_id: str, key: tuple[str, str]) -> ListProduct | 
             ListProduct.brand_folded == key[1],
         )
     ).first()
+
+
+def category_products(
+    session: Session, list_id: str, key: tuple[str, str]
+) -> tuple[CategoryRead | None, set[tuple[str, str]]]:
+    row = _row(session, list_id, key)
+    category = session.get(Category, row.category) if row else None
+    if category is None:
+        return None, {key}
+    products = session.exec(
+        select(col(ListProduct.name_folded), col(ListProduct.brand_folded)).where(
+            ListProduct.list_id == list_id, ListProduct.category == category.id
+        )
+    ).all()
+    return CategoryRead(id=category.id, name=category.name_es), {
+        (name, brand) for name, brand in products
+    }
 
 
 def _set(row: ListProduct, category: str, source: str) -> bool:
