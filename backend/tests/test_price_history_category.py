@@ -70,7 +70,7 @@ def test_a_guessed_category_counts_like_any_other(client, session, list_id):
 
     history = _history(client, list_id, rio)
     assert history["category"]["id"] == WHOLE
-    assert {e["brand"] for e in history["entries"]} == {"Río", "Pascual"}
+    assert sorted(e["brand"] for e in history["entries"]) == ["Pascual", "Río"]
 
 
 def test_a_purchase_with_no_price_of_another_product_is_listed(client, session, list_id):
@@ -92,7 +92,7 @@ def test_own_ignores_case_and_accents(client, session, list_id):
     _place(session, list_id, "Leche entera", "Río", WHOLE)
 
     entries = _history(client, list_id, rio)["entries"]
-    assert {(e["brand"], e["own"]) for e in entries} == {("Río", True), ("rio", True)}
+    assert sorted((e["brand"], e["own"]) for e in entries) == [("Río", True), ("rio", True)]
 
 
 def test_a_brand_with_no_category_stays_out(client, session, list_id):
