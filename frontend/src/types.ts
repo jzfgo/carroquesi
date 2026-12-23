@@ -46,8 +46,6 @@ export type ReceiptFileUrlResult = S['ReceiptFileUrlResult']
 export type ReceiptThumbUrlResult = S['ReceiptThumbUrlResult']
 export type ReceiptUploadUrlResult = S['ReceiptUploadUrlResult']
 
-export type ParsedLine = S['ParsedLine']
-export type ReceiptScanRequest = S['ReceiptScanRequest']
 export type PricePatch = S['PricePatch']
 export type NameMapping = S['NameMappingCreate']
 export type NewPurchasedItem = S['NewPurchasedItem']
@@ -58,7 +56,7 @@ export type PurchaseCloseBody = S['PurchaseCloseBody']
 export type PurchaseManualBody = S['PurchaseManualBody']
 export type PurchasePatchBody = S['PurchasePatchBody']
 
-export type PriceType = ParsedLine['price_type']
+export type PriceType = S['ParsedLine']['price_type']
 
 export interface ParsedInput {
   name: string

@@ -4,8 +4,7 @@ import {
   awaitPrimingCard,
   expect,
   expectScreenshot,
-  GEMINI_ENDPOINT_PATTERN,
-  mockGeminiReceiptParse,
+  mockReceiptScan,
   SEED_ITEMS,
   SEED_LISTS,
   SEED_RECEIPT_RESULT,
@@ -22,40 +21,12 @@ const RECEIPT_IMAGE = path.join(
   '../public/transparent.png',
 )
 
-const PARSED_RECEIPT = {
-  store: 'Mercadona',
-  receipt_date: '2026-07-10',
-  receipt_total: 4.35,
-  lines: [
-    {
-      name: 'Leche Hacendado',
-      price_type: 'UNIT' as const,
-      unit_price: 0.75,
-      quantity: null,
-      line_total: 0.75,
-    },
-    {
-      name: 'Cafe molido Nescafe',
-      price_type: 'UNIT' as const,
-      unit_price: 2.6,
-      quantity: null,
-      line_total: 2.6,
-    },
-    {
-      name: 'Pan integral',
-      price_type: 'UNIT' as const,
-      unit_price: 1.0,
-      quantity: null,
-      line_total: 1.0,
-    },
-  ],
-}
-
-const ILLEGIBLE_RECEIPT = {
+const ILLEGIBLE_SCAN = {
   store: 'Carrefour',
   receipt_date: '2026-07-10',
   receipt_total: 41.6,
-  lines: [],
+  matched: [],
+  unmatched: [],
 }
 
 function itemCard(page: Page, name: string) {
@@ -127,7 +98,6 @@ for (const { name: themeName, colorScheme } of THEMES) {
       await gotoList(page)
       await markPurchased(page, ITEM_LECHE.name)
       await markPurchased(page, ITEM_CAFE.name)
-      await mockGeminiReceiptParse(page, PARSED_RECEIPT)
 
       await uploadReceipt(page)
 
@@ -167,7 +137,7 @@ for (const { name: themeName, colorScheme } of THEMES) {
       page,
     }) => {
       await gotoList(page)
-      await mockGeminiReceiptParse(page, ILLEGIBLE_RECEIPT)
+      await mockReceiptScan(page, ILLEGIBLE_SCAN)
 
       await uploadReceipt(page)
 
@@ -194,7 +164,6 @@ test.describe('functional', () => {
     await gotoList(page)
     await markPurchased(page, ITEM_LECHE.name)
     await markPurchased(page, ITEM_CAFE.name)
-    await mockGeminiReceiptParse(page, PARSED_RECEIPT)
 
     await uploadReceipt(page)
     const sheet = reviewSheet(page)
@@ -228,7 +197,6 @@ test.describe('functional', () => {
     await gotoList(page)
     await markPurchased(page, ITEM_LECHE.name)
     await markPurchased(page, ITEM_CAFE.name)
-    await mockGeminiReceiptParse(page, PARSED_RECEIPT)
 
     await uploadReceipt(page)
     const sheet = reviewSheet(page)
@@ -328,11 +296,11 @@ test.describe('functional', () => {
     page,
   }) => {
     await gotoList(page)
-    await mockGeminiReceiptParse(page, ILLEGIBLE_RECEIPT)
+    await mockReceiptScan(page, ILLEGIBLE_SCAN)
 
     const scanPromise = page.waitForResponse(
       (resp) =>
-        resp.url().endsWith(`/lists/${LIST_ID}/receipt`) &&
+        resp.url().endsWith(`/lists/${LIST_ID}/receipt-scans`) &&
         resp.request().method() === 'POST',
     )
     await uploadReceipt(page)
@@ -344,10 +312,9 @@ test.describe('functional', () => {
     )
 
     const scanResponse = await scanPromise
-    const scanBody = scanResponse.request().postDataJSON() as {
-      lines: unknown[]
-    }
-    expect(scanBody.lines).toEqual([])
+    expect(await scanResponse.request().headerValue('content-type')).toMatch(
+      /^multipart\/form-data/,
+    )
     const { scan_id } = (await scanResponse.json()) as { scan_id: string }
 
     const savePromise = page.waitForResponse(
@@ -369,21 +336,7 @@ test.describe('functional', () => {
     page,
   }) => {
     await gotoList(page)
-    await mockGeminiReceiptParse(page, {
-      ...PARSED_RECEIPT,
-      store: null,
-      receipt_date: null,
-    })
-    await page.route(new RegExp(`/lists/${LIST_ID}/receipt$`), (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ...SEED_RECEIPT_RESULT,
-          store: null,
-          receipt_date: null,
-        }),
-      }),
-    )
+    await mockReceiptScan(page, { store: null, receipt_date: null })
 
     await uploadReceipt(page)
     const sheet = reviewSheet(page)
@@ -445,16 +398,9 @@ test.describe('functional', () => {
     page,
   }) => {
     await gotoList(page)
-    await mockGeminiReceiptParse(page, PARSED_RECEIPT)
-    await page.route(new RegExp(`/lists/${LIST_ID}/receipt$`), (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ...SEED_RECEIPT_RESULT,
-          matched: [SEED_RECEIPT_RESULT.matched[1]],
-        }),
-      }),
-    )
+    await mockReceiptScan(page, {
+      matched: [SEED_RECEIPT_RESULT.matched[1]],
+    })
 
     await uploadReceipt(page)
     const sheet = reviewSheet(page)
@@ -496,7 +442,6 @@ test.describe('functional', () => {
   }) => {
     await serveReceiptConsent(page, null)
     await gotoList(page)
-    await mockGeminiReceiptParse(page, PARSED_RECEIPT)
 
     await page.getByRole('button', { name: 'Abrir menú' }).click()
     await page
@@ -559,8 +504,12 @@ test.describe('functional', () => {
     page,
   }) => {
     await gotoList(page)
-    await page.route(GEMINI_ENDPOINT_PATTERN, (route) =>
-      route.fulfill({ status: 500, body: 'Internal Server Error' }),
+    await page.route(/\/lists\/[^/]+\/receipt-scans$/, (route) =>
+      route.fulfill({
+        status: 502,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'receipt_unreadable' }),
+      }),
     )
 
     await uploadReceipt(page)

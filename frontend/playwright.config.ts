@@ -66,8 +66,6 @@ export default defineConfig({
       VITE_FIREBASE_APP_ID,
       VITE_FIREBASE_MEASUREMENT_ID: '',
       VITE_FIREBASE_VAPID_KEY: '',
-      VITE_RECAPTCHA_SITE_KEY: '',
-      VITE_APPCHECK_DEBUG_TOKEN: '',
       VITE_WAITLIST_ENABLED: '',
       VITE_ENVIRONMENT_LABEL: '',
     },

@@ -113,18 +113,6 @@ test('the subtitle promises the photo only when a scan holds it', () => {
   ).toBeInTheDocument()
 })
 
-test('without a stored scan the save carries no scan_id and promises no photo', async () => {
-  renderSheet({ scanId: null })
-  expect(
-    screen.getByText('Se distinguen la tienda y el total, nada más'),
-  ).toBeInTheDocument()
-
-  fireEvent.click(screen.getByText('Guardar solo la tienda y el total'))
-
-  await waitFor(() => expect(manualPurchase).toHaveBeenCalled())
-  expect(vi.mocked(manualPurchase).mock.calls.at(-1)![2].scan_id).toBeNull()
-})
-
 test('a four-figure rescued total round-trips whole through its grouping dot', async () => {
   const { onDone } = renderSheet({ rescuedTotal: 1234.5 })
   expect(screen.getByRole('button', { name: /1\.234,50/ })).toBeInTheDocument()

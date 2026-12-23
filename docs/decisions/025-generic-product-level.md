@@ -349,8 +349,8 @@ worth a new rule.
   exists. A product that fits none of its categories stays uncategorised
   until the vocabulary grows, and is sent to the AI again every night.
   That cost is accepted.
-- A new backend dependency on Gemini. Receipt parsing still runs in the
-  browser; moving it is a separate decision (ADR-004).
+- A new backend dependency on Gemini. Receipt parsing shares it
+  (ADR-004).
 - AGENTS.md is updated as each piece ships: the new tables and the
   consent column in Core Data Model, the classify endpoint in Scheduled
   jobs, and the `CLASSIFY_TRIGGER_TOKEN` and `CLASSIFY_MODEL` settings.

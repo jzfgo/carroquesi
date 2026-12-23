@@ -18,7 +18,6 @@ import type {
   ReceiptFileUrlResult,
   ReceiptPriceApplyResult,
   ReceiptPriceBatch,
-  ReceiptScanRequest,
   ReceiptScanResult,
   ReceiptScanSummary,
   ReceiptThumbUrlResult,
@@ -54,7 +53,9 @@ async function apiFetch(
     res = await fetch(`${BACKEND_URL}${path}`, {
       ...options,
       headers: {
-        'Content-Type': 'application/json',
+        ...(options.body instanceof FormData
+          ? {}
+          : { 'Content-Type': 'application/json' }),
         ...(options.headers as Record<string, string> | undefined),
         Authorization: `Bearer ${token}`,
         ...(CLIENT_TIMEZONE ? { 'X-Client-Timezone': CLIENT_TIMEZONE } : {}),
@@ -508,14 +509,18 @@ export function getElsewhereMatch(
   ) as Promise<ElsewhereMatch | null>
 }
 
-export function submitParsedReceipt(
+export function scanReceipt(
   getToken: () => Promise<string>,
   listId: string,
-  body: ReceiptScanRequest,
+  file: File,
+  purchaseId: string | null,
 ): Promise<ReceiptScanResult> {
-  return apiFetch(getToken, `/lists/${listId}/receipt`, {
+  const body = new FormData()
+  body.append('file', file)
+  if (purchaseId) body.append('purchase_id', purchaseId)
+  return apiFetch(getToken, `/lists/${listId}/receipt-scans`, {
     method: 'POST',
-    body: JSON.stringify(body),
+    body,
   }) as Promise<ReceiptScanResult>
 }
 
