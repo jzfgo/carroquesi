@@ -28,15 +28,8 @@
   color: var(--ink-2);
 }
 
-.about__eyebrow {
-  margin: 0;
+.about > .settings-sheet__eyebrow {
   padding: var(--space-5) 0 var(--space-2);
-  font-size: var(--fs-12);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-2);
 }
 
 .about__link {
