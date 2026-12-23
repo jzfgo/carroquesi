@@ -1,6 +1,6 @@
 # ADR-004: Gemini via Firebase AI SDK for receipt scanning
 
-**Status:** Accepted, backend use amended 2026-12-20  
+**Status:** Accepted, backend use amended 2026-12-20, backend receipt parsing amended 2026-12-23  
 **Date:** 2024
 
 ## Context
@@ -22,6 +22,26 @@ Use **Gemini** as the model, called **client-side via the Firebase AI SDK** (`fi
 products by category. That call has no image and keeps its key
 server-side, so the reasons this record gives for calling it from the
 browser do not apply to it. See ADR-025.)*
+
+*(Amended 2026-12-23: the backend can also read the receipt, with
+`POST /lists/{list_id}/receipt-scans`. The browser call was chosen to allow
+on-device inference, which works poorly. The app still reads in the browser
+until it moves to this endpoint.*
+
+- *The client sends the reduced photo in the request. Reading the stored
+  original from the bucket was the alternative. It would make the user wait
+  for an upload of up to 10 MB that today runs in the background, and it would
+  not work with storage disabled.*
+- *`services/ai.py` is the only module that knows the provider. It takes a
+  prompt, a standard JSON Schema and an optional file, and raises its own
+  errors. There is no provider switch until a second model has a caller.*
+- *`RECEIPT_MODEL` names the model; empty turns the endpoint off. The canonical
+  deployment uses `gemini-helium` on Vertex AI.*
+- *The retry rule below stays: two retries, on 429, 5xx, a lost connection or a
+  malformed answer. A timeout (60 s), a refusal or a rejected request is final.*
+- *The database connection is released before the model is called.*
+- *`POST /lists/{list_id}/receipt`, which takes a receipt already read, stays
+  for open copies of older app versions.)*
 
 **Scanning needs the user's consent.** `users.receipt_consent` is NULL when the
 user was never asked, else `granted` or `declined`. `receipt_consent_at`
