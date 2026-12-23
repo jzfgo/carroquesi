@@ -1,4 +1,4 @@
-import { ChevronRight, Plus, Tag } from 'lucide-react'
+import { ChevronRight, Tag } from 'lucide-react'
 import { useState } from 'react'
 import { formatLocalDate } from '../lib/chartDate'
 import { formatAmount, formatUnitPrice, savedPercent } from '../lib/formatPrice'
@@ -119,13 +119,11 @@ export function LastPriceBlock({
   item,
   displayStore,
   onOpen,
-  onLogPrice,
 }: {
   history: PriceHistoryResponse | null
   item: ListItem
   displayStore: (raw: string) => string
   onOpen: () => void
-  onLogPrice?: () => void
 }) {
   const entries = history?.entries ?? []
   const latest =
@@ -135,13 +133,7 @@ export function LastPriceBlock({
     ) ??
     linePrice(item) ??
     latestOf(entries, (e) => e.brand?.trim() || e.name)
-  const logRow = onLogPrice && (
-    <button type="button" className="ficha__log-row" onClick={onLogPrice}>
-      <span>Registrar un precio</span>
-      <Plus size={16} />
-    </button>
-  )
-  if (!latest) return logRow
+  if (!latest) return null
 
   const pack = latest.pricePer === 'KILOGRAM' ? null : latest.pack
   const shelf = hasSize(pack)
@@ -187,22 +179,16 @@ export function LastPriceBlock({
     ? `de la categoría ${history.category.name}`
     : `de ${item.name}`
 
+  if (entries.length === 0) return <div className="ficha__last">{body}</div>
   return (
-    <>
-      {entries.length > 0 ? (
-        <button
-          type="button"
-          className="ficha__last"
-          aria-label={`Último precio, ${formatAmount(headline)} por ${BASIS_NAME[basis]}${latest.who ? `, ${latest.who}` : ''}. Ver el historial ${target}`}
-          onClick={onOpen}
-        >
-          {body}
-          <ChevronRight size={14} className="ficha__last-chevron" aria-hidden />
-        </button>
-      ) : (
-        <div className="ficha__last">{body}</div>
-      )}
-      {logRow}
-    </>
+    <button
+      type="button"
+      className="ficha__last"
+      aria-label={`Último precio, ${formatAmount(headline)} por ${BASIS_NAME[basis]}${latest.who ? `, ${latest.who}` : ''}. Ver el historial ${target}`}
+      onClick={onOpen}
+    >
+      {body}
+      <ChevronRight size={14} className="ficha__last-chevron" aria-hidden />
+    </button>
   )
 }

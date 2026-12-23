@@ -69,7 +69,14 @@ class ItemUpdate(BaseModel):
     brand: str | None = None
     stores: list[str] | None = None
     purchased: bool | None = None
-    purchased_quantity: str | None = None
+    price: float | None = Field(
+        default=None,
+        gt=0,
+        description="null clears the price; refused (422) once the line's purchase is closed.",
+    )
+    price_per: Literal["KILOGRAM"] | None = Field(
+        default=None, description="Travels with price: refused on its own."
+    )
     pack: PackFormat | None = None
     pack_source: PackSource | None = None
     undo_pack_from_name: bool = False
@@ -81,6 +88,14 @@ class ItemUpdate(BaseModel):
             "null is refused (422 unknown_category): a category cannot be cleared."
         ),
     )
+
+    @model_validator(mode="after")
+    def price_per_travels_with_price(self) -> ItemUpdate:
+        if "price_per" in self.model_fields_set and "price" not in self.model_fields_set:
+            raise ValueError("price_per requires price to be sent")
+        if self.price_per is not None and self.price is None:
+            raise ValueError("price_per requires price to be set")
+        return self
 
 
 class ItemRead(BaseModel):

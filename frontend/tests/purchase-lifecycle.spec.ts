@@ -163,18 +163,21 @@ for (const { name: themeName, colorScheme } of THEMES) {
       await page.keyboard.press('Escape')
     })
 
-    test('records a price on a closed-trip record; the affordance is absent before the trip closes', async ({
+    test('corrects the price of a bought line; a pending line has none', async ({
       page,
     }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const width = page.viewportSize()?.width ?? 0
+      await page.setViewportSize({ width, height: 1100 })
       await installClosedTrip(page)
       await gotoList(page)
 
       await itemCard(page, ITEM_LECHE.name).locator('.item-card__body').click()
       const lecheFicha = page.getByRole('dialog', { name: ITEM_LECHE.name })
       await expect(lecheFicha).toBeVisible()
-      await expect(
-        lecheFicha.getByRole('button', { name: 'Registrar un precio' }),
-      ).toHaveCount(0)
+      await expect(lecheFicha.getByText('En esta compra').first()).toHaveCount(
+        0,
+      )
       await page.keyboard.press('Escape')
       await expect(lecheFicha).toBeHidden()
 
@@ -182,9 +185,7 @@ for (const { name: themeName, colorScheme } of THEMES) {
       await itemCard(page, ITEM_CAFE.name).locator('.item-card__body').click()
       const cafeFicha = page.getByRole('dialog', { name: ITEM_CAFE.name })
       await expect(cafeFicha).toBeVisible()
-      await expect(
-        cafeFicha.getByRole('button', { name: 'Registrar un precio' }),
-      ).toHaveCount(0)
+      await expect(cafeFicha.getByText('En esta compra')).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(cafeFicha).toBeHidden()
 
@@ -195,22 +196,30 @@ for (const { name: themeName, colorScheme } of THEMES) {
         name: ITEM_MANTEQUILLA.name,
       })
       await expect(mantequillaFicha).toBeVisible()
-      await mantequillaFicha
-        .getByRole('button', { name: 'Registrar un precio' })
-        .click()
+      await expectScreenshot(page, `ficha-bought-${themeName}.png`)
+      await mantequillaFicha.getByRole('button', { name: /^precio/i }).click()
 
-      const sheet = page.locator('.lps')
-      await expect(sheet).toBeVisible()
-      await sheet.locator('.lps__qty-input').fill('2')
-      await sheet.locator('.lps__input').fill('3.50')
-      await sheet.getByLabel('Tienda').selectOption('Mercadona')
-      await expectScreenshot(page, `log-purchase-sheet-${themeName}.png`)
-      await sheet.getByRole('button', { name: 'Guardar' }).click()
+      const editor = page.getByRole('dialog', { name: 'Precio' })
+      const done = editor.getByRole('button', { name: 'Hecho' })
+      const price = editor.getByRole('textbox', { name: 'Precio' })
+      await price.fill('')
+      await expect(done).toBeDisabled()
+      await price.fill('3,50')
+      await expectScreenshot(page, `price-editor-${themeName}.png`)
+      await done.click()
 
-      await expect(sheet).toBeHidden()
-      await expect(
-        mantequillaFicha.getByRole('button', { name: /nombre/i }),
-      ).toBeVisible()
+      await expect(mantequillaFicha).toContainText(/3,50\s€\/ud/)
+      const saved = page.waitForRequest(
+        (r) =>
+          r.method() === 'PATCH' &&
+          r.url().endsWith(`/items/${ITEM_MANTEQUILLA.id}`),
+      )
+      await mantequillaFicha.getByRole('button', { name: 'Guardar' }).click()
+      expect((await saved).postDataJSON()).toEqual({
+        price: 3.5,
+        price_per: null,
+      })
+      await expect(mantequillaFicha).toBeHidden()
     })
 
     test('the pencil on an expanded trip opens the correction sheet', async ({

@@ -363,17 +363,6 @@
     "created_at": "2026-06-23T10:00:00Z",
     "updated_at": "2026-06-23T10:00:00Z"
   },
-  "SEED_PRICE_ENTRY": {
-    "amount": 0.75,
-    "price_per": null,
-    "store": "Mercadona",
-    "purchased_at": null,
-    "quantity": null,
-    "is_sin_precio": false,
-    "reduced": false,
-    "price_before": null,
-    "pack": null
-  },
   "SEED_PRICE_HISTORY": {
     "entries": [],
     "category": null,

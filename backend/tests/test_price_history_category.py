@@ -19,10 +19,11 @@ def list_id_fixture(client):
 
 
 def _buy(client, list_id, name, brand, amount, store):
-    item = client.post(f"/lists/{list_id}/items", json={"name": name, "brand": brand}).json()
-    url = f"/lists/{list_id}/items/{item['id']}"
-    client.patch(url, json={"purchased": True})
-    client.post(f"{url}/prices", json={"amount": amount, "store": store})
+    item = client.post(
+        f"/lists/{list_id}/items",
+        json={"name": name, "brand": brand, "price": amount, "price_store": store},
+    ).json()
+    client.patch(f"/lists/{list_id}/items/{item['id']}", json={"purchased": True})
     return item["id"]
 
 

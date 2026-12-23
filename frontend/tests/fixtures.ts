@@ -10,7 +10,6 @@ import type {
   ListStoreEntry,
   ListUpdatedAt,
   NewPurchasedItem,
-  PriceEntry,
   PriceHistoryResponse,
   PriceType,
   PurchasePage,
@@ -43,7 +42,6 @@ const SEED_STORES: Record<string, ListStoreEntry[]> = data.SEED_STORES
 const SEED_CREATED_LIST: ApiList = data.SEED_CREATED_LIST
 const SEED_CREATED_ITEM: ListItem = data.SEED_CREATED_ITEM
 const SEED_IMPULSE_ITEM: ListItem = data.SEED_IMPULSE_ITEM
-const SEED_PRICE_ENTRY: PriceEntry = data.SEED_PRICE_ENTRY
 const SEED_PRICE_HISTORY: PriceHistoryResponse = data.SEED_PRICE_HISTORY
 const SEED_RECEIPT_APPLY_RESULT: ReceiptPriceApplyResult =
   data.SEED_RECEIPT_APPLY_RESULT
@@ -295,7 +293,10 @@ async function installApiMocks(page: Page): Promise<void> {
             item.price != null
               ? [
                   {
-                    ...SEED_PRICE_ENTRY,
+                    is_sin_precio: false,
+                    reduced: false,
+                    price_before: item.price_before ?? null,
+                    pack: item.pack ?? null,
                     name: item.name,
                     brand: item.brand,
                     own: true,
@@ -308,33 +309,6 @@ async function installApiMocks(page: Page): Promise<void> {
                 ]
               : []
           return json({ ...SEED_PRICE_HISTORY, entries })
-        }
-
-        const body = (req.postDataJSON() ?? {}) as {
-          amount: number
-          price_per: string | null
-          store: string | null
-        }
-        if (method === 'POST') {
-          if (item.price != null)
-            return json(
-              { detail: 'Item already has a price; use PATCH to update it' },
-              409,
-            )
-          return json({ ...SEED_PRICE_ENTRY, ...body }, 201)
-        }
-        if (method === 'PATCH') {
-          if (item.price == null)
-            return json(
-              { detail: 'Item has no price yet; use POST to set it' },
-              404,
-            )
-          return json({ ...SEED_PRICE_ENTRY, ...body })
-        }
-        if (method === 'DELETE') {
-          if (item.price == null)
-            return json({ detail: 'Item has no price to delete' }, 404)
-          return route.fulfill({ status: 204 })
         }
       }
     }

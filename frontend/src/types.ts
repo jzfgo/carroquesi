@@ -15,7 +15,6 @@ export type BarcodeRead = Required<S['BarcodeRead']>
 export type CategoryRead = S['CategoryRead']
 export type ChainRead = S['ChainRead']
 export type LabelRead = S['LabelRead']
-export type PriceEntry = Required<S['PriceEntry']>
 export type PriceHistoryEntry = Required<S['PriceHistoryEntry']>
 export type PriceHistoryResponse = Omit<
   S['PriceHistoryResponse'],

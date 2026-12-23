@@ -305,7 +305,6 @@ export function ListScreen({
     addItem,
     correctItem,
     removeItem,
-    savePrice,
     retry,
   } = useListItems(listId, getToken, setToast, confirmListGone)
 
@@ -818,29 +817,6 @@ export function ListScreen({
     receiptSourcePickedRef.current = false
   }, [])
 
-  const handleSavePrice = useCallback(
-    async (
-      itemId: string,
-      amount: number,
-      pricePer: 'KILOGRAM' | null,
-      store: string | null,
-      purchasedQuantity: string | null,
-    ) => {
-      if (isOffline) {
-        setToast('Sin conexión')
-        return false
-      }
-      try {
-        await savePrice(itemId, amount, pricePer, store, purchasedQuantity)
-      } catch {
-        setToast('No se pudo guardar el precio')
-        return false
-      }
-      return true
-    },
-    [savePrice, isOffline, setToast],
-  )
-
   const handleEanSearch = useCallback(
     async (ean: string) => {
       const requestId = ++eanRequestIdRef.current
@@ -1101,8 +1077,6 @@ export function ListScreen({
         (() => {
           const activeItem = items.find((i) => i.id === activeItemId)
           if (!activeItem) return null
-          const isRecord =
-            activeItem.purchased && !isTripOpen(activeItem.purchase_ends_at)
           const refreshLine = <T,>(write: Promise<T>): Promise<T> =>
             activeItem.purchased
               ? write.finally(() => void stackRef.current?.refetch())
@@ -1117,18 +1091,6 @@ export function ListScreen({
               listItems={items}
               purchased={activeItem.purchased}
               onSave={(patch) => refreshLine(correctItem(activeItemId, patch))}
-              onSavePrice={
-                isRecord
-                  ? (amount, pricePer, store, qty) =>
-                      handleSavePrice(
-                        activeItemId,
-                        amount,
-                        pricePer,
-                        store,
-                        qty,
-                      )
-                  : undefined
-              }
               onToast={(t) => setToastState(t)}
               onClose={() => setActiveItemId(null)}
             />

@@ -8,7 +8,6 @@ import type {
   ListItem,
   ListUpdatedAt,
   PackSource,
-  PriceEntry,
   PriceHistoryResponse,
   PurchaseCloseBody,
   PurchaseManualBody,
@@ -261,7 +260,8 @@ export function updateItem(
     purchased: boolean
     name: string
     quantity: string | null
-    purchased_quantity: string | null
+    price: number | null
+    price_per: 'KILOGRAM' | null
     brand: string | null
     stores: string[]
     pack: PackFormat | null
@@ -506,38 +506,6 @@ export function getElsewhereMatch(
     getToken,
     `/lists/${listId}/items/elsewhere?name=${encodeURIComponent(name)}`,
   ) as Promise<ElsewhereMatch | null>
-}
-
-export function logPrice(
-  getToken: () => Promise<string>,
-  listId: string,
-  itemId: string,
-  payload: {
-    amount: number
-    price_per: 'KILOGRAM' | null
-    store: string | null
-  },
-): Promise<PriceEntry> {
-  return apiFetch(getToken, `/lists/${listId}/items/${itemId}/prices`, {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  }) as Promise<PriceEntry>
-}
-
-export function updatePrice(
-  getToken: () => Promise<string>,
-  listId: string,
-  itemId: string,
-  payload: {
-    amount: number
-    price_per: 'KILOGRAM' | null
-    store: string | null
-  },
-): Promise<PriceEntry> {
-  return apiFetch(getToken, `/lists/${listId}/items/${itemId}/prices`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  }) as Promise<PriceEntry>
 }
 
 export function submitParsedReceipt(

@@ -183,7 +183,7 @@ for (const width of [360, 412]) {
       'animation-name',
       'none',
     )
-    await expect(ficha.locator('.phv__pill').first()).toHaveCSS(
+    await expect(ficha.locator('.pills__pill').first()).toHaveCSS(
       'transition-property',
       'none',
     )
