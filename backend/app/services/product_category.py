@@ -10,14 +10,8 @@ from sqlmodel import Session, col, select
 from app.db.models import BarcodeCache, Category, ListItem, ListProduct, User
 from app.db.models import List as ListModel
 from app.schemas.categories import CategoryRead
-from app.services.classifier import (
-    TIMEOUT_MS,
-    BadAnswer,
-    Classifier,
-    Product,
-    Refused,
-    Unavailable,
-)
+from app.services.ai import BadAnswer, Refused, Unavailable
+from app.services.classifier import TIMEOUT_MS, Classifier, Product
 from app.services.feature_flags import is_enabled
 from app.services.fold import fold_name, product_key
 

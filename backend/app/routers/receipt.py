@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime, time, tzinfo
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from sqlalchemy import and_
 from sqlmodel import col, select
 
@@ -25,7 +26,7 @@ from app.schemas.receipt import (
     ReceiptUploadUrlRequest,
     ReceiptUploadUrlResult,
 )
-from app.services import feature_flags, receipt_storage, trips
+from app.services import ai, feature_flags, receipt_storage, trips
 from app.services.article_mappings import remember_article
 from app.services.client_day import ClientTimezone
 from app.services.ean_inheritance import inherit_ean
@@ -39,6 +40,11 @@ from app.services.product_category import place_from_ean
 from app.services.receipt_date import plausible_day
 from app.services.receipt_mappings import learned_names, remember_receipt_name
 from app.services.receipt_matcher import match_lines
+from app.services.receipt_parser import (
+    READABLE_CONTENT_TYPES,
+    get_receipt_model,
+    parse_receipt,
+)
 from app.services.store_key import store_key
 from app.services.store_registry import ensure_stores
 from app.services.trips import in_scope_predicate, open_trip_for
@@ -172,16 +178,9 @@ def _infer_past_target(
     return candidates[0] if len(candidates) == 1 else None
 
 
-def scan_receipt(
-    list_id: str,
-    body: ReceiptScanRequest,
-    client_tz: ClientTimezone,
-    session: CurrentSession,
-    list_and_user: MemberDep,
-):
-    _, current_user = list_and_user
-    _require_receipt_processing_allowed(session, current_user)
-
+def _match_and_store(
+    session, list_id: str, body: ReceiptScanRequest, client_tz: tzinfo, current_user: User
+) -> ReceiptScanResult:
     reject_bad_amount(body.receipt_total, "receipt_total")
 
     receipt_at = _plausible_receipt_at(_parse_receipt_at(body.receipt_date), client_tz)
@@ -271,7 +270,78 @@ def scan_receipt(
     )
 
 
-router.post("/lists/{list_id}/receipt", response_model=ReceiptScanResult)(scan_receipt)
+def scan_receipt(
+    list_id: str,
+    body: ReceiptScanRequest,
+    client_tz: ClientTimezone,
+    session: CurrentSession,
+    list_and_user: MemberDep,
+):
+    _, current_user = list_and_user
+    _require_receipt_processing_allowed(session, current_user)
+    return _match_and_store(session, list_id, body, client_tz, current_user)
+
+
+router.post(
+    "/lists/{list_id}/receipt",
+    response_model=ReceiptScanResult,
+    description=(
+        "Matches a receipt the client already read. Kept for app versions that read"
+        " receipts in the browser; new clients send the file to /receipt-scans."
+    ),
+)(scan_receipt)
+
+
+def scan_receipt_file(
+    list_id: str,
+    file: UploadFile,
+    client_tz: ClientTimezone,
+    session: CurrentSession,
+    list_and_user: MemberDep,
+    model: Annotated[ai.Model | None, Depends(get_receipt_model)],
+    purchase_id: Annotated[str | None, Form()] = None,
+):
+    _, current_user = list_and_user
+    _require_receipt_processing_allowed(session, current_user)
+    if model is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Receipt reading is not configured",
+        )
+    if file.content_type not in READABLE_CONTENT_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Unsupported receipt content type",
+        )
+    data = file.file.read(receipt_storage.MAX_RECEIPT_BYTES + 1)
+    if len(data) > receipt_storage.MAX_RECEIPT_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="receipt_too_large"
+        )
+
+    if purchase_id is not None:
+        _resolve_target_purchase(session, list_id, purchase_id, datetime.now(UTC))
+
+    session.commit()
+    try:
+        parsed = parse_receipt(model, ai.Attachment(data, file.content_type), client_tz)
+    except ai.AiError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="receipt_unreadable"
+        ) from error
+    parsed.purchase_id = purchase_id
+    return _match_and_store(session, list_id, parsed, client_tz, current_user)
+
+
+router.post(
+    "/lists/{list_id}/receipt-scans",
+    response_model=ReceiptScanResult,
+    description=(
+        "Reads a receipt photo or PDF with AI and matches its lines. Answers 502"
+        " `receipt_unreadable` when the AI read fails; nothing is stored then. The file"
+        " itself is not kept: upload it with /receipts/{scan_id}/upload-url."
+    ),
+)(scan_receipt_file)
 
 
 def apply_receipt_prices(

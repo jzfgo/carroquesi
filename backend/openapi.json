@@ -90,6 +90,32 @@
         "title": "BarcodeRead",
         "type": "object"
       },
+      "Body_scan_receipt_file_lists__list_id__receipt_scans_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "purchase_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Id"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_scan_receipt_file_lists__list_id__receipt_scans_post",
+        "type": "object"
+      },
       "CategoryRead": {
         "properties": {
           "id": {
@@ -7596,6 +7622,7 @@
     },
     "/lists/{list_id}/receipt": {
       "post": {
+        "description": "Matches a receipt the client already read. Kept for app versions that read receipts in the browser; new clients send the file to /receipt-scans.",
         "operationId": "scan_receipt_lists__list_id__receipt_post",
         "parameters": [
           {
@@ -7831,6 +7858,128 @@
           }
         ],
         "summary": "Apply Receipt Prices",
+        "tags": [
+          "receipt"
+        ]
+      }
+    },
+    "/lists/{list_id}/receipt-scans": {
+      "post": {
+        "description": "Reads a receipt photo or PDF with AI and matches its lines. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. The file itself is not kept: upload it with /receipts/{scan_id}/upload-url.",
+        "operationId": "scan_receipt_file_lists__list_id__receipt_scans_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-client-timezone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Timezone"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-dev-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-dev-is-admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Is-Admin"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_scan_receipt_file_lists__list_id__receipt_scans_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptScanResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Scan Receipt File",
         "tags": [
           "receipt"
         ]

@@ -622,7 +622,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Scan Receipt */
+        /**
+         * Scan Receipt
+         * @description Matches a receipt the client already read. Kept for app versions that read receipts in the browser; new clients send the file to /receipt-scans.
+         */
         post: operations["scan_receipt_lists__list_id__receipt_post"];
         delete?: never;
         options?: never;
@@ -641,6 +644,26 @@ export interface paths {
         put?: never;
         /** Apply Receipt Prices */
         post: operations["apply_receipt_prices_lists__list_id__receipt_prices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lists/{list_id}/receipt-scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan Receipt File
+         * @description Reads a receipt photo or PDF with AI and matches its lines. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. The file itself is not kept: upload it with /receipts/{scan_id}/upload-url.
+         */
+        post: operations["scan_receipt_file_lists__list_id__receipt_scans_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -938,6 +961,16 @@ export interface components {
             pack?: components["schemas"]["PackFormat"] | null;
             /** Stores */
             stores?: string[];
+        };
+        /** Body_scan_receipt_file_lists__list_id__receipt_scans_post */
+        Body_scan_receipt_file_lists__list_id__receipt_scans_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Purchase Id */
+            purchase_id?: string | null;
         };
         /** CategoryRead */
         CategoryRead: {
@@ -3521,6 +3554,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptPriceApplyResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_receipt_file_lists__list_id__receipt_scans_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-client-timezone"?: string | null;
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_scan_receipt_file_lists__list_id__receipt_scans_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptScanResult"];
                 };
             };
             /** @description Validation Error */
