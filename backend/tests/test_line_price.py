@@ -184,6 +184,39 @@ def test_an_incomplete_or_worthless_price_is_refused(client: TestClient, list_id
     assert client.patch(url, json=patch).status_code == 422
 
 
+def _send_raw_json(client: TestClient, method: str, url: str, body: str):
+    return client.request(
+        method, url, content=body.encode(), headers={"content-type": "application/json"}
+    )
+
+
+@pytest.mark.parametrize("bad", ["NaN", "Infinity", "-Infinity"])
+def test_a_price_that_is_no_finite_number_is_refused_on_a_line(
+    client: TestClient, session: Session, list_id: str, bad: str
+):
+    url, item_id = _line(client, list_id, price=1.02)
+
+    assert _send_raw_json(client, "PATCH", url, f'{{"price": {bad}}}').status_code == 422
+
+    assert _row(session, item_id).price == 1.02
+
+
+@pytest.mark.parametrize("bad", ["NaN", "Infinity", "-Infinity", "-1"])
+def test_a_line_cannot_be_added_with_a_bad_price(client: TestClient, list_id: str, bad: str):
+    url = f"/lists/{list_id}/items"
+
+    refused = _send_raw_json(client, "POST", url, f'{{"name": "Pan", "price": {bad}}}')
+
+    assert refused.status_code == 422
+    assert client.get(url).json() == []
+
+
+def test_a_line_can_be_added_with_a_price_of_zero(client: TestClient, list_id: str):
+    added = client.post(f"/lists/{list_id}/items", json={"name": "Pan", "price": 0})
+
+    assert (added.status_code, added.json()["price"]) == (201, 0)
+
+
 def test_a_non_member_cannot_change_a_price(
     client: TestClient, other_client: TestClient, list_id: str
 ):

@@ -51,7 +51,7 @@ class ItemCreate(BaseModel):
     brand: str | None = None
     stores: list[str] = Field(default_factory=list)
     ean: str | None = None
-    price: float | None = Field(default=None, ge=0)
+    price: float | None = None
     price_per: Literal["KILOGRAM"] | None = None
     price_store: str | None = None
     pack: PackFormat | None = None
@@ -71,8 +71,9 @@ class ItemUpdate(BaseModel):
     purchased: bool | None = None
     price: float | None = Field(
         default=None,
-        gt=0,
-        description="null clears the price; refused (422) once the line's purchase is closed.",
+        description=(
+            "Above 0. null clears the price; refused (422) once the line's purchase is closed."
+        ),
     )
     price_per: Literal["KILOGRAM"] | None = Field(
         default=None, description="Travels with price: refused on its own."

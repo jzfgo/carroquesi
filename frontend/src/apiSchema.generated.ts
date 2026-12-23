@@ -1181,7 +1181,7 @@ export interface components {
             pack_source?: ("manual" | "name" | "receipt" | "openfoodfacts" | "copied") | null;
             /**
              * Price
-             * @description null clears the price; refused (422) once the line's purchase is closed.
+             * @description Above 0. null clears the price; refused (422) once the line's purchase is closed.
              */
             price?: number | null;
             /**

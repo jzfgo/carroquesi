@@ -19,6 +19,7 @@ from app.services.client_day import ClientTimezone
 from app.services.ean_inheritance import inherit_ean
 from app.services.fold import product_key
 from app.services.item_read import read_item, read_items
+from app.services.money import reject_bad_amount
 from app.services.pack_from_name import (
     drop_format_when_weighed,
     fill_from_name,
@@ -108,6 +109,7 @@ def add_item(
     session: CurrentSession,
 ):
     lst, current_user = list_and_user
+    reject_bad_amount(body.price, "price")
     item = ListItem(
         list_id=lst.id,
         added_by=current_user.id,
@@ -147,6 +149,12 @@ def update_item(
     item = session.get(ListItem, item_id)
     if item is None or item.list_id != lst.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
+    reject_bad_amount(body.price, "price")
+    if body.price == 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="price must be greater than 0",
+        )
     was_purchased = item.purchased_at is not None
     key_before = product_key(item.name, item.brand)
     data = body.model_dump(exclude_unset=True)
