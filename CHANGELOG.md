@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.37.0] — 2026-12-23
+
+### Added
+- **backend:** Widen the category vocabulary from five supermarkets' menus (JAV-420) (#735)
+
+- Show, confirm and correct a product's category (JAV-419) (#737)
+
+- Show the price history by category (JAV-400) (#745)
+
+- **backend:** Split the categories too broad to follow a price (JAV-434) (#746)
+
+- **backend:** Match receipt names by circle, then by consensus (JAV-418) (#747)
+
+- Make the price a field of the line in the item sheet (JAV-433) (#749)
+
+
+### Changed
+- Rename the «off» source to «openfoodfacts» (JAV-421) (#738)
+
+
+### Fixed
+- **backend:** Give the nightly classify a time budget and cap batch splits (JAV-416) (#731)
+
+- **backend:** Ignore an inherited EAN in the pending-duplicate check (JAV-417) (#734)
+
+- Show the scanned code in 13b and let it be removed (JAV-411) (#739)
+
+- **backend:** Log the app at INFO and mark each classify run (#740)
+
+- **backend:** Treat a lost Gemini connection as unavailable (JAV-432) (#742)
+
+
+---
 ## [0.36.0] — 2026-12-21
 
 ### Added
