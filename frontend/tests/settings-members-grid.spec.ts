@@ -118,9 +118,6 @@ for (const width of [360, 412]) {
     const signout = await boxOf(sheet.locator('.settings-sheet__signout'))
     expect(signout.x + INLINE_PAD).toBeCloseTo(GUTTER, 0)
     expect(signout.height).toBeGreaterThanOrEqual(HIT_MIN)
-    const version = await boxOf(sheet.locator('.settings-sheet__version'))
-    expect(right(version)).toBeCloseTo(edge, 0)
-    expect(centerY(signout)).toBeCloseTo(centerY(version), 0)
 
     const eyebrows = sheet.locator('.settings-sheet__eyebrow')
     expect((await boxOf(eyebrows.nth(0))).y - bottom(avatar)).toBeCloseTo(

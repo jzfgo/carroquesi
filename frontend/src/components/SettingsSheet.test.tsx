@@ -96,11 +96,6 @@ describe('SettingsSheet — identity and footer', () => {
     expect(screen.getByText('alice@example.com')).toBeInTheDocument()
   })
 
-  it('shows the app version in the footer', () => {
-    renderSheet()
-    expect(screen.getByText(`v${__APP_VERSION__}`)).toBeInTheDocument()
-  })
-
   it('signs out from "Salir de la cuenta"', () => {
     renderSheet()
     fireEvent.click(screen.getByRole('button', { name: /salir de la cuenta/i }))
@@ -111,6 +106,44 @@ describe('SettingsSheet — identity and footer', () => {
     const { onClose } = renderSheet()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledOnce()
+  })
+})
+
+describe('SettingsSheet — Acerca de', () => {
+  function openAbout() {
+    const handlers = renderSheet()
+    fireEvent.click(screen.getByRole('button', { name: 'Acerca de' }))
+    return handlers
+  }
+
+  it('shows the app version', () => {
+    openAbout()
+    expect(
+      screen.getByRole('dialog', { name: 'Acerca de' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(`v${__APP_VERSION__}`)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['Open Food Facts', 'https://openfoodfacts.org'],
+    ['ODbL', 'https://opendatacommons.org/licenses/odbl/1-0/'],
+    ['DbCL', 'https://opendatacommons.org/licenses/dbcl/1-0/'],
+  ])('links %s', (name, href) => {
+    openAbout()
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', href)
+  })
+
+  it('goes back to the settings from its back button', () => {
+    openAbout()
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }))
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+  })
+
+  it('Escape goes back to the settings instead of closing', () => {
+    const { onClose } = openAbout()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
   })
 })
 
