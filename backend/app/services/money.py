@@ -3,13 +3,18 @@ import math
 from fastapi import HTTPException, status
 
 
-def reject_bad_amount(value: float | None, what: str) -> None:
+def reject_bad_amount(value: float | None, what: str, *, positive: bool = False) -> None:
     if value is None:
         return
     if not math.isfinite(value):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"{what} must be a finite number",
+        )
+    if positive and value <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"{what} must be greater than 0",
         )
     if value < 0:
         raise HTTPException(

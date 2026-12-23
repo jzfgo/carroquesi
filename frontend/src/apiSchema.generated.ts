@@ -1077,7 +1077,10 @@ export interface components {
             /** Name */
             name: string;
             pack?: components["schemas"]["PackFormat"] | null;
-            /** Price */
+            /**
+             * Price
+             * @description 0 or more.
+             */
             price?: number | null;
             /** Price Per */
             price_per?: "KILOGRAM" | null;
@@ -1181,7 +1184,7 @@ export interface components {
             pack_source?: ("manual" | "name" | "receipt" | "openfoodfacts" | "copied") | null;
             /**
              * Price
-             * @description null clears the price; refused (422) once the line's purchase is closed.
+             * @description Above 0. null clears the price; refused (422) once the line's purchase is closed.
              */
             price?: number | null;
             /**

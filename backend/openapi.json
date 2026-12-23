@@ -499,13 +499,13 @@
           "price": {
             "anyOf": [
               {
-                "minimum": 0.0,
                 "type": "number"
               },
               {
                 "type": "null"
               }
             ],
+            "description": "0 or more.",
             "title": "Price"
           },
           "price_per": {
@@ -929,14 +929,13 @@
           "price": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
                 "type": "number"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "null clears the price; refused (422) once the line's purchase is closed.",
+            "description": "Above 0. null clears the price; refused (422) once the line's purchase is closed.",
             "title": "Price"
           },
           "price_per": {
