@@ -118,7 +118,31 @@ def test_a_scan_can_aim_at_a_purchase(client, session, model):
 
     assert response.status_code == 200
     assert response.json()["matched"] == []
-    assert _post(client, form={"purchase_id": "missing"}).status_code == 404
+
+
+def test_a_bad_purchase_costs_no_read(client, session, user, model):
+    now = datetime.now(UTC)
+    session.add_all(
+        [
+            List(id="list-other", name="Otra", owner_id=user.id),
+            Purchase(id="trip-other", list_id="list-other", opened_at=now, tears_off_at=now),
+            Purchase(
+                id="trip-open",
+                list_id=LIST_ID,
+                opened_at=now,
+                tears_off_at=now + timedelta(days=1),
+            ),
+        ]
+    )
+    session.commit()
+
+    codes = [
+        _post(client, form={"purchase_id": id_}).status_code
+        for id_ in ("missing", "trip-other", "trip-open")
+    ]
+
+    assert codes == [404, 404, 409]
+    assert model.files == []
 
 
 def test_the_viewers_day_finds_the_purchase(client, session, model):
@@ -137,8 +161,9 @@ def test_the_viewers_day_finds_the_purchase(client, session, model):
     assert _post(client).json()["target_purchase"]["id"] == "trip-tokyo"
 
 
-def test_a_failed_read_says_so_and_stores_nothing(client, session, model):
-    model.outcome = ai.Refused()
+@pytest.mark.parametrize("failure", [ai.Refused(), ai.TimedOut()])
+def test_a_failed_read_says_so_and_stores_nothing(client, session, model, failure):
+    model.outcome = failure
 
     response = _post(client)
 
@@ -200,5 +225,5 @@ def test_a_stranger_cannot_scan_into_the_list(other_client, session):
     model = _Model(session)
     _install(other_client, model)
 
-    assert _post(other_client).status_code in (403, 404)
+    assert _post(other_client).status_code == 403
     assert model.files == []

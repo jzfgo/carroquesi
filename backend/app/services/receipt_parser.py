@@ -129,12 +129,16 @@ def _ask(model: ai.Model, file: ai.Attachment) -> _Answer:
         attempt += 1
 
 
+def _usable_total(total: float | None) -> float | None:
+    return None if total is None or total < 0 else total
+
+
 def parse_receipt(model: ai.Model, file: ai.Attachment, tz: tzinfo) -> ReceiptScanRequest:
     answer = _ask(model, file)
     return ReceiptScanRequest(
         store=answer.store,
         receipt_date=receipt_instant(answer.receipt_date, answer.receipt_time, tz),
-        receipt_total=answer.receipt_total,
+        receipt_total=_usable_total(answer.receipt_total),
         inference_source="in_cloud",
         lines=answer.lines,
     )

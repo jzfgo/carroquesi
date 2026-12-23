@@ -30,6 +30,13 @@ def _response(
     )
 
 
+@pytest.fixture(autouse=True)
+def fresh_client():
+    ai._client.cache_clear()
+    yield
+    ai._client.cache_clear()
+
+
 class _Client:
     def __init__(self, outcome):
         self.models = self
@@ -62,6 +69,12 @@ def test_a_question_carries_the_prompt_and_the_schema(monkeypatch):
     assert config.response_json_schema == SCHEMA
 
 
+def test_a_decimal_is_read_as_is(monkeypatch):
+    model, _ = _model(monkeypatch, _response('{"n": 1.15}'))
+
+    assert model.ask("", SCHEMA) == {"n": 1.15}
+
+
 def test_an_attachment_goes_before_the_prompt(monkeypatch):
     model, client = _model(monkeypatch, _response())
 
@@ -73,15 +86,20 @@ def test_an_attachment_goes_before_the_prompt(monkeypatch):
 
 
 def test_the_timeout_reaches_the_client(monkeypatch):
-    built: dict = {}
-    monkeypatch.setattr(ai.genai, "Client", lambda **kwargs: built.update(kwargs))
+    built: list = []
+    monkeypatch.setattr(
+        ai.genai, "Client", lambda **kwargs: built.append(kwargs) or _Client(_response())
+    )
 
-    ai.Model("some-model", timeout_ms=1234)
+    model = ai.Model("some-model", timeout_ms=1234)
+    assert built == []
 
-    assert built["http_options"].timeout == 1234
+    model.ask("", SCHEMA)
+    ai.Model("some-model", timeout_ms=1234).ask("", SCHEMA)
+    assert [kwargs["http_options"].timeout for kwargs in built] == [1234]
 
 
-@pytest.mark.parametrize("text", ["", "{not json", '{"n": NaN}', '{"n": Infinity}'])
+@pytest.mark.parametrize("text", ["", "{not json", '{"n": NaN}', '{"n": Infinity}', '{"n": 1e999}'])
 def test_text_that_is_not_strict_json_is_a_bad_answer(monkeypatch, text):
     model, _ = _model(monkeypatch, _response(text))
 

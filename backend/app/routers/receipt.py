@@ -319,6 +319,9 @@ def scan_receipt_file(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="receipt_too_large"
         )
 
+    if purchase_id is not None:
+        _resolve_target_purchase(session, list_id, purchase_id, datetime.now(UTC))
+
     session.commit()
     try:
         parsed = parse_receipt(model, ai.Attachment(data, file.content_type), client_tz)

@@ -1,6 +1,8 @@
 import json
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 import httpx2
@@ -67,17 +69,29 @@ def _refuse_constant(name: str) -> None:
     raise ValueError(name)
 
 
+def _finite(raw: str) -> float:
+    value = float(raw)
+    if math.isinf(value):
+        raise ValueError(raw)
+    return value
+
+
 def _decode(text: str | None) -> Any:
     try:
-        return json.loads(text or "", parse_constant=_refuse_constant)
+        return json.loads(text or "", parse_constant=_refuse_constant, parse_float=_finite)
     except ValueError as error:
         raise BadAnswer from error
+
+
+@lru_cache
+def _client(timeout_ms: int) -> genai.Client:
+    return genai.Client(http_options=types.HttpOptions(timeout=timeout_ms))
 
 
 class Model:
     def __init__(self, name: str, *, timeout_ms: int) -> None:
         self._name = name
-        self._client = genai.Client(http_options=types.HttpOptions(timeout=timeout_ms))
+        self._timeout_ms = timeout_ms
 
     def ask(
         self, prompt: str, schema: Mapping[str, Any], attachment: Attachment | None = None
@@ -89,7 +103,7 @@ class Model:
                 types.Part.from_bytes(data=attachment.data, mime_type=attachment.content_type),
             )
         try:
-            response = self._client.models.generate_content(
+            response = _client(self._timeout_ms).models.generate_content(
                 model=self._name,
                 contents=types.Content(role="user", parts=parts),
                 config=types.GenerateContentConfig(

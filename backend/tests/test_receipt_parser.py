@@ -72,6 +72,11 @@ def test_a_receipt_with_nothing_legible_has_no_lines():
     assert parsed.lines == []
 
 
+@pytest.mark.parametrize(("total", "kept"), [(-3.5, None), (0, 0), (0.5, 0.5)])
+def test_a_negative_total_is_no_total(total, kept):
+    assert _parse(_Model({**ANSWER, "receipt_total": total})).receipt_total == kept
+
+
 @pytest.mark.parametrize(
     "failure", [ai.Unavailable(), ai.BadAnswer(), ai.CutOff(), {"lines": [{"name": "Pan"}]}, []]
 )
