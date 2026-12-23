@@ -1,4 +1,6 @@
 import hmac
+import logging
+import time
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -9,9 +11,10 @@ from app.core.config import get_settings
 from app.dependencies import CurrentSession
 from app.services.classifier import Classifier, get_classifier
 from app.services.monthly_report import run_monthly_reports
-from app.services.product_category import classify_with_ai, fill_from_off
+from app.services.product_category import classify_with_ai, fill_from_openfoodfacts, run_deadline
 
 router = APIRouter(prefix="/internal", include_in_schema=False)
+logger = logging.getLogger(__name__)
 
 
 class MonthlyReportRun(BaseModel):
@@ -58,8 +61,19 @@ def trigger_classify_products(
     session: CurrentSession,
     classifier: Annotated[Classifier | None, Depends(get_classifier)],
 ) -> ClassifyRun:
-    placed_from_ean = fill_from_off(session).placed
-    placed_by_ai = classify_with_ai(session, classifier) if classifier is not None else 0
+    logger.info("classify run started")
+    started = time.monotonic()
+    deadline = run_deadline()
+    placed_from_ean = fill_from_openfoodfacts(session).placed
+    placed_by_ai = (
+        classify_with_ai(session, classifier, deadline=deadline) if classifier is not None else 0
+    )
+    logger.info(
+        "classify run done placed_from_ean=%d placed_by_ai=%d seconds=%d",
+        placed_from_ean,
+        placed_by_ai,
+        round(time.monotonic() - started),
+    )
     return ClassifyRun(placed_from_ean=placed_from_ean, placed_by_ai=placed_by_ai)
 
 

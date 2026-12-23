@@ -193,7 +193,7 @@ def has_size(pack: dict | None) -> bool:
     return pack is not None and (pack["content"] is not None or pack["count"] > 1)
 
 
-_GUESSED = ("name", "receipt", "off", "copied")
+_GUESSED = ("name", "receipt", "openfoodfacts", "copied")
 
 
 def write_format(
@@ -245,12 +245,12 @@ def format_in_list(session: Session, list_id: str, ean: str) -> dict | None:
     return source.pack if source is not None else None
 
 
-def format_from_off(quantity: str | None) -> dict | None:
+def format_from_openfoodfacts(quantity: str | None) -> dict | None:
     return format_in_quantity((quantity or "").replace("℮", ""))
 
 
-def fill_from_off(item: ListItem, quantity: str | None) -> None:
-    fill_size(item, format_from_off(quantity), "off")
+def fill_from_openfoodfacts(item: ListItem, quantity: str | None) -> None:
+    fill_size(item, format_from_openfoodfacts(quantity), "openfoodfacts")
 
 
 def _is_one_weight(pack: dict) -> bool:
@@ -327,7 +327,7 @@ def drop_format_when_weighed(item: ListItem) -> None:
     write_format(item, None, None, None)
 
 
-_GUESSED_FROM_A_CODE = ("off", "copied")
+_GUESSED_FROM_A_CODE = ("openfoodfacts", "copied")
 
 
 def format_from_ean(session: Session, item: ListItem, ean: str) -> None:
@@ -341,6 +341,6 @@ def format_from_ean(session: Session, item: ListItem, ean: str) -> None:
     cleared = item.pack
     fill_size(item, format_in_list(session, item.list_id, ean), "copied")
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
-    fill_from_off(item, cached.quantity if cached else None)
+    fill_from_openfoodfacts(item, cached.quantity if cached else None)
     if kept is not None and item.pack == cleared:
         write_format(item, *kept)

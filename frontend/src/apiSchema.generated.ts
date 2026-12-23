@@ -95,6 +95,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Categories */
+        get: operations["get_categories_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chains": {
         parameters: {
             query?: never;
@@ -383,14 +400,11 @@ export interface paths {
         /** Get Price History */
         get: operations["get_price_history_lists__list_id__items__item_id__prices_get"];
         put?: never;
-        /** Create Price */
-        post: operations["create_price_lists__list_id__items__item_id__prices_post"];
-        /** Delete Price */
-        delete: operations["delete_price_lists__list_id__items__item_id__prices_delete"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
-        /** Update Price */
-        patch: operations["update_price_lists__list_id__items__item_id__prices_patch"];
+        patch?: never;
         trace?: never;
     };
     "/lists/{list_id}/members": {
@@ -925,6 +939,13 @@ export interface components {
             /** Stores */
             stores?: string[];
         };
+        /** CategoryRead */
+        CategoryRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ChainRead */
         ChainRead: {
             /** Name */
@@ -1078,6 +1099,9 @@ export interface components {
             bought_by_weight: boolean;
             /** Brand */
             brand: string | null;
+            category?: components["schemas"]["CategoryRead"] | null;
+            /** Category Source */
+            category_source?: ("typed" | "openfoodfacts" | "ai") | null;
             /**
              * Created At
              * Format: date-time
@@ -1098,9 +1122,9 @@ export interface components {
             name_as_entered?: string | null;
             pack?: components["schemas"]["PackFormat"] | null;
             /** Pack Container Source */
-            pack_container_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
+            pack_container_source?: ("manual" | "name" | "receipt" | "openfoodfacts" | "copied") | null;
             /** Pack Source */
-            pack_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
+            pack_source?: ("manual" | "name" | "receipt" | "openfoodfacts" | "copied") | null;
             /** Price */
             price: number | null;
             /** Price Before */
@@ -1143,17 +1167,30 @@ export interface components {
         ItemUpdate: {
             /** Brand */
             brand?: string | null;
+            /**
+             * Category
+             * @description A category id from GET /categories, stored as typed for the line's product. null is refused (422 unknown_category): a category cannot be cleared.
+             */
+            category?: string | null;
             /** Ean */
             ean?: string | null;
             /** Name */
             name?: string | null;
             pack?: components["schemas"]["PackFormat"] | null;
             /** Pack Source */
-            pack_source?: ("manual" | "name" | "receipt" | "off" | "copied") | null;
+            pack_source?: ("manual" | "name" | "receipt" | "openfoodfacts" | "copied") | null;
+            /**
+             * Price
+             * @description null clears the price; refused (422) once the line's purchase is closed.
+             */
+            price?: number | null;
+            /**
+             * Price Per
+             * @description Travels with price: refused on its own.
+             */
+            price_per?: "KILOGRAM" | null;
             /** Purchased */
             purchased?: boolean | null;
-            /** Purchased Quantity */
-            purchased_quantity?: string | null;
             /** Quantity */
             quantity?: string | null;
             /** Stores */
@@ -1369,24 +1406,21 @@ export interface components {
             /** Unit Price */
             unit_price: number;
         };
-        /** PriceCreate */
-        PriceCreate: {
-            /** Amount */
-            amount: number;
-            /** Price Per */
-            price_per?: "KILOGRAM" | null;
-            /** Store */
-            store?: string | null;
-        };
-        /** PriceEntry */
-        PriceEntry: {
+        /** PriceHistoryEntry */
+        PriceHistoryEntry: {
             /** Amount */
             amount: number | null;
+            /** Brand */
+            brand: string | null;
             /**
              * Is Sin Precio
              * @default false
              */
             is_sin_precio: boolean;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
             pack?: components["schemas"]["PackFormat"] | null;
             /** Price Before */
             price_before?: number | null;
@@ -1406,8 +1440,11 @@ export interface components {
         };
         /** PriceHistoryResponse */
         PriceHistoryResponse: {
+            category: components["schemas"]["CategoryRead"] | null;
             /** Entries */
-            entries: components["schemas"]["PriceEntry"][];
+            entries: components["schemas"]["PriceHistoryEntry"][];
+            /** Store Order */
+            store_order: string[];
         };
         /** PricePatch */
         PricePatch: {
@@ -2030,6 +2067,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarcodeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_categories_categories_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRead"][];
                 };
             };
             /** @description Validation Error */
@@ -2845,120 +2915,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceHistoryResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_price_lists__list_id__items__item_id__prices_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user-id"?: string | null;
-                "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
-            };
-            path: {
-                list_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PriceCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PriceEntry"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_price_lists__list_id__items__item_id__prices_delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user-id"?: string | null;
-                "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
-            };
-            path: {
-                list_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_price_lists__list_id__items__item_id__prices_patch: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user-id"?: string | null;
-                "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
-            };
-            path: {
-                list_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PriceCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PriceEntry"];
                 };
             };
             /** @description Validation Error */

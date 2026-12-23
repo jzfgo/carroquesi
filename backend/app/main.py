@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,6 +10,7 @@ from app.routers import (
     admin,
     auth,
     barcode,
+    categories,
     chains,
     feedback,
     internal,
@@ -27,6 +29,17 @@ from app.routers import (
     suggestions,
     waitlist,
 )
+
+
+def _log_app_at_info() -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    logger = logging.getLogger("app")
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+
+
+_log_app_at_info()
 
 
 @asynccontextmanager
@@ -56,6 +69,7 @@ app.include_router(invites.router)
 app.include_router(invites.list_invites_router)
 app.include_router(suggestions.router)
 app.include_router(barcode.router)
+app.include_router(categories.router)
 app.include_router(chains.router)
 app.include_router(prices.router)
 app.include_router(purchases.router)

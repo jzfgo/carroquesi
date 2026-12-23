@@ -219,22 +219,12 @@ def test_unpurchase_blocked_when_the_trip_closed_before_a_future_tear_off(
 
 
 @pytest.mark.parametrize(
-    ("bought_quantity", "extra"),
-    [
-        (None, {}),
-        (None, {"quantity": "2"}),
-        (None, {"purchased_quantity": None}),
-        ("3", {"purchased_quantity": "3"}),
-    ],
-    ids=[
-        "purchased-only",
-        "with-a-correction",
-        "same-purchased-quantity-unset",
-        "same-purchased-quantity",
-    ],
+    "extra",
+    [{}, {"quantity": "2"}, {"price": 1.5}],
+    ids=["purchased-only", "with-a-correction", "with-a-price"],
 )
 def test_repeat_purchase_does_not_reopen_the_write_grace(
-    client: TestClient, session: Session, bought_quantity: str | None, extra: dict
+    client: TestClient, session: Session, extra: dict
 ):
     from app.db.models import ListItem
     from app.routers.items import UNPURCHASE_GRACE
@@ -252,10 +242,6 @@ def test_repeat_purchase_does_not_reopen_the_write_grace(
     )
     db_item = session.get_one(ListItem, item["id"])
     session.refresh(db_item)
-    db_item.purchased_quantity = bought_quantity
-    session.add(db_item)
-    session.commit()
-    session.refresh(db_item)
     aged_updated_at = db_item.updated_at
 
     response = client.patch(
@@ -267,38 +253,6 @@ def test_repeat_purchase_does_not_reopen_the_write_grace(
 
     response = client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": False})
     assert response.status_code == 409
-
-
-def test_repeat_purchase_with_a_real_change_still_stamps(client: TestClient, session: Session):
-    from app.db.models import ListItem
-    from app.routers.items import UNPURCHASE_GRACE
-
-    lst = _create_list(client)
-    item = client.post(f"/lists/{lst['id']}/items", json={"name": "Bread"}).json()
-    now = datetime.now(UTC)
-    _purchase_and_age(
-        client,
-        session,
-        lst,
-        item,
-        closed_at=now - timedelta(hours=1),
-        updated_ago=UNPURCHASE_GRACE + timedelta(minutes=1),
-    )
-    db_item = session.get_one(ListItem, item["id"])
-    session.refresh(db_item)
-    aged_updated_at = db_item.updated_at
-
-    response = client.patch(
-        f"/lists/{lst['id']}/items/{item['id']}",
-        json={"purchased": True, "purchased_quantity": "3"},
-    )
-    assert response.status_code == 200
-    assert response.json()["purchased_quantity"] == "3"
-    session.refresh(db_item)
-    assert db_item.updated_at > aged_updated_at
-
-    response = client.patch(f"/lists/{lst['id']}/items/{item['id']}", json={"purchased": False})
-    assert response.status_code == 200
 
 
 def test_unpurchase_backdated_item_within_write_grace(client: TestClient, session: Session):

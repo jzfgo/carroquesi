@@ -1,14 +1,40 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+from pydantic import TypeAdapter
 from sqlmodel import Session, col, select
 
-from app.db.models import ListItem, Purchase, ReceiptScan
+from app.db.models import Category, ListItem, ListProduct, Purchase, ReceiptScan
+from app.schemas.categories import CategoryRead, CategorySource
 from app.schemas.items import ItemRead
 from app.services import trips
 from app.services.fold import product_key
 
 ORPHAN_PURCHASE_ENDS_AT = datetime(1970, 1, 1, tzinfo=UTC)
+
+_CATEGORY_SOURCE: TypeAdapter[CategorySource] = TypeAdapter(CategorySource)
+
+
+def _categories(
+    session: Session, items: Sequence[ListItem]
+) -> dict[tuple[str, tuple[str, str]], tuple[CategoryRead, CategorySource]]:
+    keys = [product_key(item.name, item.brand) for item in items]
+    rows = session.exec(
+        select(ListProduct, col(Category.name_es))
+        .join(Category, col(Category.id) == col(ListProduct.category))
+        .where(
+            col(ListProduct.list_id).in_({item.list_id for item in items}),
+            col(ListProduct.name_folded).in_({name for name, _ in keys}),
+            col(ListProduct.brand_folded).in_({brand for _, brand in keys}),
+        )
+    ).all()
+    return {
+        (row.list_id, (row.name_folded, row.brand_folded)): (
+            CategoryRead(id=row.category, name=name_es),
+            _CATEGORY_SOURCE.validate_python(row.category_source),
+        )
+        for row, name_es in rows
+    }
 
 
 def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
@@ -37,6 +63,7 @@ def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
     ).all()
     weighed_eans = {(list_id, ean) for list_id, _, _, ean in weighed if ean}
     weighed_products = {(list_id, product_key(name, brand)) for list_id, name, brand, _ in weighed}
+    categories = _categories(session, items)
 
     reads = []
     for item in items:
@@ -45,6 +72,9 @@ def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
             if item.ean
             else (item.list_id, product_key(item.name, item.brand)) in weighed_products
         }
+        placed = categories.get((item.list_id, product_key(item.name, item.brand)))
+        if placed is not None:
+            facts["category"], facts["category_source"] = placed
         trip = trips_by_id.get(item.purchase_id) if item.purchase_id else None
         if trip is not None:
             facts["purchase_ends_at"] = trips.ends_at(trip)

@@ -471,3 +471,190 @@ def test_drop_user_list_prefs_migration_drops_and_recreates(
         (("user_id",), "users", ("id",)),
         (("list_id",), "lists", ("id",)),
     }
+
+
+def _categories(conn: sa.Connection) -> dict[str, str]:
+    rows = conn.execute(sa.text("SELECT id, name_es FROM categories")).all()
+    return {row.id: row.name_es for row in rows}
+
+
+def _insert_list_product(
+    conn: sa.Connection, list_id: str, name: str, source: str, category: str = "en:beef"
+) -> None:
+    now = datetime(2026, 1, 1, 0, 0, 0)
+    conn.execute(
+        sa.text(
+            "INSERT INTO list_products "
+            "(id, list_id, name_folded, brand_folded, category, category_source, "
+            " created_at, updated_at) "
+            "VALUES (:id, :list_id, :name, '', :category, :source, :now, :now)"
+        ),
+        {
+            "id": str(uuid.uuid4()),
+            "list_id": list_id,
+            "name": name,
+            "category": category,
+            "source": source,
+            "now": now,
+        },
+    )
+
+
+def test_widen_categories_migration_reshapes_the_vocabulary_and_forgets_ai_guesses(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "a7c4e91b2d36"
+    command.upgrade(alembic_config, pre_rev)
+    list_id = str(uuid.uuid4())
+    engine = _engine(file_db_url)
+    with engine.begin() as conn:
+        before = _categories(conn)
+        _insert_household(conn, list_id)
+        for source in ("ai", "off", "typed"):
+            _insert_list_product(conn, list_id, f"producto {source}", source)
+
+    command.upgrade(alembic_config, "cf85e7ffe79b")
+
+    with engine.begin() as conn:
+        after = _categories(conn)
+        sources = conn.execute(sa.text("SELECT category_source FROM list_products")).scalars()
+        assert sorted(sources) == ["off", "typed"]
+    assert len(before) == 393
+    assert len(after) == 523
+    assert len(set(after.values())) == len(after)
+    assert "en:lentils" not in after
+    assert after["en:canned-lentils"] == "Lentejas cocidas"
+    assert after["en:beef"] == "Carne de vacuno"
+
+    command.downgrade(alembic_config, pre_rev)
+
+    with engine.begin() as conn:
+        assert _categories(conn) == before
+
+
+def _sources(conn: sa.Connection) -> tuple[list, list]:
+    items = conn.execute(sa.text("SELECT pack_source, pack_container_source FROM list_items"))
+    products = conn.execute(sa.text("SELECT category_source FROM list_products")).scalars()
+    return sorted(items.all(), key=repr), list(products)
+
+
+def test_rename_off_source_migration_rewrites_every_source_column(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "cf85e7ffe79b"
+    command.upgrade(alembic_config, pre_rev)
+    list_id = str(uuid.uuid4())
+    engine = _engine(file_db_url)
+    with engine.begin() as conn:
+        _insert_household(conn, list_id)
+        for pack, container in (("off", "off"), ("off", "manual"), ("copied", None)):
+            item_id = _insert_unpurchased_item(conn, list_id)
+            conn.execute(
+                sa.text(
+                    "UPDATE list_items SET pack_source = :pack, pack_container_source = :container "
+                    "WHERE id = :id"
+                ),
+                {"pack": pack, "container": container, "id": item_id},
+            )
+        _insert_list_product(conn, list_id, "leche", "off")
+        before = _sources(conn)
+
+    command.upgrade(alembic_config, "head")
+
+    with engine.begin() as conn:
+        items, products = _sources(conn)
+    assert items == sorted(
+        [("openfoodfacts", "openfoodfacts"), ("openfoodfacts", "manual"), ("copied", None)],
+        key=repr,
+    )
+    assert products == ["openfoodfacts"]
+
+    command.downgrade(alembic_config, pre_rev)
+
+    with engine.begin() as conn:
+        assert _sources(conn) == before
+
+
+def test_split_categories_migration_forgets_only_the_guesses_it_must(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "0c569391b5cf"
+    command.upgrade(alembic_config, pre_rev)
+    list_id = str(uuid.uuid4())
+    engine = _engine(file_db_url)
+    stored = [
+        ("en:beef", "ai"),
+        ("en:beef", "openfoodfacts"),
+        ("en:beef", "typed"),
+        ("en:toothbrushes", "typed"),
+        ("en:hamburgers", "ai"),
+        ("en:household-cleaning-products", "ai"),
+        ("en:household-cleaning-products", "openfoodfacts"),
+        ("en:household-cleaning-products", "typed"),
+        ("en:chicken-eggs", "openfoodfacts"),
+        ("en:chicken-eggs", "typed"),
+    ]
+    with engine.begin() as conn:
+        before = _categories(conn)
+        _insert_household(conn, list_id)
+        for index, (category, source) in enumerate(stored):
+            _insert_list_product(conn, list_id, f"producto {index}", source, category)
+
+    command.upgrade(alembic_config, "b81d6f3a27ce")
+
+    with engine.begin() as conn:
+        after = _categories(conn)
+        rows = conn.execute(sa.text("SELECT category, category_source FROM list_products")).all()
+    assert sorted(tuple(row) for row in rows) == [
+        ("en:beef", "openfoodfacts"),
+        ("en:beef", "typed"),
+        ("en:eggs", "openfoodfacts"),
+        ("en:eggs", "typed"),
+        ("en:hamburgers", "ai"),
+        ("en:household-cleaning-products", "ai"),
+        ("en:household-cleaning-products", "openfoodfacts"),
+        ("en:household-cleaning-products", "typed"),
+        ("en:toothbrushes", "typed"),
+    ]
+    assert len(after) == 528
+    assert len(set(after.values())) == len(after)
+    assert {category for category, _ in rows} - set(after) == {"en:household-cleaning-products"}
+
+    command.downgrade(alembic_config, pre_rev)
+
+    with engine.begin() as conn:
+        assert _categories(conn) == before
+
+
+def test_receipt_mappings_migration_keeps_one_name_per_person(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    pre_rev = "b81d6f3a27ce"
+    command.upgrade(alembic_config, pre_rev)
+    engine = _engine(file_db_url)
+    insert = sa.text(
+        "INSERT INTO receipt_name_mappings (id, store, receipt_name, item_name, confirmed_by, "
+        "use_count, created_at, updated_at) VALUES (:id, 'dia', 'lche', :id, :user, 1, :at, :at)"
+    )
+    names = sa.text("SELECT item_name FROM receipt_name_mappings ORDER BY item_name")
+    old = {"id": "old", "user": "user-a", "at": datetime(2026, 1, 1)}
+    new = {"id": "new", "user": "user-b", "at": datetime(2026, 2, 1)}
+    with engine.begin() as conn:
+        _insert_household(conn, "a")
+        _insert_household(conn, "b")
+        conn.execute(insert, old)
+
+    command.upgrade(alembic_config, "c4a7e19d5b83")
+
+    with engine.begin() as conn:
+        conn.execute(insert, new)
+        assert conn.execute(names).scalars().all() == ["new", "old"]
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(insert, {**new, "id": "again"})
+
+    command.downgrade(alembic_config, pre_rev)
+
+    with engine.begin() as conn:
+        assert conn.execute(names).scalars().all() == ["new"]
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(insert, old)

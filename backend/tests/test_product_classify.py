@@ -1,5 +1,7 @@
 import logging
 from collections.abc import Callable, Sequence
+from math import inf
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
@@ -118,7 +120,7 @@ def test_a_consenting_owners_products_are_placed_as_ai(
     _add(client, list_id, "Pan", brand="Bimbo")
     classifier = FakeClassifier(lambda products: [BREADS, MILKS])
 
-    placed = classify_with_ai(session, classifier)
+    placed = classify_with_ai(session, classifier, deadline=inf)
 
     assert placed == 2
     assert _rows(session) == {
@@ -140,7 +142,7 @@ def test_nothing_is_sent_without_the_flag_and_the_consent(
     _add(client, _list(client), "Leche")
     classifier = FakeClassifier()
 
-    assert classify_with_ai(session, classifier) == 0
+    assert classify_with_ai(session, classifier, deadline=inf) == 0
     assert classifier.calls == []
     assert _rows(session) == {}
 
@@ -152,7 +154,7 @@ def test_a_flag_turned_off_stops_the_list(client: TestClient, session: Session, 
     _add(client, _list(client), "Leche")
     classifier = FakeClassifier()
 
-    classify_with_ai(session, classifier)
+    classify_with_ai(session, classifier, deadline=inf)
 
     assert classifier.calls == []
 
@@ -171,7 +173,7 @@ def test_a_members_consent_does_not_open_someone_elses_list(
     _add(client, mine, "Pan")
     classifier = FakeClassifier()
 
-    classify_with_ai(session, classifier)
+    classify_with_ai(session, classifier, deadline=inf)
 
     assert _names(classifier) == [["Pan"]]
 
@@ -185,7 +187,7 @@ def test_the_owner_consents_for_products_other_members_added(
     session.commit()
     classifier = FakeClassifier()
 
-    classify_with_ai(session, classifier)
+    classify_with_ai(session, classifier, deadline=inf)
 
     assert _names(classifier) == [["Leche"]]
 
@@ -196,12 +198,12 @@ def test_products_with_a_category_are_not_sent(client: TestClient, session: Sess
     for name in ("Leche", "Pan", "Agua", "Sal", "Arroz"):
         _add(client, list_id, name)
     _store(session, list_id, "leche", MILKS, "typed")
-    _store(session, list_id, "pan", BREADS, "off")
+    _store(session, list_id, "pan", BREADS, "openfoodfacts")
     _store(session, list_id, "agua", MILKS, "ai")
     _store(session, list_id, "sal", "en:gone", "typed")
     classifier = FakeClassifier(lambda products: [None] * len(products))
 
-    classify_with_ai(session, classifier)
+    classify_with_ai(session, classifier, deadline=inf)
 
     assert sorted(_names(classifier)[0]) == ["Arroz", "Sal"]
 
@@ -214,7 +216,7 @@ def test_a_category_out_of_the_vocabulary_is_replaced(
     _add(client, list_id, "Sal")
     _store(session, list_id, "sal", "en:gone", "typed")
 
-    classify_with_ai(session, FakeClassifier())
+    classify_with_ai(session, FakeClassifier(), deadline=inf)
 
     assert _rows(session) == {(list_id, "sal", ""): (MILKS, "ai")}
 
@@ -229,12 +231,12 @@ def test_each_product_is_sent_once_with_its_latest_spelling(
     _add(client, list_id, "Leche")
     classifier = FakeClassifier()
 
-    classify_with_ai(session, classifier)
+    classify_with_ai(session, classifier, deadline=inf)
 
     assert _names(classifier) == [["Leche"]]
 
 
-@pytest.mark.parametrize("source", ["typed", "off"])
+@pytest.mark.parametrize("source", ["typed", "openfoodfacts"])
 def test_a_category_stored_while_the_batch_runs_is_kept(
     client: TestClient, session: Session, user: User, source: str
 ):
@@ -246,7 +248,7 @@ def test_a_category_stored_while_the_batch_runs_is_kept(
         _store(session, list_id, "leche", BREADS, source)
         return [MILKS]
 
-    assert classify_with_ai(session, FakeClassifier(meanwhile)) == 0
+    assert classify_with_ai(session, FakeClassifier(meanwhile), deadline=inf) == 0
     assert _rows(session) == {(list_id, "leche", ""): (BREADS, source)}
 
 
@@ -261,7 +263,7 @@ def test_an_ai_guess_stored_while_the_batch_runs_is_replaced(
         _store(session, list_id, "leche", BREADS, "ai")
         return [MILKS]
 
-    assert classify_with_ai(session, FakeClassifier(meanwhile)) == 1
+    assert classify_with_ai(session, FakeClassifier(meanwhile), deadline=inf) == 1
     assert _rows(session) == {(list_id, "leche", ""): (MILKS, "ai")}
 
 
@@ -269,7 +271,7 @@ def test_none_writes_nothing(client: TestClient, session: Session, user: User):
     _consent(session, user)
     _add(client, _list(client), "Cosa")
 
-    assert classify_with_ai(session, FakeClassifier(lambda products: [None])) == 0
+    assert classify_with_ai(session, FakeClassifier(lambda products: [None]), deadline=inf) == 0
     assert _rows(session) == {}
 
 
@@ -282,7 +284,7 @@ def test_products_go_in_batches_of_a_hundred(client: TestClient, session: Sessio
     session.commit()
     classifier = FakeClassifier()
 
-    assert classify_with_ai(session, classifier) == 101
+    assert classify_with_ai(session, classifier, deadline=inf) == 101
     assert [len(call) for call in classifier.calls] == [100, 1]
 
 
@@ -293,7 +295,7 @@ def test_each_list_is_its_own_batch(client: TestClient, session: Session, user: 
     _add(client, second, "Pan")
     classifier = FakeClassifier()
 
-    assert classify_with_ai(session, classifier) == 2
+    assert classify_with_ai(session, classifier, deadline=inf) == 2
     assert sorted(_names(classifier)) == [["Leche"], ["Pan"]]
 
 
@@ -306,7 +308,7 @@ def test_a_transient_failure_is_retried_twice(
     replies: list[Reply] = [error(), error(), [MILKS]]
     classifier = FakeClassifier(lambda products: replies.pop(0))
 
-    assert classify_with_ai(session, classifier) == 1
+    assert classify_with_ai(session, classifier, deadline=inf) == 1
     assert len(classifier.calls) == 3
     assert no_sleep == [2, 4]
 
@@ -326,7 +328,7 @@ def test_an_unavailable_service_stops_the_run_and_keeps_earlier_batches(
 
     classifier = FakeClassifier(answer)
 
-    assert classify_with_ai(session, classifier) == 100
+    assert classify_with_ai(session, classifier, deadline=inf) == 100
     assert len(_rows(session)) == 100
     assert [len(call) for call in classifier.calls] == [100, 1, 1, 1]
 
@@ -339,7 +341,7 @@ def test_an_unavailable_service_skips_the_other_lists(
     _add(client, _list(client, "Otra"), "Pan")
     classifier = FakeClassifier(lambda products: Unavailable())
 
-    assert classify_with_ai(session, classifier) == 0
+    assert classify_with_ai(session, classifier, deadline=inf) == 0
     assert len(classifier.calls) == 3
 
 
@@ -359,7 +361,7 @@ def test_a_bad_answer_splits_the_batch_down_to_one_product(
 
     classifier = FakeClassifier(answer)
 
-    assert classify_with_ai(session, classifier) == 3
+    assert classify_with_ai(session, classifier, deadline=inf) == 3
     assert {key[1] for key in _rows(session)} == {"uno", "dos", "tres"}
     sizes = [len(call) for call in classifier.calls]
     assert sizes == [4] * 3 + [2] * 3 + [1] * 3 + [1, 2]
@@ -376,8 +378,101 @@ def test_a_refusal_splits_without_a_retry(client: TestClient, session: Session, 
 
     classifier = FakeClassifier(answer)
 
-    assert classify_with_ai(session, classifier) == 1
+    assert classify_with_ai(session, classifier, deadline=inf) == 1
     assert [len(call) for call in classifier.calls] == [2, 1, 1]
+
+
+@pytest.fixture(name="clock")
+def clock_fixture(monkeypatch, no_sleep):
+    now = [1000.0]
+
+    def sleep(seconds: float) -> None:
+        no_sleep.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(product_category, "_now", lambda: now[0])
+    monkeypatch.setattr(product_category, "_sleep", sleep)
+    return now
+
+
+def test_the_run_stops_before_a_call_that_would_end_past_the_deadline(
+    client: TestClient, session: Session, user: User, clock, caplog
+):
+    _consent(session, user)
+    first, second = sorted([_list(client, "Una"), _list(client, "Otra")])
+    _add(client, first, "Leche")
+    _add(client, second, "Pan")
+
+    def answer(products):
+        clock[0] += 60
+        return [MILKS] * len(products)
+
+    classifier = FakeClassifier(answer)
+    deadline = 1000 + product_category.CALL_SECONDS + 59
+
+    with caplog.at_level(logging.INFO, logger="app.services.product_category"):
+        assert classify_with_ai(session, classifier, deadline=deadline) == 1
+
+    assert _names(classifier) == [["Leche"]]
+    assert [r.getMessage() for r in caplog.records][-1] == (
+        f"classify list={second} sent=1 placed=0 none=0 failed=1 reason=out_of_time"
+    )
+
+
+def test_a_call_that_ends_right_at_the_deadline_is_made(
+    client: TestClient, session: Session, user: User, clock
+):
+    _consent(session, user)
+    _add(client, _list(client), "Leche")
+    deadline = 1000 + product_category.CALL_SECONDS
+
+    assert classify_with_ai(session, FakeClassifier(), deadline=deadline) == 1
+
+
+def test_a_retry_whose_pause_would_end_past_the_deadline_is_not_made(
+    client: TestClient, session: Session, user: User, clock, no_sleep, caplog
+):
+    _consent(session, user)
+    list_id = _list(client)
+    _add(client, list_id, "Leche")
+
+    def answer(products):
+        clock[0] += 1
+        return Unavailable()
+
+    classifier = FakeClassifier(answer)
+    deadline = 1000 + product_category.CALL_SECONDS + 3
+
+    with caplog.at_level(logging.INFO, logger="app.services.product_category"):
+        assert classify_with_ai(session, classifier, deadline=deadline) == 0
+
+    assert len(classifier.calls) == 2
+    assert no_sleep == [2]
+    assert [r.getMessage() for r in caplog.records] == [
+        f"classify list={list_id} sent=1 placed=0 none=0 failed=1 reason=out_of_time,unavailable"
+    ]
+
+
+def test_a_batch_is_split_at_most_sixteen_times(
+    client: TestClient, session: Session, user: User, caplog
+):
+    _consent(session, user)
+    list_id = _list(client)
+    for n in range(32):
+        _add(client, list_id, f"Producto {n:02}")
+    classifier = FakeClassifier(lambda products: Refused())
+
+    with caplog.at_level(logging.INFO, logger="app.services.product_category"):
+        assert classify_with_ai(session, classifier, deadline=inf) == 0
+
+    assert len(classifier.calls) == 1 + 2 * product_category.SPLITS
+    assert [r.getMessage() for r in caplog.records] == [
+        f"classify list={list_id} sent=32 placed=0 none=0 failed=32 reason=blocked"
+    ]
+
+
+def test_the_deadline_counts_from_the_start_of_the_run(clock):
+    assert product_category.run_deadline() == 1000 + product_category.RUN_SECONDS
 
 
 def test_each_batch_logs_its_counts_and_never_a_name(
@@ -397,7 +492,7 @@ def test_each_batch_logs_its_counts_and_never_a_name(
         return [MILKS if p.name == "Leche" else None for p in products]
 
     with caplog.at_level(logging.INFO, logger="app.services.product_category"):
-        classify_with_ai(session, FakeClassifier(answer))
+        classify_with_ai(session, FakeClassifier(answer), deadline=inf)
 
     messages = [r.getMessage() for r in caplog.records]
     assert messages == [
@@ -411,7 +506,7 @@ def test_a_clean_batch_logs_no_reason(client: TestClient, session: Session, user
     _add(client, list_id, "Leche")
 
     with caplog.at_level(logging.INFO, logger="app.services.product_category"):
-        classify_with_ai(session, FakeClassifier())
+        classify_with_ai(session, FakeClassifier(), deadline=inf)
 
     assert [r.getMessage() for r in caplog.records] == [
         f"classify list={list_id} sent=1 placed=1 none=0 failed=0 reason=-"
@@ -434,7 +529,7 @@ def test_an_unexpected_error_logs_its_batch_and_keeps_earlier_ones(
         caplog.at_level(logging.INFO, logger="app.services.product_category"),
         pytest.raises(RuntimeError),
     ):
-        classify_with_ai(session, FakeClassifier(answer))
+        classify_with_ai(session, FakeClassifier(answer), deadline=inf)
 
     assert _rows(session) == {(first, "leche", ""): (MILKS, "ai")}
     assert [r.getMessage() for r in caplog.records][-1] == (
@@ -450,12 +545,28 @@ def test_an_unavailable_batch_logs_its_failure(
     _add(client, list_id, "Leche")
 
     with caplog.at_level(logging.INFO, logger="app.services.product_category"):
-        classify_with_ai(session, FakeClassifier(lambda products: Unavailable()))
+        classify_with_ai(session, FakeClassifier(lambda products: Unavailable()), deadline=inf)
 
     assert [r.getMessage() for r in caplog.records] == [
         f"classify list={list_id} sent=1 placed=0 none=0 failed=1 reason=unavailable"
     ]
     assert all("Leche" not in r.getMessage() for r in caplog.records)
+
+
+def test_an_unavailable_batch_logs_the_reason_of_an_earlier_attempt(
+    client: TestClient, session: Session, user: User, caplog
+):
+    _consent(session, user)
+    list_id = _list(client)
+    _add(client, list_id, "Leche")
+    replies = iter([BadAnswer(), BadAnswer(), Unavailable()])
+
+    with caplog.at_level(logging.INFO, logger="app.services.product_category"):
+        classify_with_ai(session, FakeClassifier(lambda products: next(replies)), deadline=inf)
+
+    assert [r.getMessage() for r in caplog.records] == [
+        f"classify list={list_id} sent=1 placed=0 none=0 failed=1 reason=malformed,unavailable"
+    ]
 
 
 @pytest.fixture(name="trigger")
@@ -485,6 +596,25 @@ def test_the_endpoint_reports_the_ai_placements(
     assert resp.json() == {"placed_from_ean": 0, "placed_by_ai": 1}
 
 
+def test_the_endpoint_logs_the_start_and_the_end_of_a_run(
+    trigger, client: TestClient, session: Session, user: User, caplog, monkeypatch
+):
+    app, triggered = trigger
+    monkeypatch.setattr(internal, "time", SimpleNamespace(monotonic=iter([100.0, 103.6]).__next__))
+    _consent(session, user)
+    _add(client, _list(client), "Leche")
+    app.dependency_overrides[get_classifier] = FakeClassifier
+
+    with caplog.at_level(logging.INFO, logger="app.routers.internal"):
+        triggered.post("/internal/products/classify", headers={"X-Trigger-Token": "s3cret"})
+
+    messages = [r.getMessage() for r in caplog.records if r.name == "app.routers.internal"]
+    assert messages == [
+        "classify run started",
+        "classify run done placed_from_ean=0 placed_by_ai=1 seconds=4",
+    ]
+
+
 def test_the_endpoint_skips_the_ai_with_no_model(
     trigger, client: TestClient, session: Session, user: User, monkeypatch
 ):
@@ -497,6 +627,27 @@ def test_the_endpoint_skips_the_ai_with_no_model(
 
     assert resp.json() == {"placed_from_ean": 0, "placed_by_ai": 0}
     assert _rows(session) == {}
+
+
+def test_the_ean_step_counts_against_the_deadline(
+    trigger, client: TestClient, session: Session, user: User, clock, monkeypatch
+):
+    app, triggered = trigger
+    _consent(session, user)
+    _add(client, _list(client), "Leche")
+    classifier = FakeClassifier()
+    app.dependency_overrides[get_classifier] = lambda: classifier
+
+    def slow_fill(session: Session) -> SimpleNamespace:
+        clock[0] += product_category.RUN_SECONDS
+        return SimpleNamespace(placed=0)
+
+    monkeypatch.setattr(internal, "fill_from_openfoodfacts", slow_fill)
+
+    resp = triggered.post("/internal/products/classify", headers={"X-Trigger-Token": "s3cret"})
+
+    assert resp.json() == {"placed_from_ean": 0, "placed_by_ai": 0}
+    assert classifier.calls == []
 
 
 @pytest.mark.parametrize(("token", "code"), [(None, 401), ("wrong", 401)])

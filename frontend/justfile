@@ -72,15 +72,21 @@ _playwright-container *args:
     # pinned one before enabling it. The pin matches the corepack that the
     # Node in .nvmrc bundles; update both together. --force lets it replace
     # the image's own yarn shim; the container is thrown away after the run.
+    # Every worktree mounts the same node_modules volume, so runs take turns.
+    # The lock sits in the git directory they share, and the kernel frees it
+    # when the process that holds it dies.
+    # `timeout 0` sets no limit. It is there to pass Ctrl-C on to every process
+    # in the container: bash as PID 1 ignores it, and the suite would run on.
     # The recipe's arguments reach `playwright test` as bash -c's own
     # positional parameters, so none of them is re-split or re-quoted.
-    docker run --rm --platform linux/amd64 \
+    lock="$(git rev-parse --path-format=absolute --git-common-dir)/playwright-container.lock"
+    python3 ../scripts/run_locked.py "$lock" docker run --rm --platform linux/amd64 \
       -v "$(pwd):/work" \
       -v carroquesi-playwright-node-modules:/work/node_modules \
       -v carroquesi-playwright-pnpm-store:/pnpm-store \
       -w /work \
       "mcr.microsoft.com/playwright:v${version}-noble" \
-      bash -c 'npm install --global --force corepack@0.36.0 && corepack enable && pnpm --config.store-dir=/pnpm-store install --frozen-lockfile && (pnpm exec playwright test "$@"; status=$?; chown -R "$(stat -c "%u:%g" /work)" dist tests playwright-report test-results 2>/dev/null || true; exit $status)' playwright "$@"
+      timeout 0 bash -c 'npm install --global --force corepack@0.36.0 && corepack enable && pnpm --config.store-dir=/pnpm-store install --frozen-lockfile && (pnpm exec playwright test "$@"; status=$?; chown -R "$(stat -c "%u:%g" /work)" dist tests playwright-report test-results 2>/dev/null || true; exit $status)' playwright "$@"
 
 # Format (prettier --write ., code + styles)
 format:

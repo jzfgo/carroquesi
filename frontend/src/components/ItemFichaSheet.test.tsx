@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { ApiError, getBarcode, getPriceHistory } from '../lib/api'
+import { loadCategories } from '../lib/categories'
 import type { ListItem, Member, PriceHistoryResponse } from '../types'
 import { ItemFichaSheet } from './ItemFichaSheet'
 
@@ -8,8 +9,25 @@ vi.mock('../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/api')>()
   return {
     ...actual,
-    getPriceHistory: vi.fn(() => Promise.resolve({ entries: [] })),
+    getPriceHistory: vi.fn(() =>
+      Promise.resolve({ entries: [], category: null, store_order: [] }),
+    ),
     getBarcode: vi.fn(),
+  }
+})
+
+vi.mock('../lib/categories', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/categories')>()
+  return {
+    ...actual,
+    loadCategories: vi.fn(() =>
+      Promise.resolve([
+        { id: 'en:coffees', name: 'Cafés' },
+        { id: 'en:ground-coffees', name: 'Cafés molidos' },
+        { id: 'en:decaf', name: 'Descafeinados' },
+        { id: 'en:milks', name: 'Leches' },
+      ]),
+    ),
   }
 })
 
@@ -20,8 +38,13 @@ vi.mock('./CameraScanner', () => ({
 }))
 
 const history: PriceHistoryResponse = {
+  category: null,
+  store_order: ['mercadona'],
   entries: [
     {
+      name: 'Leche entera',
+      brand: 'Puleva',
+      own: true,
       amount: 0.89,
       is_sin_precio: false,
       reduced: false,
@@ -33,6 +56,12 @@ const history: PriceHistoryResponse = {
       store: 'Mercadona',
     },
   ],
+}
+
+const NO_HISTORY: PriceHistoryResponse = {
+  entries: [],
+  category: null,
+  store_order: [],
 }
 
 const item: ListItem = {
@@ -112,7 +141,7 @@ async function saveDraft() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(getPriceHistory).mockResolvedValue({ entries: [] })
+  vi.mocked(getPriceHistory).mockResolvedValue(NO_HISTORY)
 })
 
 test('renders the four blocks: último precio, price history, producto fields, and rastro', async () => {
@@ -124,7 +153,7 @@ test('renders the four blocks: último precio, price history, producto fields, a
     screen.getByRole('dialog', { name: 'Leche entera' }),
   ).toBeInTheDocument()
 
-  await waitFor(() => expect(screen.getByText(/1 precio/)).toBeInTheDocument())
+  await screen.findByRole('button', { name: /Ver el historial/ })
 
   expect(screen.getByText('Producto')).toBeInTheDocument()
   for (const label of ['Nombre', 'Marca', 'Cantidad', 'Tiendas', 'Código']) {
@@ -139,8 +168,12 @@ test('renders the four blocks: último precio, price history, producto fields, a
 
 test('a reduced last price with a known old price shows it and the saving', async () => {
   vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
     entries: [
       {
+        name: 'Leche entera',
+        brand: 'Puleva',
+        own: true,
         amount: 8.82,
         is_sin_precio: false,
         reduced: true,
@@ -165,10 +198,11 @@ test('a reduced last price with a known old price shows it and the saving', asyn
 
 test('a reduced price without an old price reads like any other', async () => {
   vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
     entries: [{ ...history.entries[0], reduced: true }],
   })
   renderSheet()
-  await waitFor(() => expect(screen.getByText(/1 precio/)).toBeInTheDocument())
+  await screen.findByRole('button', { name: /Ver el historial/ })
   expect(screen.queryByText(/Antes/)).not.toBeInTheDocument()
 })
 
@@ -360,7 +394,7 @@ test('a purchased record can still correct its product fields', () => {
 })
 
 test('edit sub-steps have no Cancelar button', () => {
-  renderSheet({}, { onSavePrice: vi.fn(async () => true) })
+  renderSheet({ purchased: true })
   for (const name of [
     /nombre/i,
     /marca/i,
@@ -368,7 +402,7 @@ test('edit sub-steps have no Cancelar button', () => {
     /formato/i,
     /tiendas/i,
     /^código/i,
-    /registrar un precio/i,
+    /^precio/i,
   ]) {
     fireEvent.click(screen.getByRole('button', { name }))
     expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull()
@@ -438,6 +472,9 @@ test('does not render «Volver a comprar» or «Eliminar producto» inside the f
 })
 
 const water = {
+  name: 'Leche entera',
+  brand: 'Puleva',
+  own: true,
   amount: 3.48,
   is_sin_precio: false,
   reduced: false,
@@ -450,7 +487,10 @@ const water = {
 }
 
 test('with a format, «Último precio» is the shelf-label price', async () => {
-  vi.mocked(getPriceHistory).mockResolvedValueOnce({ entries: [water] })
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    entries: [water],
+  })
   renderSheet()
   expect(
     await screen.findByText(
@@ -459,9 +499,7 @@ test('with a format, «Último precio» is the shelf-label price', async () => {
         /^0,39\s€\/L$/.test(el.textContent ?? ''),
     ),
   ).toBeInTheDocument()
-  expect(
-    screen.getByText(/3,48\s€\/ud · 6 × 1,5 L · Mercadona/),
-  ).toBeInTheDocument()
+  expect(screen.getByText(/^6 × 1,5 L · Mercadona/)).toBeInTheDocument()
 })
 
 test('the Formato row shows the format and opens its editor', () => {
@@ -585,27 +623,161 @@ test('a weighed line has no Formato row', () => {
   expect(screen.queryByText('Formato')).not.toBeInTheDocument()
 })
 
-test('a record with no price yet still offers «Registrar un precio»', async () => {
-  const onSavePrice = vi.fn(async () => true)
-  renderSheet({ purchased: true }, { onSavePrice })
+const OPEN = '2999-01-01T00:00:00Z'
+const CLOSED = '2026-07-23T00:00:00Z'
 
-  fireEvent.click(
-    await screen.findByRole('button', { name: /registrar un precio/i }),
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-  await waitFor(() =>
-    expect(onSavePrice).toHaveBeenCalledWith(0.89, null, 'Mercadona', null),
-  )
-  expect(await screen.findByText('Producto')).toBeInTheDocument()
+const priceRow = () => screen.getByRole('button', { name: /^precio/i })
+const priceInput = () => screen.getByRole('textbox', { name: 'Precio' })
+const unit = (name: string) => screen.getByRole('radio', { name })
+const done = () => screen.getByRole('button', { name: 'Hecho' })
+
+function typePrice(value: string) {
+  fireEvent.change(priceInput(), { target: { value } })
+}
+
+test('a pending line has no «En esta compra»', () => {
+  renderSheet()
+  expect(screen.queryByText('En esta compra')).not.toBeInTheDocument()
 })
 
-test('without a price entry and no history, the ficha shows no entry row', async () => {
-  renderSheet()
+test('a bought line shows its price, amount, store and date', () => {
+  renderSheet({
+    purchased: true,
+    purchased_at: '2026-07-22T10:00:00Z',
+    purchase_store: 'Ahorramas',
+  })
+  expect(screen.getByText('En esta compra')).toBeInTheDocument()
+  expect(screen.getByText(/^Ahorramas · 22 jul/)).toBeInTheDocument()
+  expect(priceRow()).toHaveTextContent(/0,89\s€\/ud6 ud · 5,34\s€$/)
+})
 
-  await waitFor(() => expect(getPriceHistory).toHaveBeenCalled())
+test.each([
+  ['no price', { price: null }, /Sin precio$/],
+  ['no quantity', { quantity: null }, /0,89\s€\/ud$/],
+  [
+    'per kilo with no weight',
+    { price: 5.95, price_per: 'KILOGRAM' as const, quantity: '2 L' },
+    /5,95\s€\/kg$/,
+  ],
+  [
+    'the bought weight wins over the quantity',
+    {
+      price: 5.95,
+      price_per: 'KILOGRAM' as const,
+      quantity: '1 kg',
+      purchased_quantity: '1.12 kg',
+    },
+    /5,95\s€\/kg1,12 kg · 6,66\s€$/,
+  ],
+])('the price row with %s', (_, over, text) => {
+  renderSheet({ purchased: true, ...over })
+  expect(priceRow()).toHaveTextContent(text)
+})
+
+test('the price and another field are saved in one request', async () => {
+  const { onSave } = renderSheet({
+    purchased: true,
+    purchase_ends_at: CLOSED,
+  })
+  fireEvent.click(priceRow())
+  typePrice('1,02')
+  expect(screen.getByText(/^6,12\s€$/)).toBeInTheDocument()
+  fireEvent.click(done())
+  expect(priceRow()).toHaveTextContent(/1,02\s€\/ud/)
+  expect(onSave).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: /nombre/i }))
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Nombre del producto' }),
+    { target: { value: 'Leche' } },
+  )
+  fireEvent.click(done())
+  await saveDraft()
+
+  expect(onSave).toHaveBeenCalledTimes(1)
+  expect(onSave).toHaveBeenCalledWith({
+    name: 'Leche',
+    price: 1.02,
+    price_per: null,
+  })
+})
+
+test('an untouched price saves nothing, whatever its decimals', () => {
+  renderSheet({ purchased: true, price: 1.234 })
+  fireEvent.click(priceRow())
+  expect(priceInput()).toHaveValue('1,23')
+  fireEvent.click(done())
   expect(
-    screen.queryByRole('button', { name: /registrar un precio/i }),
+    screen.queryByRole('button', { name: 'Guardar' }),
   ).not.toBeInTheDocument()
+})
+
+test('changing the unit keeps the number and drops an amount with no weight', async () => {
+  const { onSave } = renderSheet({ purchased: true })
+  fireEvent.click(priceRow())
+  expect(screen.getByText('Importe')).toBeInTheDocument()
+  fireEvent.click(unit('€/kg'))
+  expect(priceInput()).toHaveValue('0,89')
+  expect(screen.queryByText('Importe')).not.toBeInTheDocument()
+  fireEvent.click(done())
+  expect(screen.queryByText('Formato')).not.toBeInTheDocument()
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ price: 0.89, price_per: 'KILOGRAM' })
+})
+
+test.each([
+  ['500 g', '€/kg'],
+  ['1,2 kg', '€/kg'],
+  ['6', '€/ud'],
+  ['2 L', '€/ud'],
+  ['500 ml', '€/ud'],
+  [null, '€/ud'],
+])('with no price, a quantity of %s opens on %s', (quantity, name) => {
+  renderSheet({ purchased: true, price: null, quantity })
+  fireEvent.click(priceRow())
+  expect(unit(name)).toHaveAttribute('aria-checked', 'true')
+})
+
+test('a price opens on its own unit, not on the one of the quantity', () => {
+  renderSheet({ purchased: true, quantity: '500 g' })
+  fireEvent.click(priceRow())
+  expect(unit('€/ud')).toHaveAttribute('aria-checked', 'true')
+})
+
+test('an open purchase can lose its price', async () => {
+  const { onSave } = renderSheet({ purchased: true, purchase_ends_at: OPEN })
+  fireEvent.click(priceRow())
+  typePrice('')
+  fireEvent.click(done())
+  expect(priceRow()).toHaveTextContent('Sin precio')
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ price: null, price_per: null })
+})
+
+test('a closed purchase cannot lose its price', () => {
+  renderSheet({ purchased: true, purchase_ends_at: CLOSED })
+  fireEvent.click(priceRow())
+  typePrice('')
+  expect(done()).toBeDisabled()
+  fireEvent.keyDown(priceInput(), { key: 'Enter' })
+  expect(priceInput()).toBeInTheDocument()
+})
+
+test.each(['0', 'abc'])('«%s» is not a price', (value) => {
+  renderSheet({ purchased: true, purchase_ends_at: OPEN })
+  fireEvent.click(priceRow())
+  typePrice(value)
+  expect(done()).toBeDisabled()
+})
+
+test('«Último precio» keeps the saved price while the draft waits', () => {
+  renderSheet({ purchased: true })
+  fireEvent.click(priceRow())
+  typePrice('3')
+  fireEvent.click(done())
+  expect(screen.getByText('Último precio').parentElement).toHaveTextContent(
+    /0,89/,
+  )
 })
 
 const leche = {
@@ -646,7 +818,7 @@ test('the Código row types a code by hand and fills only empty fields', async (
     ean: '8480000118325',
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
   expect(onToast).toHaveBeenCalledWith({
     lead: 'Código guardado.',
@@ -668,14 +840,14 @@ test('the scan button reads a code with the same flow', async () => {
     ean: '8480000118325',
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 })
 
 test.each([
   ['manual', 'brik'],
   ['name', 'brik'],
-  ['off', null],
+  ['openfoodfacts', null],
   ['copied', null],
 ] as const)(
   'a new code keeps the container unless another code gave it (%s)',
@@ -684,7 +856,7 @@ test.each([
     const { onSave } = renderSheet({
       ...blank,
       pack: { count: 1, content: 1, unit: 'l', container: 'brik' },
-      pack_source: 'off',
+      pack_source: 'openfoodfacts',
       pack_container_source: source,
     })
 
@@ -697,7 +869,7 @@ test.each([
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         pack: container ? { ...leche.pack, container } : leche.pack,
-        pack_source: 'off',
+        pack_source: 'openfoodfacts',
       }),
     )
   },
@@ -797,12 +969,12 @@ test('another code on the line asks before replacing it', async () => {
     ean: '8480000118325',
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 })
 
 test.each([
-  ['off' as const, true, 'Formato añadido desde Open Food Facts.'],
+  ['openfoodfacts' as const, true, 'Formato añadido desde Open Food Facts.'],
   ['copied' as const, true, 'Formato añadido desde Open Food Facts.'],
   ['manual' as const, false, ''],
 ])(
@@ -951,7 +1123,7 @@ test('a new code whose list format matches the current one still relabels it', a
     ...blank,
     ean: '8480000118318',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 
   fireEvent.click(
@@ -974,7 +1146,7 @@ test('rescanning the line own code keeps the format source it had', async () => 
     ean: leche.ean,
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 
   fireEvent.click(
@@ -1115,7 +1287,7 @@ test('a taken suggestion can be undone while the sheet is open', async () => {
     ean: '8480000118325',
     brand: 'Hacendado',
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
   })
 })
 
@@ -1204,7 +1376,7 @@ test('a different format keeps the typed one and is offered with its source', as
   await saveDraft()
   expect(onSave).toHaveBeenCalledWith({
     pack: leche.pack,
-    pack_source: 'off',
+    pack_source: 'openfoodfacts',
     ean: '8480000118325',
   })
   expect(onToast).toHaveBeenCalledWith({
@@ -1221,7 +1393,7 @@ test('opening the sheet looks nothing up: no suggestion without a scan', async (
 })
 
 test.each([
-  ['off' as const, 'de Open Food Facts'],
+  ['openfoodfacts' as const, 'de Open Food Facts'],
   ['copied' as const, 'de tu lista'],
 ])('a format with source %s says where it came from', (pack_source, label) => {
   renderSheet({
@@ -1310,6 +1482,7 @@ test('the Producto fields show the input bar sigils as hidden glyphs', () => {
   expect(glyphs.map((el) => el.textContent)).toEqual([
     'Aa',
     '#',
+    '≈',
     '+',
     '*',
     '@',
@@ -1343,5 +1516,286 @@ test('a weighed item hides the Formato row and its glyph', () => {
   })
 
   const glyphs = [...document.querySelectorAll('.ficha__field-glyph')]
-  expect(glyphs.map((el) => el.textContent)).toEqual(['Aa', '#', '+', '@', '|'])
+  expect(glyphs.map((el) => el.textContent)).toEqual([
+    'Aa',
+    '#',
+    '≈',
+    '+',
+    '@',
+    '|',
+  ])
+})
+
+const guessed: Partial<ListItem> = {
+  category: { id: 'en:milks', name: 'Leches' },
+  category_source: 'ai',
+}
+
+function categoryRow() {
+  return screen.getByRole('button', {
+    name: /^(Cambiar categoría|Categoría(?! sugerida))/,
+  })
+}
+
+test('an AI guess reads in normal weight behind a Sparkles badge, tip closed', () => {
+  renderSheet(guessed)
+
+  expect(categoryRow()).toHaveAccessibleName(
+    'Cambiar categoría. Sugerencia de la IA: Leches',
+  )
+  expect(screen.getByText('Leches')).toHaveClass('ficha__field-value--guess')
+  const badge = screen.getByRole('button', {
+    name: 'Categoría sugerida por IA',
+  })
+  expect(badge).toHaveAttribute('aria-expanded', 'false')
+  expect(badge).not.toHaveClass('ficha__badge--pulse')
+  expect(screen.queryByText('Sugerido por IA')).not.toBeInTheDocument()
+})
+
+test('a category from Open Food Facts is a fact with its source', () => {
+  renderSheet({ ...guessed, category_source: 'openfoodfacts' })
+
+  expect(screen.getByText('Leches')).not.toHaveClass(
+    'ficha__field-value--guess',
+  )
+  expect(screen.getByText('de Open Food Facts')).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Categoría sugerida por IA' }),
+  ).not.toBeInTheDocument()
+})
+
+test('a typed category carries no note and no category reads «Sin categoría»', () => {
+  renderSheet({ ...guessed, category_source: 'typed', ean: null })
+  expect(screen.getByText('Leches')).toBeInTheDocument()
+  expect(screen.queryByText('de Open Food Facts')).not.toBeInTheDocument()
+})
+
+test('a product with no category reads «Sin categoría»', () => {
+  renderSheet()
+  expect(screen.getByText('Sin categoría')).toBeInTheDocument()
+})
+
+test('✓ accepts the guess into the draft and saving sends its id', async () => {
+  const { onSave } = renderSheet(guessed)
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Categoría sugerida por IA' }),
+  )
+  expect(screen.getByText('Sugerido por IA')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Usar' }))
+
+  expect(screen.getByText('Leches')).not.toHaveClass(
+    'ficha__field-value--guess',
+  )
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ category: 'en:milks' })
+})
+
+test('✕ drops the guess without bringing up «Guardar»', () => {
+  renderSheet(guessed)
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Categoría sugerida por IA' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Ignorar' }))
+
+  expect(screen.getByText('Sin categoría')).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Guardar' }),
+  ).not.toBeInTheDocument()
+})
+
+test('✕ then another field sends no category', async () => {
+  const { onSave } = renderSheet(guessed)
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Categoría sugerida por IA' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Ignorar' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Cantidad/ }))
+  const input = await screen.findByRole('textbox')
+  fireEvent.change(input, { target: { value: '2' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith(
+    expect.not.objectContaining({ category: expect.anything() }),
+  )
+})
+
+test('the picker shows the suggestion on top, then all of them A to Z', async () => {
+  renderSheet(guessed)
+  fireEvent.click(categoryRow())
+
+  expect(screen.getByRole('textbox', { name: 'Buscar categoría' })).toHaveValue(
+    '',
+  )
+  const top = await screen.findByRole('list', { name: 'Sugerida' })
+  expect(top).toHaveTextContent('Leches')
+  expect(screen.getByRole('img', { name: 'Sugerencia de la IA' })).toBeTruthy()
+  const all = screen.getByRole('list', { name: 'Todas' })
+  expect(
+    Array.from(all.querySelectorAll('button')).map((b) => b.textContent),
+  ).toEqual(['Cafés', 'Cafés molidos', 'Descafeinados', 'Leches'])
+})
+
+test('a fact sits on top under «Actual»; with none there is no top block', async () => {
+  renderSheet({ ...guessed, category_source: 'typed' })
+  fireEvent.click(categoryRow())
+  expect(await screen.findByRole('list', { name: 'Actual' })).toBeTruthy()
+})
+
+test('with no category the picker has no top block', async () => {
+  renderSheet()
+  fireEvent.click(categoryRow())
+  await screen.findByRole('list', { name: 'Todas' })
+  expect(screen.queryByRole('list', { name: 'Actual' })).toBeNull()
+  expect(screen.queryByRole('list', { name: 'Sugerida' })).toBeNull()
+})
+
+test('the search matches the start of each word, without accents', async () => {
+  renderSheet()
+  fireEvent.click(categoryRow())
+  await screen.findByRole('list', { name: 'Todas' })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Buscar categoría' }), {
+    target: { value: 'CAFE' },
+  })
+
+  const found = screen.getByRole('list', { name: 'Categorías' })
+  expect(
+    Array.from(found.querySelectorAll('button')).map((b) => b.textContent),
+  ).toEqual(['Cafés', 'Cafés molidos'])
+})
+
+test('a search with no match says so', async () => {
+  renderSheet()
+  fireEvent.click(categoryRow())
+  await screen.findByRole('list', { name: 'Todas' })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Buscar categoría' }), {
+    target: { value: 'bombilla' },
+  })
+  expect(
+    screen.getByText(
+      'Ninguna categoría coincide con «bombilla». Prueba con una más general.',
+    ),
+  ).toBeInTheDocument()
+})
+
+test('a vocabulary that failed to load says so, and opening the picker retries', async () => {
+  vi.mocked(loadCategories).mockResolvedValueOnce([])
+  renderSheet()
+  await waitFor(() => expect(loadCategories).toHaveBeenCalledTimes(1))
+  vi.mocked(loadCategories).mockResolvedValueOnce([])
+  fireEvent.click(categoryRow())
+
+  expect(
+    await screen.findByText('No se pudieron cargar las categorías.'),
+  ).toBeInTheDocument()
+  expect(loadCategories).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('list', { name: 'Todas' })).toBeNull()
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Buscar categoría' }), {
+    target: { value: 'leche' },
+  })
+  expect(
+    screen.getByText('No se pudieron cargar las categorías.'),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/Ninguna categoría coincide/)).toBeNull()
+})
+
+test('a pick goes back to the sheet and saves as a change', async () => {
+  const { onSave } = renderSheet(guessed)
+  fireEvent.click(categoryRow())
+  fireEvent.click(await screen.findByRole('button', { name: 'Cafés molidos' }))
+
+  expect(screen.getByText('Cafés molidos')).toBeInTheDocument()
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ category: 'en:ground-coffees' })
+})
+
+test('picking the suggested one is the same as ✓', async () => {
+  const { onSave } = renderSheet(guessed)
+  fireEvent.click(categoryRow())
+  const top = await screen.findByRole('list', { name: 'Sugerida' })
+  fireEvent.click(top.querySelector('button')!)
+
+  await saveDraft()
+  expect(onSave).toHaveBeenCalledWith({ category: 'en:milks' })
+})
+
+test('picking the typed category it already has is no change', async () => {
+  renderSheet({ ...guessed, category_source: 'typed' })
+  fireEvent.click(categoryRow())
+  const top = await screen.findByRole('list', { name: 'Actual' })
+  fireEvent.click(top.querySelector('button')!)
+
+  expect(
+    screen.queryByRole('button', { name: 'Guardar' }),
+  ).not.toBeInTheDocument()
+})
+
+const pascual = {
+  ...history.entries[0],
+  name: 'Leche',
+  brand: 'Pascual',
+  own: false,
+  amount: 1.79,
+  purchased_at: '2026-07-25T10:00:00Z',
+}
+const MILKS = { id: 'en:milks', name: 'Leches' }
+
+const lastAmount = () =>
+  document.querySelector('.ficha__last-amount')?.textContent
+
+test('the large price and the trail are this product’s, not the category’s', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    category: MILKS,
+    entries: [...history.entries, pascual],
+  })
+  renderSheet()
+  await screen.findByRole('button', {
+    name: /Ver el historial de la categoría Leches/,
+  })
+  expect(lastAmount()).toMatch(/^0,89\s€\/ud$/)
+  expect(screen.getByText(/Comprado una vez/)).toBeInTheDocument()
+})
+
+test('a product with no price shows the last of the category and whose it is', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    category: MILKS,
+    entries: [{ ...pascual, brand: null, name: 'Leche fresca' }],
+  })
+  renderSheet({ price: null })
+  expect(await screen.findByText('Leche fresca')).toBeInTheDocument()
+  expect(lastAmount()).toMatch(/^1,79\s€\/ud$/)
+})
+
+test('purchases with no price at all leave no price block', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    entries: [{ ...history.entries[0], amount: null, is_sin_precio: true }],
+  })
+  renderSheet({ price: null })
+  expect(await screen.findByText(/Comprado una vez/)).toBeInTheDocument()
+  expect(screen.queryByText('Último precio')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Ver el historial/ })).toBeNull()
+})
+
+test('the price block opens the history, and a dismiss comes back', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValueOnce({
+    ...history,
+    category: MILKS,
+    entries: [...history.entries, pascual],
+  })
+  renderSheet()
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Ver el historial/ }),
+  )
+  expect(
+    screen.getByRole('heading', { name: 'Categoría: Leches' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/^2 compras desde/)).toBeInTheDocument()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(await screen.findByText('Producto')).toBeInTheDocument()
 })

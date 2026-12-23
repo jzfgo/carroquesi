@@ -329,8 +329,9 @@ def rebuy_item(
         pack_source="copied" if line.pack else None,
         pack_container_source="copied" if line.pack_container else None,
     )
+    duplicate_ean = pending.ean
     inherit_ean(session, pending)
-    existing = find_pending_duplicate(session, lst.id, pending.name, pending.ean)
+    existing = find_pending_duplicate(session, lst.id, pending.name, duplicate_ean)
     if existing is not None:
         response.status_code = status.HTTP_200_OK
         return read_item(session, existing)

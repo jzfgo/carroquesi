@@ -1619,6 +1619,25 @@ def test_rebuy_finds_a_pending_line_by_its_ean(client: TestClient, session: Sess
     assert response.json()["id"] == pending["id"]
 
 
+def test_rebuy_does_not_dedupe_on_an_inherited_ean(client: TestClient, session: Session, user):
+    lst = _create_list(client)
+    history_trip = _settled_trip(
+        session, lst["id"], "trip-inherited-ean-history", datetime.now(UTC) - timedelta(days=2)
+    )
+    _filed_line(session, history_trip, user, "Leche", ean="8410188082498")
+    trip = _settled_trip(
+        session, lst["id"], "trip-inherited-ean-rebuy", datetime.now(UTC) - timedelta(days=1)
+    )
+    line = _filed_line(session, trip, user, "Leche")
+    pending = _add(client, lst["id"], "Otra cosa", ean="8410188082498")
+
+    response = _rebuy(client, lst["id"], trip.id, line.id)
+
+    assert response.status_code == 201
+    assert response.json()["id"] != pending["id"]
+    assert response.json()["ean"] == "8410188082498"
+
+
 def test_rebuy_notifies_who_added_what(client: TestClient, session: Session, user):
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Leche")

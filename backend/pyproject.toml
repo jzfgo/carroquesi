@@ -1,6 +1,6 @@
 [project]
 name = "carroquesi-backend"
-version = "0.36.0"
+version = "0.37.0"
 description = "CarroQueSí API – grocery list and receipt analysis service"
 requires-python = ">=3.14"
 dependencies = [
@@ -11,6 +11,7 @@ dependencies = [
     "google-cloud-storage>=3.10.0",
     "google-genai>=3.9.0",
     "httpx>=0.28.1",
+    "httpx2>=2.18.0",
     "jinja2>=3.1.6",
     "pillow>=12.3.0",
     "psycopg2-binary>=2.9.12",

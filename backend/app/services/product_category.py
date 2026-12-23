@@ -9,18 +9,29 @@ from sqlmodel import Session, col, select
 
 from app.db.models import BarcodeCache, Category, ListItem, ListProduct, User
 from app.db.models import List as ListModel
-from app.services.classifier import BadAnswer, Classifier, Product, Refused, Unavailable
+from app.schemas.categories import CategoryRead
+from app.services.classifier import (
+    TIMEOUT_MS,
+    BadAnswer,
+    Classifier,
+    Product,
+    Refused,
+    Unavailable,
+)
 from app.services.feature_flags import is_enabled
 from app.services.fold import fold_name, product_key
 
 logger = logging.getLogger(__name__)
 
 TYPED = "typed"
-OFF = "off"
+OPENFOODFACTS = "openfoodfacts"
 AI = "ai"
 FLAG = "ai_product_classification"
 BATCH_SIZE = 100
 RETRIES = 2
+SPLITS = 16
+RUN_SECONDS = 280
+CALL_SECONDS = TIMEOUT_MS / 1000
 
 
 def vocabulary(session: Session) -> set[str]:
@@ -42,6 +53,23 @@ def _row(session: Session, list_id: str, key: tuple[str, str]) -> ListProduct | 
             ListProduct.brand_folded == key[1],
         )
     ).first()
+
+
+def category_products(
+    session: Session, list_id: str, key: tuple[str, str]
+) -> tuple[CategoryRead | None, set[tuple[str, str]]]:
+    row = _row(session, list_id, key)
+    category = session.get(Category, row.category) if row else None
+    if category is None:
+        return None, {key}
+    products = session.exec(
+        select(col(ListProduct.name_folded), col(ListProduct.brand_folded)).where(
+            ListProduct.list_id == list_id, ListProduct.category == category.id
+        )
+    ).all()
+    return CategoryRead(id=category.id, name=category.name_es), {
+        (name, brand) for name, brand in products
+    }
 
 
 def _set(row: ListProduct, category: str, source: str) -> bool:
@@ -85,7 +113,7 @@ def _write(
     return _set(row, category, source)
 
 
-def _off_category(session: Session, ean: str, known: set[str]) -> str | None:
+def _openfoodfacts_category(session: Session, ean: str, known: set[str]) -> str | None:
     tags = session.exec(select(BarcodeCache.categories_tags).where(BarcodeCache.ean == ean)).first()
     return category_from_tags(tags, known)
 
@@ -105,9 +133,9 @@ def place_from_ean(session: Session, item: ListItem) -> None:
     for line in lines:
         if line.ean is None or fold_name(line.brand or "") != brand:
             continue
-        if (category := _off_category(session, line.ean, known)) is not None:
+        if (category := _openfoodfacts_category(session, line.ean, known)) is not None:
             key = product_key(item.name, item.brand)
-            _write(session, item.list_id, key, category, OFF, {TYPED}, known)
+            _write(session, item.list_id, key, category, OPENFOODFACTS, {TYPED}, known)
             return
 
 
@@ -120,8 +148,12 @@ def copy_on_rename(
     source = _row(session, list_id, old)
     if source is None or source.category not in known:
         return
-    everything = {TYPED, OFF, AI}
+    everything = {TYPED, OPENFOODFACTS, AI}
     _write(session, list_id, new, source.category, source.category_source, everything, known)
+
+
+def place_typed(session: Session, list_id: str, key: tuple[str, str], category: str) -> None:
+    _write(session, list_id, key, category, TYPED, set(), vocabulary(session))
 
 
 @dataclass(frozen=True)
@@ -129,7 +161,7 @@ class FillSummary:
     placed: int
 
 
-def fill_from_off(session: Session) -> FillSummary:
+def fill_from_openfoodfacts(session: Session) -> FillSummary:
     known = vocabulary(session)
     rows = session.exec(
         select(
@@ -156,9 +188,9 @@ def fill_from_off(session: Session) -> FillSummary:
     for (list_id, key), category in latest.items():
         row = stored.get((list_id, key))
         if row is None:
-            placed += _write(session, list_id, key, category, OFF, {TYPED}, known)
+            placed += _write(session, list_id, key, category, OPENFOODFACTS, {TYPED}, known)
         elif not (row.category_source == TYPED and row.category in known):
-            placed += _set(row, category, OFF)
+            placed += _set(row, category, OPENFOODFACTS)
     session.commit()
     return FillSummary(placed=placed)
 
@@ -175,36 +207,64 @@ def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def _ask(
-    classifier: Classifier, products: Sequence[Product], vocabulary: Sequence[tuple[str, str]]
-) -> list[str | None]:
+def _now() -> float:
+    return time.monotonic()
+
+
+def run_deadline() -> float:
+    return _now() + RUN_SECONDS
+
+
+class OutOfTime(Unavailable):
+    reason = "out_of_time"
+
+
+@dataclass
+class _Batch:
+    classifier: Classifier
+    vocabulary: Sequence[tuple[str, str]]
+    deadline: float
+    reasons: set[str]
+    splits: int = SPLITS
+
+
+def _call(batch: _Batch, products: Sequence[Product], pause: float) -> list[str | None]:
+    if _now() + pause + CALL_SECONDS > batch.deadline:
+        raise OutOfTime
+    if pause:
+        _sleep(pause)
+    return batch.classifier.classify(products, batch.vocabulary)
+
+
+def _ask(batch: _Batch, products: Sequence[Product]) -> list[str | None]:
     attempt = 0
+    failed: str | None = None
     while True:
         try:
-            return classifier.classify(products, vocabulary)
-        except Unavailable, BadAnswer:
+            return _call(batch, products, 2**attempt if attempt else 0)
+        except Unavailable as error:
+            if isinstance(error, OutOfTime) or attempt == RETRIES:
+                if failed:
+                    batch.reasons.add(failed)
+                raise
+            failed = error.reason
+        except BadAnswer as error:
             if attempt == RETRIES:
                 raise
-            attempt += 1
-            _sleep(2**attempt)
+            failed = error.reason
+        attempt += 1
 
 
-def _settle(
-    classifier: Classifier,
-    products: Sequence[Product],
-    vocabulary: Sequence[tuple[str, str]],
-    reasons: set[str],
-) -> list[Answer]:
+def _settle(batch: _Batch, products: Sequence[Product]) -> list[Answer]:
     try:
-        return list(_ask(classifier, products, vocabulary))
+        return list(_ask(batch, products))
     except (BadAnswer, Refused) as error:
-        reasons.add(error.reason)
-        if len(products) == 1:
-            return [UNPLACED]
+        batch.reasons.add(error.reason)
+        if len(products) == 1 or batch.splits == 0:
+            return [UNPLACED] * len(products)
+        batch.splits -= 1
         half = len(products) // 2
-        return _settle(classifier, products[:half], vocabulary, reasons) + _settle(
-            classifier, products[half:], vocabulary, reasons
-        )
+        return _settle(batch, products[:half]) + _settle(batch, products[half:])
 
 
 def _consenting_lists(session: Session) -> list[str]:
@@ -251,17 +311,20 @@ def _classify_batch(
     batch: list[tuple[tuple[str, str], Product]],
     vocabulary: Sequence[tuple[str, str]],
     known: set[str],
+    deadline: float,
 ) -> int:
     reasons: set[str] = set()
     try:
-        answers = _settle(classifier, [product for _, product in batch], vocabulary, reasons)
-    except Unavailable:
+        answers = _settle(
+            _Batch(classifier, vocabulary, deadline, reasons), [product for _, product in batch]
+        )
+    except Unavailable as error:
         logger.warning(
             "classify list=%s sent=%d placed=0 none=0 failed=%d reason=%s",
             list_id,
             len(batch),
             len(batch),
-            Unavailable.reason,
+            ",".join(sorted(reasons | {error.reason})),
         )
         raise
     except Exception:
@@ -279,7 +342,7 @@ def _classify_batch(
         elif answer is None:
             none += 1
         else:
-            placed += _write(session, list_id, key, answer, AI, {TYPED, OFF}, known)
+            placed += _write(session, list_id, key, answer, AI, {TYPED, OPENFOODFACTS}, known)
     session.commit()
     logger.info(
         "classify list=%s sent=%d placed=%d none=%d failed=%d reason=%s",
@@ -293,7 +356,7 @@ def _classify_batch(
     return placed
 
 
-def classify_with_ai(session: Session, classifier: Classifier) -> int:
+def classify_with_ai(session: Session, classifier: Classifier, *, deadline: float) -> int:
     vocabulary = [
         (id_, name)
         for id_, name in session.exec(
@@ -307,7 +370,9 @@ def classify_with_ai(session: Session, classifier: Classifier) -> int:
         for start in range(0, len(candidates), BATCH_SIZE):
             batch = candidates[start : start + BATCH_SIZE]
             try:
-                placed += _classify_batch(session, classifier, list_id, batch, vocabulary, known)
+                placed += _classify_batch(
+                    session, classifier, list_id, batch, vocabulary, known, deadline
+                )
             except Unavailable:
                 return placed
     return placed

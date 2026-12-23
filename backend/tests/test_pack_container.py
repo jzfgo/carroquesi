@@ -250,7 +250,7 @@ def _typed_brik_with_a_guessed_litre(client: TestClient, session: Session) -> tu
     session.commit()
     filled = _patch(client, lst["id"], item["id"], {"ean": EAN}).json()
     assert filled["pack"] == BRIK_LITRE
-    assert (filled["pack_source"], filled["pack_container_source"]) == ("off", "manual")
+    assert (filled["pack_source"], filled["pack_container_source"]) == ("openfoodfacts", "manual")
     return lst["id"], item["id"]
 
 
@@ -265,7 +265,7 @@ def test_a_new_code_keeps_a_typed_container(client: TestClient, session: Session
     assert changed["pack_container_source"] == "manual"
 
 
-@pytest.mark.parametrize(("source", "kept"), [("manual", BRIK), ("off", None)])
+@pytest.mark.parametrize(("source", "kept"), [("manual", BRIK), ("openfoodfacts", None)])
 def test_a_weighed_line_keeps_only_a_typed_container(
     client: TestClient, session: Session, source: str, kept: dict | None
 ):
@@ -276,7 +276,7 @@ def test_a_weighed_line_keeps_only_a_typed_container(
         pack_content=1,
         pack_content_unit="l",
         pack_container="brik",
-        pack_source="off",
+        pack_source="openfoodfacts",
         pack_container_source=source,
         price_per="KILOGRAM",
     )
@@ -291,10 +291,12 @@ def test_a_scan_fill_keeps_the_typed_container_source(client: TestClient):
     lst = _list(client)
     item = _item(client, lst["id"], pack=BRIK)
 
-    filled = _patch(client, lst["id"], item["id"], {"pack": BRIK_LITRE, "pack_source": "off"})
+    filled = _patch(
+        client, lst["id"], item["id"], {"pack": BRIK_LITRE, "pack_source": "openfoodfacts"}
+    )
 
     assert (filled.json()["pack_source"], filled.json()["pack_container_source"]) == (
-        "off",
+        "openfoodfacts",
         "manual",
     )
 
@@ -304,9 +306,14 @@ def test_a_scan_fill_with_another_container_takes_the_scan_source(client: TestCl
     item = _item(client, lst["id"], pack=BRIK)
     bottle = {**BRIK_LITRE, "container": "botella"}
 
-    filled = _patch(client, lst["id"], item["id"], {"pack": bottle, "pack_source": "off"}).json()
+    filled = _patch(
+        client, lst["id"], item["id"], {"pack": bottle, "pack_source": "openfoodfacts"}
+    ).json()
 
-    assert (filled["pack_source"], filled["pack_container_source"]) == ("off", "off")
+    assert (filled["pack_source"], filled["pack_container_source"]) == (
+        "openfoodfacts",
+        "openfoodfacts",
+    )
 
 
 def test_a_size_typed_by_hand_keeps_where_the_container_came_from(client: TestClient):
@@ -338,7 +345,7 @@ def test_a_code_with_no_size_gives_back_the_old_one(client: TestClient, session:
     changed = _patch(client, list_id, item_id, {"ean": "8480000999999"}).json()
 
     assert changed["pack"] == BRIK_LITRE
-    assert (changed["pack_source"], changed["pack_container_source"]) == ("off", "manual")
+    assert (changed["pack_source"], changed["pack_container_source"]) == ("openfoodfacts", "manual")
 
 
 def test_a_weighed_line_gives_a_name_container_back_under_a_guessed_size(
@@ -351,7 +358,7 @@ def test_a_weighed_line_gives_a_name_container_back_under_a_guessed_size(
         pack_content=500,
         pack_content_unit="g",
         pack_container="tarro",
-        pack_source="off",
+        pack_source="openfoodfacts",
         pack_container_source="name",
         price_per="KILOGRAM",
     )
@@ -372,7 +379,7 @@ def test_a_name_with_another_container_leaves_a_typed_one_alone(
         pack_content=1,
         pack_content_unit="l",
         pack_container="garrafa",
-        pack_source="off",
+        pack_source="openfoodfacts",
         pack_container_source="manual",
     )
 

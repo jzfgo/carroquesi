@@ -1075,6 +1075,50 @@ def test_receipt_prices_upsert_folds_spelling_variants(client, session):
     assert rows[0].use_count == 2
 
 
+def test_a_scan_prefers_the_scanners_own_name_over_another_members(
+    client, session, user, other_user
+):
+    session.add(ListMember(list_id=LIST_ID, user_id=other_user.id))
+    for name, confirmed_by, day in [("Lejía", user.id, 1), ("Suavizante", other_user.id, 2)]:
+        session.add(ListItem(id=name, list_id=LIST_ID, name=name, added_by=user.id))
+        session.add(
+            ReceiptNameMapping(
+                store="mercadona",
+                receipt_name="xq zt",
+                item_name=name,
+                confirmed_by=confirmed_by,
+                updated_at=datetime(2026, 4, day, tzinfo=UTC),
+            )
+        )
+    session.commit()
+
+    body = _unit_body()
+    body["lines"][0]["name"] = "XQ ZT"
+    response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
+
+    assert [m["item_id"] for m in response.json()["matched"]] == ["Lejía"]
+
+
+def test_a_scan_uses_a_name_three_strangers_agree_on(client, session, user):
+    session.add(ListItem(id="item-lejia", list_id=LIST_ID, name="Lejía", added_by=user.id))
+    for n in range(3):
+        session.add(
+            ReceiptNameMapping(
+                store="mercadona",
+                receipt_name="xq zt",
+                item_name="Lejía",
+                confirmed_by=f"stranger-{n}",
+            )
+        )
+    session.commit()
+
+    body = _unit_body()
+    body["lines"][0]["name"] = "XQ ZT"
+    response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
+
+    assert [m["item_id"] for m in response.json()["matched"]] == ["item-lejia"]
+
+
 def test_mapping_written_by_apply_is_found_by_the_next_scan(client, session, user):
     session.add(
         ListItem(
@@ -2410,7 +2454,7 @@ def test_a_receipt_per_kilo_drops_the_format_the_line_guessed(client, session):
     item.pack_count = 1
     item.pack_content = 1
     item.pack_content_unit = "kg"
-    item.pack_source = "off"
+    item.pack_source = "openfoodfacts"
     session.add(item)
     session.commit()
 
@@ -2981,4 +3025,4 @@ def test_a_new_receipt_item_with_an_ean_places_its_product(client, session):
     assert response.status_code == 200
     [row] = session.exec(select(ListProduct)).all()
     assert (row.name_folded, row.brand_folded) == ("chocolate negro 85%", "valor")
-    assert (row.category, row.category_source) == ("en:dark-chocolates", "off")
+    assert (row.category, row.category_source) == ("en:dark-chocolates", "openfoodfacts")

@@ -26,7 +26,12 @@ from app.services.pack_from_name import (
     undo_from_name,
 )
 from app.services.pending_duplicate import find_pending_duplicate
-from app.services.product_category import copy_on_rename, place_from_ean
+from app.services.product_category import (
+    copy_on_rename,
+    place_from_ean,
+    place_typed,
+    vocabulary,
+)
 from app.services.push import notify_list_change
 from app.services.store_registry import ensure_stores
 
@@ -36,12 +41,36 @@ router = APIRouter(prefix="/lists/{list_id}/items", tags=["items"])
 
 UNPURCHASE_GRACE = timedelta(minutes=15)
 _FORMAT_FIELDS = frozenset({"pack", "pack_source", "ean"})
-_LINE_FIELDS = _FORMAT_FIELDS | {"name", "brand", "quantity", "stores", "undo_pack_from_name"}
+_LINE_FIELDS = _FORMAT_FIELDS | {
+    "name",
+    "brand",
+    "quantity",
+    "stores",
+    "undo_pack_from_name",
+    "price",
+    "price_per",
+}
 
 
 def _bump(lst: List, session: Session) -> None:
     lst.updated_at = datetime.now(UTC)
     session.add(lst)
+
+
+def _purchase_is_open(session: Session, item: ListItem, now: datetime) -> bool:
+    trip = session.get(Purchase, item.purchase_id) if item.purchase_id else None
+    return trip is not None and trips.is_open(trip, now)
+
+
+def _change_price(item: ListItem, price: float | None, price_per: str | None) -> None:
+    if (price, price_per) == (item.price, item.price_per):
+        return
+    item.price = price
+    item.price_per = price_per
+    item.price_reduced = False
+    item.price_before = None
+    if price is None:
+        item.price_store = None
 
 
 def _notify_safely(session: Session, lst: List, actor: User, event: str, name: str) -> None:
@@ -88,9 +117,10 @@ def add_item(
     if body.ean:
         format_from_ean(session, item, body.ean)
     fill_from_name(item)
+    duplicate_ean = item.ean
     inherit_ean(session, item)
     drop_format_when_weighed(item)
-    if find_pending_duplicate(session, lst.id, item.name, item.ean) is not None:
+    if find_pending_duplicate(session, lst.id, item.name, duplicate_ean) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Item already in list")
     session.add(item)
     if item.ean:
@@ -121,15 +151,24 @@ def update_item(
     key_before = product_key(item.name, item.brand)
     data = body.model_dump(exclude_unset=True)
     purchased = data.pop("purchased", None)
-    corrected = _LINE_FIELDS if was_purchased else _FORMAT_FIELDS
-    correction_only = bool(data) and purchased is None and data.keys() <= corrected
-    repeat_purchase = (
-        purchased is True
-        and was_purchased
-        and all(
-            field in corrected or getattr(item, field) == value for field, value in data.items()
+    picks_category = "category" in data
+    category = data.pop("category", None)
+    if picks_category and category not in vocabulary(session):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="unknown_category"
         )
+    clears_price = "price" in data and data["price"] is None and item.price is not None
+    stays_purchased = was_purchased and purchased is not False
+    if clears_price and stays_purchased and not _purchase_is_open(session, item, datetime.now(UTC)):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Cannot clear the price of an item from a closed trip",
+        )
+    corrected = _LINE_FIELDS if was_purchased else _FORMAT_FIELDS
+    correction_only = (
+        (bool(data) or picks_category) and purchased is None and data.keys() <= corrected
     )
+    repeat_purchase = purchased is True and was_purchased and data.keys() <= corrected
     pack_source = data.pop("pack_source", None)
     if data.pop("undo_pack_from_name", False) and not undo_from_name(item):
         raise HTTPException(
@@ -148,6 +187,10 @@ def update_item(
             item.pack_source = pack_source
             if item.pack_container != container_before:
                 item.pack_container_source = pack_source if item.pack_container else None
+    if "price" in data:
+        price = data.pop("price")
+        kept_unit = item.price_per if price is not None else None
+        _change_price(item, price, data.pop("price_per", kept_unit))
     for field, value in data.items():
         setattr(item, field, value)
     if new_ean:
@@ -165,10 +208,8 @@ def update_item(
     elif purchased is False:
         if item.purchased_at is not None:
             now = datetime.now(UTC)
-            trip = session.get(Purchase, item.purchase_id) if item.purchase_id else None
-            trip_open = trip is not None and trips.is_open(trip, now)
             recently_written = now - item.updated_at <= UNPURCHASE_GRACE
-            if not trip_open and not recently_written:
+            if not _purchase_is_open(session, item, now) and not recently_written:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail="Cannot unpurchase an item from a closed trip",
@@ -182,6 +223,8 @@ def update_item(
     copy_on_rename(session, lst.id, key_before, product_key(item.name, item.brand))
     if new_ean:
         place_from_ean(session, item)
+    if category is not None:
+        place_typed(session, lst.id, product_key(item.name, item.brand), category)
     _bump(lst, session)
     session.commit()
     session.refresh(item)

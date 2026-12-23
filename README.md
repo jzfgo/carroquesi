@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/node-24-green" alt="Node">
 </p>
 
-A collaborative grocery shopping list. Multiple users share lists, mark items as purchased, and get smart product suggestions based on purchase history. Includes price logging with per-item history, barcode lookup, AI-powered receipt scanning, and running cost totals per shopping session.
+A collaborative grocery shopping list. Multiple users share lists, mark items as purchased, and get smart product suggestions based on purchase history. Includes price logging with a price history per product category, barcode lookup, AI-powered receipt scanning, and running cost totals per shopping session.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ carroquesi/
 
 Those two artifacts are the deployable output; where they run is a separate choice — see [Deployment](#deployment).
 
-- **Auth & AI:** Firebase handles Google Sign-In and AI-powered receipt parsing (Gemini via Firebase AI SDK). The frontend sends a Firebase ID token on every request; the backend validates it via the Firebase Admin SDK. A nightly job guesses product categories with Gemini on Vertex AI, from the backend, for owners who opt in. Optional — leave `CLASSIFY_MODEL` unset to disable ([ADR-025](docs/decisions/025-generic-product-level.md)).
+- **Auth & AI:** Firebase handles Google Sign-In and AI-powered receipt parsing (Gemini via Firebase AI SDK). The frontend sends a Firebase ID token on every request; the backend validates it via the Firebase Admin SDK. A nightly job guesses product categories with Gemini on Vertex AI, from the backend, for owners who opt in. The item sheet shows each guess as one, and any member can confirm or change it. Optional — leave `CLASSIFY_MODEL` unset to disable ([ADR-025](docs/decisions/025-generic-product-level.md)).
 - **Data:** All CRUD goes through the FastAPI backend. No Firestore.
 - **Receipt files:** Originals (photo or PDF) live in a private GCS bucket; the backend mints short-lived signed URLs after checking list membership in Postgres ([ADR-015](docs/decisions/015-gcs-receipt-storage-signed-urls.md)). Optional — leave `RECEIPT_STORAGE_BUCKET` unset to disable.
 - **Real-time sync:** Short-polling — the frontend hits `GET /lists/{id}/updated-at` every 5s and re-fetches items when the timestamp changes.
@@ -41,7 +41,8 @@ Significant tradeoffs are documented in [`docs/decisions/`](docs/decisions/) (e.
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
 | [direnv](https://direnv.net/)                                                | Environment variable auto-loader for shells                          | `brew install direnv`                                       |
 | [just](https://just.systems)                                                 | Task runner (replaces Make)                                          | `brew install just`                                         |
-| [lefthook](https://lefthook.dev/)                                            | Git hooks (lint, format, secrets on commit)                          | `brew install lefthook`                                     |
+| [lefthook](https://lefthook.dev/)                                            | Git hooks (lint, format, secrets on commit; e2e on push)             | `brew install lefthook`                                     |
+| [Docker](https://www.docker.com/)                                            | Runs the e2e suite; Podman works through its `docker` shim           | see the Docker or Podman docs                               |
 | [gitleaks](https://github.com/gitleaks/gitleaks)                             | Secret scanning in the pre-commit hook                               | `brew install gitleaks`                                     |
 | [overmind](https://github.com/DarthSim/overmind)                             | Process manager (runs frontend + backend together)                   | `brew install overmind`                                     |
 | [nvm](https://github.com/nvm-sh/nvm) or [fnm](https://github.com/Schniz/fnm) | Node version manager — project pins Node via `.nvmrc`                | `brew install fnm`                                          |

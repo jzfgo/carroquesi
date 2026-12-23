@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../lib/api'
 import { ApiError } from '../lib/api'
+import { loadCategories } from '../lib/categories'
 import { reportRequestOutcome } from '../lib/connectivity'
 import type { ListItem } from '../types'
 import { useListItems } from './useListItems'
@@ -797,10 +798,13 @@ describe('useListItems — a read that lands after a write', () => {
     expect(result.current.items[0].id).toBe('item-2')
   })
 
-  it('keeps a price logged while the initial read was in flight', async () => {
+  it('keeps a price saved while the initial read was in flight', async () => {
     seedCache()
     const landRead = pendingItemsRead()
-    vi.mocked(api.logPrice).mockResolvedValue(undefined as never)
+    vi.mocked(api.updateItem).mockImplementation(
+      async (_token, _list, _id, patch) =>
+        ({ ...result.current.items[0], ...patch }) as ListItem,
+    )
 
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
@@ -808,7 +812,10 @@ describe('useListItems — a read that lands after a write', () => {
     await waitFor(() => expect(result.current.items).toHaveLength(1))
 
     await act(async () => {
-      await result.current.savePrice('item-1', 1.5, null, 'Mercadona')
+      await result.current.correctItem('item-1', {
+        price: 1.5,
+        price_per: null,
+      })
     })
     expect(result.current.items[0].price).toBe(1.5)
 
@@ -1301,18 +1308,44 @@ describe('useListItems — list-gone suspicion', () => {
     expect(onListSuspect).toHaveBeenCalled()
   })
 
-  it('reports a 404 price write and still rethrows it', async () => {
-    vi.mocked(api.logPrice).mockRejectedValue(apiError(404))
+  it('a new price drops «Antes» at once, and a cleared one its store too', async () => {
+    vi.mocked(api.getListItems).mockResolvedValue([
+      {
+        ...item1,
+        price: 8.82,
+        price_per: 'KILOGRAM',
+        price_before: 12.6,
+        price_store: 'Lidl',
+      },
+    ])
+    vi.mocked(api.updateItem).mockImplementation(() => new Promise(() => {}))
     const { result } = renderWithSuspect()
     await waitFor(() => expect(result.current.status).toBe('success'))
 
-    await act(async () => {
-      await expect(
-        result.current.savePrice('item-1', 2.5, null, null),
-      ).rejects.toThrow()
+    act(() => {
+      void result.current.correctItem('item-1', { brand: 'Río' })
+    })
+    expect(result.current.items[0].price_before).toBe(12.6)
+
+    act(() => {
+      void result.current.correctItem('item-1', { price: 9, price_per: null })
+    })
+    expect(result.current.items[0]).toMatchObject({
+      price: 9,
+      price_before: null,
+      price_store: 'Lidl',
     })
 
-    expect(onListSuspect).toHaveBeenCalled()
+    act(() => {
+      void result.current.correctItem('item-1', {
+        price: null,
+        price_per: null,
+      })
+    })
+    expect(result.current.items[0]).toMatchObject({
+      price: null,
+      price_store: null,
+    })
   })
 
   it('stays quiet on a network failure or a server error', async () => {
@@ -1369,7 +1402,7 @@ describe('useListItems — correctItem', () => {
       ean: '8480000118325',
       brand: 'Hacendado',
       pack: SIX,
-      pack_source: 'off',
+      pack_source: 'openfoodfacts',
     }
     vi.mocked(api.updateItem).mockResolvedValue(saved as never)
     const { result } = renderHook(() =>
@@ -1393,6 +1426,58 @@ describe('useListItems — correctItem', () => {
       { ean: '8480000118325', brand: 'Hacendado', stores: ['Mercadona'] },
     )
     expect(result.current.items[0]).toEqual(saved)
+  })
+
+  it('paints a picked category as a typed one until the server answers', async () => {
+    vi.mocked(api.getListItems).mockResolvedValue([
+      {
+        ...item1,
+        category: { id: 'en:milks', name: 'Leches' },
+        category_source: 'ai',
+      },
+    ] as never)
+    vi.mocked(api.updateItem).mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+
+    act(() => {
+      void result.current.correctItem('item-1', { category: 'en:milks' })
+    })
+
+    expect(result.current.items[0]).toMatchObject({
+      category: { id: 'en:milks', name: 'Leches' },
+      category_source: 'typed',
+    })
+  })
+
+  it('names another picked category from the vocabulary', async () => {
+    vi.mocked(api.getCategories).mockResolvedValue([
+      { id: 'en:waters', name: 'Aguas' },
+    ])
+    await loadCategories(mockGetToken)
+    vi.mocked(api.getListItems).mockResolvedValue([
+      {
+        ...item1,
+        category: { id: 'en:milks', name: 'Leches' },
+        category_source: 'ai',
+      },
+    ] as never)
+    vi.mocked(api.updateItem).mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+
+    act(() => {
+      void result.current.correctItem('item-1', { category: 'en:waters' })
+    })
+
+    expect(result.current.items[0]).toMatchObject({
+      category: { id: 'en:waters', name: 'Aguas' },
+      category_source: 'typed',
+    })
   })
 
   it('leaves stores alone when the patch fills no brand', async () => {

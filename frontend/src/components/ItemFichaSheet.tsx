@@ -4,24 +4,34 @@ import {
   Lightbulb,
   RotateCcw,
   ScanBarcode,
-  Tag,
+  Sparkles,
   X,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { ApiError, getBarcode, getPriceHistory } from '../lib/api'
 import {
   type Catalogue,
   type CatalogueField,
   differingFields,
 } from '../lib/catalogueSuggestions'
+import { loadCategories, matchesCategory } from '../lib/categories'
+import { formatLocalDate } from '../lib/chartDate'
 import { recentContainers } from '../lib/containers'
-import { defaultPriceStore } from '../lib/defaultPriceStore'
 import { foldText } from '../lib/foldText'
-import { formatAmount, formatUnitPrice, savedPercent } from '../lib/formatPrice'
+import { formatAmount, formatUnitPrice } from '../lib/formatPrice'
+import { formatQuantityInline } from '../lib/formatQuantity'
+import { isTripOpen } from '../lib/isTripOpen'
 import {
+  lineAmount,
   type PackFormat,
   parseQuantityFactor,
-  unitPrice,
 } from '../lib/itemCost'
 import { withOwnBrandStore } from '../lib/ownBrands'
 import {
@@ -32,17 +42,21 @@ import {
   samePack,
 } from '../lib/packFormat'
 import { FIELD_SIGILS } from '../lib/parseInput'
-import { formatChartDate, PriceBand } from '../lib/priceChart'
-import { normalizeEntries } from '../lib/priceNormalization'
 import { buildRastroSegments } from '../lib/rastro'
-import { compareServerInstants } from '../lib/serverInstant'
-import type { ListItem, Member, PackSource, PriceEntry } from '../types'
+import type {
+  CategoryRead,
+  ListItem,
+  Member,
+  PackSource,
+  PriceHistoryResponse,
+} from '../types'
 import { CameraScanner } from './CameraScanner'
 import { ClearField } from './ClearField'
 import './ItemFichaSheet.css'
-import LogPurchaseForm from './LogPurchaseForm'
+import { LastPriceBlock } from './LastPriceBlock'
 import { PackFormatField } from './PackFormatField'
-import { PriceHistoryBlock } from './PriceHistoryBlock'
+import { type LinePrice, PriceField } from './PriceField'
+import { PriceHistoryView } from './PriceHistoryView'
 import { Sheet, type SheetHandle } from './Sheet'
 import { StoreEditor } from './StoreEditor'
 import { TagEditor } from './TagEditor'
@@ -57,6 +71,8 @@ type SubState =
   | 'code'
   | 'confirm-code'
   | 'price'
+  | 'history'
+  | 'category'
 
 export interface ItemDraft {
   name?: string
@@ -67,6 +83,9 @@ export interface ItemDraft {
   pack_source?: PackSource
   undo_pack_from_name?: boolean
   ean?: string | null
+  category?: string
+  price?: LinePrice['price']
+  price_per?: LinePrice['price_per']
 }
 
 export interface FichaToast {
@@ -83,18 +102,12 @@ interface Props {
   listItems: ListItem[]
   purchased?: boolean
   onSave: (patch: ItemDraft) => Promise<ListItem | null>
-  onSavePrice?: (
-    amount: number,
-    pricePer: 'KILOGRAM' | null,
-    store: string | null,
-    purchasedQuantity: string | null,
-  ) => Promise<boolean>
   onToast: (toast: FichaToast) => void
   onClose: () => void
 }
 
 const EAN = /^(\d{8}|\d{13})$/
-const FROM_OFF = 'de Open Food Facts'
+const FROM_OPENFOODFACTS = 'de Open Food Facts'
 const FROM_LIST = 'de tu lista'
 const FROM_NAME = 'del nombre'
 
@@ -109,122 +122,7 @@ interface Undo {
   source: PackSource | null
 }
 
-interface LatestPrice {
-  amount: number
-  pricePer: 'KILOGRAM' | null
-  store: string | null
-  purchasedAt: string | null
-  quantity: string | null
-  before: number | null
-  pack: PackFormat | null
-}
-
-function latestPrice(
-  entries: PriceEntry[],
-  item: ListItem,
-): LatestPrice | null {
-  const priced = entries
-    .filter((e): e is PriceEntry & { amount: number } => e.amount !== null)
-    .sort((a, b) => {
-      if (!a.purchased_at && !b.purchased_at) return 0
-      if (!a.purchased_at) return 1
-      if (!b.purchased_at) return -1
-      return compareServerInstants(b.purchased_at, a.purchased_at)
-    })
-  const top = priced[0]
-  if (top) {
-    return {
-      amount: top.amount,
-      pricePer: top.price_per,
-      store: top.store,
-      purchasedAt: top.purchased_at ?? null,
-      quantity: top.quantity ?? item.quantity,
-      before: top.price_before ?? null,
-      pack: top.pack ?? null,
-    }
-  }
-  if (item.price != null) {
-    return {
-      amount: item.price,
-      pricePer: item.price_per,
-      store: item.price_store ?? item.stores[0] ?? null,
-      purchasedAt: item.purchased_at,
-      quantity: item.quantity,
-      before: item.price_before ?? null,
-      pack: item.pack ?? null,
-    }
-  }
-  return null
-}
-
 const FROM_NAME_NOTE = 'Sacado del nombre del producto. Corrígelo si no es así.'
-
-const BASIS_UNIT = { kg: 'kg', l: 'L', ud: 'ud', unit: 'ud' } as const
-
-function LastPriceBlock({
-  entries,
-  item,
-  displayStore,
-}: {
-  entries: PriceEntry[]
-  item: ListItem
-  displayStore: (raw: string) => string
-}) {
-  const latest = latestPrice(entries, item)
-  if (!latest) return null
-
-  const unitSuffix = latest.pricePer === 'KILOGRAM' ? '/kg' : '/ud'
-  const pack = latest.pricePer === 'KILOGRAM' ? null : latest.pack
-  const shelf = hasSize(pack)
-    ? unitPrice(latest.amount, null, null, pack)
-    : null
-  const headline = shelf ? shelf.value : latest.amount
-  const headlineSuffix = shelf ? `/${BASIS_UNIT[shelf.basis]}` : unitSuffix
-  const sub = [
-    shelf ? formatUnitPrice(latest.amount, latest.pricePer) : null,
-    pack ? formatPack(pack) : null,
-    latest.store ? displayStore(latest.store) : null,
-    latest.purchasedAt ? formatChartDate(latest.purchasedAt) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  const curve = normalizeEntries(entries).entries
-
-  return (
-    <div className="ficha__last">
-      <span className="ficha__last-figures">
-        <span className="ficha__eyebrow">Último precio</span>
-        <span className="ficha__last-amount">
-          {formatAmount(headline)}
-          <span className="ficha__last-unit">{headlineSuffix}</span>
-        </span>
-        {sub && <span className="ficha__last-sub">{sub}</span>}
-        {latest.before != null && latest.before > latest.amount && (
-          <span className="ficha__before">
-            <Tag size={13} strokeWidth={2.2} aria-hidden />
-            <span>
-              Antes{' '}
-              <span className="ficha__before-figure">
-                {formatAmount(latest.before)}
-                {unitSuffix}
-              </span>{' '}
-              · {savedPercent(latest.before, latest.amount)} % menos
-            </span>
-          </span>
-        )}
-      </span>
-      <PriceBand
-        records={curve}
-        width={120}
-        height={42}
-        pad={6}
-        strokeWidth={1.5}
-        className="ficha__last-curve"
-      />
-    </div>
-  )
-}
 
 function ProductField({
   glyph,
@@ -235,6 +133,7 @@ function ProductField({
   mono,
   source,
   note,
+  guess,
   onEdit,
   action,
   tip,
@@ -248,6 +147,7 @@ function ProductField({
   mono?: boolean
   source?: string
   note?: string
+  guess?: boolean
   onEdit: () => void
   action?: ReactNode
   tip?: ReactNode
@@ -260,6 +160,7 @@ function ProductField({
     'ficha__field-value',
     value !== null && mono ? 'ficha__field-value--mono' : null,
     value === null ? 'ficha__field-value--empty' : null,
+    value !== null && guess ? 'ficha__field-value--guess' : null,
   ]
     .filter(Boolean)
     .join(' ')
@@ -302,7 +203,15 @@ function ProductField({
       )}
     </div>
   ) : (
-    <button className="ficha__field ficha__field--tappable" onClick={onEdit}>
+    <button
+      className="ficha__field ficha__field--tappable"
+      aria-label={
+        guess && value !== null
+          ? `Cambiar ${label.toLowerCase()}. Sugerencia de la IA: ${value}`
+          : undefined
+      }
+      onClick={onEdit}
+    >
       <span className={glyphClass} aria-hidden="true">
         {glyph}
       </span>
@@ -325,6 +234,49 @@ function ProductField({
       {row}
       {action}
       {tip}
+    </div>
+  )
+}
+
+function CategoryOptions({
+  className,
+  eyebrow,
+  entries,
+  suggested,
+  onPick,
+}: {
+  className: string
+  eyebrow?: string
+  entries: CategoryRead[]
+  suggested?: boolean
+  onPick: (id: string) => void
+}) {
+  return (
+    <div className={className}>
+      {eyebrow && (
+        <div className="ficha__eyebrow ficha__section-eyebrow">{eyebrow}</div>
+      )}
+      <ul aria-label={eyebrow ?? 'Categorías'}>
+        {entries.map((entry) => (
+          <li key={entry.id}>
+            <button
+              type="button"
+              className="ficha__option"
+              onClick={() => onPick(entry.id)}
+            >
+              {suggested && (
+                <Sparkles
+                  size={14}
+                  strokeWidth={1.75}
+                  role="img"
+                  aria-label="Sugerencia de la IA"
+                />
+              )}
+              {entry.name}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -397,14 +349,27 @@ function changes(item: ListItem, draft: ItemDraft): ItemDraft {
     patch.ean = draft.ean
   }
   if (draft.undo_pack_from_name) patch.undo_pack_from_name = true
+  if (
+    draft.category !== undefined &&
+    (draft.category !== item.category?.id || item.category_source !== 'typed')
+  ) {
+    patch.category = draft.category
+  }
+  if (
+    draft.price !== undefined &&
+    (draft.price !== item.price || draft.price_per !== item.price_per)
+  ) {
+    patch.price = draft.price
+    patch.price_per = draft.price_per
+  }
   return patch
 }
 
-type FilledPack = 'off' | 'copied' | null
+type FilledPack = 'openfoodfacts' | 'copied' | null
 
 function filledPack(before: ListItem, saved: ListItem): FilledPack {
   const source = saved.pack_source
-  if (source !== 'off' && source !== 'copied') return null
+  if (source !== 'openfoodfacts' && source !== 'copied') return null
   if (!saved.pack) return null
   if (before.pack && samePack(before.pack, saved.pack)) return null
   return source
@@ -426,14 +391,14 @@ function codeToast(
           : 'Open Food Facts no lo conoce, así que no hay más datos que añadir.',
     }
   }
-  if (brand && pack === 'off') {
+  if (brand && pack === 'openfoodfacts') {
     return { lead, message: 'Marca y formato añadidos desde Open Food Facts.' }
   }
   if (brand && pack === 'copied') {
     return { lead, message: `Marca añadida desde Open Food Facts. ${copied}` }
   }
   if (brand) return { lead, message: 'Marca añadida desde Open Food Facts.' }
-  if (pack === 'off') {
+  if (pack === 'openfoodfacts') {
     return { lead, message: 'Formato añadido desde Open Food Facts.' }
   }
   if (pack === 'copied') return { lead, message: copied }
@@ -449,7 +414,6 @@ export function ItemFichaSheet({
   listItems,
   purchased,
   onSave,
-  onSavePrice,
   onToast,
   onClose,
 }: Props) {
@@ -457,7 +421,7 @@ export function ItemFichaSheet({
   const [subState, setSubState] = useState<SubState>('main')
   const [draft, setDraft] = useState<ItemDraft>({})
   const shown: ListItem = useMemo(() => {
-    const line = { ...item, ...draft }
+    const line = { ...item, ...draft, category: item.category }
     if (!draft.brand || draft.brand === item.brand) return line
     return { ...line, stores: withOwnBrandStore(draft.brand, line.stores) }
   }, [item, draft])
@@ -474,11 +438,11 @@ export function ItemFichaSheet({
     ean: string
     known: boolean | null
     brand: string | null
-    pack: { value: PackFormat; source: 'off' | 'copied' } | null
+    pack: { value: PackFormat; source: 'openfoodfacts' | 'copied' } | null
   } | null>(null)
   const [renameValue, setRenameValue] = useState(item.name)
   const renameInputRef = useRef<HTMLInputElement>(null)
-  const [entries, setEntries] = useState<PriceEntry[]>([])
+  const [history, setHistory] = useState<PriceHistoryResponse | null>(null)
   const trimmed = renameValue.trim()
   const suggestions = useMemo(
     () =>
@@ -500,25 +464,55 @@ export function ItemFichaSheet({
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
   const [ignored, setIgnored] = useState<Set<CatalogueField>>(new Set())
   const [undo, setUndo] = useState<Partial<Record<CatalogueField, Undo>>>({})
-  const [openTip, setOpenTip] = useState<CatalogueField | null>(null)
+  const [openTip, setOpenTip] = useState<CatalogueField | 'category' | null>(
+    null,
+  )
+  const [droppedGuess, setDroppedGuess] = useState(false)
+  const [categories, setCategories] = useState<CategoryRead[]>([])
+  const [categoriesFailed, setCategoriesFailed] = useState(false)
+  const [categoryQuery, setCategoryQuery] = useState('')
+  const categoryInputRef = useRef<HTMLInputElement>(null)
   const [fresh, setFresh] = useState<Set<CatalogueField>>(new Set())
-  const hasFormat = item.price_per !== 'KILOGRAM'
+  const hasFormat = shown.price_per !== 'KILOGRAM'
   const boughtQty =
     item.purchased && item.purchased_quantity != null
       ? item.purchased_quantity
-      : item.quantity
+      : shown.quantity
+  const amount =
+    shown.price != null
+      ? lineAmount(shown.price, shown.price_per, boughtQty)
+      : null
 
   useEffect(() => {
     let cancelled = false
     getPriceHistory(getToken, listId, item.id)
       .then((data) => {
-        if (!cancelled) setEntries(data.entries)
+        if (!cancelled) setHistory(data)
       })
       .catch(() => {})
     return () => {
       cancelled = true
     }
   }, [getToken, listId, item.id])
+
+  const fetchCategories = useCallback(
+    (isCancelled: () => boolean = () => false) => {
+      void loadCategories(getToken).then((all) => {
+        if (isCancelled()) return
+        setCategories(all)
+        setCategoriesFailed(all.length === 0)
+      })
+    },
+    [getToken],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    fetchCategories(() => cancelled)
+    return () => {
+      cancelled = true
+    }
+  }, [fetchCategories])
 
   useEffect(() => {
     if (!openTip) return
@@ -600,13 +594,13 @@ export function ItemFichaSheet({
     const canFillPack =
       hasFormat &&
       (!hasSize(now.pack) ||
-        now.pack_source === 'off' ||
+        now.pack_source === 'openfoodfacts' ||
         now.pack_source === 'copied')
     const offered =
       product?.list_pack != null
         ? { value: product.list_pack, source: 'copied' as const }
         : product?.pack != null
-          ? { value: product.pack, source: 'off' as const }
+          ? { value: product.pack, source: 'openfoodfacts' as const }
           : null
     const ownContainer =
       !hasSize(now.pack) || !fromACode(now.pack_container_source)
@@ -709,7 +703,7 @@ export function ItemFichaSheet({
       ...u,
       [field]: { before, source: shown.pack_source ?? null },
     }))
-    write(field, value, 'off')
+    write(field, value, 'openfoodfacts')
     setOpenTip(null)
   }
 
@@ -792,7 +786,7 @@ export function ItemFichaSheet({
               <span className="ficha__tip-value">
                 {value != null ? showValue(value) : ''}
               </span>
-              <span className="ficha__tip-src">{FROM_OFF}</span>
+              <span className="ficha__tip-src">{FROM_OPENFOODFACTS}</span>
             </>
           )}
         </span>
@@ -819,6 +813,112 @@ export function ItemFichaSheet({
     return { action, tip }
   }
 
+  const guess =
+    item.category && item.category_source === 'ai' && !droppedGuess
+      ? item.category
+      : null
+  const category: {
+    current: CategoryRead | null
+    guess: boolean
+    source?: string
+  } =
+    draft.category !== undefined
+      ? {
+          current: {
+            id: draft.category,
+            name:
+              draft.category === item.category?.id
+                ? item.category.name
+                : (categories.find((c) => c.id === draft.category)?.name ??
+                  draft.category),
+          },
+          guess: false,
+        }
+      : guess
+        ? { current: guess, guess: true }
+        : item.category && item.category_source !== 'ai'
+          ? {
+              current: item.category,
+              guess: false,
+              source:
+                item.category_source === 'openfoodfacts'
+                  ? FROM_OPENFOODFACTS
+                  : undefined,
+            }
+          : { current: null, guess: false }
+
+  function pickCategory(id: string) {
+    edit({ category: id })
+    go('main')
+  }
+
+  function categoryAction() {
+    if (!category.guess || !guess) return {}
+    const open = openTip === 'category'
+    const action = (
+      <button
+        type="button"
+        className={['ficha__badge', open ? 'ficha__badge--on' : null]
+          .filter(Boolean)
+          .join(' ')}
+        aria-label="Categoría sugerida por IA"
+        aria-expanded={open}
+        onClick={() => setOpenTip(open ? null : 'category')}
+      >
+        <span>
+          <Sparkles size={15} aria-hidden />
+        </span>
+      </button>
+    )
+    const tip = open && (
+      <div
+        className="ficha__tip"
+        role="group"
+        aria-label="Categoría sugerida por IA"
+      >
+        <span className="ficha__tip-arrow" aria-hidden />
+        <span className="ficha__tip-text">
+          <span className="ficha__tip-value">Sugerido por IA</span>
+        </span>
+        <span className="ficha__tip-actions">
+          <button
+            type="button"
+            className="ficha__disc ficha__disc--no"
+            aria-label="Ignorar"
+            onClick={() => {
+              setDroppedGuess(true)
+              setOpenTip(null)
+            }}
+          >
+            <X size={15} strokeWidth={2.4} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="ficha__disc ficha__disc--yes"
+            aria-label="Usar"
+            onClick={() => {
+              edit({ category: guess.id })
+              setOpenTip(null)
+            }}
+          >
+            <Check size={15} strokeWidth={2.4} aria-hidden />
+          </button>
+        </span>
+      </div>
+    )
+    return { action, tip }
+  }
+
+  const categoryTop = category.current
+    ? {
+        label: category.guess ? 'Sugerida' : 'Actual',
+        entry: category.current,
+      }
+    : null
+  const categoryMatches = categoryQuery.trim()
+    ? categories.filter((c) => matchesCategory(c.name, categoryQuery))
+    : categories
+
   const label =
     subState === 'rename'
       ? 'Renombrar producto'
@@ -835,11 +935,25 @@ export function ItemFichaSheet({
                 : subState === 'confirm-code'
                   ? '¿Cambiar el código?'
                   : subState === 'price'
-                    ? 'Registrar compra'
-                    : shown.name
+                    ? 'Precio'
+                    : subState === 'category'
+                      ? 'Categoría'
+                      : subState === 'history'
+                        ? 'Historial de precios'
+                        : shown.name
 
+  const purchaseMeta = [
+    item.purchase_store ? displayStore(item.purchase_store) : null,
+    item.purchased_at ? formatLocalDate(item.purchased_at) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const storeNames = shown.stores.map(displayStore)
-  const rastroSegments = buildRastroSegments(item, members, entries)
+  const rastroSegments = buildRastroSegments(
+    item,
+    members,
+    history?.entries.filter((e) => e.own) ?? [],
+  )
   const typedCode = codeDraft.replace(/\s/g, '')
 
   return (
@@ -866,18 +980,11 @@ export function ItemFichaSheet({
             </div>
 
             <LastPriceBlock
-              entries={entries}
-              item={shown}
+              history={history}
+              item={item}
               displayStore={displayStore}
+              onOpen={() => go('history')}
             />
-
-            {(entries.length > 0 || onSavePrice) && (
-              <PriceHistoryBlock
-                entries={entries}
-                displayStore={displayStore}
-                onLogPrice={onSavePrice ? () => go('price') : undefined}
-              />
-            )}
 
             <div className="ficha__section">
               <div className="ficha__eyebrow ficha__section-eyebrow">
@@ -904,6 +1011,20 @@ export function ItemFichaSheet({
                 {...catalogueAction('brand')}
               />
               <ProductField
+                glyph="≈"
+                label="Categoría"
+                value={category.current?.name ?? null}
+                empty="Sin categoría"
+                guess={category.guess}
+                source={category.source}
+                onEdit={() => {
+                  setCategoryQuery('')
+                  if (categoriesFailed) fetchCategories()
+                  go('category')
+                }}
+                {...categoryAction()}
+              />
+              <ProductField
                 glyph={FIELD_SIGILS.quantity}
                 label="Cantidad"
                 value={shown.quantity}
@@ -918,8 +1039,8 @@ export function ItemFichaSheet({
                   empty="Sin formato"
                   mono
                   source={
-                    shown.pack_source === 'off'
-                      ? FROM_OFF
+                    shown.pack_source === 'openfoodfacts'
+                      ? FROM_OPENFOODFACTS
                       : shown.pack_source === 'copied'
                         ? FROM_LIST
                         : packFromName
@@ -975,6 +1096,32 @@ export function ItemFichaSheet({
                 }
               />
             </div>
+
+            {purchased && (
+              <div className="ficha__section">
+                <div className="ficha__section-head">
+                  <span className="ficha__eyebrow">En esta compra</span>
+                  <span className="ficha__section-meta">{purchaseMeta}</span>
+                </div>
+                <ProductField
+                  glyph="€"
+                  label="Precio"
+                  value={
+                    shown.price != null
+                      ? formatUnitPrice(shown.price, shown.price_per)
+                      : null
+                  }
+                  empty="Sin precio"
+                  mono
+                  note={
+                    amount !== null && boughtQty
+                      ? `${formatQuantityInline(boughtQty)} · ${formatAmount(amount)}`
+                      : undefined
+                  }
+                  onEdit={() => go('price')}
+                />
+              </div>
+            )}
 
             {rastroSegments.length > 0 && (
               <div className="ficha__section">
@@ -1072,6 +1219,77 @@ export function ItemFichaSheet({
             >
               Hecho
             </button>
+          </div>
+        )}
+
+        {subState === 'category' && (
+          <div className="ficha ficha--sub">
+            <div className="ficha__header">
+              <div className="ficha__title">{shown.name}</div>
+              <div className="ficha__subtitle">Categoría</div>
+            </div>
+            <div className="ficha__input-row">
+              <ClearField
+                label="la búsqueda"
+                hasValue={categoryQuery.length > 0}
+                onClear={() => {
+                  setCategoryQuery('')
+                  categoryInputRef.current?.focus()
+                }}
+              >
+                <input
+                  ref={categoryInputRef}
+                  className="ficha__input"
+                  type="text"
+                  value={categoryQuery}
+                  onChange={(e) => setCategoryQuery(e.target.value)}
+                  placeholder="Buscar categoría"
+                  aria-label="Buscar categoría"
+                />
+              </ClearField>
+            </div>
+            {categoryQuery.trim() ? (
+              categoriesFailed ? (
+                <p className="ficha__options-none">
+                  No se pudieron cargar las categorías.
+                </p>
+              ) : categoryMatches.length > 0 ? (
+                <CategoryOptions
+                  className="ficha__options ficha__options--found"
+                  entries={categoryMatches}
+                  onPick={pickCategory}
+                />
+              ) : (
+                <p className="ficha__options-none">
+                  Ninguna categoría coincide con «{categoryQuery.trim()}».
+                  Prueba con una más general.
+                </p>
+              )
+            ) : (
+              <>
+                {categoryTop && (
+                  <CategoryOptions
+                    className="ficha__options"
+                    eyebrow={categoryTop.label}
+                    entries={[categoryTop.entry]}
+                    suggested={category.guess}
+                    onPick={pickCategory}
+                  />
+                )}
+                {categoriesFailed ? (
+                  <p className="ficha__options-none">
+                    No se pudieron cargar las categorías.
+                  </p>
+                ) : (
+                  <CategoryOptions
+                    className="ficha__options"
+                    eyebrow="Todas"
+                    entries={categories}
+                    onPick={pickCategory}
+                  />
+                )}
+              </>
+            )}
           </div>
         )}
 
@@ -1237,18 +1455,30 @@ export function ItemFichaSheet({
           </div>
         )}
 
-        {subState === 'price' && onSavePrice && (
+        {subState === 'history' && history && (
           <div className="ficha ficha--sub">
-            <LogPurchaseForm
-              item={shown}
+            <PriceHistoryView
+              history={history}
+              productName={item.name}
               displayStore={displayStore}
-              initialAmount={shown.price}
-              initialStore={defaultPriceStore(item)}
-              initialPurchasedQuantity={shown.purchased_quantity ?? null}
-              onSave={(amount, pricePer, store, qty) => {
-                void onSavePrice(amount, pricePer, store, qty).then((ok) => {
-                  if (ok) go('main')
-                })
+            />
+          </div>
+        )}
+
+        {subState === 'price' && (
+          <div className="ficha ficha--sub">
+            <div className="ficha__header">
+              <div className="ficha__title">{shown.name}</div>
+              <div className="ficha__subtitle">Precio</div>
+            </div>
+            <PriceField
+              price={shown.price}
+              pricePer={shown.price_per}
+              quantity={boughtQty}
+              clearable={isTripOpen(item.purchase_ends_at)}
+              onDone={(price) => {
+                edit(price)
+                go('main')
               }}
             />
           </div>

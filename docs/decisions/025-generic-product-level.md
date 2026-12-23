@@ -47,7 +47,7 @@ only by missing categories.
 A per-list product registry, `list_products`: `(list_id, name_folded,
 brand_folded)` unique, the two halves of `product_key`
 (`app/services/fold.py`), with `category` (an id from the vocabulary
-below) and `category_source` (`off`, `ai`, `typed`). Lines keep their text
+below) and `category_source` (`openfoodfacts`, `ai`, `typed`). Lines keep their text
 and resolve to a row through `product_key`, with no foreign key. A rename
 moves the line to another row. This is ADR-013's pattern.
 
@@ -55,7 +55,7 @@ It is per list because a product key is a list's own text: «Leche» in one
 list need not be «Leche» in another. A shared table keyed by text would
 leak one list's naming into another (JAV-242, «each list stays isolated»).
 What is objective stays shared and keyed by EAN:
-`barcode_cache.categories_tags`, the source of every `off` category.
+`barcode_cache.categories_tags`, the source of every `openfoodfacts` category.
 
 A row is created when its product first needs a category, not for every
 product. A product with no row has no category. A rename to a product key
@@ -73,7 +73,7 @@ household categories at one useful depth («en:whole-milks»,
 `categories` table: the id, the Spanish name the app shows, and the
 taxonomy the id comes from (`taxonomy`: `food`, `products`, `beauty`,
 `petfood` or `cqs`). These names differ from `category_source`, where
-`off` means «from an EAN lookup», whatever taxonomy the id is in.
+`openfoodfacts` means «from an EAN lookup», whatever taxonomy the id is in.
 
 *(Amended 2026-12-21: the Open Food Facts food taxonomy has no
 household, hygiene or pet categories. So an id may come from any of the
@@ -96,13 +96,46 @@ A taxonomy's Spanish name is used unless it is wrong («Salmóns»). Then
 the `categories` row holds the corrected name; no other field is needed.
 A stored category that is not in `categories` counts as no category,
 whatever its source. So removing an entry writes nothing: its products
-are asked again.
+are asked again, those chosen by hand included. The exception is an entry
+that means the same as another one: its products move to that one, so a
+choice made by hand is kept.
 
 The first version follows the sections of the most popular Spanish
 supermarkets' online shops: they show the depth a shopper uses. Each
 section maps to the vocabulary id that fits it best: an Open\*Facts id,
 or a `cqs:` one when none fits. A migration seeds the table. An admin
 panel will edit it; until then a change is a migration too.
+
+*(Amended 2026-12-21, JAV-420: the vocabulary was checked against the
+online sections of five chains: Consum, Dia, Carrefour, Alcampo and
+Mercadona. The comparison, section by section, is in
+[Categorías de CarroQueSí frente a los supermercados](https://claude.ai/artifact/TD122FoVZFdLPzqtGQU5RR).
+It added 142 categories, mostly household, hygiene and pets, and split
+those too coarse to compare prices (dried and cooked pulses, dry and
+wet pet food). It removed 12 that overlapped others and renamed 5.
+The vocabulary has 523 entries, 25 of them `cqs:`. The same migration
+deleted every `ai` guess, so the nightly classify asks again: it only
+asks about products with no category.)*
+
+A category is too broad when its products do not replace each other at
+home: its price history then shows a change of product as a change of
+price. It is split when at least one of the parts is bought more than
+once; otherwise there is no price to follow.
+
+*(Amended 2026-12-22, JAV-434: the rule above, applied to the products
+the pilot lists hold. The vocabulary has 528 entries, 28 of them `cqs:`.)*
+
+| Category | Decision |
+| -- | -- |
+| Limpiadores del hogar | Replaced by «Limpiadores multiusos». JAV-420 had already given every other use its own category. A product set to it by hand has no category until it is placed again |
+| Papelería | «Papel de regalo» and «Libros para colorear y de pegatinas» split off. Office supplies stay together: nobody follows the price of a stapler |
+| Carne de vacuno | «Filetes de vacuno», «Solomillo, entrecot y chuletón» and «Vacuno para guisar» split off. It stays for the other cuts |
+| Comida para gatos | Left. JAV-420 split it into dry, wet and treats; it stays for names that do not say which |
+| Huevos | «Huevos de gallina» removed: it is the same product, and it cut the history in two. Egg whites are apart since JAV-420 |
+| Cepillos de dientes | «Cepillos de dientes infantiles» split off |
+| Hamburguesas | Left: they replace each other and their prices are close |
+
+The backend guesses a category from one of two places:
 
 - **From an EAN:** `categories_tags` lists a product's category with all
   its parents. The product takes the last tag, in the list's own order,
@@ -134,17 +167,17 @@ from a few hundred options than from thousands.
 
 ### Precedence
 
-`typed` beats `off` beats `ai`: from the most deterministic source to the
+`typed` beats `openfoodfacts` beats `ai`: from the most deterministic source to the
 least. A typed category is never replaced. An EAN that gives a category
-replaces one from the AI. An `off` category stays when no line carries
+replaces one from the AI. An `openfoodfacts` category stays when no line carries
 its EAN any more. When a product's lines carry several EANs with
 different categories, the most recent line whose EAN gives one wins: the
 one with the latest `created_at`, which a pending line has too.
 
-*(Amended 2026-12-21: in the pilot, where the `off` category and the AI
+*(Amended 2026-12-21: in the pilot, where the `openfoodfacts` category and the AI
 disagreed, the AI was better in about 11 of 16 products. The order stays
 for now: only about 10 % of lines get a category from their EAN, so this
-touches 2 to 3 % of them, and an `off` category needs no consent and is
+touches 2 to 3 % of them, and an `openfoodfacts` category needs no consent and is
 not a guess. Revisit it with JAV-400's data.)*
 
 ### Classifying products with no EAN
@@ -161,7 +194,7 @@ Each run works in two steps.
 
 1. **Fill from the EAN lookup,** for every list. A product with no
    `typed` category takes the vocabulary tag of its most recent line whose
-   EAN has one in `barcode_cache`, over an `ai` guess or an older `off`
+   EAN has one in `barcode_cache`, over an `ai` guess or an older `openfoodfacts`
    category. This is the backfill for lines that got their EAN before this
    ships, and the catch-up for an EAN that was not cached yet when its line
    got it. No data leaves the backend, so no flag or consent gates it. No
@@ -176,7 +209,7 @@ Each run works in two steps.
    A product is a candidate when one of the list's lines names it, pending
    or bought, and it has no category. A category is written as `ai` only
    if, at the time of the write, the row still has no category or still
-   has `ai`. So an `off` or `typed` category stored while the batch runs
+   has `ai`. So an `openfoodfacts` or `typed` category stored while the batch runs
    is never overwritten. A «none» writes nothing to `list_products`. The
    first run reaches every product the list already has.
 
@@ -197,14 +230,28 @@ model gives a verdict on the input (a safety block), the batch splits in
 two and each half is sent, down to a single product. A cut-off depends on
 the batch's size, so a smaller one gets through. A single product that
 still fails stays with no category and is tried again the next night. So
-one bad name, or one batch too large, never blocks its list.
+one bad name, or one batch too large, never blocks its list. A batch
+splits at most 16 times, enough to isolate one or two bad names among
+100; the parts left unsplit wait for the next night like a single failed
+product. *(Amended 2026-12-21: with no cap, one bad batch could make
+hundreds of calls.)*
+
+A run also has a time budget of 280 seconds, counted from the request's
+start, below the 300 seconds Cloud Run and Cloud Scheduler give the
+request. No call, retry included, starts if its pause plus the client
+timeout (90 seconds) would end past it. The batch that hits the budget
+writes nothing and logs `out_of_time`, and the run stops, as it does on
+a 429 or 5xx. *(Amended 2026-12-21: a long run could outlive the request
+and leave a 504 in the scheduler's log.)*
 
 Each batch writes one log line: the list id, how many products were sent,
-placed, answered «none» and failed, and the reason of a failure. Never
-names. *(Amended 2026-12-21: this replaces a database record of the
-products the AI could not place and a nightly email of their names to
-the administrators. In the pilot no batch failed and 1 % of products
-got «none», so the log is enough until those numbers grow.)*
+placed, answered «none» and failed, and the reason of a failure. When
+the batch stops the run, the line also gives the reason of any attempt
+that failed before it. Never names. *(Amended 2026-12-21: this replaces
+a database record of the products the AI could not place and a nightly
+email of their names to the administrators. In the pilot no batch
+failed and 1 % of products got «none», so the log is enough until those
+numbers grow.)*
 
 The model is Gemini, called from the backend, behind one service module.
 This is a new backend dependency, with its service credential in Cloud
@@ -258,23 +305,24 @@ wherever it shows, until a member confirms it or types another one. A
 confirmation sets `typed`. Nothing waits for review: the history by
 generic product can use guesses, and it says so.
 
-In a second step, guesses are confirmed one at a time where the product
-already shows: its ficha, or a line in the receipt review («¿Leches
-enteras? Sí · Cambiar»). Guesses become facts over time, and nobody sits
-down to review.
+Guesses are confirmed one at a time where the product already shows: its
+item sheet (JAV-419). A «Categoría» row shows the guess behind a Sparkles
+badge; ✓ confirms it, ✕ hides it until the sheet opens again, and a picker
+changes it. The receipt review does not show the category. Guesses become
+facts over time, and nobody sits down to review.
 
 Options considered:
 
 - **A blocking review sheet.** Nothing is used until each category is
   confirmed. Rejected: the first run alone finds hundreds of products,
-  and a non-technical household will not review them (principle 4).
+  and a non-technical user will not review them (principle 4).
 - **Silent use, with no marking.** Rejected: it shows a guess as a fact
   (principle 5).
 - **Accept by confidence.** Rejected: the confidence a model states is
   not reliable, and it adds a branch.
 
-The confirmation surfaces are not designed yet. They need a design pass
-before JAV-400.
+A refusal is not stored, so a dropped guess comes back on the next open.
+Storing one is a separate change, if it proves annoying in use.
 
 ### Formats
 

@@ -104,5 +104,5 @@ the rounded totals, so the sentence's subtraction checks out.
   the latest numbers are the right ones.
 - Rules about money live in one place. A new surface adds rendering, never
   arithmetic.
-- The whole window is in memory. Fine for a household's months; revisit if a
+- The whole window is in memory. Fine for a list's months; revisit if a
   list grows to many thousands of lines.

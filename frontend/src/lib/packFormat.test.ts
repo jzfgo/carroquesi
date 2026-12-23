@@ -191,7 +191,7 @@ describe('samePack', () => {
 
 describe('where a format came from', () => {
   it('counts only Open Food Facts and a copied line as a code', () => {
-    expect(fromACode('off')).toBe(true)
+    expect(fromACode('openfoodfacts')).toBe(true)
     expect(fromACode('copied')).toBe(true)
     expect(fromACode('name')).toBe(false)
     expect(fromACode('manual')).toBe(false)

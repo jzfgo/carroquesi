@@ -1,4 +1,4 @@
-import { ScanBarcode } from 'lucide-react'
+import { ScanBarcode, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { recentContainers } from '../lib/containers'
 import { foldText } from '../lib/foldText'
@@ -48,6 +48,8 @@ interface Props {
   onSelectRadio: (id: string | null) => void
   onChangeCreateText: (text: string) => void
   onRequestScan?: () => void
+  scannedCode?: string | null
+  onClearScannedCode?: () => void
   onAssign: () => void
   onBack: () => void
   state: LineState | undefined
@@ -86,6 +88,8 @@ export function ReceiptLineResolveBody({
   onSelectRadio,
   onChangeCreateText,
   onRequestScan,
+  scannedCode = null,
+  onClearScannedCode,
   onAssign,
   onBack,
   state,
@@ -317,6 +321,22 @@ export function ReceiptLineResolveBody({
               </button>
             )}
           </div>
+          {scannedCode && radioId == null && parsed.ean == null && (
+            <div className="rss-create__code">
+              <ScanBarcode size={14} aria-hidden="true" />
+              <span className="rss-create__code-value">{scannedCode}</span>
+              {onClearScannedCode && (
+                <button
+                  type="button"
+                  className="rss-create__code-clear"
+                  aria-label="Quitar código"
+                  onClick={onClearScannedCode}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
           <div className="rss-create__help">
             <button
               type="button"

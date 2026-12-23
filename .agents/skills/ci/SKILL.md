@@ -1,22 +1,26 @@
 ---
 name: ci
-description: "The CI contract for this repo. Read before changing .github/workflows/, the changed-areas classifier (scripts/ci-changed-areas.sh and its test), or Playwright config: the CI gate as the only required check, no paths: on ci.yml, a classifier that fails open, advisory Playwright, retries."
+description: "The CI contract for this repo. Read before changing .github/workflows/, the changed-areas classifier (scripts/ci-changed-areas.sh and its test), the e2e pre-push hook, or Playwright config: the CI gate as the only required check, no paths: on ci.yml, a classifier that fails open, e2e outside CI, no retries."
 user-invocable: false
 paths:
   - ".github/workflows/**"
   - "scripts/ci-changed-areas.sh"
   - "scripts/test-ci-changed-areas.py"
+  - "scripts/pre_push_e2e.py"
+  - "scripts/run_locked.py"
+  - "scripts/test-pre-push-e2e.py"
+  - "lefthook.yml"
   - "frontend/playwright.config.ts"
 ---
 
 # CI
 
-All PR checks live in `.github/workflows/ci.yml` and run only for the areas a PR touches. `scripts/ci-changed-areas.sh` classifies the diff; each job gates on its output with `if:`.
+All PR checks except the e2e suite live in `.github/workflows/ci.yml` and run only for the areas a PR touches. `scripts/ci-changed-areas.sh` classifies the diff; each job gates on its output with `if:`.
 
 Three things about this are load-bearing and easy to break by accident:
 
 - **`CI gate` is the only required status check.** Every other job may be renamed, split, or skipped freely — the ruleset no longer names them. Do not re-add per-job contexts; that is what made renaming a job (to add mypy, say) deadlock every open PR.
-- **Never add `paths:` to `ci.yml`.** A workflow skipped by a path filter never posts its checks, so a required context waits for a status that will never arrive and the PR becomes unmergeable. A _job_ skipped by `if:` posts success. That asymmetry is the whole design — gate jobs, never the trigger. Playwright may look like a counterexample; it used to carry its own `paths:` list, and was folded in precisely because two encodings of one rule drift apart.
+- **Never add `paths:` to `ci.yml`.** A workflow skipped by a path filter never posts its checks, so a required context waits for a status that will never arrive and the PR becomes unmergeable. A _job_ skipped by `if:` posts success. That asymmetry is the whole design — gate jobs, never the trigger.
 - **The classifier must fail open.** Its output decides which jobs are skipped, and a skipped job reports **success** to a required check — so a crash there does not block a PR, it waves one through with a green checks page and nothing verified. Anything ambiguous resolves to "run everything". `CI gate` (`if: always()`) is the second line of defence.
 
 When changing what a job covers, edit the classifier and add a case to `scripts/test-ci-changed-areas.py` — run both with `just test-tooling`. Both are dependency-free on purpose so they run on a bare checkout; if a test needs a dependency to reach the thing it tests, the thing is in the wrong place.
@@ -29,8 +33,21 @@ The test pins the fail-open paths more than the happy path:
 
 **Do not exclude `*.md` from an area.** It was weighed and refused (JAV-67). The frontend job runs `prettier --check .`, and Prettier checks every `.md` under `frontend/`. A Markdown-only diff skipped there would pass with bad formatting. The backend reads no `.md`, but `backend/AGENTS.md` is its only one, so an exception saves almost nothing and splits the rule in two.
 
-Playwright is the one job that skips Markdown. It gates on `e2e`: the frontend area with every `*.md` left out, so a diff of only `frontend/` Markdown runs Prettier but not the E2E suite. No spec renders a `.md`, and Playwright is the slowest job and the one that hangs, so a docs PR should not wait on it. A failure while leaving the Markdown out runs E2E. `--name-only` lists only a renamed file's new path, so the `changes` job adds the old paths from the files API: a `.ts` renamed to `.md` still runs E2E, and a file moved out of any area still runs that area's checks.
+The `changes` job adds a renamed file's old path from the files API, because `--name-only` lists only the new one. So a file moved out of an area still runs that area's checks.
 
-Playwright is currently **advisory** — it is not in `CI gate`'s `needs`, so a PR can merge with E2E red. Promote it deliberately, not as a side effect of another change.
+## The e2e suite runs before the push, not in CI
 
-CI runs the suite on two workers, and `retries: 2` means a first-attempt failure still reports as a pass. So judge any change to parallelism on a `--retries=0` run: the retries exist to absorb noise, and they absorb real defects just as well. `frontend/tests/README.md` records what the numbers were and which bug this hid.
+`lefthook.yml` runs `scripts/pre_push_e2e.py` on every push. It classifies each pushed commit's diff against `origin/develop` with the same `scripts/ci-changed-areas.sh`, and runs the container suite when `e2e=true`. Do not add a second list of paths. If the classification fails, in git or in the script, the suite runs.
+
+- **`e2e` is the frontend area with every `*.md` left out.** No spec renders a `.md`. A failure while leaving the Markdown out sets `e2e=true`. The hook diffs with `--no-renames`, so a `.ts` renamed to `.md` still runs the suite.
+- **A Python change does not run it.** No backend runs in the suite: `frontend/tests/fixtures.ts` mocks every route from `fixtures.json`, and a backend contract test checks that file against the real response models.
+- **The hook refuses what it cannot test.** The container mounts `frontend/` from disk, so the pushed commit must be this worktree's HEAD, with nothing uncommitted under `frontend/`. No `docker` on PATH also blocks the push, since no CI job would catch the failure.
+- **Runs take turns.** Every worktree shares the container's `node_modules` volume. The `_playwright-container` recipe holds a lock in the shared git directory through `scripts/run_locked.py`, so a run started by hand waits too.
+- **The diff is against `origin/develop`, not the branch's remote SHA.** So a branch that touches the frontend runs the suite on every push. The remote SHA may be a commit the hook never tested, such as one the `@claude` workflow pushed.
+- **`--retries=0` stays.** Retries absorb real defects as well as noise. `frontend/tests/README.md` records the bug they hid.
+
+Nothing in GitHub runs the suite, so Dependabot PRs, commits made on GitHub, commits the `@claude` workflow pushes and PRs from forks do not get it. The root `AGENTS.md` says what to do about them, and [ADR-026](../../../docs/decisions/026-e2e-suite-in-the-pre-push-hook.md) says why the suite is not in CI.
+
+## Deploys
+
+`deploy-frontend.yml` and `deploy-backend.yml` do have `paths:`: no required check depends on them. Their `!` patterns leave out files that never reach the build, and must come after the pattern they narrow. Exclude a path only after checking that the Vite build or the backend image does not read it.

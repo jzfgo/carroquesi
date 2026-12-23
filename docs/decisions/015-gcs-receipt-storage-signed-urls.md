@@ -99,7 +99,7 @@ IAM round-trip.
 
 **Signed PUT keeps large bodies out of Cloud Run.** Proxying 10 MB uploads
 through the backend would hold request slots for the slowest mobile
-connection in the household. The signature's content-type and length
+connection among the list's members. The signature's content-type and length
 conditions preserve the limits the backend would otherwise have enforced by
 inspecting the body.
 
@@ -148,7 +148,7 @@ knob with no behavior attached.
 
 ## Cost
 
-Rough math: a household scans on the order of 10 receipts a month at ~2 MB
+Rough math: a list scans on the order of 10 receipts a month at ~2 MB
 each — about 0.25 GB per list per year. Standard EU regional storage is
 ~$0.023/GB/month, so even a hundred active lists a year in costs well under
 $1/month; operations (Class A writes, Class B reads) at these request counts

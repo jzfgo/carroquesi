@@ -675,6 +675,8 @@ export default function ReceiptScanSheet({
             setResolveDirty(true)
           }}
           onRequestScan={() => setBarcodeScanning(true)}
+          scannedCode={resolveEan}
+          onClearScannedCode={() => setResolveEan(null)}
           onAssign={assign}
           onBack={() => setResolvingIndex(null)}
           state={lineStates[resolvingIndex]}

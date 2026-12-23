@@ -31,7 +31,7 @@ Use Firebase exclusively for authentication (Google Sign-In + JWT issuance). All
 
 **Relational data fits a relational model.** Lists, members, items, invites, price history, and receipt scans have clear foreign-key relationships and benefit from joins, transactions, and constraints. Modeling this in Firestore requires denormalization and either duplicated data or costly client-side joins.
 
-**Business logic belongs in one place.** Rules like "bump `updated_at` on item writes", "enforce same-day guard on price deletion", and "require explicit invite acceptance before granting access" are easy to enforce in FastAPI route handlers and are testable in isolation. In a Firestore-only stack, these would live in Security Rules or Cloud Functions — harder to test, harder to reason about.
+**Business logic belongs in one place.** Rules like "bump `updated_at` on item writes", "refuse to clear a price once its purchase is closed", and "require explicit invite acceptance before granting access" are easy to enforce in FastAPI route handlers and are testable in isolation. In a Firestore-only stack, these would live in Security Rules or Cloud Functions — harder to test, harder to reason about.
 
 **SQL migrations are a first-class workflow.** Alembic gives us versioned, reviewable schema changes. Firestore schema evolution is implicit and harder to audit.
 

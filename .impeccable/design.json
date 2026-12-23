@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-19T16:30:34Z",
+  "generatedAt": "2026-12-21T23:29:03Z",
   "title": "Design System: CarroQueSí",
   "extensions": {
     "colorMeta": {
@@ -321,7 +321,7 @@
       },
       "written": {
         "displayName": "Written",
-        "purpose": "Content the household wrote: calc(21px * var(--written-scale)). Face provisional; a runtime appearance setting is planned.",
+        "purpose": "Content the members wrote: calc(21px * var(--written-scale)). Face provisional; a runtime appearance setting is planned.",
         "opticalScale": 0.9,
         "measuredCapHeight": "13.03px at 18.9px size"
       },
@@ -456,6 +456,11 @@
         "name": "dur-slow",
         "value": "320ms",
         "purpose": "Sheet and filter-bar transitions."
+      },
+      {
+        "name": "dur-draw",
+        "value": "700ms",
+        "purpose": "Drawing a chart, and nothing else."
       }
     ],
     "hitTargets": [
@@ -616,7 +621,7 @@
   ],
   "narrative": {
     "northStar": "El Ticket",
-    "overview": "_El ticket_ is what a receipt is called in Spain, and it is the whole idea. This is not a shopping-list app that happens to store prices; it is a list that **becomes a receipt as you shop**. Before the shop, a line is an instruction — six of these, that brand, that shop. After the shop, the same line is a record — what was actually bought, what it actually cost. Two different documents, so two different voices: you **write** the list; the till **prints** the receipt.\n\nThe physical model is **paper on a plain ground**. An open list is a sheet (`--paper-0`) lying on the ground (`--ground`): one soft, neutral colour that the header, the space between sheets and the system bars all share, so the screen reads as one surface with paper on it. The sheets bleed to the screen edge, like the cards of the GitHub app. Handwriting (Patrick Hand SC) is what the household wrote; mono (JetBrains Mono) is what a machine printed; both sheets carry their titles in the app's serif, because on real stock the header is pre-printed. On either sheet, ink is **grayscale**: the two hands already carry the state, so colour has nothing left to do there.\n\n**The paper stays inside the list** (_el papel se queda dentro de la lista_, `16c`). Sheet, perforation and handwriting are the language of an _open list_; everywhere else — dashboard, sign-up, settings, search — is the same ground with flat interface on it. So entering a list means something. That confinement is the single most load-bearing decision in the system.",
+    "overview": "_El ticket_ is what a receipt is called in Spain, and it is the whole idea. This is not a shopping-list app that happens to store prices; it is a list that **becomes a receipt as you shop**. Before the shop, a line is an instruction — six of these, that brand, that shop. After the shop, the same line is a record — what was actually bought, what it actually cost. Two different documents, so two different voices: you **write** the list; the till **prints** the receipt.\n\nThe physical model is **paper on a plain ground**. An open list is a sheet (`--paper-0`) lying on the ground (`--ground`): one soft, neutral colour that the header, the space between sheets and the system bars all share, so the screen reads as one surface with paper on it. The sheets bleed to the screen edge, like the cards of the GitHub app. Handwriting (Patrick Hand SC) is what the list's members wrote; mono (JetBrains Mono) is what a machine printed; both sheets carry their titles in the app's serif, because on real stock the header is pre-printed. On either sheet, ink is **grayscale**: the two hands already carry the state, so colour has nothing left to do there.\n\n**The paper stays inside the list** (_el papel se queda dentro de la lista_, `16c`). Sheet, perforation and handwriting are the language of an _open list_; everywhere else — dashboard, sign-up, settings, search — is the same ground with flat interface on it. So entering a list means something. That confinement is the single most load-bearing decision in the system.",
     "keyCharacteristics": [
       "One full-bleed sheet on the ground, the receipt stack below it, all of one stock",
       "Handwriting for intent, monospace for record, serif for pre-printed",
@@ -629,12 +634,12 @@
     "rules": [
       {
         "name": "The Grayscale Ink Rule",
-        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the household wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field label carries a quiet monospace glyph (`Aa`, `#`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a control; it echoes the Smart Input bar's sigils alongside the word rather than replacing it. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full.",
+        "body": "**The Grayscale Ink Rule** (_dentro de la hoja, solo tinta_, rule 2, `11c`). Inside a sheet, ink is achromatic, and what the members wrote is _written_: names, quantities, brands, shops, prices, totals are ink, with no UI glyph ever replacing a word of content. Icons live in the affordance — the circle, the chevron, the pencil. One declared exception sits in the item ficha's «Producto» section. Each field label carries a quiet monospace glyph (`Aa`, `#`, `≈`, `+`, `*`, `@`, `|`) in `--ink-2`. The glyph is neither content nor a control; it echoes the Smart Input bar's sigils alongside the word rather than replacing it. `Aa` (Nombre) and `≈` (Categoría) have no sigil in the bar. `tinta` and `verde` both resolve to `--ink-1` on paper, and that is the point: the typography already encodes who wrote each line, so colour would repeat a signal that is carried better. This governs **content**, not controls — the status circle keeps its colour because it is an affordance reporting its own state, not ink on paper. Outside a sheet the palette applies in full. One more exception is the series of a chart: the price history draws one line per store or brand in the chart colours (`--chart-1` to `--chart-8`), and the dot on each row is the legend. The names and figures beside them stay ink.",
         "section": "colors"
       },
       {
         "name": "The Surface-Relative Ink Rule",
-        "body": "**The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract — it passes _over something_. Measured: `--ink-2` is valid on `--paper-0` (5.19:1 in light, 5.93:1 in dark), on `--surface` (5.46:1 / 5.44:1) and on `--ground` (4.75:1 in light, 6.66:1 in dark). The light ground is the tightest pairing: do not darken the ground beneath it or lighten `--ink-2` without measuring again. It is **not** valid on the recessed rungs (4.38:1 on `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1` (9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in `--ink-2`, which gives 5.46:1 in light and 5.44:1 in dark instead of decorative `--ink-3`. Single-character sigils use `--font-mono` at 17px / 500; `Aa` uses 14px / 500 at `-0.04em` tracking. The same duty applies to every new pairing: measure against the surface it will actually sit on, in both lights.",
+        "body": "**The Surface-Relative Ink Rule** (_la tinta se elige por la superficie que hay detrás_, rule 4, `11c`). A token does not pass or fail in the abstract — it passes _over something_. Measured: `--ink-2` is valid on `--paper-0` (5.19:1 in light, 5.93:1 in dark), on `--surface` (5.46:1 / 5.44:1) and on `--ground` (4.75:1 in light, 6.66:1 in dark). The light ground is the tightest pairing: do not darken the ground beneath it or lighten `--ink-2` without measuring again. It is **not** valid on the recessed rungs (4.38:1 on `--paper-1` in light, 4.35:1 in dark), where secondary text becomes `--ink-1` (9.5:1 / 8.0:1). The item ficha's leading field glyphs sit on `--surface` in `--ink-2`, which gives 5.46:1 in light and 5.44:1 in dark instead of decorative `--ink-3`. Single-character sigils use `--font-mono` at 17px / 500; `≈` is one of them; `Aa` uses 14px / 500 at `-0.04em` tracking. The same duty applies to every new pairing: measure against the surface it will actually sit on, in both lights.",
         "section": "colors"
       },
       {
@@ -664,7 +669,7 @@
       },
       {
         "name": "The Tabular Numerals Rule",
-        "body": "**The Tabular Numerals Rule.** Every figure in the **amount column** — price, unit price, total — plus every EAN is `font-variant-numeric: tabular-nums` in JetBrains Mono. Amounts must stay aligned across rows; proportional digits break the column and the column is the point. The exception is the quantity on a pending line: it sits inline in the meta row, it is something the household _wrote_, and alignment is not a property an inline figure has.",
+        "body": "**The Tabular Numerals Rule.** Every figure in the **amount column** — price, unit price, total — plus every EAN is `font-variant-numeric: tabular-nums` in JetBrains Mono. Amounts must stay aligned across rows; proportional digits break the column and the column is the point. The exception is the quantity on a pending line: it sits inline in the meta row, it is something the members _wrote_, and alignment is not a property an inline figure has.",
         "section": "typography"
       },
       {

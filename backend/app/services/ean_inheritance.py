@@ -2,7 +2,7 @@ from sqlmodel import Session, col, select
 
 from app.db.models import BarcodeCache, ListItem
 from app.services.fold import fold_name
-from app.services.pack_from_name import format_from_ean, format_from_off, has_size
+from app.services.pack_from_name import format_from_ean, format_from_openfoodfacts, has_size
 from app.services.quantity import UNIT_TO_BASE
 
 
@@ -20,9 +20,9 @@ def _only(eans: list[str]) -> str | None:
     return eans[0] if len(eans) == 1 else None
 
 
-def _off_size(session: Session, ean: str) -> tuple | None:
+def _openfoodfacts_size(session: Session, ean: str) -> tuple | None:
     cached = session.exec(select(BarcodeCache).where(BarcodeCache.ean == ean)).first()
-    pack = format_from_off(cached.quantity if cached else None)
+    pack = format_from_openfoodfacts(cached.quantity if cached else None)
     if pack is None:
         return None
     return _size(pack["count"], pack["content"], pack["unit"])
@@ -52,7 +52,9 @@ def _known_ean(session: Session, item: ListItem) -> str | None:
         if matched:
             return _only(matched)
         sizeless = [ean for ean, found in sizes.items() if not found]
-        return _only([ean for ean in sizeless if _off_size(session, ean) in (None, wanted)])
+        return _only(
+            [ean for ean in sizeless if _openfoodfacts_size(session, ean) in (None, wanted)]
+        )
     return _only(list(sizes))
 
 

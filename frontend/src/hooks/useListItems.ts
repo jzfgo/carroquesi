@@ -7,11 +7,10 @@ import {
   getListMembers,
   getListStores,
   getListUpdatedAt,
-  logPrice,
   updateItem,
-  updatePrice,
 } from '../lib/api'
 import { AVATAR_COLORS } from '../lib/avatarColors'
+import { categoryName } from '../lib/categories'
 import { isOnline } from '../lib/connectivity'
 import { foldText } from '../lib/foldText'
 import { isTripOpen } from '../lib/isTripOpen'
@@ -32,6 +31,24 @@ const OFFLINE_TOAST = 'Sin conexión'
 const UNPURCHASE_GRACE_MS = 15 * 60 * 1000
 
 type Status = 'loading' | 'error' | 'success'
+
+function withPatch(
+  item: ListItem,
+  patch: Parameters<typeof updateItem>[3],
+): ListItem {
+  const { category, ...fields } = patch
+  const next = { ...item, ...fields } as ListItem
+  if (fields.price !== undefined) next.price_before = null
+  if (fields.price === null) next.price_store = null
+  if (category === undefined) return next
+  const name =
+    category === item.category?.id ? item.category.name : categoryName(category)
+  return {
+    ...next,
+    category: { id: category, name: name ?? category },
+    category_source: 'typed',
+  }
+}
 
 function toMember(m: BackendMember, index: number): Member {
   return {
@@ -358,11 +375,7 @@ export function useListItems(
         const stores = withOwnBrandStore(patch.brand, base)
         if (stores !== base) patch = { ...patch, stores }
       }
-      setItems(
-        snapshot.map((i) =>
-          i.id === itemId ? ({ ...i, ...patch } as ListItem) : i,
-        ),
-      )
+      setItems(snapshot.map((i) => (i.id === itemId ? withPatch(i, patch) : i)))
       markWritten(itemId)
       try {
         const saved = await updateItem(getToken, listId, itemId, patch)
@@ -402,54 +415,6 @@ export function useListItems(
     [getToken, listId, showToast, markWritten, suspectListGone],
   )
 
-  const savePrice = useCallback(
-    async (
-      itemId: string,
-      amount: number,
-      pricePer: 'KILOGRAM' | null,
-      store: string | null,
-      purchasedQuantity?: string | null,
-    ) => {
-      if (!isOnline()) {
-        showToast(OFFLINE_TOAST)
-        return
-      }
-      const item = itemsRef.current.find((i) => i.id === itemId)
-      const payload = { amount, price_per: pricePer, store }
-      const fn = item?.price != null ? updatePrice : logPrice
-      try {
-        await fn(getToken, listId, itemId, payload)
-
-        if (purchasedQuantity !== undefined) {
-          await updateItem(getToken, listId, itemId, {
-            purchased_quantity: purchasedQuantity,
-          })
-        }
-      } catch (err) {
-        suspectListGone(err)
-        throw err
-      }
-
-      setItems((prev) =>
-        prev.map((i) =>
-          i.id === itemId
-            ? {
-                ...i,
-                price: amount,
-                price_per: pricePer,
-                price_store: store,
-                ...(purchasedQuantity !== undefined
-                  ? { purchased_quantity: purchasedQuantity }
-                  : {}),
-              }
-            : i,
-        ),
-      )
-      markWritten(itemId)
-    },
-    [getToken, listId, markWritten, showToast, suspectListGone],
-  )
-
   const displayStore = useMemo(() => {
     const byKey = new Map(
       storeEntries.map((e) => [e.store_key, e.display_name]),
@@ -484,7 +449,6 @@ export function useListItems(
     addItem,
     correctItem,
     removeItem,
-    savePrice,
     retry: fetchAll,
   }
 }

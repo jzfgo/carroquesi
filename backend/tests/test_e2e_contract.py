@@ -94,8 +94,6 @@ def test_e2e_fixtures_match_backend_schemas():
     assert_exact(item_model, data["SEED_CREATED_ITEM"])
     assert_exact(item_model, data["SEED_IMPULSE_ITEM"])
     prices_path = "/lists/{list_id}/items/{item_id}/prices"
-    assert_exact(response_model("POST", prices_path), data["SEED_PRICE_ENTRY"])
-    assert_exact(response_model("PATCH", prices_path), data["SEED_PRICE_ENTRY"])
     assert_exact(response_model("GET", prices_path), data["SEED_PRICE_HISTORY"])
     assert_exact(
         response_model("POST", "/lists/{list_id}/receipt-prices"),

@@ -12,12 +12,14 @@ export type ReportPref = S['ReportPref']
 export type Suggestion = S['SuggestionRead']
 export type DueSuggestion = S['DueSuggestionRead']
 export type BarcodeRead = Required<S['BarcodeRead']>
+export type CategoryRead = S['CategoryRead']
 export type ChainRead = S['ChainRead']
 export type LabelRead = S['LabelRead']
-export type PriceEntry = Required<S['PriceEntry']>
-export type PriceHistoryResponse = Required<
-  Omit<S['PriceHistoryResponse'], 'entries'>
-> & { entries: PriceEntry[] }
+export type PriceHistoryEntry = Required<S['PriceHistoryEntry']>
+export type PriceHistoryResponse = Omit<
+  S['PriceHistoryResponse'],
+  'entries'
+> & { entries: PriceHistoryEntry[] }
 export type ListUpdatedAt = S['ListUpdatedAtRead']
 export type PurchaseRead = Required<S['PurchaseRead']>
 export type PurchaseSummary = Required<Omit<S['PurchaseSummary'], 'items'>> & {

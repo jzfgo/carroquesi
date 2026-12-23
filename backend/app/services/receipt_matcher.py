@@ -2,13 +2,11 @@ import re
 import unicodedata
 
 from rapidfuzz import fuzz
-from sqlmodel import Session, select
 
-from app.db.models import ListItem, ReceiptNameMapping
+from app.db.models import ListItem
 from app.schemas.items import PackFormat
 from app.schemas.receipt import MatchedLine, ParsedLine, UnmatchedLine
 from app.services.pack_from_name import format_in_name, name_without_format
-from app.services.store_key import store_key
 
 MATCH_THRESHOLD = 70
 SUGGEST_THRESHOLD = 55
@@ -21,23 +19,10 @@ def normalise(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _lookup_mapping(
-    store: str | None, norm_name: str, session: Session
-) -> ReceiptNameMapping | None:
-    if not store:
-        return None
-    stmt = select(ReceiptNameMapping).where(
-        ReceiptNameMapping.store == store_key(store),
-        ReceiptNameMapping.receipt_name == norm_name,
-    )
-    return session.exec(stmt).first()
-
-
 def match_lines(
     lines: list[ParsedLine],
-    store: str | None,
     purchased_items: list[ListItem],
-    session: Session,
+    learned: dict[str, list[str]],
 ) -> tuple[list[MatchedLine], list[UnmatchedLine]]:
     matched: list[MatchedLine] = []
     unmatched: list[UnmatchedLine] = []
@@ -64,32 +49,30 @@ def match_lines(
         found = format_in_name(line.name)
         pack = PackFormat(**found[1]) if found else None
 
-        mapping = _lookup_mapping(store, norm, session)
-        if mapping:
-            mapped_name = normalise(name_without_format(mapping.item_name))
-            item = next(
-                (
-                    i
-                    for i in purchased_items
-                    if free(i) and normalise(name_without_format(i.name)) == mapped_name
-                ),
-                None,
-            )
-            if item:
-                assigned.add(item.id)
-                matched.append(
-                    MatchedLine(
-                        receipt_name=line.name,
-                        item_id=item.id,
-                        item_name=item.name,
-                        price_type=line.price_type,
-                        unit_price=line.unit_price,
-                        quantity=line.quantity,
-                        line_total=line.line_total,
-                        pack=pack,
-                    )
+        item = next(
+            (
+                i
+                for learned_name in learned.get(norm, [])
+                for i in purchased_items
+                if free(i) and normalise(name_without_format(i.name)) == learned_name
+            ),
+            None,
+        )
+        if item:
+            assigned.add(item.id)
+            matched.append(
+                MatchedLine(
+                    receipt_name=line.name,
+                    item_id=item.id,
+                    item_name=item.name,
+                    price_type=line.price_type,
+                    unit_price=line.unit_price,
+                    quantity=line.quantity,
+                    line_total=line.line_total,
+                    pack=pack,
                 )
-                continue
+            )
+            continue
 
         best_score = 0
         best_item: ListItem | None = None

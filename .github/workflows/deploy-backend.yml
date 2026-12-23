@@ -18,6 +18,10 @@ on:
     branches: [main, develop]
     paths:
       - 'backend/**'
+      # Not in the image: backend/.dockerignore is an allowlist without them.
+      # Order matters: an exclusion only works after the pattern it narrows.
+      - '!backend/tests/**'
+      - '!backend/AGENTS.md'
       - '.github/workflows/deploy-backend.yml'
   # Manual deploys (first staging deploy, re-deploys without a code change).
   # Pick the branch in the dispatch UI; the environment follows the ref.

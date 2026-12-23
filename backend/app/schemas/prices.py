@@ -1,18 +1,16 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
+from app.schemas.categories import CategoryRead
 from app.schemas.items import PackFormat
 
 
-class PriceCreate(BaseModel):
-    amount: float = Field(gt=0)
-    price_per: Literal["KILOGRAM"] | None = None
-    store: str | None = None
-
-
-class PriceEntry(BaseModel):
+class PriceHistoryEntry(BaseModel):
+    name: str
+    brand: str | None
+    own: bool
     amount: float | None
     price_per: Literal["KILOGRAM"] | None
     store: str | None
@@ -25,4 +23,6 @@ class PriceEntry(BaseModel):
 
 
 class PriceHistoryResponse(BaseModel):
-    entries: list[PriceEntry]
+    entries: list[PriceHistoryEntry]
+    category: CategoryRead | None
+    store_order: list[str]

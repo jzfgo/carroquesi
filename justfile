@@ -54,11 +54,12 @@ test:
     just frontend test
     just backend test
 
-# Test repo tooling: agent guardrail hooks, the CI changed-area filter and the
-# dev server supervisor (no deps — runs on a bare checkout, same as the CI job)
+# Test repo tooling: agent guardrail hooks, the CI changed-area filter,
+# the e2e pre-push hook and the dev server supervisor (no deps — runs on a bare checkout, same as the CI job)
 test-tooling:
     python3 .claude/hooks/test_hooks.py
     python3 scripts/test-ci-changed-areas.py
+    python3 scripts/test-pre-push-e2e.py
     uv run --project backend --no-sync python scripts/test-comment-ratchet.py
     python3 .agents/skills/devserver/devctl/test_devctl.py
 

@@ -1,7 +1,7 @@
 # ADR-019: Name and brand name the product; the EAN names the format
 
 **Status:** Accepted  
-**Date:** 2026-11-15
+**Date:** 2026-11-15 (amended 2026-12-22: the price history covers a category)
 
 ## Context
 
@@ -28,7 +28,19 @@ compare folded, like the pending guard below: «Plátanos» and «platanos» are
 one product. One helper builds the key (`product_key` in
 `app/services/fold.py`), and the price history, the insights and
 `bought_by_weight` all use it. The price history reads only the item's own
-list: another household's prices never show.
+list: another list's prices never show.
+
+**The price history covers the category when there is one** (JAV-400,
+amended 2026-12-22). With a category ([ADR-025](025-generic-product-level.md)),
+the history holds every product of that category in the list, whatever its
+name, brand or format, so two brands of whole milk compare. The source of the
+category does not matter: a guess from the AI counts like any other, and the
+item sheet marks it as a guess. A wrong guess mixes the history on screen until
+someone corrects the category; it changes no stored price. A product with no
+category, or with one that is not in the vocabulary, keeps a history of its
+own. The product key does not change: it finds the product's category, and it
+marks which purchases are this product's (`own`). The measure is the one most
+purchases have, and the price of the package counts as one.
 
 **The EAN names the format.** What belongs to the format still keys on the
 EAN first (`bought_by_weight`). Scanning an EAN resolves to name, brand and
@@ -43,7 +55,7 @@ can give the EAN a wrong format. We accept this: the review shows the read
 format before the save, and the case is rare.
 A new line with an EAN takes its format from the list's last line with
 that EAN. With none, it takes the package size Open Food Facts gives for
-the code, when that size is plain («1,5 l», «6 x 33 cl»). The household's
+the code, when that size is plain («1,5 l», «6 x 33 cl»). The list's
 own lines come first: they record what it bought, and Open Food Facts is
 crowd-typed.
 A new line with no EAN, from any path, inherits one from the same list's
@@ -57,9 +69,10 @@ a line sold by weight inherit nothing, and neither does a rename
 (`services/ean_inheritance.py`). A line sold by weight lends no EAN
 either. The inherited EAN brings its format like a scanned one when the
 line has no size yet; a size the line already has stays, even a copied
-one, since it picked the EAN. The duplicate check sees the inherited
-EAN: a pending line with that EAN under another name makes the add a
-duplicate.
+one, since it picked the EAN. The duplicate check ignores the inherited
+EAN, as it is a guess: only the EAN the client sent, or the one copied
+from the re-bought line, matches a pending line under another name. The
+user would not understand a refusal for an EAN they never gave.
 A format copied from another line, by EAN or by re-buy, is a guess on the
 new line, even when it was typed by hand on the line it came from. A typed
 format is protected only on the line it was typed on, so a format typed in
@@ -119,7 +132,7 @@ guard would refuse is never offered.
 ## Considered
 
 - **Keep grouping by EAN.** Each format keeps a clean history, but the
-  household never sees that the 5 L jug is cheaper per litre, which is the
+  user never sees that the 5 L jug is cheaper per litre, which is the
   point of normalising.
 - **A product entity with formats under it.** The right model in the long
   run, but a large change to every write path. Tracked separately.

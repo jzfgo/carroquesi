@@ -7,8 +7,8 @@ from sqlmodel import select
 from app.db.models import BarcodeCache
 from app.dependencies import CurrentSession, CurrentUser, require_member
 from app.schemas.barcode import BarcodeRead
-from app.services.off_product import OffUnavailable, fetch_product
-from app.services.pack_from_name import format_from_off, format_in_list
+from app.services.openfoodfacts_product import OpenFoodFactsUnavailable, fetch_product
+from app.services.pack_from_name import format_from_openfoodfacts, format_in_list
 from app.services.store_key import store_key
 
 router = APIRouter(tags=["barcode"])
@@ -32,7 +32,7 @@ def _to_read(entry: BarcodeCache, list_pack: dict | None = None) -> BarcodeRead:
         name=entry.name,
         brand=entry.brand,
         stores=_parse_stores(entry.stores),
-        pack=format_from_off(entry.quantity),
+        pack=format_from_openfoodfacts(entry.quantity),
         list_pack=list_pack,
     )
 
@@ -54,7 +54,7 @@ def get_barcode(
 
     try:
         found = fetch_product(ean)
-    except OffUnavailable:
+    except OpenFoodFactsUnavailable:
         raise HTTPException(status_code=503, detail="Open Food Facts unavailable") from None
     if found is None:
         if list_pack is not None:

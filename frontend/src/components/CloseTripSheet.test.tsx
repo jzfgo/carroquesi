@@ -81,7 +81,11 @@ function item(over: Partial<ListItem> = {}): ListItem {
 }
 
 beforeEach(() => {
-  vi.mocked(getPriceHistory).mockResolvedValue({ entries: [] })
+  vi.mocked(getPriceHistory).mockResolvedValue({
+    entries: [],
+    category: null,
+    store_order: [],
+  })
   vi.mocked(closePurchase).mockResolvedValue({} as never)
   vi.mocked(getPurchaseItems).mockResolvedValue([])
   vi.mocked(updateItem).mockResolvedValue({} as never)
@@ -255,8 +259,13 @@ test('a proto close defaults its date to the day it covered, not today', async (
 
 test('«Confirmar los precios sugeridos» applies the inherited price, and a dismiss asks before dropping it', async () => {
   vi.mocked(getPriceHistory).mockResolvedValue({
+    category: null,
+    store_order: [],
     entries: [
       {
+        name: 'Leche',
+        brand: null,
+        own: true,
         amount: 2.5,
         price_per: null,
         store: 'Mercadona',
@@ -414,8 +423,13 @@ test('a line with no reduced label closes as not reduced', async () => {
 
 test('a reduced price is never suggested again', async () => {
   vi.mocked(getPriceHistory).mockResolvedValue({
+    category: null,
+    store_order: [],
     entries: [
       {
+        name: 'Leche',
+        brand: null,
+        own: true,
         amount: 1.9,
         price_per: null,
         store: 'Mercadona',
@@ -427,6 +441,9 @@ test('a reduced price is never suggested again', async () => {
         pack: null,
       },
       {
+        name: 'Leche',
+        brand: null,
+        own: true,
         amount: 2.5,
         price_per: null,
         store: 'Mercadona',
@@ -812,4 +829,44 @@ test('a line whose format went back to its name closes with the undo', async () 
     undo_pack_from_name: true,
   })
   expect(body.lines[0]).not.toHaveProperty('pack')
+})
+
+test('the price of another product of the category is never suggested', async () => {
+  const entry = {
+    name: 'Leche',
+    price_per: null,
+    store: 'Mercadona',
+    quantity: '1',
+    is_sin_precio: false,
+    reduced: false,
+    price_before: null,
+    pack: null,
+  }
+  vi.mocked(getPriceHistory).mockResolvedValue({
+    category: { id: 'en:milks', name: 'Leches' },
+    store_order: ['mercadona'],
+    entries: [
+      {
+        ...entry,
+        brand: 'Pascual',
+        own: false,
+        amount: 9.99,
+        purchased_at: '2026-07-01T09:00:00',
+      },
+      {
+        ...entry,
+        brand: null,
+        own: true,
+        amount: 2.5,
+        purchased_at: '2026-06-01T09:00:00',
+      },
+    ],
+  })
+  renderSheet([item({ id: 'a', name: 'Leche', price: null, quantity: '1' })])
+  await waitFor(() =>
+    expect(
+      screen.getByText(/Confirmar el precio sugerido/),
+    ).toBeInTheDocument(),
+  )
+  expect(screen.queryByText(/9,99/)).not.toBeInTheDocument()
 })
