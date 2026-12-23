@@ -54,7 +54,7 @@ Confirmed and shipped:
 - Smart Input bar with a sigil syntax (`+qty`, `#brand`, `@store`, `|EAN`) for fast entry, alongside plain typing.
 - Suggestions from purchase history, and due-again prompts.
 - Barcode lookup with caching.
-- Receipt scanning: client-side parse via Gemini → backend fuzzy match → user review → apply. Behind a feature flag, default off.
+- Receipt scanning: the backend reads the file with Gemini and fuzzy-matches its lines → user review → apply. Behind a feature flag, default off.
 - Web Push via FCM, on item add and on first purchase only. Un-purchasing is a correction and stays silent. Enabled by default; token presence *is* the on/off state.
 - Each member has at most one default list, set explicitly, never inferred — the target of the Siri Shortcuts `"default"` resolver ([ADR-007](docs/decisions/007-per-user-default-list.md)).
 - Non-browser access (Siri Shortcuts) via a static per-user API key, stored hashed ([ADR-006](docs/decisions/006-api-key-auth-for-non-browser-clients.md)).

@@ -258,8 +258,9 @@ This is a new backend dependency, with its service credential in Cloud
 Run. ADR-004 called Gemini from the browser to keep the large receipt
 image off the backend and the API key out of the bundle. Neither applies
 here: a batch of names has no image, and the key stays server-side. The
-browser call has an on-device fallback; a backend call has none, and that
-is accepted. *(Amended 2026-12-21: the canonical deployment uses
+browser call had an on-device fallback; a backend call has none, and that
+is accepted. *(Amended 2026-12-24: receipts are read on the backend too,
+ADR-004.)* *(Amended 2026-12-21: the canonical deployment uses
 `gemini-helium` on Vertex AI, which answers only in the `global` region,
 so names may be processed outside the EU. The consent text says so. The
 region is set with the client library's own settings, not one of ours.)*
