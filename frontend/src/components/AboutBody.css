@@ -1,0 +1,47 @@
+.about {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--gutter) 0;
+}
+
+.about__title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink-0);
+}
+
+.about__text {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-14);
+  line-height: 1.5;
+  color: var(--ink-1);
+}
+
+.about__version {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-12-5);
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+.about__eyebrow {
+  margin: 0;
+  padding: var(--space-5) 0 var(--space-2);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.about__link {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

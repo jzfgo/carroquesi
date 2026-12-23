@@ -77,10 +77,20 @@ for (const { name: themeName, colorScheme } of THEMES) {
       await page.getByRole('button', { name: 'Ajustes' }).click()
       await expect(page.getByRole('dialog', { name: 'Ajustes' })).toBeVisible()
       await expect(page.getByText('Salir de la cuenta')).toBeVisible()
-      await page
-        .locator('.settings-sheet__version')
-        .evaluate((el) => (el.textContent = 'v0.0.0'))
       await expectScreenshot(page, `settings-sheet-${themeName}.png`)
+    })
+
+    test('settings open the about view', async ({ page }) => {
+      await assertDashboardLoaded(page)
+      await page.getByRole('button', { name: 'Ajustes' }).click()
+      await page.getByRole('button', { name: 'Acerca de' }).click()
+      await expect(
+        page.getByRole('link', { name: 'Open Food Facts' }),
+      ).toBeVisible()
+      await page
+        .locator('.about__version')
+        .evaluate((el) => (el.textContent = 'v0.0.0'))
+      await expectScreenshot(page, `about-${themeName}.png`)
     })
 
     test('the first scan attempt asks for consent', async ({ page }) => {
