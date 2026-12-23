@@ -171,17 +171,29 @@ def test_an_unpurchase_past_the_grace_window_does_not_clear_the_price(
 @pytest.mark.parametrize(
     "patch",
     [
-        {"price": 0},
-        {"price": -1},
         {"price_per": "KILOGRAM"},
         {"price_per": None},
         {"price": None, "price_per": "KILOGRAM"},
     ],
 )
-def test_an_incomplete_or_worthless_price_is_refused(client: TestClient, list_id: str, patch: dict):
+def test_an_incomplete_price_is_refused(client: TestClient, list_id: str, patch: dict):
     url, _ = _line(client, list_id, price=1.02)
 
     assert client.patch(url, json=patch).status_code == 422
+
+
+@pytest.mark.parametrize("price", [0, -0.0, -1])
+def test_a_price_not_above_zero_is_refused_with_one_message(
+    client: TestClient, list_id: str, price: float
+):
+    url, _ = _line(client, list_id, price=1.02)
+
+    refused = client.patch(url, json={"price": price})
+
+    assert (refused.status_code, refused.json()["detail"]) == (
+        422,
+        "price must be greater than 0",
+    )
 
 
 def _send_raw_json(client: TestClient, method: str, url: str, body: str):

@@ -1077,7 +1077,10 @@ export interface components {
             /** Name */
             name: string;
             pack?: components["schemas"]["PackFormat"] | null;
-            /** Price */
+            /**
+             * Price
+             * @description 0 or more.
+             */
             price?: number | null;
             /** Price Per */
             price_per?: "KILOGRAM" | null;

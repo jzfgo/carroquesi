@@ -505,6 +505,7 @@
                 "type": "null"
               }
             ],
+            "description": "0 or more.",
             "title": "Price"
           },
           "price_per": {

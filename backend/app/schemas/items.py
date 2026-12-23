@@ -51,7 +51,7 @@ class ItemCreate(BaseModel):
     brand: str | None = None
     stores: list[str] = Field(default_factory=list)
     ean: str | None = None
-    price: float | None = None
+    price: float | None = Field(default=None, description="0 or more.")
     price_per: Literal["KILOGRAM"] | None = None
     price_store: str | None = None
     pack: PackFormat | None = None

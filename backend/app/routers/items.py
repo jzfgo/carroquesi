@@ -149,12 +149,7 @@ def update_item(
     item = session.get(ListItem, item_id)
     if item is None or item.list_id != lst.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
-    reject_bad_amount(body.price, "price")
-    if body.price == 0:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="price must be greater than 0",
-        )
+    reject_bad_amount(body.price, "price", positive=True)
     was_purchased = item.purchased_at is not None
     key_before = product_key(item.name, item.brand)
     data = body.model_dump(exclude_unset=True)
