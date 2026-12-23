@@ -56,7 +56,7 @@ export type PurchaseCloseBody = S['PurchaseCloseBody']
 export type PurchaseManualBody = S['PurchaseManualBody']
 export type PurchasePatchBody = S['PurchasePatchBody']
 
-export type PriceType = S['ParsedLine']['price_type']
+export type PriceType = S['MatchedLine']['price_type']
 
 export interface ParsedInput {
   name: string

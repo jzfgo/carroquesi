@@ -82,6 +82,3 @@ characters) without a brittle parsing layer.
   malformed time becomes midnight, the same as no time: it only loses the order
   within one day. A malformed date becomes null, because a garbled date could
   point anywhere. A negative total becomes null too.
-- **`POST /lists/{list_id}/receipt`**, which takes a receipt already read, stays
-  for open copies of older app versions. Firebase App Check stays enforced on the
-  Firebase AI API for the same reason. Both go once those versions are gone.

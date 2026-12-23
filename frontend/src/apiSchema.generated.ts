@@ -613,26 +613,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/lists/{list_id}/receipt": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Scan Receipt
-         * @description Matches a receipt the client already read. Kept for app versions that read receipts in the browser; new clients send the file to /receipt-scans.
-         */
-        post: operations["scan_receipt_lists__list_id__receipt_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/lists/{list_id}/receipt-prices": {
         parameters: {
             query?: never;
@@ -1426,22 +1406,6 @@ export interface components {
             /** Unit */
             unit?: ("g" | "kg" | "ml" | "cl" | "dl" | "l") | null;
         };
-        /** ParsedLine */
-        ParsedLine: {
-            /** Line Total */
-            line_total: number;
-            /** Name */
-            name: string;
-            /**
-             * Price Type
-             * @enum {string}
-             */
-            price_type: "UNIT" | "KILOGRAM" | "MULTI";
-            /** Quantity */
-            quantity?: number | null;
-            /** Unit Price */
-            unit_price: number;
-        };
         /** PriceHistoryEntry */
         PriceHistoryEntry: {
             /** Amount */
@@ -1727,21 +1691,6 @@ export interface components {
             receipt_total?: number | null;
             /** Scan Id */
             scan_id?: string | null;
-            /** Store */
-            store?: string | null;
-        };
-        /** ReceiptScanRequest */
-        ReceiptScanRequest: {
-            /** Inference Source */
-            inference_source?: string | null;
-            /** Lines */
-            lines: components["schemas"]["ParsedLine"][];
-            /** Purchase Id */
-            purchase_id?: string | null;
-            /** Receipt Date */
-            receipt_date?: string | null;
-            /** Receipt Total */
-            receipt_total?: number | null;
             /** Store */
             store?: string | null;
         };
@@ -3474,46 +3423,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptScanSummary"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    scan_receipt_lists__list_id__receipt_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-client-timezone"?: string | null;
-                "x-dev-user-id"?: string | null;
-                "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
-            };
-            path: {
-                list_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReceiptScanRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReceiptScanResult"];
                 };
             };
             /** @description Validation Error */

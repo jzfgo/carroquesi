@@ -15,15 +15,6 @@ class ParsedLine(BaseModel):
     line_total: float
 
 
-class ReceiptScanRequest(BaseModel):
-    store: str | None = None
-    receipt_date: str | None = None
-    receipt_total: float | None = None
-    inference_source: str | None = None
-    lines: list[ParsedLine]
-    purchase_id: str | None = None
-
-
 class MatchedLine(BaseModel):
     receipt_name: str
     item_id: str
