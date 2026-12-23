@@ -138,6 +138,36 @@ def test_a_price_cannot_be_cleared_once_the_purchase_ended(
     assert (row.price, row.brand) == (1.02, None)
 
 
+def test_an_unpurchase_in_the_grace_window_can_clear_the_price(
+    client: TestClient, session: Session, list_id: str
+):
+    url, item_id = _line(client, list_id, price=1.02)
+    _end_trip(session, item_id, "closed_at")
+
+    assert client.patch(url, json={"purchased": False, "price": None}).status_code == 200
+
+    row = _row(session, item_id)
+    assert (row.purchased_at, row.price) == (None, None)
+
+
+def test_an_unpurchase_past_the_grace_window_does_not_clear_the_price(
+    client: TestClient, session: Session, list_id: str
+):
+    url, item_id = _line(client, list_id, price=1.02)
+    _end_trip(session, item_id, "closed_at")
+    row = _row(session, item_id)
+    row.updated_at = datetime.now(UTC) - timedelta(days=2)
+    session.add(row)
+    session.commit()
+
+    assert client.patch(url, json={"purchased": False, "price": None}).status_code == 409
+
+    session.rollback()
+    row = _row(session, item_id)
+    assert row.purchased_at is not None
+    assert row.price == 1.02
+
+
 @pytest.mark.parametrize(
     "patch",
     [

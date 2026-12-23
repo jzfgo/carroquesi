@@ -158,7 +158,8 @@ def update_item(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="unknown_category"
         )
     clears_price = "price" in data and data["price"] is None and item.price is not None
-    if clears_price and was_purchased and not _purchase_is_open(session, item, datetime.now(UTC)):
+    stays_purchased = was_purchased and purchased is not False
+    if clears_price and stays_purchased and not _purchase_is_open(session, item, datetime.now(UTC)):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Cannot clear the price of an item from a closed trip",
