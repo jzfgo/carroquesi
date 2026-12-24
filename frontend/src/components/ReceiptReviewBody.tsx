@@ -109,39 +109,46 @@ export function ReceiptReviewBody({
   onConfirm,
 }: Props) {
   const [lightbox, setLightbox] = useState(false)
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
   const selectableCount = lines.filter((l) => !isDiscountLine(l)).length
   const allIncluded = includedCount === selectableCount && includedCount > 0
   const matches = cuadreDiff != null && Math.abs(cuadreDiff) < CUADRE_TOLERANCE
 
-  const thumb = imageUrl ? (
-    <button
-      type="button"
-      className={`rss-thumb ${isPdf ? 'rss-thumb--pdfdoc' : ''}`}
-      onClick={() => setLightbox(true)}
-      aria-label={isPdf ? 'Ampliar el ticket' : 'Ampliar la foto del ticket'}
-    >
-      {isPdf ? (
-        <>
-          <Receipt size={20} />
-          <span className="rss-thumb__pdf">PDF</span>
-          {pdfPages != null && pdfPages > 1 && (
-            <span className="rss-thumb__pages">{pdfPages} pág.</span>
-          )}
-        </>
-      ) : (
-        <img src={imageUrl} alt="" className="rss-thumb__img" />
-      )}
-      <span className="rss-thumb__badge">
-        <Maximize2 size={10} />
-      </span>
-    </button>
-  ) : (
-    <div className="rss-thumb rss-thumb--placeholder" aria-hidden="true">
-      <Receipt size={20} />
-      {isPdf && <span className="rss-thumb__pdf">PDF</span>}
-    </div>
-  )
+  const thumb =
+    imageUrl && imageUrl !== brokenUrl ? (
+      <button
+        type="button"
+        className={`rss-thumb ${isPdf ? 'rss-thumb--pdfdoc' : ''}`}
+        onClick={() => setLightbox(true)}
+        aria-label={isPdf ? 'Ampliar el ticket' : 'Ampliar la foto del ticket'}
+      >
+        {isPdf ? (
+          <>
+            <Receipt size={20} />
+            <span className="rss-thumb__pdf">PDF</span>
+            {pdfPages != null && pdfPages > 1 && (
+              <span className="rss-thumb__pages">{pdfPages} pág.</span>
+            )}
+          </>
+        ) : (
+          <img
+            src={imageUrl}
+            alt=""
+            className="rss-thumb__img"
+            onError={() => setBrokenUrl(imageUrl)}
+          />
+        )}
+        <span className="rss-thumb__badge">
+          <Maximize2 size={10} />
+        </span>
+      </button>
+    ) : (
+      <div className="rss-thumb rss-thumb--placeholder" aria-hidden="true">
+        <Receipt size={20} />
+        {isPdf && <span className="rss-thumb__pdf">PDF</span>}
+      </div>
+    )
 
   return (
     <>

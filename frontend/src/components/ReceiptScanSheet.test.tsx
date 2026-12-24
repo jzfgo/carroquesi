@@ -453,6 +453,16 @@ describe('ReceiptScanSheet — re-read', () => {
 })
 
 describe('ReceiptScanSheet — thumbnail', () => {
+  it('falls back to the icon when the browser cannot show the photo', () => {
+    renderSheet({ imageUrl: 'blob:heic' })
+    fireEvent.error(document.querySelector('.rss-thumb__img')!)
+    expect(
+      screen.queryByRole('button', { name: 'Ampliar la foto del ticket' }),
+    ).not.toBeInTheDocument()
+    expect(document.querySelector('.rss-thumb__img')).toBeNull()
+    expect(document.querySelector('.rss-thumb--placeholder')).not.toBeNull()
+  })
+
   it('renders an image thumbnail when given an imageUrl', () => {
     renderSheet({ imageUrl: 'blob:fake' })
     expect(
