@@ -507,7 +507,7 @@ describe('scanReceipt', () => {
   it('posts the file as a form and lets the browser set its content type', async () => {
     mockFetch.mockReturnValueOnce(mockResponse({ scan_id: 's1' }))
 
-    const result = await scanReceipt(mockGetToken, 'l1', photo, 'p1')
+    const result = await scanReceipt(mockGetToken, 'l1', photo, 'p1', 3)
 
     expect(result).toEqual({ scan_id: 's1' })
     const [url, init] = mockFetch.mock.calls.at(-1) as [string, RequestInit]
@@ -517,14 +517,16 @@ describe('scanReceipt', () => {
     const body = init.body as FormData
     expect((body.get('file') as File).name).toBe('receipt.jpg')
     expect(body.get('purchase_id')).toBe('p1')
+    expect(body.get('pages')).toBe('3')
   })
 
-  it('leaves the purchase out when the scan aims at none', async () => {
+  it('leaves the purchase and the pages out when there are none', async () => {
     mockFetch.mockReturnValueOnce(mockResponse({ scan_id: 's1' }))
 
-    await scanReceipt(mockGetToken, 'l1', photo, null)
+    await scanReceipt(mockGetToken, 'l1', photo, null, null)
 
     const init = mockFetch.mock.calls.at(-1)![1] as RequestInit
     expect((init.body as FormData).has('purchase_id')).toBe(false)
+    expect((init.body as FormData).has('pages')).toBe(false)
   })
 })

@@ -47,13 +47,6 @@ def mock_storage(monkeypatch) -> Iterator[MagicMock]:
     yield client
 
 
-def _mint(client, content_type="image/jpeg", pages=None, list_id=LIST_ID, scan_id=SCAN_ID):
-    return client.post(
-        f"/lists/{list_id}/receipts/{scan_id}/upload-url",
-        json={"content_type": content_type, "pages": pages},
-    )
-
-
 @pytest.fixture(name="other_list_and_scan")
 def other_list_and_scan_fixture(session: Session, other_user):
     lst = List(id="list-files-other", name="Other List", owner_id=other_user.id)
@@ -61,123 +54,6 @@ def other_list_and_scan_fixture(session: Session, other_user):
     scan = ReceiptScan(id="scan-other", list_id="list-files-other", scanned_by=other_user.id)
     session.add_all([lst, member, scan])
     session.commit()
-
-
-def test_mint_answers_the_signed_url_and_its_lifetime(client):
-    response = _mint(client)
-    assert response.status_code == 200
-    body = response.json()
-    assert body["upload_url"] == SIGNED_URL
-    assert body["expires_in"] == int(receipt_storage.UPLOAD_URL_EXPIRY.total_seconds())
-
-
-def test_mint_records_the_file_metadata_on_the_scan(client, session, mock_storage):
-    response = _mint(client, content_type="image/jpeg")
-    assert response.status_code == 200
-
-    session.expire_all()
-    scan = session.get_one(ReceiptScan, SCAN_ID)
-    assert scan.file_path == f"receipts/{LIST_ID}/{SCAN_ID}.jpg"
-    assert scan.file_content_type == "image/jpeg"
-    assert scan.file_pages is None
-    blob = mock_storage.bucket.return_value.blob.return_value
-    kwargs = blob.generate_signed_url.call_args.kwargs
-    assert kwargs["headers"] == {
-        "x-goog-content-length-range": f"0,{receipt_storage.MAX_RECEIPT_BYTES}"
-    }
-
-
-def test_mint_accepts_a_pdf_and_records_its_pages(client, session):
-    response = _mint(client, content_type="application/pdf", pages=3)
-    assert response.status_code == 200
-
-    session.expire_all()
-    scan = session.get_one(ReceiptScan, SCAN_ID)
-    assert scan.file_path == f"receipts/{LIST_ID}/{SCAN_ID}.pdf"
-    assert scan.file_content_type == "application/pdf"
-    assert scan.file_pages == 3
-
-
-def test_mint_ignores_pages_on_an_image(client, session):
-    response = _mint(client, content_type="image/jpeg", pages=2)
-    assert response.status_code == 200
-
-    session.expire_all()
-    assert session.get_one(ReceiptScan, SCAN_ID).file_pages is None
-
-
-def test_remint_overwrites_the_recorded_file_idempotently(client, session):
-    assert _mint(client, content_type="image/jpeg").status_code == 200
-    assert _mint(client, content_type="application/pdf", pages=2).status_code == 200
-
-    session.expire_all()
-    scan = session.get_one(ReceiptScan, SCAN_ID)
-    assert scan.file_path == f"receipts/{LIST_ID}/{SCAN_ID}.pdf"
-    assert scan.file_content_type == "application/pdf"
-    assert scan.file_pages == 2
-
-
-def test_mint_returns_403_when_flag_disabled(other_client, other_list_and_scan):
-    response = _mint(other_client, list_id="list-files-other", scan_id="scan-other")
-    assert response.status_code == 403
-    assert response.json()["detail"] == "ai_receipt_scanning feature not enabled"
-
-
-@pytest.mark.parametrize("consent", [None, "declined"])
-def test_mint_returns_403_without_consent(client, session, user, consent):
-    user.receipt_consent = consent
-    session.add(user)
-    session.commit()
-
-    response = _mint(client)
-    assert response.status_code == 403
-    assert response.json()["detail"] == "receipt_consent_required"
-
-
-def test_mint_consent_answers_before_the_storage_check(client, session, user, monkeypatch):
-    monkeypatch.setattr(get_settings(), "receipt_storage_bucket", "")
-    user.receipt_consent = None
-    session.add(user)
-    session.commit()
-
-    response = _mint(client)
-    assert response.status_code == 403
-    assert response.json()["detail"] == "receipt_consent_required"
-
-
-def test_mint_returns_503_when_storage_unconfigured(client, monkeypatch):
-    monkeypatch.setattr(get_settings(), "receipt_storage_bucket", "")
-    assert _mint(client).status_code == 503
-
-
-def test_mint_returns_404_for_an_unknown_scan(client):
-    assert _mint(client, scan_id="no-such-scan").status_code == 404
-
-
-def test_mint_returns_404_for_another_lists_scan(client, session, other_user):
-    lst = List(id="list-foreign", name="Foreign", owner_id=other_user.id)
-    member = ListMember(list_id="list-foreign", user_id=other_user.id)
-    scan = ReceiptScan(id="scan-foreign", list_id="list-foreign", scanned_by=other_user.id)
-    session.add_all([lst, member, scan])
-    session.commit()
-
-    assert _mint(client, scan_id="scan-foreign").status_code == 404
-
-
-def test_mint_returns_415_for_an_unsupported_type(client, session):
-    response = _mint(client, content_type="image/gif")
-    assert response.status_code == 415
-
-    session.expire_all()
-    assert session.get_one(ReceiptScan, SCAN_ID).file_path is None
-
-
-def test_mint_rejects_a_non_positive_page_count(client):
-    assert _mint(client, content_type="application/pdf", pages=0).status_code == 422
-
-
-def test_mint_returns_403_for_a_non_member(other_client):
-    assert _mint(other_client).status_code == 403
 
 
 def _stored_scan(session: Session) -> ReceiptScan:
@@ -222,7 +98,7 @@ def test_file_url_needs_no_flag_or_consent(client, session, user):
     assert client.get(f"/lists/{LIST_ID}/receipts/{SCAN_ID}/file-url").status_code == 200
 
 
-def test_file_url_returns_404_when_no_file_was_ever_minted(client):
+def test_file_url_returns_404_when_no_file_was_stored(client):
     assert client.get(f"/lists/{LIST_ID}/receipts/{SCAN_ID}/file-url").status_code == 404
 
 
@@ -308,7 +184,7 @@ def test_thumb_url_needs_no_flag_or_consent(client, session, user, monkeypatch):
     assert client.get(f"/lists/{LIST_ID}/receipts/{SCAN_ID}/thumb-url").status_code == 200
 
 
-def test_thumb_url_returns_404_when_no_file_was_ever_minted(client):
+def test_thumb_url_returns_404_when_no_file_was_stored(client):
     assert client.get(f"/lists/{LIST_ID}/receipts/{SCAN_ID}/thumb-url").status_code == 404
 
 

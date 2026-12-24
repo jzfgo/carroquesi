@@ -25,6 +25,7 @@ import {
   updateList,
 } from '../lib/api'
 import { hasApiDetail } from '../lib/apiDetail'
+import { isOnline } from '../lib/connectivity'
 import { recentContainers } from '../lib/containers'
 import { isDismissed, writeDismissal } from '../lib/dismissedSuggestions'
 import { FLAGS } from '../lib/featureFlags'
@@ -32,14 +33,11 @@ import { isTripOpen } from '../lib/isTripOpen'
 import { computeCostSummary, tripDateInput } from '../lib/itemCost'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
+import { countPdfPages } from '../lib/pdfPages'
 import { canReceivePush, enablePush, permissionState } from '../lib/push'
 import { shrinkReceipt } from '../lib/receiptImage'
-import {
-  countPdfPages,
-  storableReceipt,
-  uploadReceiptFile,
-} from '../lib/receiptUpload'
 import { isScanAlreadyLinked } from '../lib/scanAlreadyLinked'
+import { isWorthRetrying } from '../lib/scanRetry'
 import { hasSharingIntent } from '../lib/sharingIntent'
 import { storeKey } from '../lib/storeKey'
 import type {
@@ -70,6 +68,7 @@ import {
   type ReceiptConsentSheetHandle,
 } from './ReceiptConsentSheet'
 import { ReceiptIllegibleSheet } from './ReceiptIllegibleSheet'
+import { ReceiptScanFailedSheet } from './ReceiptScanFailedSheet'
 import ReceiptScanSheet, {
   type ReceiptConfirmMeta,
   type ReceiptScanTarget,
@@ -282,6 +281,11 @@ export function ListScreen({
     scanId: string
     photoStored: boolean
   } | null>(null)
+  const [failedScan, setFailedScan] = useState<{
+    file: File
+    pages: number | null
+    unreadable: boolean
+  } | null>(null)
   const receiptImageUrlRef = useRef<string | null>(null)
   const [receiptUploading, setReceiptUploading] = useState(false)
   const [receiptSourcePickerOpen, setReceiptSourcePickerOpen] = useState(false)
@@ -469,43 +473,24 @@ export function ListScreen({
     }
   }, [])
 
-  const handleFileChange = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0]
-      e.target.value = ''
-      if (!file) return
-      if (file.size > 10 * 1024 * 1024) {
-        setToast('El archivo es demasiado grande (máx. 10 MB)')
-        return
-      }
+  const readReceipt = useCallback(
+    async (file: File, pages: number | null) => {
       setReceiptUploading(true)
       try {
         const isPdf = file.type === 'application/pdf'
-        const pdfPagesPromise = isPdf ? countPdfPages(file) : null
-        const scannedFile = await shrinkReceipt(file)
-        const storedFile = storableReceipt(file, scannedFile)
         const result = await scanReceipt(
           getToken,
           listId,
-          scannedFile,
+          file,
           receiptScanTarget?.purchaseId ?? null,
+          pages,
         )
-        if (storedFile) {
-          void uploadReceiptFile(
-            getToken,
-            listId,
-            result.scan_id,
-            storedFile,
-          ).catch((e: unknown) => {
-            console.error('Receipt file upload failed:', e)
-          })
-        }
 
         if (result.matched.length + result.unmatched.length === 0) {
           setReceiptImage(null, isPdf)
           if (receiptScanTarget) {
             setToast(
-              storedFile
+              result.photo_stored
                 ? 'No se pudo leer el ticket, pero la foto queda guardada en la compra'
                 : 'No se pudo leer el ticket',
             )
@@ -518,14 +503,11 @@ export function ListScreen({
             date: result.receipt_date ?? null,
             total: result.receipt_total ?? null,
             scanId: result.scan_id,
-            photoStored: storedFile !== null,
+            photoStored: result.photo_stored,
           })
           return
         }
 
-        const pdfPages = pdfPagesPromise
-          ? ((await pdfPagesPromise) ?? null)
-          : null
         const inferred = result.target_purchase
         if (!receiptScanTarget && inferred) {
           setReceiptScanTarget({
@@ -536,17 +518,21 @@ export function ListScreen({
           })
         }
         setReceiptScanResult(result)
-        setReceiptImage(URL.createObjectURL(file), isPdf, pdfPages)
-        if (!storedFile) {
-          setToast('La foto no se guarda: su formato no es compatible')
+        setReceiptImage(URL.createObjectURL(file), isPdf, pages)
+        if (!result.photo_stored) {
+          setToast('Ticket leído, pero no se pudo guardar una copia')
         }
       } catch (e) {
         console.error('Receipt scan failed:', e)
-        setToast(
-          hasApiDetail(e, 502, 'receipt_unreadable')
-            ? 'No se pudo leer el ticket'
-            : 'No se pudo procesar el ticket',
-        )
+        if (isWorthRetrying(e)) {
+          setFailedScan({
+            file,
+            pages,
+            unreadable: hasApiDetail(e, 502, 'receipt_unreadable'),
+          })
+          return
+        }
+        setToast('No se pudo procesar el ticket')
         setReceiptScanTarget(null)
       } finally {
         setReceiptUploading(false)
@@ -561,6 +547,33 @@ export function ListScreen({
       setToast,
     ],
   )
+
+  const handleFileChange = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0]
+      e.target.value = ''
+      if (!file) return
+      if (file.size > 10 * 1024 * 1024) {
+        setToast('El archivo es demasiado grande (máx. 10 MB)')
+        return
+      }
+      setReceiptUploading(true)
+      const pages =
+        file.type === 'application/pdf' ? await countPdfPages(file) : null
+      await readReceipt(await shrinkReceipt(file), pages)
+    },
+    [readReceipt, setToast],
+  )
+
+  const handleRetryScan = useCallback(() => {
+    if (!failedScan) return
+    if (!isOnline()) {
+      setToast('Sin conexión')
+      return
+    }
+    setFailedScan(null)
+    void readReceipt(failedScan.file, failedScan.pages)
+  }, [failedScan, readReceipt, setToast])
 
   const fetchResolveSuggestions = useCallback(
     (q: string) => getSuggestions(getToken, q),
@@ -1364,6 +1377,21 @@ export function ListScreen({
           onFetchSuggestions={fetchResolveSuggestions}
           storeOptions={items.flatMap((i) => i.stores)}
           displayStore={displayStore}
+        />
+      )}
+
+      {failedScan && (
+        <ReceiptScanFailedSheet
+          unreadable={failedScan.unreadable}
+          onRetry={handleRetryScan}
+          onPickAnother={() => {
+            setFailedScan(null)
+            handleReReadReceipt()
+          }}
+          onClose={() => {
+            setFailedScan(null)
+            setReceiptScanTarget(null)
+          }}
         />
       )}
 

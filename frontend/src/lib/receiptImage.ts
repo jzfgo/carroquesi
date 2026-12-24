@@ -1,9 +1,8 @@
-import { isStorable } from './receiptUpload'
-
-const MAX_RECEIPT_WIDTH = 1000
+const MAX_RECEIPT_WIDTH = 1600
 const RESIZED_MIME_TYPE = 'image/jpeg'
 const RESIZED_QUALITY = 0.85
 const RESIZE_TIMEOUT_MS = 10_000
+const STORABLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 function resizeToJpeg(
   file: File,
@@ -43,7 +42,7 @@ function resizeToJpeg(
 
 export async function shrinkReceipt(file: File): Promise<File> {
   if (!file.type.startsWith('image/')) return file
-  const mustConvert = !isStorable(file)
+  const mustConvert = !STORABLE_IMAGE_TYPES.has(file.type)
   const resized = await resizeToJpeg(file, mustConvert)
   if (!resized || (resized.size > file.size && !mustConvert)) return file
   return new File([resized], 'receipt.jpg', { type: RESIZED_MIME_TYPE })

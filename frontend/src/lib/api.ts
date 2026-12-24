@@ -21,8 +21,6 @@ import type {
   ReceiptScanResult,
   ReceiptScanSummary,
   ReceiptThumbUrlResult,
-  ReceiptUploadUrlRequest,
-  ReceiptUploadUrlResult,
   ReportPref,
   Suggestion,
 } from '../types'
@@ -514,10 +512,12 @@ export function scanReceipt(
   listId: string,
   file: File,
   purchaseId: string | null,
+  pages: number | null,
 ): Promise<ReceiptScanResult> {
   const body = new FormData()
   body.append('file', file)
   if (purchaseId) body.append('purchase_id', purchaseId)
+  if (pages) body.append('pages', String(pages))
   return apiFetch(getToken, `/lists/${listId}/receipt-scans`, {
     method: 'POST',
     body,
@@ -533,18 +533,6 @@ export function submitReceiptPrices(
     method: 'POST',
     body: JSON.stringify(batch),
   }) as Promise<ReceiptPriceApplyResult>
-}
-
-export function createReceiptUploadUrl(
-  getToken: () => Promise<string>,
-  listId: string,
-  scanId: string,
-  body: ReceiptUploadUrlRequest,
-): Promise<ReceiptUploadUrlResult> {
-  return apiFetch(getToken, `/lists/${listId}/receipts/${scanId}/upload-url`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  }) as Promise<ReceiptUploadUrlResult>
 }
 
 export function getReceiptFileUrl(

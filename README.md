@@ -28,7 +28,7 @@ Those two artifacts are the deployable output; where they run is a separate choi
 
 - **Auth & AI:** Firebase handles Google Sign-In. The backend reads receipt photos and PDFs with Gemini on Vertex AI, for users who opt in. Set `RECEIPT_MODEL` to turn it on ([ADR-004](docs/decisions/004-gemini-via-firebase-ai-sdk-for-receipt-scanning.md)). The frontend sends a Firebase ID token on every request; the backend validates it via the Firebase Admin SDK. A nightly job guesses product categories with Gemini on Vertex AI, from the backend, for owners who opt in. The item sheet shows each guess as one, and any member can confirm or change it. Optional — leave `CLASSIFY_MODEL` unset to disable ([ADR-025](docs/decisions/025-generic-product-level.md)).
 - **Data:** All CRUD goes through the FastAPI backend. No Firestore.
-- **Receipt files:** Originals (photo or PDF) live in a private GCS bucket; the backend mints short-lived signed URLs after checking list membership in Postgres ([ADR-015](docs/decisions/015-gcs-receipt-storage-signed-urls.md)). Optional — leave `RECEIPT_STORAGE_BUCKET` unset to disable.
+- **Receipt files:** The photo (at most 1600 px wide) or PDF that was scanned lives in a private GCS bucket; the backend stores it and mints short-lived signed URLs after checking list membership in Postgres ([ADR-015](docs/decisions/015-gcs-receipt-storage-signed-urls.md)). Optional — leave `RECEIPT_STORAGE_BUCKET` unset to disable.
 - **Real-time sync:** Short-polling — the frontend hits `GET /lists/{id}/updated-at` every 5s and re-fetches items when the timestamp changes.
 
 ## Architecture Decisions

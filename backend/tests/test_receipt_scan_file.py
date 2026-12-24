@@ -6,7 +6,7 @@ from sqlmodel import select
 
 from app.db.models import List, ListItem, ListMember, Purchase, ReceiptScan, UserFeature
 from app.routers import receipt as receipt_router
-from app.services import ai
+from app.services import ai, receipt_storage
 from app.services.receipt_parser import get_receipt_model
 from app.services.receipt_storage import MAX_RECEIPT_BYTES
 
@@ -69,6 +69,26 @@ def model_fixture(client, session):
     return model
 
 
+class _Store:
+    def __init__(self, session):
+        self.session = session
+        self.works = True
+        self.calls: list[tuple[str, str, str, bytes]] = []
+        self.in_transaction: bool | None = None
+
+    def __call__(self, list_id, scan_id, content_type, data):
+        self.in_transaction = self.session.in_transaction()
+        self.calls.append((list_id, scan_id, content_type, data))
+        return f"receipts/{list_id}/{scan_id}" if self.works else None
+
+
+@pytest.fixture(name="store", autouse=True)
+def store_fixture(session, monkeypatch):
+    store = _Store(session)
+    monkeypatch.setattr(receipt_storage, "store_receipt", store)
+    return store
+
+
 def _post(client, data=b"photo", content_type="image/jpeg", form=None):
     return client.post(
         URL,
@@ -94,6 +114,50 @@ def test_a_photo_is_read_matched_and_recorded(client, session, model):
     scan = session.get_one(ReceiptScan, body["scan_id"])
     assert scan.inference_source == "in_cloud"
     assert scan.parsed_lines[0]["name"] == "Pan De Molde"
+
+
+def test_the_file_that_was_read_is_kept_with_its_scan(client, session, model, store):
+    body = _post(client).json()
+
+    assert body["photo_stored"] is True
+    assert store.calls == [(LIST_ID, body["scan_id"], "image/jpeg", b"photo")]
+    scan = session.get_one(ReceiptScan, body["scan_id"])
+    assert scan.file_path == f"receipts/{LIST_ID}/{scan.id}"
+    assert scan.file_content_type == "image/jpeg"
+    assert scan.file_pages is None
+
+
+@pytest.mark.parametrize(("content_type", "pages"), [("application/pdf", 3), ("image/jpeg", None)])
+def test_only_a_pdf_records_its_pages(client, session, model, content_type, pages):
+    body = _post(client, content_type=content_type, form={"pages": "3"}).json()
+
+    assert session.get_one(ReceiptScan, body["scan_id"]).file_pages == pages
+
+
+def test_a_page_count_below_one_costs_no_read(client, model):
+    response = _post(client, content_type="application/pdf", form={"pages": "0"})
+
+    assert response.status_code == 422
+    assert model.files == []
+
+
+def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(client, session, model, store):
+    store.works = False
+
+    response = _post(client)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["photo_stored"] is False
+    assert [line["item_id"] for line in body["matched"]] == ["item-pan"]
+    scan = session.get_one(ReceiptScan, body["scan_id"])
+    assert (scan.file_path, scan.file_content_type, scan.file_pages) == (None, None, None)
+
+
+def test_the_database_is_released_while_the_file_is_stored(client, model, store):
+    _post(client)
+
+    assert store.in_transaction is False
 
 
 def test_the_database_is_released_while_the_model_reads(client, model):
@@ -162,13 +226,14 @@ def test_the_viewers_day_finds_the_purchase(client, session, model):
 
 
 @pytest.mark.parametrize("failure", [ai.Refused(), ai.TimedOut()])
-def test_a_failed_read_says_so_and_stores_nothing(client, session, model, failure):
+def test_a_failed_read_says_so_and_stores_nothing(client, session, model, store, failure):
     model.outcome = failure
 
     response = _post(client)
 
     assert (response.status_code, response.json()["detail"]) == (502, "receipt_unreadable")
     assert _scans(session) == []
+    assert store.calls == []
 
 
 def test_a_file_at_the_limit_is_read_and_one_byte_more_is_not(client, model):

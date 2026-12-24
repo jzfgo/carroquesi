@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
-from google.api_core.exceptions import NotFound, PreconditionFailed
+from google.api_core.exceptions import NotFound, PreconditionFailed, ServiceUnavailable
 from PIL import Image
 
 from app.core.config import get_settings
@@ -43,26 +43,6 @@ def test_is_configured_follows_the_bucket_setting(monkeypatch):
     assert receipt_storage.is_configured() is True
 
 
-def test_generate_upload_url_signs_a_constrained_put(mock_client):
-    blob = mock_client.bucket.return_value.blob.return_value
-    blob.generate_signed_url.return_value = "https://signed.example/put"
-
-    path, url = receipt_storage.generate_upload_url(
-        "list-1", "scan-1", "image/jpeg", max_bytes=10_485_760
-    )
-
-    assert path == "receipts/list-1/scan-1.jpg"
-    assert url == "https://signed.example/put"
-    mock_client.bucket.assert_called_once_with("test-bucket")
-    mock_client.bucket.return_value.blob.assert_called_once_with(path)
-    kwargs = blob.generate_signed_url.call_args.kwargs
-    assert kwargs["version"] == "v4"
-    assert kwargs["method"] == "PUT"
-    assert kwargs["content_type"] == "image/jpeg"
-    assert kwargs["headers"] == {"x-goog-content-length-range": "0,10485760"}
-    assert timedelta(0) < kwargs["expiration"] <= timedelta(hours=1)
-
-
 @pytest.mark.parametrize(
     ("content_type", "ext"),
     [
@@ -72,21 +52,46 @@ def test_generate_upload_url_signs_a_constrained_put(mock_client):
         ("application/pdf", "pdf"),
     ],
 )
-def test_generate_upload_url_maps_content_type_to_extension(mock_client, content_type, ext):
-    path, _ = receipt_storage.generate_upload_url("l", "s", content_type, max_bytes=1)
-    assert path == f"receipts/l/s.{ext}"
+def test_store_receipt_puts_the_file_under_its_list(mock_client, content_type, ext):
+    path = receipt_storage.store_receipt("list-1", "scan-1", content_type, b"ticket")
+
+    assert path == f"receipts/list-1/scan-1.{ext}"
+    mock_client.bucket.assert_called_once_with("test-bucket")
+    mock_client.bucket.return_value.blob.assert_called_once_with(path)
+    upload = mock_client.bucket.return_value.blob.return_value.upload_from_string
+    assert upload.call_args.args == (b"ticket",)
+    assert upload.call_args.kwargs["content_type"] == content_type
 
 
-@pytest.mark.parametrize("content_type", ["image/gif", "text/html", ""])
-def test_generate_upload_url_rejects_other_content_types(mock_client, content_type):
-    with pytest.raises(ValueError):
-        receipt_storage.generate_upload_url("l", "s", content_type, max_bytes=1)
+def test_store_receipt_gives_up_after_its_time_limit(mock_client):
+    receipt_storage.store_receipt("l", "s", "image/jpeg", b"ticket")
+
+    upload = mock_client.bucket.return_value.blob.return_value.upload_from_string
+    kwargs = upload.call_args.kwargs
+    assert kwargs["timeout"] == receipt_storage.STORE_TIMEOUT_SECONDS
+    assert kwargs["retry"].timeout == receipt_storage.STORE_TIMEOUT_SECONDS
+
+
+@pytest.mark.parametrize("content_type", ["image/heic", "image/gif", "text/html", ""])
+def test_store_receipt_leaves_other_types_out(mock_client, content_type):
+    assert receipt_storage.store_receipt("l", "s", content_type, b"ticket") is None
     mock_client.bucket.assert_not_called()
 
 
-def test_generate_upload_url_unconfigured_raises(unconfigured):
-    with pytest.raises(RuntimeError):
-        receipt_storage.generate_upload_url("l", "s", "image/jpeg", max_bytes=1)
+def test_store_receipt_is_off_without_a_bucket(monkeypatch, unconfigured):
+    get_client = MagicMock()
+    monkeypatch.setattr(receipt_storage, "_get_client", get_client)
+
+    assert receipt_storage.store_receipt("l", "s", "image/jpeg", b"ticket") is None
+    get_client.assert_not_called()
+
+
+def test_store_receipt_survives_a_failing_bucket(mock_client, caplog):
+    blob = mock_client.bucket.return_value.blob.return_value
+    blob.upload_from_string.side_effect = ServiceUnavailable("down")
+
+    assert receipt_storage.store_receipt("l", "scan-1", "image/jpeg", b"ticket") is None
+    assert "receipt file store failed scan=scan-1" in caplog.text
 
 
 def test_generate_download_url_signs_a_short_lived_get(mock_client):
