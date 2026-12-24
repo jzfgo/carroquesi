@@ -216,9 +216,10 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
   const onClose = vi.fn()
   const onReReadReceipt = vi.fn()
   const showToast = vi.fn()
-  render(
+  const result = makeResult()
+  const sheet = (changes: Partial<SheetProps> = {}) => (
     <ReceiptScanSheet
-      result={makeResult()}
+      result={result}
       candidateItems={candidateItems}
       store="Mercadona"
       getToken={() => Promise.resolve('t')}
@@ -227,9 +228,12 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
       onClose={onClose}
       onReReadReceipt={onReReadReceipt}
       {...overrides}
-    />,
+      {...changes}
+    />
   )
-  return { onConfirm, onClose, onReReadReceipt, showToast }
+  const { rerender } = render(sheet())
+  const update = (changes: Partial<SheetProps>) => rerender(sheet(changes))
+  return { onConfirm, onClose, onReReadReceipt, showToast, update }
 }
 
 const saveButton = () => screen.getByRole('button', { name: /Guardar compra/ })
@@ -453,6 +457,29 @@ describe('ReceiptScanSheet — re-read', () => {
 })
 
 describe('ReceiptScanSheet — thumbnail', () => {
+  it('falls back to the icon when the browser cannot show the photo', () => {
+    renderSheet({ imageUrl: 'blob:heic' })
+    fireEvent.error(document.querySelector('.rss-thumb__img')!)
+    expect(
+      screen.queryByRole('button', { name: 'Ampliar la foto del ticket' }),
+    ).not.toBeInTheDocument()
+    expect(document.querySelector('.rss-thumb__img')).toBeNull()
+    expect(document.querySelector('.rss-thumb--placeholder')).not.toBeNull()
+  })
+
+  it('shows a new photo after one the browser could not show', () => {
+    const { update } = renderSheet({ imageUrl: 'blob:heic' })
+    fireEvent.error(document.querySelector('.rss-thumb__img')!)
+    update({ imageUrl: 'blob:jpeg' })
+    expect(
+      screen.getByRole('button', { name: 'Ampliar la foto del ticket' }),
+    ).toBeInTheDocument()
+    expect(document.querySelector('.rss-thumb__img')).toHaveAttribute(
+      'src',
+      'blob:jpeg',
+    )
+  })
+
   it('renders an image thumbnail when given an imageUrl', () => {
     renderSheet({ imageUrl: 'blob:fake' })
     expect(
