@@ -142,7 +142,10 @@ def test_a_page_count_below_one_costs_no_read(client, model):
     assert model.files == []
 
 
-def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(client, session, model, store):
+def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(
+    client, session, model, store, monkeypatch
+):
+    monkeypatch.setattr(get_settings(), "receipt_storage_bucket", "test-bucket")
     store.works = False
 
     response = _post(client)
@@ -150,16 +153,18 @@ def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(client, session, mode
     assert response.status_code == 200
     body = response.json()
     assert body["photo_stored"] is False
+    assert body["photo_storage_enabled"] is True
     assert [line["item_id"] for line in body["matched"]] == ["item-pan"]
     scan = session.get_one(ReceiptScan, body["scan_id"])
     assert (scan.file_path, scan.file_content_type, scan.file_pages) == (None, None, None)
 
 
 @pytest.mark.parametrize(
-    ("bucket", "content_type"), [("test-bucket", "image/heic"), ("", "image/jpeg")]
+    ("bucket", "content_type", "enabled"),
+    [("test-bucket", "image/heic", True), ("", "image/jpeg", False)],
 )
 def test_a_heic_or_a_missing_bucket_is_read_but_not_kept(
-    client, session, model, monkeypatch, bucket, content_type
+    client, session, model, monkeypatch, bucket, content_type, enabled
 ):
     monkeypatch.setattr(receipt_storage, "store_receipt", store_receipt)
     monkeypatch.setattr(get_settings(), "receipt_storage_bucket", bucket)
@@ -168,6 +173,7 @@ def test_a_heic_or_a_missing_bucket_is_read_but_not_kept(
 
     assert response.status_code == 200
     assert response.json()["photo_stored"] is False
+    assert response.json()["photo_storage_enabled"] is enabled
     assert session.get_one(ReceiptScan, response.json()["scan_id"]).file_path is None
 
 

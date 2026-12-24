@@ -536,7 +536,7 @@ export function ListScreen({
       }
       setReceiptScanResult(result)
       setReceiptImage(URL.createObjectURL(file), isPdf, pages)
-      if (!result.photo_stored) {
+      if (result.photo_storage_enabled && !result.photo_stored) {
         setToast('Ticket leído, pero no se pudo guardar una copia')
       }
     },

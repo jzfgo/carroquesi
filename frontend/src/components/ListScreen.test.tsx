@@ -1235,6 +1235,7 @@ describe('receipt price confirmation toast', () => {
     unmatched: [scannedLine],
     target_purchase: null,
     photo_stored: true,
+    photo_storage_enabled: true,
   }
 
   beforeEach(() => {
@@ -1339,6 +1340,18 @@ describe('receipt price confirmation toast', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Ticket leído, pero no se pudo guardar una copia',
     )
+  })
+
+  it('opens the review with no warning when storage is off', async () => {
+    vi.mocked(api.scanReceipt).mockResolvedValue({
+      ...mockScanResult,
+      photo_stored: false,
+      photo_storage_enabled: false,
+    })
+    renderAndPick()
+
+    await screen.findByText('Confirmar (mock)')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('retries a failed read with the same photo', async () => {
@@ -1548,6 +1561,7 @@ describe('targeted receipt attach (25b)', () => {
       unmatched: [scannedLine],
       target_purchase: null,
       photo_stored: true,
+      photo_storage_enabled: true,
     })
     vi.mocked(api.submitReceiptPrices).mockResolvedValue({
       items_updated: 1,
@@ -1612,6 +1626,7 @@ describe('targeted receipt attach (25b)', () => {
         total: 8.13,
       },
       photo_stored: true,
+      photo_storage_enabled: true,
     })
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
@@ -1721,6 +1736,7 @@ describe('targeted receipt attach (25b)', () => {
     unmatched: [],
     target_purchase: null,
     photo_stored: true,
+    photo_storage_enabled: true,
   }
 
   it('a targeted illegible read stores the capture on the purchase and toasts', async () => {
@@ -1808,6 +1824,7 @@ describe('targeted receipt attach (25b)', () => {
       unmatched: [],
       target_purchase: null,
       photo_stored: true,
+      photo_storage_enabled: true,
     })
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
