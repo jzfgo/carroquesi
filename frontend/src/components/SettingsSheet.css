@@ -223,7 +223,6 @@
 .settings-sheet__footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: var(--space-5) var(--gutter) 0;
 }
 
@@ -241,13 +240,6 @@
   color: var(--danger);
   padding: 0 8px;
   margin: -15px -8px;
-}
-
-.settings-sheet__version {
-  font-family: var(--font-mono);
-  font-size: var(--fs-11-5);
-  line-height: 1;
-  color: var(--ink-3);
 }
 
 .settings-sheet__confirm {

@@ -575,6 +575,29 @@ def test_rename_off_source_migration_rewrites_every_source_column(
         assert _sources(conn) == before
 
 
+def test_leftover_off_sources_are_renamed_once_more(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    command.upgrade(alembic_config, "c4a7e19d5b83")
+    list_id = str(uuid.uuid4())
+    engine = _engine(file_db_url)
+    with engine.begin() as conn:
+        _insert_household(conn, list_id)
+        _insert_unpurchased_item(conn, list_id)
+        conn.execute(
+            sa.text("UPDATE list_items SET pack_source = 'off', pack_container_source = 'off'")
+        )
+        _insert_list_product(conn, list_id, "leche", "off")
+        _insert_list_product(conn, list_id, "pan", "typed")
+
+    command.upgrade(alembic_config, "d2f5a8c04e71")
+
+    with engine.begin() as conn:
+        items, products = _sources(conn)
+    assert items == [("openfoodfacts", "openfoodfacts")]
+    assert sorted(products) == ["openfoodfacts", "typed"]
+
+
 def test_split_categories_migration_forgets_only_the_guesses_it_must(
     alembic_config: Config, file_db_url: str
 ) -> None:

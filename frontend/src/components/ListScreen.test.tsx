@@ -18,7 +18,6 @@ import {
   _resetCacheForTesting as resetDismissals,
 } from '../lib/dismissedSuggestions'
 import * as push from '../lib/push'
-import * as receiptAi from '../lib/receiptAi'
 import { uploadReceiptFile } from '../lib/receiptUpload'
 import { markSharingIntent } from '../lib/sharingIntent'
 import type {
@@ -68,7 +67,6 @@ vi.mock('../contexts/FeatureFlagsContext', () => ({
 vi.mock('../hooks/useListItems')
 vi.mock('../lib/firebase', () => ({
   getFirebaseAuth: vi.fn(() => ({ currentUser: null })),
-  getFirebaseAi: vi.fn(() => ({})),
   getMessagingIfSupported: vi.fn(() => Promise.resolve(null)),
 }))
 vi.mock('../lib/push', async (importOriginal) => ({
@@ -78,7 +76,9 @@ vi.mock('../lib/push', async (importOriginal) => ({
   permissionState: vi.fn(),
 }))
 vi.mock('../lib/api')
-vi.mock('../lib/receiptAi', () => ({ parseReceiptWithAi: vi.fn() }))
+vi.mock('../lib/receiptImage', () => ({
+  shrinkReceipt: vi.fn(async (file: File) => file),
+}))
 vi.mock('../lib/receiptUpload', () => ({
   uploadReceiptFile: vi.fn(async () => undefined),
 }))
@@ -1214,6 +1214,16 @@ describe('cost totals', () => {
   })
 })
 
+const scannedLine = {
+  receipt_name: 'LECHE ENTERA',
+  price_type: 'UNIT' as const,
+  unit_price: 1,
+  line_total: 1,
+  quantity: null,
+  pack: null,
+  suggested_item_id: null,
+}
+
 describe('receipt price confirmation toast', () => {
   const mockScanResult: ReceiptScanResult = {
     scan_id: 'scan-1',
@@ -1221,27 +1231,12 @@ describe('receipt price confirmation toast', () => {
     receipt_date: '2026-07-20',
     receipt_total: 10,
     matched: [],
-    unmatched: [],
+    unmatched: [scannedLine],
     target_purchase: null,
   }
 
   beforeEach(() => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue({
-      store: 'Mercadona',
-      receipt_date: '2026-07-20',
-      receipt_total: 10,
-      inference_source: 'in_cloud',
-      lines: [
-        {
-          name: 'LECHE ENTERA',
-          price_type: 'UNIT',
-          unit_price: 1,
-          line_total: 1,
-          quantity: null,
-        },
-      ],
-    })
-    vi.mocked(api.submitParsedReceipt).mockResolvedValue(mockScanResult)
+    vi.mocked(api.scanReceipt).mockResolvedValue(mockScanResult)
   })
 
   async function openReceiptSheetAndConfirm() {
@@ -1279,10 +1274,12 @@ describe('receipt price confirmation toast', () => {
     expect(alert).toHaveTextContent('2 líneas ya en otro ticket')
   })
 
-  it('shows "No se pudo leer el ticket" when AI receipt parsing fails', async () => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockRejectedValue(
-      new Error('AI failed'),
-    )
+  it('shows "No se pudo leer el ticket" when the AI read fails', async () => {
+    const detail = JSON.stringify({ detail: 'receipt_unreadable' })
+    const err = new api.ApiError(502, detail)
+    err.status = 502
+    err.message = detail
+    vi.mocked(api.scanReceipt).mockRejectedValue(err)
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
     )
@@ -1296,25 +1293,8 @@ describe('receipt price confirmation toast', () => {
     expect(alert).toHaveTextContent('No se pudo leer el ticket')
   })
 
-  it('shows "No se pudo procesar el ticket" when backend submission fails after AI parsing', async () => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue({
-      store: 'Mercadona',
-      receipt_date: '2026-07-20',
-      receipt_total: 10,
-      inference_source: 'in_cloud',
-      lines: [
-        {
-          name: 'LECHE ENTERA',
-          price_type: 'UNIT',
-          unit_price: 1,
-          line_total: 1,
-          quantity: null,
-        },
-      ],
-    })
-    vi.mocked(api.submitParsedReceipt).mockRejectedValue(
-      new Error('Backend failed'),
-    )
+  it('shows "No se pudo procesar el ticket" when the scan fails for any other reason', async () => {
+    vi.mocked(api.scanReceipt).mockRejectedValue(new Error('Backend failed'))
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
     )
@@ -1496,28 +1476,13 @@ describe('targeted receipt attach (25b)', () => {
       purchases: [closedTrip],
       total: 1,
     })
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue({
-      store: 'Mercadona',
-      receipt_date: '2026-07-21',
-      receipt_total: 8.13,
-      inference_source: 'in_cloud',
-      lines: [
-        {
-          name: 'LECHE ENTERA',
-          price_type: 'UNIT',
-          unit_price: 1,
-          line_total: 1,
-          quantity: null,
-        },
-      ],
-    })
-    vi.mocked(api.submitParsedReceipt).mockResolvedValue({
+    vi.mocked(api.scanReceipt).mockResolvedValue({
       scan_id: 'scan-t1',
       store: 'Mercadona',
       receipt_date: '2026-07-21',
       receipt_total: 8.13,
       matched: [],
-      unmatched: [],
+      unmatched: [scannedLine],
       target_purchase: null,
     })
     vi.mocked(api.submitReceiptPrices).mockResolvedValue({
@@ -1551,13 +1516,12 @@ describe('targeted receipt attach (25b)', () => {
     )
     await tapDashedThumb()
     pickFile(container)
-    await waitFor(() =>
-      expect(api.submitParsedReceipt).toHaveBeenCalledTimes(1),
-    )
-    expect(api.submitParsedReceipt).toHaveBeenCalledWith(
+    await waitFor(() => expect(api.scanReceipt).toHaveBeenCalledTimes(1))
+    expect(api.scanReceipt).toHaveBeenCalledWith(
       mockGetToken,
       'list1',
-      expect.objectContaining({ purchase_id: 'p1' }),
+      expect.any(File),
+      'p1',
     )
     fireEvent.click(await screen.findByText('Confirmar (mock)'))
     await waitFor(() =>
@@ -1571,13 +1535,13 @@ describe('targeted receipt attach (25b)', () => {
   })
 
   it('applies an untargeted scan onto the purchase the server picked for its day', async () => {
-    vi.mocked(api.submitParsedReceipt).mockResolvedValueOnce({
+    vi.mocked(api.scanReceipt).mockResolvedValueOnce({
       scan_id: 'scan-t2',
       store: 'Mercadona',
       receipt_date: '2026-07-21',
       receipt_total: 8.13,
       matched: [],
-      unmatched: [],
+      unmatched: [scannedLine],
       target_purchase: {
         id: 'p1',
         store: 'Mercadona',
@@ -1590,10 +1554,11 @@ describe('targeted receipt attach (25b)', () => {
     )
     pickFile(container)
     await waitFor(() =>
-      expect(api.submitParsedReceipt).toHaveBeenCalledWith(
+      expect(api.scanReceipt).toHaveBeenCalledWith(
         mockGetToken,
         'list1',
-        expect.objectContaining({ purchase_id: null }),
+        expect.any(File),
+        null,
       ),
     )
     fireEvent.click(await screen.findByText('Confirmar (mock)'))
@@ -1613,13 +1578,12 @@ describe('targeted receipt attach (25b)', () => {
     await tapDashedThumb()
     fireEvent.keyDown(document, { key: 'Escape' })
     pickFile(container)
-    await waitFor(() =>
-      expect(api.submitParsedReceipt).toHaveBeenCalledTimes(1),
-    )
-    expect(api.submitParsedReceipt).toHaveBeenCalledWith(
+    await waitFor(() => expect(api.scanReceipt).toHaveBeenCalledTimes(1))
+    expect(api.scanReceipt).toHaveBeenCalledWith(
       mockGetToken,
       'list1',
-      expect.objectContaining({ purchase_id: null }),
+      expect.any(File),
+      null,
     )
   })
 
@@ -1631,26 +1595,27 @@ describe('targeted receipt attach (25b)', () => {
     pickFile(container)
     fireEvent.click(await screen.findByText('Cerrar (mock)'))
     pickFile(container)
-    await waitFor(() =>
-      expect(api.submitParsedReceipt).toHaveBeenCalledTimes(2),
-    )
-    expect(api.submitParsedReceipt).toHaveBeenLastCalledWith(
+    await waitFor(() => expect(api.scanReceipt).toHaveBeenCalledTimes(2))
+    expect(api.scanReceipt).toHaveBeenLastCalledWith(
       mockGetToken,
       'list1',
-      expect.objectContaining({ purchase_id: null }),
+      expect.any(File),
+      null,
     )
   })
 
-  const illegibleParse = {
+  const illegibleScan: ReceiptScanResult = {
+    scan_id: 'scan-t1',
     store: 'Mercadona',
     receipt_date: null,
     receipt_total: null,
-    inference_source: 'in_cloud',
-    lines: [],
+    matched: [],
+    unmatched: [],
+    target_purchase: null,
   }
 
   it('a targeted illegible read stores the capture on the purchase and toasts', async () => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue(illegibleParse)
+    vi.mocked(api.scanReceipt).mockResolvedValue(illegibleScan)
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
     )
@@ -1663,10 +1628,11 @@ describe('targeted receipt attach (25b)', () => {
     expect(
       screen.queryByRole('dialog', { name: 'No se lee el ticket' }),
     ).not.toBeInTheDocument()
-    expect(api.submitParsedReceipt).toHaveBeenCalledWith(
+    expect(api.scanReceipt).toHaveBeenCalledWith(
       mockGetToken,
       'list1',
-      expect.objectContaining({ purchase_id: 'p1', lines: [] }),
+      expect.any(File),
+      'p1',
     )
     expect(uploadReceiptFile).toHaveBeenCalledWith(
       mockGetToken,
@@ -1676,21 +1642,8 @@ describe('targeted receipt attach (25b)', () => {
     )
   })
 
-  it('a targeted illegible read falls back to the plain toast when the store fails', async () => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue(illegibleParse)
-    vi.mocked(api.submitParsedReceipt).mockRejectedValue(new Error('down'))
-    const { container } = render(
-      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
-    )
-    await tapDashedThumb()
-    pickFile(container)
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(/No se pudo leer el ticket$/)
-    expect(uploadReceiptFile).not.toHaveBeenCalled()
-  })
-
   it('an untargeted illegible read stores the capture and opens the rescue', async () => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue(illegibleParse)
+    vi.mocked(api.scanReceipt).mockResolvedValue(illegibleScan)
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
     )
@@ -1701,10 +1654,11 @@ describe('targeted receipt attach (25b)', () => {
         'Se distinguen la tienda y el total; la foto se guarda con la compra',
       ),
     ).toBeInTheDocument()
-    expect(api.submitParsedReceipt).toHaveBeenCalledWith(
+    expect(api.scanReceipt).toHaveBeenCalledWith(
       mockGetToken,
       'list1',
-      expect.objectContaining({ purchase_id: null, lines: [] }),
+      expect.any(File),
+      null,
     )
     expect(uploadReceiptFile).toHaveBeenCalledWith(
       mockGetToken,
@@ -1714,12 +1668,8 @@ describe('targeted receipt attach (25b)', () => {
     )
   })
 
-  it('the rescue offers the date the server checked, not the raw read', async () => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue({
-      ...illegibleParse,
-      receipt_date: '2020-07-20',
-    })
-    vi.mocked(api.submitParsedReceipt).mockResolvedValue({
+  it('the rescue offers the date the server read', async () => {
+    vi.mocked(api.scanReceipt).mockResolvedValue({
       scan_id: 'scan-t1',
       store: 'Mercadona',
       receipt_date: '2026-07-20',
@@ -1741,22 +1691,8 @@ describe('targeted receipt attach (25b)', () => {
     ).toHaveValue('2026-07-20')
   })
 
-  it('a failed capture store still opens the rescue, promising no photo', async () => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue(illegibleParse)
-    vi.mocked(api.submitParsedReceipt).mockRejectedValue(new Error('down'))
-    const { container } = render(
-      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
-    )
-    pickFile(container)
-    await screen.findByRole('dialog', { name: 'No se lee el ticket' })
-    expect(
-      screen.getByText('Se distinguen la tienda y el total, nada más'),
-    ).toBeInTheDocument()
-    expect(uploadReceiptFile).not.toHaveBeenCalled()
-  })
-
   it('closes the rescue as already saved and refreshes the stack on a 409', async () => {
-    vi.mocked(receiptAi.parseReceiptWithAi).mockResolvedValue(illegibleParse)
+    vi.mocked(api.scanReceipt).mockResolvedValue(illegibleScan)
     const err = new api.ApiError(
       409,
       JSON.stringify({ detail: 'scan_already_linked' }),

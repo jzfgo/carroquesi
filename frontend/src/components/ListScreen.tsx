@@ -19,11 +19,12 @@ import {
   getSuggestions,
   rebuyPurchaseItem,
   renameStore,
+  scanReceipt,
   setDefaultList,
-  submitParsedReceipt,
   submitReceiptPrices,
   updateList,
 } from '../lib/api'
+import { hasApiDetail } from '../lib/apiDetail'
 import { recentContainers } from '../lib/containers'
 import { isDismissed, writeDismissal } from '../lib/dismissedSuggestions'
 import { FLAGS } from '../lib/featureFlags'
@@ -32,7 +33,7 @@ import { computeCostSummary, tripDateInput } from '../lib/itemCost'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { canReceivePush, enablePush, permissionState } from '../lib/push'
-import { parseReceiptWithAi } from '../lib/receiptAi'
+import { shrinkReceipt } from '../lib/receiptImage'
 import { countPdfPages, uploadReceiptFile } from '../lib/receiptUpload'
 import { isScanAlreadyLinked } from '../lib/scanAlreadyLinked'
 import { hasSharingIntent } from '../lib/sharingIntent'
@@ -47,7 +48,6 @@ import type {
   ParsedInput,
   PricePatch,
   PurchaseSummary,
-  ReceiptScanRequest,
   ReceiptScanResult,
   Suggestion,
 } from '../types'
@@ -275,7 +275,7 @@ export function ListScreen({
     store: string | null
     date: string | null
     total: number | null
-    scanId: string | null
+    scanId: string
   } | null>(null)
   const receiptImageUrlRef = useRef<string | null>(null)
   const [receiptUploading, setReceiptUploading] = useState(false)
@@ -475,72 +475,39 @@ export function ListScreen({
       }
       setReceiptUploading(true)
       try {
-        let parsed: ReceiptScanRequest
-        try {
-          parsed = await parseReceiptWithAi(file)
-        } catch (e) {
-          console.error('Receipt scan AI read failed:', e)
-          setToast('No se pudo leer el ticket')
-          setReceiptScanTarget(null)
-          return
-        }
-
         const isPdf = file.type === 'application/pdf'
-
-        if (parsed.lines.length === 0) {
-          let scanId: string | null = null
-          let checkedDate: string | null = null
-          try {
-            const result = await submitParsedReceipt(getToken, listId, {
-              ...parsed,
-              purchase_id: receiptScanTarget?.purchaseId ?? null,
-            })
-            scanId = result.scan_id
-            checkedDate = result.receipt_date ?? null
-            void uploadReceiptFile(
-              getToken,
-              listId,
-              result.scan_id,
-              file,
-            ).catch((e: unknown) => {
-              console.error('Receipt file upload failed:', e)
-            })
-          } catch (e) {
-            console.error('Illegible receipt store failed:', e)
-          }
-          if (receiptScanTarget) {
-            if (scanId) {
-              setToast(
-                'No se pudo leer el ticket, pero la foto queda guardada en la compra',
-              )
-              invalidateAfterTripChange()
-            } else {
-              setToast('No se pudo leer el ticket')
-            }
-            setReceiptImage(null, isPdf)
-            setReceiptScanTarget(null)
-            return
-          }
-          setIllegibleRescue({
-            store: parsed.store ?? null,
-            date: checkedDate,
-            total: parsed.receipt_total ?? null,
-            scanId,
-          })
-          setReceiptImage(null, isPdf)
-          return
-        }
-
         const pdfPagesPromise = isPdf ? countPdfPages(file) : null
-        const result = await submitParsedReceipt(getToken, listId, {
-          ...parsed,
-          purchase_id: receiptScanTarget?.purchaseId ?? null,
-        })
+        const result = await scanReceipt(
+          getToken,
+          listId,
+          await shrinkReceipt(file),
+          receiptScanTarget?.purchaseId ?? null,
+        )
         void uploadReceiptFile(getToken, listId, result.scan_id, file).catch(
           (e: unknown) => {
             console.error('Receipt file upload failed:', e)
           },
         )
+
+        if (result.matched.length + result.unmatched.length === 0) {
+          setReceiptImage(null, isPdf)
+          if (receiptScanTarget) {
+            setToast(
+              'No se pudo leer el ticket, pero la foto queda guardada en la compra',
+            )
+            invalidateAfterTripChange()
+            setReceiptScanTarget(null)
+            return
+          }
+          setIllegibleRescue({
+            store: result.store ?? null,
+            date: result.receipt_date ?? null,
+            total: result.receipt_total ?? null,
+            scanId: result.scan_id,
+          })
+          return
+        }
+
         const pdfPages = pdfPagesPromise
           ? ((await pdfPagesPromise) ?? null)
           : null
@@ -556,8 +523,12 @@ export function ListScreen({
         setReceiptScanResult(result)
         setReceiptImage(URL.createObjectURL(file), isPdf, pdfPages)
       } catch (e) {
-        console.error('Receipt scan submit failed:', e)
-        setToast('No se pudo procesar el ticket')
+        console.error('Receipt scan failed:', e)
+        setToast(
+          hasApiDetail(e, 502, 'receipt_unreadable')
+            ? 'No se pudo leer el ticket'
+            : 'No se pudo procesar el ticket',
+        )
         setReceiptScanTarget(null)
       } finally {
         setReceiptUploading(false)

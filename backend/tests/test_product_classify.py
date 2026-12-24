@@ -12,16 +12,9 @@ from app.core.config import get_settings
 from app.db.models import Category, ListItem, ListProduct, User, UserFeature
 from app.db.session import get_session
 from app.routers import internal
-from app.services import classifier as classifier_module
-from app.services import product_category
-from app.services.classifier import (
-    BadAnswer,
-    CutOff,
-    Product,
-    Refused,
-    Unavailable,
-    get_classifier,
-)
+from app.services import ai, product_category
+from app.services.ai import BadAnswer, CutOff, Refused, Unavailable
+from app.services.classifier import Product, get_classifier
 from app.services.product_category import FLAG, classify_with_ai
 
 MILKS = "en:milks"
@@ -655,7 +648,7 @@ def test_the_token_is_checked_before_the_classifier_is_built(trigger, monkeypatc
     _, triggered = trigger
     monkeypatch.setattr(get_settings(), "classify_model", "gemini-test")
     built: list[str] = []
-    monkeypatch.setattr(classifier_module.genai, "Client", lambda **_: built.append("client"))
+    monkeypatch.setattr(ai, "Model", lambda *_, **__: built.append("model"))
     headers = {"X-Trigger-Token": token} if token else {}
 
     resp = triggered.post("/internal/products/classify", headers=headers)
@@ -669,7 +662,7 @@ def test_a_disabled_endpoint_never_builds_the_classifier(trigger, monkeypatch):
     monkeypatch.setattr(get_settings(), "classify_trigger_token", "")
     monkeypatch.setattr(get_settings(), "classify_model", "gemini-test")
     built: list[str] = []
-    monkeypatch.setattr(classifier_module.genai, "Client", lambda **_: built.append("client"))
+    monkeypatch.setattr(ai, "Model", lambda *_, **__: built.append("model"))
 
     resp = triggered.post("/internal/products/classify", headers={"X-Trigger-Token": "s3cret"})
 

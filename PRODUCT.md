@@ -54,7 +54,7 @@ Confirmed and shipped:
 - Smart Input bar with a sigil syntax (`+qty`, `#brand`, `@store`, `|EAN`) for fast entry, alongside plain typing.
 - Suggestions from purchase history, and due-again prompts.
 - Barcode lookup with caching.
-- Receipt scanning: client-side parse via Gemini → backend fuzzy match → user review → apply. Behind a feature flag, default off.
+- Receipt scanning: the backend reads the file with Gemini and fuzzy-matches its lines → user review → apply. Behind a feature flag, default off.
 - Web Push via FCM, on item add and on first purchase only. Un-purchasing is a correction and stays silent. Enabled by default; token presence *is* the on/off state.
 - Each member has at most one default list, set explicitly, never inferred — the target of the Siri Shortcuts `"default"` resolver ([ADR-007](docs/decisions/007-per-user-default-list.md)).
 - Non-browser access (Siri Shortcuts) via a static per-user API key, stored hashed ([ADR-006](docs/decisions/006-api-key-auth-for-non-browser-clients.md)).
@@ -114,7 +114,7 @@ Absences future work must **not** fabricate:
 
 The maintainer has closed these. Do not propose them again unless the maintainer reopens one.
 
-- **Gemini is the one model, for now.** It reads receipts in the browser through the Firebase AI SDK ([ADR-004](docs/decisions/004-gemini-via-firebase-ai-sdk-for-receipt-scanning.md)) and classifies products on the backend ([ADR-025](docs/decisions/025-generic-product-level.md)). Later, a deployment will bring its own model, or users will choose one. So new AI work goes on the backend, where that choice can be made. Build no provider abstraction before a second model has a caller. A second provider for retries was turned down: retry with backoff covers the need.
+- **Gemini is the one model, for now.** It reads receipts ([ADR-004](docs/decisions/004-gemini-via-firebase-ai-sdk-for-receipt-scanning.md)) and classifies products ([ADR-025](docs/decisions/025-generic-product-level.md)). Later, a deployment will bring its own model, or users will choose one. So all AI work runs on the backend, where that choice can be made. Build no provider abstraction before a second model has a caller. A second provider for retries was turned down: retry with backoff covers the need.
 - **A list is not a household.** A list is whatever its members use it for. The app is designed around shopping at a nearby supermarket, and docs and designs give no other use as an example. The same people may keep several lists, each with different members. What a list shows (price history, suggestions, comparisons) comes from that list only: two lists are separate on purpose. A view across a user's own lists may come later, and it never reaches a list they are not a member of. What the app learns from people, such as which product a receipt line is, may be shared as widely as possible, as long as it exposes nothing private and resists bad actors: the user's own circle (the people they share a list with) comes first, and a value from strangers counts only when enough independent users agree. Prices are not learned data of this kind: see *No community prices*. Objective data, such as what Open Food Facts says about an EAN, may be shared across all lists.
 - **No community prices.** Prices come only from the list's own purchases (principle 5). The app reads no third-party prices and has no backend for them.
 - **The app icon stays.** The current favicon and PWA icon set stay. Do not propose new marks.

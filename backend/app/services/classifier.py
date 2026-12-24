@@ -1,13 +1,10 @@
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
-
-import httpx2
-from google import genai
-from google.genai import errors, types
+from typing import Any, Protocol
 
 from app.core.config import get_settings
+from app.services import ai
+from app.services.ai import BadAnswer
 
 NONE = "none"
 TIMEOUT_MS = 90_000
@@ -19,31 +16,6 @@ PROMPT = (
     'Si ninguna encaja, responde "none". No inventes categorías. '
     "Devuelve un objeto por producto, con su índice i: el número que va delante del producto."
 )
-
-REFUSALS = {
-    types.FinishReason.SAFETY,
-    types.FinishReason.RECITATION,
-    types.FinishReason.BLOCKLIST,
-    types.FinishReason.PROHIBITED_CONTENT,
-    types.FinishReason.SPII,
-    types.FinishReason.MODEL_ARMOR,
-}
-
-
-class Unavailable(Exception):
-    reason = "unavailable"
-
-
-class BadAnswer(Exception):
-    reason = "malformed"
-
-
-class CutOff(BadAnswer):
-    reason = "cut_off"
-
-
-class Refused(Exception):
-    reason = "blocked"
 
 
 @dataclass(frozen=True)
@@ -72,13 +44,13 @@ def prompt(products: Sequence[Product], vocabulary: Sequence[tuple[str, str]]) -
 
 def schema(vocabulary: Sequence[tuple[str, str]]) -> dict:
     return {
-        "type": "ARRAY",
+        "type": "array",
         "items": {
-            "type": "OBJECT",
+            "type": "object",
             "properties": {
-                "i": {"type": "INTEGER"},
+                "i": {"type": "integer"},
                 "category": {
-                    "type": "STRING",
+                    "type": "string",
                     "enum": [_code(k) for k in range(len(vocabulary))] + [NONE],
                 },
             },
@@ -87,9 +59,8 @@ def schema(vocabulary: Sequence[tuple[str, str]]) -> dict:
     }
 
 
-def parse(text: str | None, count: int, vocabulary: Sequence[tuple[str, str]]) -> list[str | None]:
+def parse(answers: Any, count: int, vocabulary: Sequence[tuple[str, str]]) -> list[str | None]:
     try:
-        answers = json.loads(text or "")
         by_index = {a["i"]: str(a["category"]) for a in answers}
     except (ValueError, TypeError, KeyError) as error:
         raise BadAnswer from error
@@ -103,46 +74,17 @@ def parse(text: str | None, count: int, vocabulary: Sequence[tuple[str, str]]) -
     return [ids.get(by_index[i]) for i in range(count)]
 
 
-def check(response: types.GenerateContentResponse) -> None:
-    if response.prompt_feedback is not None and response.prompt_feedback.block_reason:
-        raise Refused
-    candidate = response.candidates[0] if response.candidates else None
-    if candidate is None:
-        raise BadAnswer
-    if candidate.finish_reason in REFUSALS:
-        raise Refused
-    if candidate.finish_reason == types.FinishReason.MAX_TOKENS:
-        raise CutOff
-
-
-class GeminiClassifier:
-    def __init__(self, model: str) -> None:
+class AiClassifier:
+    def __init__(self, model: ai.Model) -> None:
         self._model = model
-        self._client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_MS))
 
     def classify(
         self, products: Sequence[Product], vocabulary: Sequence[tuple[str, str]]
     ) -> list[str | None]:
-        try:
-            response = self._client.models.generate_content(
-                model=self._model,
-                contents=prompt(products, vocabulary),
-                config=types.GenerateContentConfig(
-                    temperature=0,
-                    response_mime_type="application/json",
-                    response_schema=schema(vocabulary),
-                ),
-            )
-        except errors.APIError as error:
-            if error.code == 429 or error.code >= 500:
-                raise Unavailable from error
-            raise
-        except httpx2.TransportError as error:
-            raise Unavailable from error
-        check(response)
-        return parse(response.text, len(products), vocabulary)
+        answers = self._model.ask(prompt(products, vocabulary), schema(vocabulary))
+        return parse(answers, len(products), vocabulary)
 
 
 def get_classifier() -> Classifier | None:
-    model = get_settings().classify_model
-    return GeminiClassifier(model) if model else None
+    name = get_settings().classify_model
+    return AiClassifier(ai.Model(name, timeout_ms=TIMEOUT_MS)) if name else None

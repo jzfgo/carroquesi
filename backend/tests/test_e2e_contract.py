@@ -82,7 +82,9 @@ def test_e2e_fixtures_match_backend_schemas():
     for members in data["SEED_MEMBERS"].values():
         assert_exact(members_model, members)
 
-    assert_exact(response_model("POST", "/lists/{list_id}/receipt"), data["SEED_RECEIPT_RESULT"])
+    assert_exact(
+        response_model("POST", "/lists/{list_id}/receipt-scans"), data["SEED_RECEIPT_RESULT"]
+    )
 
     stores_model = response_model("GET", "/lists/{list_id}/stores")
     for stores in data["SEED_STORES"].values():

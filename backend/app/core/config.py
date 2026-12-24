@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     report_trigger_token: str = ""
     classify_trigger_token: str = ""
     classify_model: str = ""
+    receipt_model: str = ""
     report_default_timezone: str = "UTC"
     smtp_host: str = ""
     smtp_port: int = 465

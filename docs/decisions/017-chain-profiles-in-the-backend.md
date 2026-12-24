@@ -67,9 +67,8 @@ does not reintroduce a twin implementation.
 in a write: adding an item, recording a price, a weight or a markdown. Offline
 is read-only ([ADR-011](011-offline-is-read-only.md)), so those features need
 the server anyway. Some need chain knowledge _before_ the write: the own-brand
-chip appears while the user types, and label-photo hints (JAV-220) are needed
-on the client if photos are parsed there, as receipts are
-([ADR-004](004-gemini-via-firebase-ai-sdk-for-receipt-scanning.md)). Those get
+chip appears while the user types, and label-photo hints (JAV-220) would be
+needed on the client if photos were ever parsed there. Those get
 it as data from `GET /chains`, never as logic. A chain feature that needs logic
 on the client would reopen this decision.
 

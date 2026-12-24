@@ -10,6 +10,7 @@ name: Deploy Backend
 #   RECEIPT_STORAGE_BUCKET  e.g. your-app.firebasestorage.app
 #   SMTP_HOST, SMTP_PORT, SMTP_USER, EMAIL_FROM, EMAIL_REDIRECT_TO, ADMIN_NOTIFICATION_EMAIL  (email; empty host = off)
 #   CLASSIFY_MODEL, GOOGLE_CLOUD_LOCATION  (product classification; empty model = AI step off)
+#   RECEIPT_MODEL  (reads receipts; empty = scanning off)
 #   Secrets: SMTP_PASSWORD, EMAIL_TOKEN_SECRET, REPORT_TRIGGER_TOKEN, CLASSIFY_TRIGGER_TOKEN
 #   (the same names exist in both the Production and Staging environments)
 
@@ -82,6 +83,7 @@ jobs:
             REPORT_TRIGGER_TOKEN=${{ secrets.REPORT_TRIGGER_TOKEN }}
             CLASSIFY_TRIGGER_TOKEN=${{ secrets.CLASSIFY_TRIGGER_TOKEN }}
             CLASSIFY_MODEL=${{ vars.CLASSIFY_MODEL }}
+            RECEIPT_MODEL=${{ vars.RECEIPT_MODEL }}
             GOOGLE_GENAI_USE_VERTEXAI=true
             GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT }}
             GOOGLE_CLOUD_LOCATION=${{ vars.GOOGLE_CLOUD_LOCATION || 'global' }}

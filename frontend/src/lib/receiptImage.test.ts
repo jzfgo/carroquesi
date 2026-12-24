@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { shrinkReceipt } from './receiptImage'
+
+type Outcome = 'load' | 'error' | 'never'
+
+function stubImage(width: number, height: number, outcome: Outcome = 'load') {
+  vi.stubGlobal(
+    'Image',
+    class {
+      width = width
+      height = height
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      set src(_url: string) {
+        if (outcome === 'load') queueMicrotask(() => this.onload?.())
+        if (outcome === 'error') queueMicrotask(() => this.onerror?.())
+      }
+    },
+  )
+}
+
+const drawImage = vi.fn()
+
+function stubEncode(blob: Blob | null) {
+  return vi
+    .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+    .mockImplementation((callback) => callback(blob))
+}
+
+const photo = (bytes: number, type = 'image/png') =>
+  new File([new ArrayBuffer(bytes)], 'ticket.png', { type })
+
+describe('shrinkReceipt', () => {
+  beforeEach(() => {
+    drawImage.mockClear()
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage,
+    } as never)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('scales a portrait receipt to 1000px wide, keeping its shape', async () => {
+    stubImage(1418, 3543)
+    const toBlob = stubEncode(new Blob(['small'], { type: 'image/jpeg' }))
+
+    const result = await shrinkReceipt(photo(1000))
+
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1000, 2499)
+    expect(toBlob).toHaveBeenCalledWith(
+      expect.any(Function),
+      'image/jpeg',
+      0.85,
+    )
+    expect(toBlob.mock.contexts[0]).toMatchObject({ width: 1000, height: 2499 })
+    expect(result.type).toBe('image/jpeg')
+    expect(result.name).toBe('receipt.jpg')
+    expect(await result.text()).toBe('small')
+    expect(HTMLCanvasElement.prototype.getContext).toHaveBeenCalledWith('2d')
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test')
+  })
+
+  it('keeps a re-encode as big as the original, and drops a bigger one', async () => {
+    stubImage(2000, 3000)
+    stubEncode(new Blob([new ArrayBuffer(10)]))
+
+    const same = photo(10)
+    const smaller = photo(9)
+
+    expect(await shrinkReceipt(same)).not.toBe(same)
+    expect(await shrinkReceipt(smaller)).toBe(smaller)
+  })
+
+  it.each([
+    ['is already narrow', 1000, 2000, 'load'],
+    ['reports no size, as an SVG does', 0, 0, 'load'],
+    ['reports no height', 2000, 0, 'load'],
+    ['does not decode', 2000, 3000, 'error'],
+  ] as const)('sends the original when it %s', async (_, w, h, outcome) => {
+    stubImage(w, h, outcome)
+    const toBlob = stubEncode(new Blob(['small']))
+    const file = photo(1000)
+
+    expect(await shrinkReceipt(file)).toBe(file)
+    expect(toBlob).not.toHaveBeenCalled()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test')
+  })
+
+  it('sends the original when the canvas gives no context or no image', async () => {
+    stubImage(2000, 3000)
+    stubEncode(null)
+    const file = photo(1000)
+    expect(await shrinkReceipt(file)).toBe(file)
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    expect(await shrinkReceipt(file)).toBe(file)
+  })
+
+  it('gives up on a decode after 10 seconds', async () => {
+    vi.useFakeTimers()
+    stubImage(2000, 3000, 'never')
+    const file = photo(1000)
+    const settled = vi.fn()
+
+    const result = shrinkReceipt(file).then((f) => {
+      settled()
+      return f
+    })
+    await vi.advanceTimersByTimeAsync(9_999)
+    expect(settled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(await result).toBe(file)
+  })
+
+  it('never touches a PDF', async () => {
+    const file = photo(1000, 'application/pdf')
+
+    expect(await shrinkReceipt(file)).toBe(file)
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+  })
+})

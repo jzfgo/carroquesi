@@ -20,6 +20,7 @@ import {
   setPreference,
   type ThemePreference,
 } from '../lib/theme'
+import { AboutBody } from './AboutBody'
 import { ClassifyConsentBody } from './ClassifyConsentBody'
 import { ReceiptConsentBody } from './ReceiptConsentBody'
 import './SettingsSheet.css'
@@ -101,6 +102,7 @@ export function SettingsSheet({
   const [confirming, setConfirming] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
 
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [consentPrompt, setConsentPrompt] = useState<ConsentKind | null>(null)
   const consents: Record<ConsentKind, Consent> = {
     receipt: user?.receiptConsent ?? null,
@@ -179,13 +181,23 @@ export function SettingsSheet({
     <Sheet
       ref={sheetRef}
       className="settings-sheet"
-      step={confirming ? 'confirm' : consentPrompt ? 'consent' : 'main'}
+      step={
+        confirming
+          ? 'confirm'
+          : consentPrompt
+            ? 'consent'
+            : aboutOpen
+              ? 'about'
+              : 'main'
+      }
       label={
         confirming
           ? 'Regenerar clave'
           : consentPrompt
             ? CONSENT_LABELS[consentPrompt]
-            : 'Ajustes'
+            : aboutOpen
+              ? 'Acerca de'
+              : 'Ajustes'
       }
       onClose={onClose}
       onDismiss={
@@ -193,7 +205,9 @@ export function SettingsSheet({
           ? cancelConfirm
           : consentPrompt
             ? () => setConsentPrompt(null)
-            : undefined
+            : aboutOpen
+              ? () => setAboutOpen(false)
+              : undefined
       }
     >
       {confirming ? (
@@ -224,6 +238,8 @@ export function SettingsSheet({
         <ReceiptConsentBody onDecision={handleConsentDecision} />
       ) : consentPrompt === 'classify' ? (
         <ClassifyConsentBody onDecision={handleConsentDecision} />
+      ) : aboutOpen ? (
+        <AboutBody onBack={() => setAboutOpen(false)} />
       ) : (
         <>
           <header className="settings-sheet__identity">
@@ -490,6 +506,20 @@ export function SettingsSheet({
                 aria-hidden="true"
               />
             </button>
+            <button
+              type="button"
+              className="settings-sheet__row settings-sheet__row--action"
+              onClick={() => setAboutOpen(true)}
+            >
+              <span className="settings-sheet__row-text">
+                <span className="settings-sheet__row-title">Acerca de</span>
+              </span>
+              <ChevronRight
+                size={14}
+                className="settings-sheet__chevron"
+                aria-hidden="true"
+              />
+            </button>
           </section>
 
           {showReceiptScanning && (
@@ -558,7 +588,6 @@ export function SettingsSheet({
             >
               Salir de la cuenta
             </button>
-            <span className="settings-sheet__version">v{__APP_VERSION__}</span>
           </footer>
         </>
       )}

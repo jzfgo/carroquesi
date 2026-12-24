@@ -3,7 +3,6 @@ import path from 'node:path'
 import {
   expect,
   hidePrimingCard,
-  mockGeminiReceiptParse,
   SEED_ITEMS,
   SEED_LISTS,
   test,
@@ -122,20 +121,6 @@ test('no text spills out of its box at 200% in the receipt review', async ({
   page,
 }) => {
   await openList(page)
-  await mockGeminiReceiptParse(page, {
-    store: 'Mercadona',
-    receipt_date: '2026-07-10',
-    receipt_total: 2.6,
-    lines: [
-      {
-        name: 'Cafe molido Nescafe',
-        price_type: 'UNIT',
-        unit_price: 2.6,
-        quantity: null,
-        line_total: 2.6,
-      },
-    ],
-  })
   await page.getByRole('button', { name: 'Abrir menú' }).click()
   await page
     .locator('.list-action-sheet')
