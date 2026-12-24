@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.38.0] — 2026-12-24
+
+### Added
+- **frontend:** Add an «Acerca de» view that credits Open Food Facts (JAV-415) (#753)
+
+- **backend:** Read receipts on the backend (#754)
+
+- Read receipts on the backend instead of in the browser (JAV-413) (#755)
+
+
+### Fixed
+- **backend:** Refuse NaN and infinite prices on a line, rename leftover «off» sources (#752)
+
+
+---
 ## [0.37.0] — 2026-12-23
 
 ### Added
