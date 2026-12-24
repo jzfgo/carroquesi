@@ -23,6 +23,7 @@ interface Props {
   listId: string
   getToken: () => Promise<string>
   scanId: string
+  photoStored: boolean
   rescuedStore: string | null
   rescuedDate: string | null
   rescuedTotal: number | null
@@ -47,6 +48,7 @@ export function ReceiptIllegibleSheet({
   listId,
   getToken,
   scanId,
+  photoStored,
   rescuedStore,
   rescuedDate,
   rescuedTotal,
@@ -117,7 +119,9 @@ export function ReceiptIllegibleSheet({
         <span className="rill-head__text">
           <span className="rill-head__title">No se lee el ticket</span>
           <span className="rill-head__sub">
-            Se distinguen la tienda y el total; la foto se guarda con la compra
+            {photoStored
+              ? 'Se distinguen la tienda y el total; la foto se guarda con la compra'
+              : 'Se distinguen la tienda y el total; la foto no se puede guardar'}
           </span>
         </span>
       </div>

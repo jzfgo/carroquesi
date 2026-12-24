@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createReceiptUploadUrl } from './api'
 import { getPdfjs } from './pdfjs'
-import { uploadReceiptFile } from './receiptUpload'
+import { storableReceipt, uploadReceiptFile } from './receiptUpload'
 
 vi.mock('./api', () => ({
   createReceiptUploadUrl: vi.fn(async () => ({
@@ -36,6 +36,24 @@ beforeEach(() => {
   mockFetch.mockClear()
 })
 
+describe('storableReceipt', () => {
+  const heic = new File(['heic'], 'ticket.heic', { type: 'image/heic' })
+
+  it('keeps the original when the bucket takes its type', () => {
+    const original = imageFile()
+    expect(storableReceipt(original, imageFile())).toBe(original)
+  })
+
+  it('falls back to the converted copy of a type the bucket refuses', () => {
+    const converted = imageFile()
+    expect(storableReceipt(heic, converted)).toBe(converted)
+  })
+
+  it('is null when the photo could not be converted', () => {
+    expect(storableReceipt(heic, heic)).toBeNull()
+  })
+})
+
 describe('uploadReceiptFile', () => {
   it('mints an upload URL and PUTs the bytes with the signed headers', async () => {
     const file = imageFile()
@@ -58,14 +76,6 @@ describe('uploadReceiptFile', () => {
         body: file,
       },
     )
-  })
-
-  it('skips content types the bucket refuses without minting', async () => {
-    const heic = new File(['heic'], 'ticket.heic', { type: 'image/heic' })
-    await uploadReceiptFile(getToken, 'list-1', 'scan-1', heic)
-
-    expect(createReceiptUploadUrl).not.toHaveBeenCalled()
-    expect(mockFetch).not.toHaveBeenCalled()
   })
 
   it('counts PDF pages and sends them with the mint request', async () => {

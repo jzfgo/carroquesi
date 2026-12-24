@@ -87,13 +87,15 @@ vi.mock('../lib/pdfjs', () => ({
   })),
 }))
 
+const RECEIPT_AT = new Date(2026, 3, 11).toISOString()
+
 function makeResult(
   overrides: Partial<ReceiptScanResult> = {},
 ): ReceiptScanResult {
   return {
     scan_id: 'scan-1',
     store: 'Mercadona',
-    receipt_date: '2026-04-11',
+    receipt_date: RECEIPT_AT,
     receipt_total: 9.45,
     target_purchase: null,
     matched: [
@@ -428,7 +430,7 @@ describe('ReceiptScanSheet — save payload', () => {
       receipt_name: 'BEBIDA ALMENDRAS 0%',
       item_name: 'Bebida de almendra 0% azúcares',
     })
-    expect(meta).toEqual({ receiptDate: '2026-04-11', store: 'Mercadona' })
+    expect(meta).toEqual({ receiptDate: RECEIPT_AT, store: 'Mercadona' })
   })
 
   it('re-enables save when the submit resolves false', async () => {

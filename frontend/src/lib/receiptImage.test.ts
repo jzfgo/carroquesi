@@ -92,6 +92,32 @@ describe('shrinkReceipt', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test')
   })
 
+  it.each([
+    ['narrow', 800, 1600, 800, 1600],
+    ['wide', 2000, 3000, 1000, 1500],
+  ])(
+    'converts a %s HEIC even when the JPEG weighs more',
+    async (_, w, h, outWidth, outHeight) => {
+      stubImage(w, h)
+      const toBlob = stubEncode(new Blob([new ArrayBuffer(20)]))
+
+      const result = await shrinkReceipt(photo(10, 'image/heic'))
+
+      expect(result.type).toBe('image/jpeg')
+      expect(toBlob.mock.contexts[0]).toMatchObject({
+        width: outWidth,
+        height: outHeight,
+      })
+    },
+  )
+
+  it('sends the original HEIC when it does not decode', async () => {
+    stubImage(2000, 3000, 'error')
+    const heic = photo(10, 'image/heic')
+
+    expect(await shrinkReceipt(heic)).toBe(heic)
+  })
+
   it('sends the original when the canvas gives no context or no image', async () => {
     stubImage(2000, 3000)
     stubEncode(null)

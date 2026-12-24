@@ -29,8 +29,9 @@ function renderSheet(
       listId="l1"
       getToken={getToken}
       scanId="scan-1"
+      photoStored
       rescuedStore="Carrefour"
-      rescuedDate="2026-07-26"
+      rescuedDate={new Date(2026, 6, 26).toISOString()}
       rescuedTotal={41.6}
       storeOptions={['Mercadona', 'Lidl']}
       displayStore={(s) => s}
@@ -104,7 +105,16 @@ test('«Guardar solo la tienda y el total» posts {date, store, total} with edit
   await waitFor(() => expect(onDone).toHaveBeenCalled())
 })
 
-test('the subtitle promises the photo only when a scan holds it', () => {
+test('the subtitle says the photo is not kept when it cannot be stored', () => {
+  renderSheet({ photoStored: false })
+  expect(
+    screen.getByText(
+      'Se distinguen la tienda y el total; la foto no se puede guardar',
+    ),
+  ).toBeInTheDocument()
+})
+
+test('the subtitle promises the photo when it is stored', () => {
   renderSheet()
   expect(
     screen.getByText(
