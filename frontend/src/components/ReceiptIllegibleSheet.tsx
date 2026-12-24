@@ -22,7 +22,7 @@ type Editing = 'store' | 'date' | 'total' | null
 interface Props {
   listId: string
   getToken: () => Promise<string>
-  scanId: string | null
+  scanId: string
   rescuedStore: string | null
   rescuedDate: string | null
   rescuedTotal: number | null
@@ -117,9 +117,7 @@ export function ReceiptIllegibleSheet({
         <span className="rill-head__text">
           <span className="rill-head__title">No se lee el ticket</span>
           <span className="rill-head__sub">
-            {scanId
-              ? 'Se distinguen la tienda y el total; la foto se guarda con la compra'
-              : 'Se distinguen la tienda y el total, nada más'}
+            Se distinguen la tienda y el total; la foto se guarda con la compra
           </span>
         </span>
       </div>

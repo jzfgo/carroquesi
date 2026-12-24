@@ -6,7 +6,7 @@
 ## Context
 
 Final testing happened in production, which stops being acceptable as real
-users join. Several features (push, App Check, signed GCS URLs, the `/i/**`
+users join. Several features (push, signed GCS URLs, the `/i/**`
 invite rewrite) only exist in a remote deployment, so a local-only check can
 never cover them.
 
@@ -23,7 +23,7 @@ A staging deployment fed by a `develop` branch:
 - Same Firebase project, second Hosting site (`cqs-stg`). The `/i/**` rewrite
   can only target Cloud Run in the Hosting site's own project, which rules out
   a parallel Firebase project cheaply; auth pool, FCM sender, VAPID key,
-  App Check key, and Admin credentials are shared. Isolation lives where it
+  and Admin credentials are shared. Isolation lives where it
   matters: separate Cloud Run service, separate Neon branch, separate receipts
   bucket (list deletion purges bucket prefixes — sharing one would let staging
   delete production files).

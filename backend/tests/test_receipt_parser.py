@@ -1,4 +1,4 @@
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import cast
 from zoneinfo import ZoneInfo
 
@@ -58,9 +58,8 @@ def test_a_receipt_is_read_in_one_question(pauses):
 
     assert model.asked == [(PROMPT, SCHEMA, PHOTO)]
     assert parsed.store == "Mercadona"
-    assert parsed.receipt_date == "2026-07-12T08:42:00+00:00"
+    assert parsed.receipt_at == datetime(2026, 7, 12, 8, 42, tzinfo=UTC)
     assert parsed.receipt_total == 1.2
-    assert parsed.inference_source == "in_cloud"
     assert [line.name for line in parsed.lines] == ["Pan"]
     assert pauses == []
 
@@ -68,7 +67,7 @@ def test_a_receipt_is_read_in_one_question(pauses):
 def test_a_receipt_with_nothing_legible_has_no_lines():
     parsed = _parse(_Model({"lines": []}))
 
-    assert (parsed.store, parsed.receipt_date, parsed.receipt_total) == (None, None, None)
+    assert (parsed.store, parsed.receipt_at, parsed.receipt_total) == (None, None, None)
     assert parsed.lines == []
 
 
@@ -116,7 +115,7 @@ def test_a_timeout_or_a_verdict_is_not_retried(failure):
     ],
 )
 def test_the_printed_time_degrades_to_midnight(day, time, expected):
-    assert receipt_instant(day, time, MADRID) == expected
+    assert receipt_instant(day, time, MADRID) == datetime.fromisoformat(expected)
 
 
 @pytest.mark.parametrize(
@@ -141,7 +140,7 @@ def test_a_date_with_no_utc_instant_is_no_date():
 
 
 def test_a_client_with_no_zone_reads_utc():
-    assert receipt_instant("2026-07-12", "17:42", UTC) == "2026-07-12T17:42:00+00:00"
+    assert receipt_instant("2026-07-12", "17:42", UTC) == datetime(2026, 7, 12, 17, 42, tzinfo=UTC)
 
 
 def test_no_model_name_turns_reading_off(monkeypatch):

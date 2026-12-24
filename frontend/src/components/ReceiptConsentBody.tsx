@@ -17,8 +17,8 @@ export function ReceiptConsentBody({ onDecision, busy = false }: Props) {
     >
       <p className="consent__body">
         Para leer un ticket, enviamos la foto o el PDF a la IA de Google
-        (Gemini), que saca los productos y sus precios. Guardamos el ticket para
-        que puedas volver a verlo.
+        (Gemini), que saca los productos y sus precios. Puede procesarse fuera
+        de la UE. Guardamos el ticket para que puedas volver a verlo.
       </p>
     </ConsentBody>
   )

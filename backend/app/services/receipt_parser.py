@@ -1,12 +1,13 @@
 import logging
 import time as clock
+from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import get_settings
-from app.schemas.receipt import ParsedLine, ReceiptScanRequest
+from app.schemas.receipt import ParsedLine
 from app.services import ai
 from app.services.receipt_storage import ALLOWED_CONTENT_TYPES
 
@@ -82,7 +83,15 @@ class _Answer(BaseModel):
     lines: list[ParsedLine]
 
 
-def receipt_instant(day: str | None, time: str | None, tz: tzinfo) -> str | None:
+@dataclass(frozen=True)
+class ReadReceipt:
+    store: str | None
+    receipt_at: datetime | None
+    receipt_total: float | None
+    lines: list[ParsedLine]
+
+
+def receipt_instant(day: str | None, time: str | None, tz: tzinfo) -> datetime | None:
     if not day:
         return None
     try:
@@ -95,7 +104,7 @@ def receipt_instant(day: str | None, time: str | None, tz: tzinfo) -> str | None
     except ValueError:
         local = midnight
     try:
-        return local.astimezone(UTC).isoformat()
+        return local.astimezone(UTC)
     except OverflowError:
         return None
 
@@ -133,13 +142,12 @@ def _usable_total(total: float | None) -> float | None:
     return None if total is None or total < 0 else total
 
 
-def parse_receipt(model: ai.Model, file: ai.Attachment, tz: tzinfo) -> ReceiptScanRequest:
+def parse_receipt(model: ai.Model, file: ai.Attachment, tz: tzinfo) -> ReadReceipt:
     answer = _ask(model, file)
-    return ReceiptScanRequest(
+    return ReadReceipt(
         store=answer.store,
-        receipt_date=receipt_instant(answer.receipt_date, answer.receipt_time, tz),
+        receipt_at=receipt_instant(answer.receipt_date, answer.receipt_time, tz),
         receipt_total=_usable_total(answer.receipt_total),
-        inference_source="in_cloud",
         lines=answer.lines,
     )
 

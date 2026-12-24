@@ -258,8 +258,9 @@ This is a new backend dependency, with its service credential in Cloud
 Run. ADR-004 called Gemini from the browser to keep the large receipt
 image off the backend and the API key out of the bundle. Neither applies
 here: a batch of names has no image, and the key stays server-side. The
-browser call has an on-device fallback; a backend call has none, and that
-is accepted. *(Amended 2026-12-21: the canonical deployment uses
+browser call had an on-device fallback; a backend call has none, and that
+is accepted. *(Amended 2026-12-24: receipts are read on the backend too,
+ADR-004.)* *(Amended 2026-12-21: the canonical deployment uses
 `gemini-helium` on Vertex AI, which answers only in the `global` region,
 so names may be processed outside the EU. The consent text says so. The
 region is set with the client library's own settings, not one of ours.)*
@@ -349,8 +350,8 @@ worth a new rule.
   exists. A product that fits none of its categories stays uncategorised
   until the vocabulary grows, and is sent to the AI again every night.
   That cost is accepted.
-- A new backend dependency on Gemini. Receipt parsing still runs in the
-  browser; moving it is a separate decision (ADR-004).
+- A new backend dependency on Gemini. Receipt parsing shares it
+  (ADR-004).
 - AGENTS.md is updated as each piece ships: the new tables and the
   consent column in Core Data Model, the classify endpoint in Scheduled
   jobs, and the `CLASSIFY_TRIGGER_TOKEN` and `CLASSIFY_MODEL` settings.

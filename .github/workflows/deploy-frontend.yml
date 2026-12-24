@@ -53,7 +53,6 @@ jobs:
           # device ever registers — push fails silently rather than loudly.
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
           VITE_BACKEND_URL: ${{ secrets.VITE_BACKEND_URL }}
-          VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
           VITE_WAITLIST_ENABLED: ${{ vars.VITE_WAITLIST_ENABLED }}
           # Names the deployment ("staging"). Production leaves it unset.
           VITE_ENVIRONMENT_LABEL: ${{ vars.VITE_ENVIRONMENT_LABEL }}

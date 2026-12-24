@@ -202,8 +202,9 @@ def test_reading_is_off_without_a_model(client):
     assert response.json()["detail"] == "Receipt reading is not configured"
 
 
-def test_no_consent_means_the_file_never_leaves(client, session, user, model):
-    user.receipt_consent = "declined"
+@pytest.mark.parametrize("consent", [None, "declined"])
+def test_no_consent_means_the_file_never_leaves(client, session, user, model, consent):
+    user.receipt_consent = consent
     session.add(user)
     session.commit()
 
@@ -213,11 +214,17 @@ def test_no_consent_means_the_file_never_leaves(client, session, user, model):
     assert model.files == []
 
 
-def test_no_flag_means_the_file_never_leaves(client, session, model):
+@pytest.mark.parametrize("consent", [None, "granted", "declined"])
+def test_no_flag_means_the_file_never_leaves(client, session, user, model, consent):
+    user.receipt_consent = consent
+    session.add(user)
     session.delete(session.exec(select(UserFeature)).one())
     session.commit()
 
-    assert _post(client).status_code == 403
+    response = _post(client)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "ai_receipt_scanning feature not enabled"
     assert model.files == []
 
 

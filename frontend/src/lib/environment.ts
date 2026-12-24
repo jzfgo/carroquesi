@@ -1,5 +1,3 @@
-export const IS_DEV = import.meta.env.DEV
-
 export const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY
 export const FIREBASE_AUTH_DOMAIN = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN
 export const FIREBASE_PROJECT_ID = import.meta.env.VITE_FIREBASE_PROJECT_ID
@@ -12,11 +10,6 @@ export const FIREBASE_MEASUREMENT_ID = import.meta.env
   .VITE_FIREBASE_MEASUREMENT_ID
 
 export const FIREBASE_VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY
-
-export const RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY ?? ''
-
-export const APPCHECK_DEBUG_TOKEN =
-  import.meta.env.VITE_APPCHECK_DEBUG_TOKEN ?? ''
 
 export const BACKEND_URL = (
   import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'

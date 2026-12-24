@@ -14,7 +14,6 @@ vi.mock('../contexts/FeatureFlagsContext', () => ({
 }))
 vi.mock('../lib/firebase', () => ({
   getFirebaseAuth: vi.fn(() => ({ currentUser: null })),
-  getFirebaseAi: vi.fn(() => ({})),
   getMessagingIfSupported: vi.fn(() => Promise.resolve(null)),
 }))
 vi.mock('../lib/api')

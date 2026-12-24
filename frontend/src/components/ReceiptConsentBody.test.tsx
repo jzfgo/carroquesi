@@ -6,6 +6,7 @@ describe('ReceiptConsentBody', () => {
   it('discloses the AI read and the stored file', () => {
     render(<ReceiptConsentBody onDecision={vi.fn()} />)
     expect(screen.getByText(/IA de Google/i)).toBeInTheDocument()
+    expect(screen.getByText(/fuera de la UE/i)).toBeInTheDocument()
     expect(screen.getByText(/Guardamos el ticket/i)).toBeInTheDocument()
     expect(screen.getByText(/en Ajustes/i)).toBeInTheDocument()
   })

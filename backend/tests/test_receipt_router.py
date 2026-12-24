@@ -21,8 +21,9 @@ from app.db.models import UserFeature as _UserFeature
 from app.routers import receipt as receipt_router
 from app.routers.receipt import _parse_receipt_at
 from app.routers.receipt import _today as real_today
-from app.schemas.receipt import ReceiptPriceBatch
+from app.schemas.receipt import ParsedLine, ReceiptPriceBatch
 from app.services.receipt_date import PLAUSIBLE_PAST_DAYS
+from app.services.receipt_parser import ReadReceipt, get_receipt_model
 
 LIST_ID = "list-receipt-test"
 
@@ -80,8 +81,33 @@ def _unit_body(store="Mercadona"):
     }
 
 
+@pytest.fixture(autouse=True)
+def read_the_model_as_a_receipt(monkeypatch):
+    monkeypatch.setattr(
+        receipt_router,
+        "parse_receipt",
+        lambda model, file, tz: ReadReceipt(
+            store=model["store"],
+            receipt_at=_parse_receipt_at(model["receipt_date"]),
+            receipt_total=model["receipt_total"],
+            lines=[ParsedLine(**line) for line in model["lines"]],
+        ),
+    )
+
+
+def _scan(client, body, headers=None):
+    client.app.dependency_overrides[get_receipt_model] = lambda: body
+    purchase_id = body.get("purchase_id")
+    return client.post(
+        f"/lists/{LIST_ID}/receipt-scans",
+        files={"file": ("ticket", b"photo", "image/jpeg")},
+        data={"purchase_id": purchase_id} if purchase_id else {},
+        headers=headers,
+    )
+
+
 def test_post_receipt_returns_scan_result(client):
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body())
+    response = _scan(client, _unit_body())
     assert response.status_code == 200
     body = response.json()
     assert "scan_id" in body
@@ -92,34 +118,15 @@ def test_post_receipt_returns_scan_result(client):
     assert body["matched"][0]["price_type"] == "UNIT"
 
 
-def test_post_receipt_persists_inference_source(client, session):
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json={**_unit_body(), "inference_source": "on_device"},
-    )
-    assert response.status_code == 200
-
-    scan = session.get_one(ReceiptScan, response.json()["scan_id"])
-    assert scan.inference_source == "on_device"
-
-
-def test_post_receipt_inference_source_null_when_client_omits_it(client, session):
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body())
-    assert response.status_code == 200
-
-    scan = session.get_one(ReceiptScan, response.json()["scan_id"])
-    assert scan.inference_source is None
-
-
 def test_post_receipt_infers_store_when_null(client, session):
     item = session.get_one(ListItem, "item-almendras")
     item.price_store = "Mercadona"
     session.add(item)
     session.commit()
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json={**_unit_body(), "store": None},
+    response = _scan(
+        client,
+        {**_unit_body(), "store": None},
     )
     assert response.status_code == 200
     assert response.json()["store"] == "Mercadona"
@@ -138,9 +145,9 @@ def test_post_receipt_store_stays_null_when_items_have_mixed_stores(client, sess
     session.add_all([item, item2])
     session.commit()
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json={
+    response = _scan(
+        client,
+        {
             "store": None,
             "receipt_date": None,
             "receipt_total": None,
@@ -179,9 +186,9 @@ def test_post_receipt_infers_store_across_spelling_variants(client, session):
     session.add_all([item, item2])
     session.commit()
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json={
+    response = _scan(
+        client,
+        {
             "store": None,
             "receipt_date": None,
             "receipt_total": None,
@@ -217,9 +224,9 @@ def test_post_receipt_returns_kilogram_price_type(client, session):
     session.add(item)
     session.commit()
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json={
+    response = _scan(
+        client,
+        {
             "store": "Mercadona",
             "receipt_date": "2026-04-11",
             "receipt_total": 2.30,
@@ -257,9 +264,9 @@ def test_post_receipt_infers_store_when_one_item_has_no_store(client, session):
     session.add_all([item, item2])
     session.commit()
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json={
+    response = _scan(
+        client,
+        {
             "store": None,
             "receipt_date": None,
             "receipt_total": None,
@@ -286,7 +293,7 @@ def test_post_receipt_infers_store_when_one_item_has_no_store(client, session):
 
 
 def test_post_receipt_prices_writes_unit_price(client, session):
-    scan_resp = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body())
+    scan_resp = _scan(client, _unit_body())
     scan_id = scan_resp.json()["scan_id"]
 
     response = client.post(
@@ -431,9 +438,9 @@ def test_post_receipt_matches_the_most_recently_updated_duplicate(client, sessio
     session.add(recent_item)
     session.commit()
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json={
+    response = _scan(
+        client,
+        {
             "store": "Mercadona",
             "receipt_date": "2026-04-11",
             "receipt_total": 0.89,
@@ -470,7 +477,7 @@ def test_post_receipt_excludes_items_settled_on_a_closed_purchase(client, sessio
     session.add_all([trip, item])
     session.commit()
 
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body())
+    response = _scan(client, _unit_body())
     assert response.status_code == 200
     body = response.json()
     assert len(body["matched"]) == 0
@@ -492,7 +499,7 @@ def test_post_receipt_includes_items_in_the_open_cart(client, session):
     session.add_all([trip, item])
     session.commit()
 
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body())
+    response = _scan(client, _unit_body())
     assert response.status_code == 200
     body = response.json()
     assert len(body["matched"]) == 1
@@ -513,7 +520,7 @@ def test_post_receipt_excludes_open_cart_items_whose_trip_has_a_scan(client, ses
     session.add_all([trip, item, scan])
     session.commit()
 
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body())
+    response = _scan(client, _unit_body())
     assert response.status_code == 200
     body = response.json()
     assert len(body["matched"]) == 0
@@ -561,18 +568,6 @@ def test_receipt_prices_skips_an_item_settled_under_a_ticket(client, session):
     assert item.purchased_quantity is None
 
 
-def test_post_receipt_returns_403_when_flag_disabled(session, other_user, other_client):
-    from app.db.models import List, ListMember
-
-    lst = List(id="list-receipt-other", name="Other List", owner_id=other_user.id)
-    mem = ListMember(list_id="list-receipt-other", user_id=other_user.id)
-    session.add_all([lst, mem])
-    session.commit()
-
-    response = other_client.post("/lists/list-receipt-other/receipt", json=_unit_body())
-    assert response.status_code == 403
-
-
 def test_receipt_prices_returns_403_when_flag_disabled(session, other_user, other_client):
     from app.db.models import List, ListMember
 
@@ -588,34 +583,28 @@ def test_receipt_prices_returns_403_when_flag_disabled(session, other_user, othe
     assert response.status_code == 403
 
 
-RECEIPT_ENDPOINT_BODIES = [
-    ("receipt", _unit_body()),
-    ("receipt-prices", {"scan_id": None, "patches": [], "mappings": []}),
-]
+EMPTY_APPLY = {"scan_id": None, "patches": [], "mappings": []}
 
 
 @pytest.mark.parametrize("consent", [None, "declined"])
-@pytest.mark.parametrize(("endpoint", "body"), RECEIPT_ENDPOINT_BODIES)
-def test_endpoints_return_403_without_consent(client, session, user, consent, endpoint, body):
+def test_apply_returns_403_without_consent(client, session, user, consent):
     user.receipt_consent = consent
     session.add(user)
     session.commit()
 
-    response = client.post(f"/lists/{LIST_ID}/{endpoint}", json=body)
+    response = client.post(f"/lists/{LIST_ID}/receipt-prices", json=EMPTY_APPLY)
     assert response.status_code == 403
     assert response.json()["detail"] == "receipt_consent_required"
 
 
-@pytest.mark.parametrize(("endpoint", "body"), RECEIPT_ENDPOINT_BODIES)
-def test_endpoints_pass_consent_gate_when_granted(client, endpoint, body):
-    response = client.post(f"/lists/{LIST_ID}/{endpoint}", json=body)
+def test_apply_passes_the_consent_gate_when_granted(client):
+    response = client.post(f"/lists/{LIST_ID}/receipt-prices", json=EMPTY_APPLY)
     assert response.status_code == 200
 
 
 @pytest.mark.parametrize("consent", [None, "granted", "declined"])
-@pytest.mark.parametrize(("endpoint", "body"), RECEIPT_ENDPOINT_BODIES)
-def test_flag_gate_answers_first_regardless_of_consent(
-    session, other_user, other_client, consent, endpoint, body
+def test_apply_flag_gate_answers_first_regardless_of_consent(
+    session, other_user, other_client, consent
 ):
     from app.db.models import List, ListMember
 
@@ -625,7 +614,7 @@ def test_flag_gate_answers_first_regardless_of_consent(
     session.add_all([lst, mem, other_user])
     session.commit()
 
-    response = other_client.post(f"/lists/list-receipt-other/{endpoint}", json=body)
+    response = other_client.post("/lists/list-receipt-other/receipt-prices", json=EMPTY_APPLY)
     assert response.status_code == 403
     assert response.json()["detail"] == "ai_receipt_scanning feature not enabled"
 
@@ -988,14 +977,9 @@ def test_scan_audit_counts_created_and_updated_items(client, session, user):
 def test_post_receipt_matches_when_the_date_is_a_full_instant(client):
     body = _unit_body()
     body["receipt_date"] = "2026-04-11T17:42:00Z"
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
+    response = _scan(client, body)
 
     assert response.status_code == 200
-    assert len(response.json()["matched"]) == 1
-
-
-def test_post_receipt_still_matches_with_a_bare_date(client):
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body())
     assert len(response.json()["matched"]) == 1
 
 
@@ -1007,7 +991,7 @@ def test_post_receipt_full_instant_excludes_items_outside_match_window(client, s
 
     body = _unit_body()
     body["receipt_date"] = "2026-04-11T17:42:00Z"
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
+    response = _scan(client, body)
 
     assert response.status_code == 200
     result = response.json()
@@ -1018,16 +1002,10 @@ def test_post_receipt_full_instant_excludes_items_outside_match_window(client, s
 def test_scan_record_keeps_the_receipt_time(client, session):
     body = _unit_body()
     body["receipt_date"] = "2026-04-11T17:42:00Z"
-    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()["scan_id"]
+    scan_id = _scan(client, body).json()["scan_id"]
 
     scan = session.get_one(ReceiptScan, scan_id)
     assert scan.receipt_at == datetime(2026, 4, 11, 17, 42, tzinfo=UTC)
-
-
-def test_scan_record_stores_midnight_for_a_bare_date(client, session):
-    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()["scan_id"]
-    scan = session.get_one(ReceiptScan, scan_id)
-    assert scan.receipt_at == datetime(2026, 4, 11, 0, 0, tzinfo=UTC)
 
 
 def _mapping_batch(store: str, receipt_name: str, item_name: str) -> dict:
@@ -1094,7 +1072,7 @@ def test_a_scan_prefers_the_scanners_own_name_over_another_members(
 
     body = _unit_body()
     body["lines"][0]["name"] = "XQ ZT"
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
+    response = _scan(client, body)
 
     assert [m["item_id"] for m in response.json()["matched"]] == ["Lejía"]
 
@@ -1114,7 +1092,7 @@ def test_a_scan_uses_a_name_three_strangers_agree_on(client, session, user):
 
     body = _unit_body()
     body["lines"][0]["name"] = "XQ ZT"
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=body)
+    response = _scan(client, body)
 
     assert [m["item_id"] for m in response.json()["matched"]] == ["item-lejia"]
 
@@ -1135,9 +1113,9 @@ def test_mapping_written_by_apply_is_found_by_the_next_scan(client, session, use
         json=_mapping_batch("Ahorra Más", "D.CREME SELECTION", "Bombones surtidos"),
     )
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json={
+    response = _scan(
+        client,
+        {
             "store": "AHORRAMAS",
             "receipt_date": "2026-04-11",
             "receipt_total": 4.50,
@@ -1313,7 +1291,7 @@ def test_receipt_apply_links_the_scan_to_the_trip_it_filed(client, session, user
         )
     )
     session.commit()
-    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()["scan_id"]
+    scan_id = _scan(client, _unit_body()).json()["scan_id"]
 
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
@@ -1343,7 +1321,7 @@ def test_receipt_apply_links_the_scan_to_the_trip_it_filed(client, session, user
 
 
 def test_apply_with_nothing_to_settle_leaves_the_scan_unlinked(client, session):
-    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()["scan_id"]
+    scan_id = _scan(client, _unit_body()).json()["scan_id"]
 
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
@@ -1450,7 +1428,7 @@ def _price_patch(item_id, price, store="Mercadona"):
 
 
 def test_targeted_scan_matches_only_the_purchases_lines(client, settled_trip):
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body())
+    response = _scan(client, _targeted_scan_body())
     assert response.status_code == 200
     body = response.json()
     assert len(body["matched"]) == 1
@@ -1458,9 +1436,7 @@ def test_targeted_scan_matches_only_the_purchases_lines(client, settled_trip):
 
 
 def test_targeted_scan_returns_404_for_an_unknown_purchase(client):
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body(purchase_id="no-such-trip")
-    )
+    response = _scan(client, _targeted_scan_body(purchase_id="no-such-trip"))
     assert response.status_code == 404
 
 
@@ -1476,9 +1452,7 @@ def test_targeted_scan_returns_404_for_another_lists_purchase(client, session, u
     session.add_all([other, trip])
     session.commit()
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body(purchase_id="trip-elsewhere")
-    )
+    response = _scan(client, _targeted_scan_body(purchase_id="trip-elsewhere"))
     assert response.status_code == 404
 
 
@@ -1492,15 +1466,13 @@ def test_targeted_scan_returns_409_for_the_open_cart(client, session):
     session.add(cart)
     session.commit()
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body(purchase_id="trip-cart")
-    )
+    response = _scan(client, _targeted_scan_body(purchase_id="trip-cart"))
     assert response.status_code == 409
     assert response.json()["detail"] == "purchase_not_closed"
 
 
 def test_targeted_scan_does_not_link_the_scan_before_apply(client, session, settled_trip):
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body())
+    response = _scan(client, _targeted_scan_body())
     scan_id = response.json()["scan_id"]
 
     session.expire_all()
@@ -1660,7 +1632,7 @@ def test_targeted_apply_closes_no_trip(client, session, settled_trip, user):
 
 
 def test_targeted_apply_links_the_scan_to_the_purchase(client, session, settled_trip):
-    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body()).json()["scan_id"]
+    scan_id = _scan(client, _targeted_scan_body()).json()["scan_id"]
 
     response = client.post(
         f"/lists/{LIST_ID}/receipt-prices",
@@ -1699,7 +1671,7 @@ def test_receipt_price_batch_defaults_purchase_id_none():
 
 
 def test_zero_line_scan_persists_a_lineless_record(client, session):
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body() | {"lines": []})
+    response = _scan(client, _unit_body() | {"lines": []})
     assert response.status_code == 200
     result = response.json()
     assert result["matched"] == []
@@ -1711,13 +1683,13 @@ def test_zero_line_scan_persists_a_lineless_record(client, session):
 
 
 def test_zero_line_scan_survives_store_inference_with_no_store(client, session):
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body(store=None) | {"lines": []})
+    response = _scan(client, _unit_body(store=None) | {"lines": []})
     assert response.status_code == 200
     assert response.json()["store"] is None
 
 
 def test_targeted_zero_line_scan_links_at_creation(client, session, settled_trip):
-    response = client.post(f"/lists/{LIST_ID}/receipt", json=_targeted_scan_body(lines=[]))
+    response = _scan(client, _targeted_scan_body(lines=[]))
     assert response.status_code == 200
     scan_id = response.json()["scan_id"]
 
@@ -1775,7 +1747,7 @@ def test_apply_cannot_move_a_scan_off_its_purchase(client, session, user, settle
 
 def test_a_repeated_apply_is_refused_and_duplicates_nothing(client, session, user):
     _pending_pan(session, user)
-    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()["scan_id"]
+    scan_id = _scan(client, _unit_body()).json()["scan_id"]
     batch = _settle_pan_batch(scan_id) | {
         "store": "Mercadona",
         "new_items": [{"name": "Chocolate negro", "price": 1.80}],
@@ -1855,7 +1827,7 @@ def test_a_repeated_targeted_apply_is_refused_and_duplicates_nothing(
 
 
 def test_an_apply_that_closed_nothing_is_not_applied_again(client, session, user):
-    scan_id = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()["scan_id"]
+    scan_id = _scan(client, _unit_body()).json()["scan_id"]
     batch = _mapping_batch("Mercadona", "BEBIDA ALMENDRAS 0%", "Bebida de almendras") | {
         "scan_id": scan_id
     }
@@ -1892,14 +1864,10 @@ def _post_raw_json(client, url: str, body: str):
 
 
 def test_a_nan_or_infinite_receipt_total_is_rejected(client):
-    for endpoint, template in (
-        ("receipt", '{"lines": [], "receipt_total": BAD}'),
-        ("receipt-prices", '{"store": "Mercadona", "receipt_total": BAD}'),
-    ):
-        for bad in ("NaN", "Infinity"):
-            body = template.replace("BAD", bad)
-            response = _post_raw_json(client, f"/lists/{LIST_ID}/{endpoint}", body)
-            assert response.status_code == 422, (endpoint, bad)
+    for bad in ("NaN", "Infinity"):
+        body = f'{{"store": "Mercadona", "receipt_total": {bad}}}'
+        response = _post_raw_json(client, f"/lists/{LIST_ID}/receipt-prices", body)
+        assert response.status_code == 422, bad
 
 
 def test_a_patch_with_a_nan_price_is_rejected(client, session):
@@ -2009,7 +1977,7 @@ def _past_scan_body(store="Ahorramas", receipt_date="2026-04-01T16:59:00Z"):
 def test_past_dated_scan_matches_that_days_purchase(client, session, user):
     _past_day_trip(session, user)
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert [m["item_id"] for m in body["matched"]] == [f"{PAST_DAY_ID}-pan"]
     assert body["target_purchase"]["id"] == PAST_DAY_ID
@@ -2019,7 +1987,7 @@ def test_past_dated_scan_matches_that_days_purchase(client, session, user):
 def test_past_dated_scan_aims_at_a_torn_off_trip_nobody_closed(client, session, user):
     _past_day_trip(session, user, store=None, closed=False)
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert body["target_purchase"]["id"] == PAST_DAY_ID
     assert [m["item_id"] for m in body["matched"]] == [f"{PAST_DAY_ID}-pan"]
@@ -2028,7 +1996,7 @@ def test_past_dated_scan_aims_at_a_torn_off_trip_nobody_closed(client, session, 
 def test_past_dated_scan_skips_a_purchase_from_another_store(client, session, user):
     _past_day_trip(session, user, store="Mercadona")
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert body["target_purchase"] is None
     assert [m["item_id"] for m in body["matched"]] == ["item-pending-pan"]
@@ -2039,7 +2007,7 @@ def test_past_dated_scan_skips_a_purchase_that_has_paper(client, session, user):
     session.add(ReceiptScan(list_id=LIST_ID, scanned_by=user.id, purchase_id=PAST_DAY_ID))
     session.commit()
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert body["target_purchase"] is None
 
@@ -2048,7 +2016,7 @@ def test_past_dated_scan_falls_back_when_the_day_is_ambiguous(client, session, u
     _past_day_trip(session, user, trip_id="trip-a")
     _past_day_trip(session, user, trip_id="trip-b")
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert body["target_purchase"] is None
 
@@ -2056,9 +2024,9 @@ def test_past_dated_scan_falls_back_when_the_day_is_ambiguous(client, session, u
 def test_past_dated_scan_reads_the_day_in_the_clients_zone(client, session, user):
     _past_day_trip(session, user)
 
-    body = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json=_past_scan_body(receipt_date="2026-03-31T23:30:00Z"),
+    body = _scan(
+        client,
+        _past_scan_body(receipt_date="2026-03-31T23:30:00Z"),
         headers={"X-Client-Timezone": "Europe/Madrid"},
     ).json()
 
@@ -2068,7 +2036,7 @@ def test_past_dated_scan_reads_the_day_in_the_clients_zone(client, session, user
 def test_undated_scan_aims_at_nothing(client, session, user):
     _past_day_trip(session, user)
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body(receipt_date=None)).json()
+    body = _scan(client, _past_scan_body(receipt_date=None)).json()
 
     assert body["target_purchase"] is None
 
@@ -2100,9 +2068,9 @@ def test_targeted_apply_writes_down_a_torn_off_trip(client, session, user):
 def test_targeted_zero_line_scan_writes_down_a_torn_off_trip(client, session, user):
     _past_day_trip(session, user, store=None, closed=False)
 
-    response = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json=_targeted_scan_body(purchase_id=PAST_DAY_ID, store="Ahorramas", lines=[]),
+    response = _scan(
+        client,
+        _targeted_scan_body(purchase_id=PAST_DAY_ID, store="Ahorramas", lines=[]),
     )
     assert response.status_code == 200
 
@@ -2116,33 +2084,25 @@ def test_targeted_zero_line_scan_writes_down_a_torn_off_trip(client, session, us
 def test_scan_repairs_a_misread_year(client, session):
     body = _unit_body()
     body["receipt_date"] = "2020-04-11T17:42:00Z"
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
+    result = _scan(client, body).json()
 
     assert result["receipt_date"] == "2026-04-11T17:42:00+00:00"
     scan = session.get_one(ReceiptScan, result["scan_id"])
     assert scan.receipt_at == datetime(2026, 4, 11, 17, 42, tzinfo=UTC)
 
 
-def test_scan_repair_keeps_a_bare_date_bare(client):
+def test_scan_returns_a_plausible_date_unchanged(client):
     body = _unit_body()
-    body["receipt_date"] = "2062-04-11"
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
+    body["receipt_date"] = "2026-04-11T17:42:00Z"
+    result = _scan(client, body).json()
 
-    assert result["receipt_date"] == "2026-04-11"
-
-
-def test_scan_echoes_a_plausible_date_as_sent(client):
-    body = _unit_body()
-    body["receipt_date"] = "2026-04-11T17:42:00.000Z"
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
-
-    assert result["receipt_date"] == "2026-04-11T17:42:00.000Z"
+    assert result["receipt_date"] == "2026-04-11T17:42:00+00:00"
 
 
 def test_scan_drops_a_date_it_cannot_repair(client, session):
     body = _unit_body()
     body["receipt_date"] = "2020-12-30T10:00:00Z"
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
+    result = _scan(client, body).json()
 
     assert result["receipt_date"] is None
     assert session.get_one(ReceiptScan, result["scan_id"]).receipt_at is None
@@ -2151,9 +2111,9 @@ def test_scan_drops_a_date_it_cannot_repair(client, session):
 def test_scan_repairs_the_day_in_the_clients_zone(client):
     body = _unit_body()
     body["receipt_date"] = "2020-03-31T22:30:00Z"
-    result = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json=body,
+    result = _scan(
+        client,
+        body,
         headers={"X-Client-Timezone": "Europe/Madrid"},
     ).json()
 
@@ -2163,9 +2123,9 @@ def test_scan_repairs_the_day_in_the_clients_zone(client):
 def test_misread_year_still_aims_at_that_days_purchase(client, session, user):
     _past_day_trip(session, user)
 
-    body = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json=_past_scan_body(receipt_date="2020-04-01T16:59:00Z"),
+    body = _scan(
+        client,
+        _past_scan_body(receipt_date="2020-04-01T16:59:00Z"),
     ).json()
 
     assert body["target_purchase"]["id"] == PAST_DAY_ID
@@ -2174,9 +2134,9 @@ def test_misread_year_still_aims_at_that_days_purchase(client, session, user):
 def test_dropped_date_aims_at_nothing(client, session, user):
     _past_day_trip(session, user)
 
-    body = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json=_past_scan_body(receipt_date="2019-01-01T10:00:00Z"),
+    body = _scan(
+        client,
+        _past_scan_body(receipt_date="2019-01-01T10:00:00Z"),
     ).json()
 
     assert body["target_purchase"] is None
@@ -2556,7 +2516,7 @@ def test_today_is_read_in_the_given_zone():
 
 
 def test_scan_records_what_it_read_and_matched(client, session):
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body()).json()
+    result = _scan(client, _unit_body()).json()
 
     assert result["receipt_total"] == pytest.approx(1.15)
     scan = session.get_one(ReceiptScan, result["scan_id"])
@@ -2571,7 +2531,7 @@ def test_scan_keeps_the_store_the_receipt_names(client, session):
     session.add(item)
     session.commit()
 
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=_unit_body(store="Lidl")).json()
+    result = _scan(client, _unit_body(store="Lidl")).json()
 
     assert len(result["matched"]) == 1
     assert result["store"] == "Lidl"
@@ -2589,7 +2549,7 @@ def test_scan_never_matches_another_lists_item(client, session, user):
     session.commit()
 
     body = {**_unit_body(), "lines": [_leche_line()]}
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
+    result = _scan(client, body).json()
 
     assert result["matched"] == []
 
@@ -2619,7 +2579,7 @@ def test_scan_prefers_a_pending_item_to_a_newer_one_in_the_cart(client, session,
     session.commit()
 
     body = {**_unit_body(), "lines": [_leche_line()]}
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
+    result = _scan(client, body).json()
 
     assert [m["item_id"] for m in result["matched"]] == ["item-leche-pending"]
 
@@ -2640,7 +2600,7 @@ def test_targeted_scan_matches_the_most_recently_updated_line(client, session, u
     session.commit()
 
     body = _targeted_scan_body(lines=[_leche_line()])
-    result = client.post(f"/lists/{LIST_ID}/receipt", json=body).json()
+    result = _scan(client, body).json()
 
     assert [m["item_id"] for m in result["matched"]] == ["item-leche-recent"]
 
@@ -2648,11 +2608,11 @@ def test_targeted_scan_matches_the_most_recently_updated_line(client, session, u
 def test_scan_judges_the_date_in_the_clients_zone(client):
     earliest = PINNED_TODAY - timedelta(days=PLAUSIBLE_PAST_DAYS)
     instant = datetime.combine(earliest - timedelta(days=1), time(23, 30), tzinfo=UTC)
-    receipt_date = instant.isoformat().replace("+00:00", "Z")
+    receipt_date = instant.isoformat()
     body = {**_unit_body(), "receipt_date": receipt_date}
-    result = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json=body,
+    result = _scan(
+        client,
+        body,
         headers={"X-Client-Timezone": "Europe/Madrid"},
     ).json()
 
@@ -2665,7 +2625,7 @@ def test_past_dated_scan_returns_the_purchases_total(client, session, user):
     session.add(trip)
     session.commit()
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert body["target_purchase"]["total"] == pytest.approx(18.09)
 
@@ -2684,7 +2644,7 @@ def test_past_dated_scan_ignores_another_lists_purchase(client, session, user):
     )
     session.commit()
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert body["target_purchase"] is None
 
@@ -2695,7 +2655,7 @@ def test_past_dated_scan_counts_a_purchase_opened_at_midnight(client, session, u
     session.add(trip)
     session.commit()
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert body["target_purchase"]["id"] == PAST_DAY_ID
 
@@ -2708,7 +2668,7 @@ def test_past_dated_scan_ignores_the_next_days_purchase(client, session, user):
     session.add(nxt)
     session.commit()
 
-    body = client.post(f"/lists/{LIST_ID}/receipt", json=_past_scan_body()).json()
+    body = _scan(client, _past_scan_body()).json()
 
     assert body["target_purchase"]["id"] == PAST_DAY_ID
 
@@ -2719,9 +2679,9 @@ def test_past_dated_scan_starts_the_day_at_the_clients_midnight(client, session,
     session.add(trip)
     session.commit()
 
-    body = client.post(
-        f"/lists/{LIST_ID}/receipt",
-        json=_past_scan_body(receipt_date="2026-04-01T08:00:00Z"),
+    body = _scan(
+        client,
+        _past_scan_body(receipt_date="2026-04-01T08:00:00Z"),
         headers={"X-Client-Timezone": "Europe/Madrid"},
     ).json()
 
@@ -2751,9 +2711,7 @@ def test_a_scan_dated_today_aims_at_nothing(client, session, user, monkeypatch):
     )
     session.commit()
 
-    body = client.post(
-        f"/lists/{LIST_ID}/receipt", json=_past_scan_body(receipt_date=today.isoformat())
-    ).json()
+    body = _scan(client, _past_scan_body(receipt_date=today.isoformat())).json()
 
     assert body["target_purchase"] is None
 

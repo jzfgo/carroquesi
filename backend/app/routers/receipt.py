@@ -18,7 +18,6 @@ from app.schemas.receipt import (
     ReceiptFileUrlResult,
     ReceiptPriceApplyResult,
     ReceiptPriceBatch,
-    ReceiptScanRequest,
     ReceiptScanResult,
     ReceiptScanSummary,
     ReceiptScanTargetPurchase,
@@ -42,6 +41,7 @@ from app.services.receipt_mappings import learned_names, remember_receipt_name
 from app.services.receipt_matcher import match_lines
 from app.services.receipt_parser import (
     READABLE_CONTENT_TYPES,
+    ReadReceipt,
     get_receipt_model,
     parse_receipt,
 )
@@ -98,16 +98,6 @@ def _plausible_receipt_at(receipt_at: datetime | None, tz: tzinfo) -> datetime |
     if day == local.date():
         return receipt_at
     return local.replace(year=day.year).astimezone(UTC)
-
-
-def _receipt_date_out(raw: str | None, checked: datetime | None) -> str | None:
-    if raw is None or checked is None:
-        return None
-    if _parse_receipt_at(raw) == checked:
-        return raw
-    if "T" not in raw:
-        return checked.date().isoformat()
-    return checked.isoformat()
 
 
 def _receipt_dating(
@@ -179,19 +169,22 @@ def _infer_past_target(
 
 
 def _match_and_store(
-    session, list_id: str, body: ReceiptScanRequest, client_tz: tzinfo, current_user: User
+    session,
+    list_id: str,
+    receipt: ReadReceipt,
+    purchase_id: str | None,
+    client_tz: tzinfo,
+    current_user: User,
 ) -> ReceiptScanResult:
-    reject_bad_amount(body.receipt_total, "receipt_total")
-
-    receipt_at = _plausible_receipt_at(_parse_receipt_at(body.receipt_date), client_tz)
+    receipt_at = _plausible_receipt_at(receipt.receipt_at, client_tz)
 
     now = datetime.now(UTC)
     target: Purchase | None = None
     inferred: Purchase | None = None
-    if body.purchase_id is not None:
-        target = _resolve_target_purchase(session, list_id, body.purchase_id, now)
-    elif body.lines:
-        inferred = _infer_past_target(session, list_id, receipt_at, body.store, now, client_tz)
+    if purchase_id is not None:
+        target = _resolve_target_purchase(session, list_id, purchase_id, now)
+    elif receipt.lines:
+        inferred = _infer_past_target(session, list_id, receipt_at, receipt.store, now, client_tz)
     pool_target = target or inferred
     if pool_target is not None:
         candidates = list(
@@ -218,12 +211,12 @@ def _match_and_store(
         session,
         list_id=list_id,
         user_id=current_user.id,
-        store=body.store,
-        receipt_names=[line.name for line in body.lines],
+        store=receipt.store,
+        receipt_names=[line.name for line in receipt.lines],
     )
-    matched, unmatched = match_lines(body.lines, candidates, learned)
+    matched, unmatched = match_lines(receipt.lines, candidates, learned)
 
-    store = body.store
+    store = receipt.store
     if store is None and matched:
         stores: dict[str, str] = {}
         for m in matched:
@@ -238,14 +231,14 @@ def _match_and_store(
         scanned_by=current_user.id,
         store=store,
         receipt_at=receipt_at,
-        receipt_total=body.receipt_total,
-        parsed_lines=[line.model_dump() for line in body.lines],
+        receipt_total=receipt.receipt_total,
+        parsed_lines=[line.model_dump() for line in receipt.lines],
         match_result=[m.model_dump() for m in matched],
-        inference_source=body.inference_source,
-        purchase_id=target.id if target is not None and not body.lines else None,
+        inference_source="in_cloud",
+        purchase_id=target.id if target is not None and not receipt.lines else None,
     )
-    if target is not None and not body.lines:
-        _write_down_torn_off(session, list_id, target, body.store)
+    if target is not None and not receipt.lines:
+        _write_down_torn_off(session, list_id, target, receipt.store)
     session.add(scan)
     session.commit()
     session.refresh(scan)
@@ -253,8 +246,8 @@ def _match_and_store(
     return ReceiptScanResult(
         scan_id=scan.id,
         store=store,
-        receipt_date=_receipt_date_out(body.receipt_date, receipt_at),
-        receipt_total=body.receipt_total,
+        receipt_date=receipt_at.isoformat() if receipt_at is not None else None,
+        receipt_total=receipt.receipt_total,
         matched=matched,
         unmatched=unmatched,
         target_purchase=(
@@ -268,28 +261,6 @@ def _match_and_store(
             else None
         ),
     )
-
-
-def scan_receipt(
-    list_id: str,
-    body: ReceiptScanRequest,
-    client_tz: ClientTimezone,
-    session: CurrentSession,
-    list_and_user: MemberDep,
-):
-    _, current_user = list_and_user
-    _require_receipt_processing_allowed(session, current_user)
-    return _match_and_store(session, list_id, body, client_tz, current_user)
-
-
-router.post(
-    "/lists/{list_id}/receipt",
-    response_model=ReceiptScanResult,
-    description=(
-        "Matches a receipt the client already read. Kept for app versions that read"
-        " receipts in the browser; new clients send the file to /receipt-scans."
-    ),
-)(scan_receipt)
 
 
 def scan_receipt_file(
@@ -324,13 +295,12 @@ def scan_receipt_file(
 
     session.commit()
     try:
-        parsed = parse_receipt(model, ai.Attachment(data, file.content_type), client_tz)
+        receipt = parse_receipt(model, ai.Attachment(data, file.content_type), client_tz)
     except ai.AiError as error:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY, detail="receipt_unreadable"
         ) from error
-    parsed.purchase_id = purchase_id
-    return _match_and_store(session, list_id, parsed, client_tz, current_user)
+    return _match_and_store(session, list_id, receipt, purchase_id, client_tz, current_user)
 
 
 router.post(

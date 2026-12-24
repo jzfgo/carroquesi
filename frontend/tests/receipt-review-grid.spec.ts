@@ -3,7 +3,7 @@ import path from 'node:path'
 import {
   awaitPrimingCard,
   expect,
-  mockGeminiReceiptParse,
+  mockReceiptScan,
   SEED_ITEMS,
   SEED_LISTS,
   SEED_RECEIPT_RESULT,
@@ -25,25 +25,6 @@ const GROUP_GAP = 24
 const BUTTON_GAP = 8
 const HIT_MIN = 44
 const BUTTON = 48
-
-const unitLine = (name: string, price: number) => ({
-  name,
-  price_type: 'UNIT' as const,
-  unit_price: price,
-  quantity: null,
-  line_total: price,
-})
-
-const PARSED_RECEIPT = {
-  store: 'Mercadona',
-  receipt_date: '2026-07-10',
-  receipt_total: 4.35,
-  lines: [
-    unitLine('Leche Hacendado', 0.75),
-    unitLine('Cafe molido Nescafe', 2.6),
-    unitLine('Pan integral', 1.0),
-  ],
-}
 
 async function boxOf(locator: Locator) {
   const b = await locator.first().boundingBox()
@@ -122,7 +103,6 @@ for (const width of [360, 412]) {
         .getByRole('checkbox', { name: 'Marcar como comprado' })
         .click()
     }
-    await mockGeminiReceiptParse(page, PARSED_RECEIPT)
     await uploadReceipt(page)
     const sheet = page.locator('.modal-sheet.rss')
     await expect(sheet.locator('.psheet-row')).toHaveCount(3)
@@ -197,16 +177,9 @@ for (const width of [360, 412]) {
     page,
   }) => {
     await gotoList(page, width)
-    await mockGeminiReceiptParse(page, PARSED_RECEIPT)
-    await page.route(new RegExp(`/lists/${LIST_ID}/receipt$`), (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ...SEED_RECEIPT_RESULT,
-          matched: [SEED_RECEIPT_RESULT.matched[1]],
-        }),
-      }),
-    )
+    await mockReceiptScan(page, {
+      matched: [SEED_RECEIPT_RESULT.matched[1]],
+    })
     await uploadReceipt(page)
     const sheet = page.locator('.modal-sheet.rss')
     await sheet
@@ -243,11 +216,12 @@ for (const width of [360, 412]) {
     page,
   }) => {
     await gotoList(page, width)
-    await mockGeminiReceiptParse(page, {
+    await mockReceiptScan(page, {
       store: 'Carrefour',
       receipt_date: '2026-07-10',
       receipt_total: 41.6,
-      lines: [],
+      matched: [],
+      unmatched: [],
     })
     await uploadReceipt(page)
     const sheet = page.locator('.modal-sheet.rill')

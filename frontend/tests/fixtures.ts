@@ -23,8 +23,6 @@ import type {
 import data from './fixtures.json' with { type: 'json' }
 
 const BACKEND = 'http://localhost:8000'
-export const GEMINI_ENDPOINT_PATTERN =
-  'https://firebasevertexai.googleapis.com/**'
 
 const ALICE: UserMe = {
   ...data.ALICE,
@@ -223,15 +221,8 @@ async function installApiMocks(page: Page): Promise<void> {
       if (sub === '/seen' && method === 'POST')
         return route.fulfill({ status: 204, body: '' })
 
-      if (sub === '/receipt' && method === 'POST') {
-        const body = (req.postDataJSON() ?? {}) as {
-          receipt_date?: string | null
-        }
-        return json({
-          ...SEED_RECEIPT_RESULT,
-          receipt_date: body.receipt_date ?? SEED_RECEIPT_RESULT.receipt_date,
-        })
-      }
+      if (sub === '/receipt-scans' && method === 'POST')
+        return json(SEED_RECEIPT_RESULT)
 
       if (sub === '/receipt-prices' && method === 'POST') {
         const body = (req.postDataJSON() ?? {}) as {
@@ -374,39 +365,14 @@ export async function serveReceiptConsent(
   await page.route('**/users/me', fulfillUser)
 }
 
-export interface GeminiParsedLine {
-  name: string
-  price_type: 'UNIT' | 'KILOGRAM' | 'MULTI'
-  unit_price: number
-  quantity: number | null
-  line_total: number
-}
-
-export async function mockGeminiReceiptParse(
+export async function mockReceiptScan(
   page: Page,
-  parsed: {
-    store: string | null
-    receipt_date: string | null
-    receipt_total: number | null
-    lines: GeminiParsedLine[]
-  },
+  result: Partial<ReceiptScanResult>,
 ): Promise<void> {
-  await page.route(GEMINI_ENDPOINT_PATTERN, async (route) => {
-    await route.fulfill({
-      status: 200,
+  await page.route(/\/lists\/[^/]+\/receipt-scans$/, (route) =>
+    route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({
-        candidates: [
-          {
-            content: {
-              role: 'model',
-              parts: [{ text: JSON.stringify(parsed) }],
-            },
-            finishReason: 'STOP',
-            index: 0,
-          },
-        ],
-      }),
-    })
-  })
+      body: JSON.stringify({ ...SEED_RECEIPT_RESULT, ...result }),
+    }),
+  )
 }

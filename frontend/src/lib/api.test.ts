@@ -14,6 +14,7 @@ import {
   getPriceHistory,
   issueApiKey,
   regenerateApiKey,
+  scanReceipt,
   setClassifyConsent,
   shortcutFileUrl,
   submitFeedback,
@@ -497,5 +498,33 @@ describe('setClassifyConsent', () => {
         body: JSON.stringify({ consent: 'granted' }),
       }),
     )
+  })
+})
+
+describe('scanReceipt', () => {
+  const photo = new File(['photo'], 'receipt.jpg', { type: 'image/jpeg' })
+
+  it('posts the file as a form and lets the browser set its content type', async () => {
+    mockFetch.mockReturnValueOnce(mockResponse({ scan_id: 's1' }))
+
+    const result = await scanReceipt(mockGetToken, 'l1', photo, 'p1')
+
+    expect(result).toEqual({ scan_id: 's1' })
+    const [url, init] = mockFetch.mock.calls.at(-1) as [string, RequestInit]
+    expect(url).toBe(`${BACKEND_URL}/lists/l1/receipt-scans`)
+    expect(init.method).toBe('POST')
+    expect(init.headers).not.toHaveProperty('Content-Type')
+    const body = init.body as FormData
+    expect((body.get('file') as File).name).toBe('receipt.jpg')
+    expect(body.get('purchase_id')).toBe('p1')
+  })
+
+  it('leaves the purchase out when the scan aims at none', async () => {
+    mockFetch.mockReturnValueOnce(mockResponse({ scan_id: 's1' }))
+
+    await scanReceipt(mockGetToken, 'l1', photo, null)
+
+    const init = mockFetch.mock.calls.at(-1)![1] as RequestInit
+    expect((init.body as FormData).has('purchase_id')).toBe(false)
   })
 })
