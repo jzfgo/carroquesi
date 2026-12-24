@@ -107,6 +107,32 @@ for (const { name: themeName, colorScheme } of THEMES) {
   })
 }
 
+test('the clear button is centred in the round end of the input bar', async ({
+  page,
+}) => {
+  await assertListScreenLoaded(page)
+  const input = page.getByLabel('Añadir producto')
+  await input.fill('D')
+  const clear = page.getByRole('button', { name: 'Borrar', exact: true })
+  const button = await clear.boundingBox()
+  const row = await page.locator('.smart-input__row').boundingBox()
+  if (!button || !row) throw new Error('the input bar has no box')
+
+  const right = row.x + row.width - (button.x + button.width)
+  const top = button.y - row.y
+  const bottom = row.y + row.height - (button.y + button.height)
+  expect(right).toBeCloseTo(top, 0)
+  expect(right).toBeCloseTo(bottom, 0)
+  expect(button.width).toBeGreaterThanOrEqual(44)
+  expect(button.height).toBeGreaterThanOrEqual(44)
+  await expect(clear).toHaveCSS('background-clip', 'content-box')
+  await expect(clear).toHaveCSS('padding', '8px')
+
+  await clear.click()
+  await expect(input).toHaveValue('')
+  await expect(input).toBeFocused()
+})
+
 const LIGHT_GROUND = 'rgb(239, 239, 240)'
 const LIGHT_PAPER = 'rgb(249, 249, 250)'
 const LIGHT_SURFACE = 'rgb(255, 255, 255)'

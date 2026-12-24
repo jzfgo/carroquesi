@@ -207,10 +207,11 @@
 }
 
 .smart-input__clear {
-  width: 28px;
-  height: 28px;
+  box-sizing: border-box;
+  width: var(--hit-min);
+  height: var(--hit-min);
   border-radius: 50%;
-  background: var(--border);
+  background: var(--border) content-box;
   border: none;
   display: flex;
   align-items: center;
@@ -218,7 +219,7 @@
   cursor: pointer;
   flex-shrink: 0;
   font-family: inherit;
-  padding: 0;
+  padding: calc((var(--hit-min) - 28px) / 2);
 }
 
 .smart-input__clear-icon {
