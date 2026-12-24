@@ -4,11 +4,12 @@ import pytest
 from fastapi import FastAPI
 from sqlmodel import select
 
+from app.core.config import get_settings
 from app.db.models import List, ListItem, ListMember, Purchase, ReceiptScan, UserFeature
 from app.routers import receipt as receipt_router
 from app.services import ai, receipt_storage
 from app.services.receipt_parser import get_receipt_model
-from app.services.receipt_storage import MAX_RECEIPT_BYTES
+from app.services.receipt_storage import MAX_RECEIPT_BYTES, store_receipt
 
 LIST_ID = "list-scan-file"
 URL = f"/lists/{LIST_ID}/receipt-scans"
@@ -152,6 +153,22 @@ def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(client, session, mode
     assert [line["item_id"] for line in body["matched"]] == ["item-pan"]
     scan = session.get_one(ReceiptScan, body["scan_id"])
     assert (scan.file_path, scan.file_content_type, scan.file_pages) == (None, None, None)
+
+
+@pytest.mark.parametrize(
+    ("bucket", "content_type"), [("test-bucket", "image/heic"), ("", "image/jpeg")]
+)
+def test_a_heic_or_a_missing_bucket_is_read_but_not_kept(
+    client, session, model, monkeypatch, bucket, content_type
+):
+    monkeypatch.setattr(receipt_storage, "store_receipt", store_receipt)
+    monkeypatch.setattr(get_settings(), "receipt_storage_bucket", bucket)
+
+    response = _post(client, content_type=content_type)
+
+    assert response.status_code == 200
+    assert response.json()["photo_stored"] is False
+    assert session.get_one(ReceiptScan, response.json()["scan_id"]).file_path is None
 
 
 def test_the_database_is_released_while_the_file_is_stored(client, model, store):

@@ -68,8 +68,8 @@ def test_store_receipt_gives_up_after_its_time_limit(mock_client):
 
     upload = mock_client.bucket.return_value.blob.return_value.upload_from_string
     kwargs = upload.call_args.kwargs
-    assert kwargs["timeout"] == receipt_storage.STORE_TIMEOUT_SECONDS
-    assert kwargs["retry"].timeout == receipt_storage.STORE_TIMEOUT_SECONDS
+    assert kwargs["timeout"] == receipt_storage.STORE_ATTEMPT_SECONDS
+    assert kwargs["retry"].timeout == receipt_storage.STORE_RETRY_SECONDS
 
 
 @pytest.mark.parametrize("content_type", ["image/heic", "image/gif", "text/html", ""])

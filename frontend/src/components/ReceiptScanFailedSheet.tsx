@@ -27,9 +27,7 @@ export function ReceiptScanFailedSheet({
         <span className="rill-head__text">
           <span className="rill-head__title">{title}</span>
           <span className="rill-head__sub">
-            {unreadable
-              ? 'Puedes reintentarlo con la misma foto o elegir otra'
-              : 'Comprueba la conexión y reintenta con la misma foto'}
+            Puedes reintentarlo tal cual o elegir otra foto
           </span>
         </span>
       </div>

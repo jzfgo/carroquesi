@@ -476,52 +476,15 @@ export function ListScreen({
   const readReceipt = useCallback(
     async (file: File, pages: number | null) => {
       setReceiptUploading(true)
+      let result: ReceiptScanResult
       try {
-        const isPdf = file.type === 'application/pdf'
-        const result = await scanReceipt(
+        result = await scanReceipt(
           getToken,
           listId,
           file,
           receiptScanTarget?.purchaseId ?? null,
           pages,
         )
-
-        if (result.matched.length + result.unmatched.length === 0) {
-          setReceiptImage(null, isPdf)
-          if (receiptScanTarget) {
-            setToast(
-              result.photo_stored
-                ? 'No se pudo leer el ticket, pero la foto queda guardada en la compra'
-                : 'No se pudo leer el ticket',
-            )
-            invalidateAfterTripChange()
-            setReceiptScanTarget(null)
-            return
-          }
-          setIllegibleRescue({
-            store: result.store ?? null,
-            date: result.receipt_date ?? null,
-            total: result.receipt_total ?? null,
-            scanId: result.scan_id,
-            photoStored: result.photo_stored,
-          })
-          return
-        }
-
-        const inferred = result.target_purchase
-        if (!receiptScanTarget && inferred) {
-          setReceiptScanTarget({
-            purchaseId: inferred.id,
-            store: inferred.store ?? null,
-            date: tripDateInput(inferred.opened_at),
-            total: inferred.total ?? null,
-          })
-        }
-        setReceiptScanResult(result)
-        setReceiptImage(URL.createObjectURL(file), isPdf, pages)
-        if (!result.photo_stored) {
-          setToast('Ticket leído, pero no se pudo guardar una copia')
-        }
       } catch (e) {
         console.error('Receipt scan failed:', e)
         if (isWorthRetrying(e)) {
@@ -534,8 +497,47 @@ export function ListScreen({
         }
         setToast('No se pudo procesar el ticket')
         setReceiptScanTarget(null)
+        return
       } finally {
         setReceiptUploading(false)
+      }
+
+      const isPdf = file.type === 'application/pdf'
+      if (result.matched.length + result.unmatched.length === 0) {
+        setReceiptImage(null, isPdf)
+        if (receiptScanTarget) {
+          setToast(
+            result.photo_stored
+              ? 'No se pudo leer el ticket, pero la foto queda guardada en la compra'
+              : 'No se pudo leer el ticket',
+          )
+          invalidateAfterTripChange()
+          setReceiptScanTarget(null)
+          return
+        }
+        setIllegibleRescue({
+          store: result.store ?? null,
+          date: result.receipt_date ?? null,
+          total: result.receipt_total ?? null,
+          scanId: result.scan_id,
+          photoStored: result.photo_stored,
+        })
+        return
+      }
+
+      const inferred = result.target_purchase
+      if (!receiptScanTarget && inferred) {
+        setReceiptScanTarget({
+          purchaseId: inferred.id,
+          store: inferred.store ?? null,
+          date: tripDateInput(inferred.opened_at),
+          total: inferred.total ?? null,
+        })
+      }
+      setReceiptScanResult(result)
+      setReceiptImage(URL.createObjectURL(file), isPdf, pages)
+      if (!result.photo_stored) {
+        setToast('Ticket leído, pero no se pudo guardar una copia')
       }
     },
     [

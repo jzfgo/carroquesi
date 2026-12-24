@@ -1363,6 +1363,7 @@ describe('receipt price confirmation toast', () => {
   it.each([
     ['a lost connection', () => new TypeError('Failed to fetch')],
     ['a server failure', () => apiError(500, 'down')],
+    ['a server that is down', () => apiError(503, 'down')],
     ['too many requests', () => apiError(429, 'slow down')],
   ])('offers a retry after %s', async (_, failure) => {
     vi.mocked(api.scanReceipt).mockRejectedValue(failure())
@@ -1375,10 +1376,11 @@ describe('receipt price confirmation toast', () => {
     ).toBeInTheDocument()
   })
 
-  it('offers no retry for a file the server refuses', async () => {
-    vi.mocked(api.scanReceipt).mockRejectedValue(
-      apiError(415, 'Unsupported receipt content type'),
-    )
+  it.each([
+    [415, 'Unsupported receipt content type'],
+    [503, 'Receipt reading is not configured'],
+  ])('offers no retry when it cannot help: %i %s', async (status, detail) => {
+    vi.mocked(api.scanReceipt).mockRejectedValue(apiError(status, detail))
     renderAndPick()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(

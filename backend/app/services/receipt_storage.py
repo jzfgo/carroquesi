@@ -17,7 +17,8 @@ from app.core.config import get_settings
 logger = logging.getLogger(__name__)
 
 DOWNLOAD_URL_EXPIRY = timedelta(minutes=10)
-STORE_TIMEOUT_SECONDS = 10
+STORE_ATTEMPT_SECONDS = 5
+STORE_RETRY_SECONDS = 10
 
 MAX_RECEIPT_BYTES = 10 * 1024 * 1024
 
@@ -66,8 +67,8 @@ def store_receipt(list_id: str, scan_id: str, content_type: str, data: bytes) ->
         _bucket().blob(path).upload_from_string(
             data,
             content_type=content_type,
-            timeout=STORE_TIMEOUT_SECONDS,
-            retry=DEFAULT_RETRY.with_timeout(STORE_TIMEOUT_SECONDS),
+            timeout=STORE_ATTEMPT_SECONDS,
+            retry=DEFAULT_RETRY.with_timeout(STORE_RETRY_SECONDS),
         )
     except Exception:
         logger.exception("receipt file store failed scan=%s", scan_id)

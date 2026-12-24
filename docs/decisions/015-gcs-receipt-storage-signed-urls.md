@@ -35,7 +35,8 @@ membership before minting any URL, and consent too before it stores a file.
 - **The scan request stores the file it read.** *(Amended 2026-12-24.)*
   `POST /lists/{list_id}/receipt-scans` reads the file (ADR-004), saves the
   scan, then writes the same bytes to the bucket. A failed read stores nothing.
-  The write stops after about 10 s, and a failed write never fails the scan: the
+  The write is retried for 10 s, with 5 s per attempt, so it adds about 15 s at
+  worst. A failed write never fails the scan: the
   answer carries `photo_stored: false` and the app says no copy was kept. The
   database connection is released during the write. Before this, the browser
   uploaded the original with a signed PUT after the scan, so each scan sent two
