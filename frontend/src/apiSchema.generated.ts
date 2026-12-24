@@ -1683,6 +1683,8 @@ export interface components {
         ReceiptScanResult: {
             /** Matched */
             matched: components["schemas"]["MatchedLine"][];
+            /** Photo Storage Enabled */
+            photo_storage_enabled: boolean;
             /** Photo Stored */
             photo_stored: boolean;
             /** Receipt Date */

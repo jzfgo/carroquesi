@@ -156,10 +156,11 @@ def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(client, session, mode
 
 
 @pytest.mark.parametrize(
-    ("bucket", "content_type"), [("test-bucket", "image/heic"), ("", "image/jpeg")]
+    ("bucket", "content_type", "enabled"),
+    [("test-bucket", "image/heic", True), ("", "image/jpeg", False)],
 )
 def test_a_heic_or_a_missing_bucket_is_read_but_not_kept(
-    client, session, model, monkeypatch, bucket, content_type
+    client, session, model, monkeypatch, bucket, content_type, enabled
 ):
     monkeypatch.setattr(receipt_storage, "store_receipt", store_receipt)
     monkeypatch.setattr(get_settings(), "receipt_storage_bucket", bucket)
@@ -168,6 +169,7 @@ def test_a_heic_or_a_missing_bucket_is_read_but_not_kept(
 
     assert response.status_code == 200
     assert response.json()["photo_stored"] is False
+    assert response.json()["photo_storage_enabled"] is enabled
     assert session.get_one(ReceiptScan, response.json()["scan_id"]).file_path is None
 
 

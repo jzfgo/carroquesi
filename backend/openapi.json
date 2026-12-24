@@ -2636,6 +2636,10 @@
             "title": "Matched",
             "type": "array"
           },
+          "photo_storage_enabled": {
+            "title": "Photo Storage Enabled",
+            "type": "boolean"
+          },
           "photo_stored": {
             "title": "Photo Stored",
             "type": "boolean"
@@ -2699,7 +2703,8 @@
           "scan_id",
           "matched",
           "unmatched",
-          "photo_stored"
+          "photo_stored",
+          "photo_storage_enabled"
         ],
         "title": "ReceiptScanResult",
         "type": "object"

@@ -276,6 +276,7 @@ def _match_and_store(
         unmatched=unmatched,
         target_purchase=target_purchase,
         photo_stored=_store_file(session, scan, file, pages),
+        photo_storage_enabled=receipt_storage.is_configured(),
     )
 
 
