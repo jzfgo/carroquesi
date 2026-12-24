@@ -10,8 +10,12 @@ const UPLOADABLE_TYPES = new Set([
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024
 
+export function isStorable(file: File): boolean {
+  return UPLOADABLE_TYPES.has(file.type)
+}
+
 export function storableReceipt(...candidates: File[]): File | null {
-  return candidates.find((file) => UPLOADABLE_TYPES.has(file.type)) ?? null
+  return candidates.find(isStorable) ?? null
 }
 
 export async function uploadReceiptFile(
