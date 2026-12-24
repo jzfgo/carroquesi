@@ -9,14 +9,16 @@ from pathlib import Path
 
 from google.api_core.exceptions import NotFound, PreconditionFailed
 from google.cloud import storage
+from google.cloud.storage.retry import DEFAULT_RETRY
 from PIL import Image, ImageOps
 
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-UPLOAD_URL_EXPIRY = timedelta(minutes=15)
 DOWNLOAD_URL_EXPIRY = timedelta(minutes=10)
+STORE_ATTEMPT_SECONDS = 5
+STORE_RETRY_SECONDS = 10
 
 MAX_RECEIPT_BYTES = 10 * 1024 * 1024
 
@@ -56,25 +58,22 @@ def _bucket() -> storage.Bucket:
     return _get_client().bucket(get_settings().receipt_storage_bucket)
 
 
-def generate_upload_url(
-    list_id: str, scan_id: str, content_type: str, max_bytes: int
-) -> tuple[str, str]:
+def store_receipt(list_id: str, scan_id: str, content_type: str, data: bytes) -> str | None:
     ext = _EXTENSIONS.get(content_type)
-    if ext is None:
-        raise ValueError(f"Unsupported receipt content type: {content_type}")
+    if ext is None or not is_configured():
+        return None
     path = f"receipts/{list_id}/{scan_id}.{ext}"
-    url = (
-        _bucket()
-        .blob(path)
-        .generate_signed_url(
-            version="v4",
-            expiration=UPLOAD_URL_EXPIRY,
-            method="PUT",
+    try:
+        _bucket().blob(path).upload_from_string(
+            data,
             content_type=content_type,
-            headers={"x-goog-content-length-range": f"0,{max_bytes}"},
+            timeout=STORE_ATTEMPT_SECONDS,
+            retry=DEFAULT_RETRY.with_timeout(STORE_RETRY_SECONDS),
         )
-    )
-    return path, url
+    except Exception:
+        logger.exception("receipt file store failed scan=%s", scan_id)
+        return None
+    return path
 
 
 def generate_download_url(path: str) -> str:

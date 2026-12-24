@@ -22,8 +22,6 @@ from app.schemas.receipt import (
     ReceiptScanSummary,
     ReceiptScanTargetPurchase,
     ReceiptThumbUrlResult,
-    ReceiptUploadUrlRequest,
-    ReceiptUploadUrlResult,
 )
 from app.services import ai, feature_flags, receipt_storage, trips
 from app.services.article_mappings import remember_article
@@ -168,10 +166,26 @@ def _infer_past_target(
     return candidates[0] if len(candidates) == 1 else None
 
 
+def _store_file(session, scan: ReceiptScan, file: ai.Attachment, pages: int | None) -> bool:
+    list_id, scan_id = scan.list_id, scan.id
+    session.commit()
+    path = receipt_storage.store_receipt(list_id, scan_id, file.content_type, file.data)
+    if path is None:
+        return False
+    scan.file_path = path
+    scan.file_content_type = file.content_type
+    scan.file_pages = pages if file.content_type == "application/pdf" else None
+    session.add(scan)
+    session.commit()
+    return True
+
+
 def _match_and_store(
     session,
     list_id: str,
     receipt: ReadReceipt,
+    file: ai.Attachment,
+    pages: int | None,
     purchase_id: str | None,
     client_tz: tzinfo,
     current_user: User,
@@ -243,6 +257,16 @@ def _match_and_store(
     session.commit()
     session.refresh(scan)
 
+    target_purchase = (
+        ReceiptScanTargetPurchase(
+            id=inferred.id,
+            store=inferred.store,
+            opened_at=inferred.opened_at,
+            total=inferred.total,
+        )
+        if inferred is not None
+        else None
+    )
     return ReceiptScanResult(
         scan_id=scan.id,
         store=store,
@@ -250,16 +274,8 @@ def _match_and_store(
         receipt_total=receipt.receipt_total,
         matched=matched,
         unmatched=unmatched,
-        target_purchase=(
-            ReceiptScanTargetPurchase(
-                id=inferred.id,
-                store=inferred.store,
-                opened_at=inferred.opened_at,
-                total=inferred.total,
-            )
-            if inferred is not None
-            else None
-        ),
+        target_purchase=target_purchase,
+        photo_stored=_store_file(session, scan, file, pages),
     )
 
 
@@ -271,6 +287,7 @@ def scan_receipt_file(
     list_and_user: MemberDep,
     model: Annotated[ai.Model | None, Depends(get_receipt_model)],
     purchase_id: Annotated[str | None, Form()] = None,
+    pages: Annotated[int | None, Form(ge=1)] = None,
 ):
     _, current_user = list_and_user
     _require_receipt_processing_allowed(session, current_user)
@@ -293,23 +310,27 @@ def scan_receipt_file(
     if purchase_id is not None:
         _resolve_target_purchase(session, list_id, purchase_id, datetime.now(UTC))
 
+    attachment = ai.Attachment(data, file.content_type)
     session.commit()
     try:
-        receipt = parse_receipt(model, ai.Attachment(data, file.content_type), client_tz)
+        receipt = parse_receipt(model, attachment, client_tz)
     except ai.AiError as error:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY, detail="receipt_unreadable"
         ) from error
-    return _match_and_store(session, list_id, receipt, purchase_id, client_tz, current_user)
+    return _match_and_store(
+        session, list_id, receipt, attachment, pages, purchase_id, client_tz, current_user
+    )
 
 
 router.post(
     "/lists/{list_id}/receipt-scans",
     response_model=ReceiptScanResult,
     description=(
-        "Reads a receipt photo or PDF with AI and matches its lines. Answers 502"
-        " `receipt_unreadable` when the AI read fails; nothing is stored then. The file"
-        " itself is not kept: upload it with /receipts/{scan_id}/upload-url."
+        "Reads a receipt photo or PDF with AI, matches its lines and keeps the file. Answers"
+        " 502 `receipt_unreadable` when the AI read fails; nothing is stored then. A file that"
+        " cannot be kept does not fail the scan: `photo_stored` is false. `pages` is the page"
+        " count of a PDF."
     ),
 )(scan_receipt_file)
 
@@ -544,53 +565,6 @@ def apply_receipt_prices(
 router.post("/lists/{list_id}/receipt-prices", response_model=ReceiptPriceApplyResult)(
     apply_receipt_prices
 )
-
-
-def create_receipt_upload_url(
-    list_id: str,
-    scan_id: str,
-    body: ReceiptUploadUrlRequest,
-    session: CurrentSession,
-    list_and_user: MemberDep,
-):
-    _, current_user = list_and_user
-    _require_receipt_processing_allowed(session, current_user)
-
-    if not receipt_storage.is_configured():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Receipt storage is not configured",
-        )
-
-    scan = session.get(ReceiptScan, scan_id)
-    if scan is None or scan.list_id != list_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
-
-    if body.content_type not in receipt_storage.ALLOWED_CONTENT_TYPES:
-        raise HTTPException(
-            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Unsupported receipt content type",
-        )
-
-    path, url = receipt_storage.generate_upload_url(
-        list_id, scan_id, body.content_type, max_bytes=receipt_storage.MAX_RECEIPT_BYTES
-    )
-    scan.file_path = path
-    scan.file_content_type = body.content_type
-    scan.file_pages = body.pages if body.content_type == "application/pdf" else None
-    session.add(scan)
-    session.commit()
-
-    return ReceiptUploadUrlResult(
-        upload_url=url,
-        expires_in=int(receipt_storage.UPLOAD_URL_EXPIRY.total_seconds()),
-    )
-
-
-router.post(
-    "/lists/{list_id}/receipts/{scan_id}/upload-url",
-    response_model=ReceiptUploadUrlResult,
-)(create_receipt_upload_url)
 
 
 def get_receipt_file_url(

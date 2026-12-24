@@ -239,7 +239,7 @@
   "SEED_RECEIPT_RESULT": {
     "scan_id": "scan-e2e-1",
     "store": "Mercadona",
-    "receipt_date": "2026-07-10",
+    "receipt_date": "2026-07-09T22:00:00Z",
     "receipt_total": 4.35,
     "matched": [
       {
@@ -274,7 +274,8 @@
         "suggested_item_id": null
       }
     ],
-    "target_purchase": null
+    "target_purchase": null,
+    "photo_stored": true
   },
   "SEED_STORES": {
     "seed-list-compra": [
@@ -423,9 +424,5 @@
     "url": "http://localhost:8000/__gcs__/receipts/seed-list-compra/scan-e2e-1.png",
     "content_type": "image/png",
     "pages": null
-  },
-  "SEED_UPLOAD_URL_RESULT": {
-    "upload_url": "http://localhost:8000/__gcs__/receipts/seed-list-compra/scan-e2e-1.png",
-    "expires_in": 900
   }
 }

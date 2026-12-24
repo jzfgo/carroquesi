@@ -17,8 +17,9 @@ import {
   isDismissed,
   _resetCacheForTesting as resetDismissals,
 } from '../lib/dismissedSuggestions'
+import { countPdfPages } from '../lib/pdfPages'
 import * as push from '../lib/push'
-import { uploadReceiptFile } from '../lib/receiptUpload'
+import { shrinkReceipt } from '../lib/receiptImage'
 import { markSharingIntent } from '../lib/sharingIntent'
 import type {
   BarcodeRead,
@@ -79,9 +80,7 @@ vi.mock('../lib/api')
 vi.mock('../lib/receiptImage', () => ({
   shrinkReceipt: vi.fn(async (file: File) => file),
 }))
-vi.mock('../lib/receiptUpload', () => ({
-  uploadReceiptFile: vi.fn(async () => undefined),
-}))
+vi.mock('../lib/pdfPages', () => ({ countPdfPages: vi.fn(async () => 3) }))
 vi.mock('./ListMembersSheet', () => ({
   ListMembersSheet: ({
     onLeft,
@@ -1214,6 +1213,8 @@ describe('cost totals', () => {
   })
 })
 
+const receiptAt = (julyDay: number) => new Date(2026, 6, julyDay).toISOString()
+
 const scannedLine = {
   receipt_name: 'LECHE ENTERA',
   price_type: 'UNIT' as const,
@@ -1228,11 +1229,12 @@ describe('receipt price confirmation toast', () => {
   const mockScanResult: ReceiptScanResult = {
     scan_id: 'scan-1',
     store: 'Mercadona',
-    receipt_date: '2026-07-20',
+    receipt_date: receiptAt(20),
     receipt_total: 10,
     matched: [],
     unmatched: [scannedLine],
     target_purchase: null,
+    photo_stored: true,
   }
 
   beforeEach(() => {
@@ -1274,72 +1276,133 @@ describe('receipt price confirmation toast', () => {
     expect(alert).toHaveTextContent('2 líneas ya en otro ticket')
   })
 
-  it('shows "No se pudo leer el ticket" when the AI read fails', async () => {
-    const detail = JSON.stringify({ detail: 'receipt_unreadable' })
-    const err = new api.ApiError(502, detail)
-    err.status = 502
-    err.message = detail
-    vi.mocked(api.scanReceipt).mockRejectedValue(err)
+  function pick(container: HTMLElement, name: string, type: string) {
+    const file = new File(['x'], name, { type })
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [file] },
+    })
+    return file
+  }
+
+  function renderAndPick(name = 'receipt.jpg', type = 'image/jpeg') {
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
     )
-    const fileInput = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement
-    const file = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })
-    fireEvent.change(fileInput, { target: { files: [file] } })
+    return { container, file: pick(container, name, type) }
+  }
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('No se pudo leer el ticket')
-  })
+  function apiError(status: number, detail: string) {
+    const err = new api.ApiError(status, detail)
+    err.status = status
+    err.message = JSON.stringify({ detail })
+    return err
+  }
 
-  it('shows "No se pudo procesar el ticket" when the scan fails for any other reason', async () => {
-    vi.mocked(api.scanReceipt).mockRejectedValue(new Error('Backend failed'))
-    const { container } = render(
-      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
-    )
-    const fileInput = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement
-    const file = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })
-    fireEvent.change(fileInput, { target: { files: [file] } })
-
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('No se pudo procesar el ticket')
-  })
-
-  it('stores the scanned file against the new scan, fire-and-forget', async () => {
-    const { container } = render(
-      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
-    )
-    const fileInput = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement
-    const file = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })
-    fireEvent.change(fileInput, { target: { files: [file] } })
+  it('scans the reduced copy, with no pages for a photo', async () => {
+    const reduced = new File(['y'], 'receipt.jpg', { type: 'image/jpeg' })
+    vi.mocked(shrinkReceipt).mockResolvedValueOnce(reduced)
+    renderAndPick('ticket.heic', 'image/heic')
 
     await screen.findByText('Confirmar (mock)')
-    expect(uploadReceiptFile).toHaveBeenCalledWith(
-      expect.any(Function),
+    expect(api.scanReceipt).toHaveBeenCalledExactlyOnceWith(
+      mockGetToken,
       'list1',
-      'scan-1',
+      reduced,
+      null,
+      null,
+    )
+    expect(countPdfPages).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('sends the page count of a PDF', async () => {
+    const { file } = renderAndPick('ticket.pdf', 'application/pdf')
+
+    await screen.findByText('Confirmar (mock)')
+    expect(api.scanReceipt).toHaveBeenCalledWith(
+      mockGetToken,
+      'list1',
       file,
+      null,
+      3,
     )
   })
 
-  it('opens the review even when storing the file fails', async () => {
-    vi.mocked(uploadReceiptFile).mockRejectedValueOnce(new Error('bucket down'))
-    const { container } = render(
-      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
-    )
-    const fileInput = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement
-    const file = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })
-    fireEvent.change(fileInput, { target: { files: [file] } })
+  it('opens the review and says so when no copy was kept', async () => {
+    vi.mocked(api.scanReceipt).mockResolvedValue({
+      ...mockScanResult,
+      photo_stored: false,
+    })
+    renderAndPick()
 
     await screen.findByText('Confirmar (mock)')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ticket leído, pero no se pudo guardar una copia',
+    )
+  })
+
+  it('retries a failed read with the same photo', async () => {
+    vi.mocked(api.scanReceipt).mockRejectedValueOnce(
+      apiError(502, 'receipt_unreadable'),
+    )
+    const { file } = renderAndPick()
+
+    const sheet = await screen.findByRole('dialog', {
+      name: 'No se pudo leer el ticket',
+    })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reintentar' }))
+
+    await screen.findByText('Confirmar (mock)')
+    expect(sheet).not.toBeInTheDocument()
+    expect(vi.mocked(api.scanReceipt).mock.calls.map((c) => c[2])).toEqual([
+      file,
+      file,
+    ])
+  })
+
+  it.each([
+    ['a lost connection', () => new TypeError('Failed to fetch')],
+    ['a server failure', () => apiError(500, 'down')],
+    ['a server that is down', () => apiError(503, 'down')],
+    ['too many requests', () => apiError(429, 'slow down')],
+  ])('offers a retry after %s', async (_, failure) => {
+    vi.mocked(api.scanReceipt).mockRejectedValue(failure())
+    renderAndPick()
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'No se pudo procesar el ticket',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    [415, 'Unsupported receipt content type'],
+    [503, 'Receipt reading is not configured'],
+  ])('offers no retry when it cannot help: %i %s', async (status, detail) => {
+    vi.mocked(api.scanReceipt).mockRejectedValue(apiError(status, detail))
+    renderAndPick()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo procesar el ticket',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Reintentar' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the photo when a retry is tapped offline', async () => {
+    vi.mocked(api.scanReceipt).mockRejectedValue(new TypeError('offline'))
+    renderAndPick()
+    const retry = await screen.findByRole('button', { name: 'Reintentar' })
+
+    act(() => reportRequestOutcome(false))
+    fireEvent.click(retry)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión')
+    expect(retry).toBeInTheDocument()
+    expect(api.scanReceipt).toHaveBeenCalledTimes(1)
+    act(() => reportRequestOutcome(true))
   })
 
   function rejectApply(status: number, detail: string) {
@@ -1426,7 +1489,7 @@ describe('receipt price confirmation toast', () => {
       'list1',
       {
         scan_id: 'scan-1',
-        receipt_date: '2026-07-20',
+        receipt_date: receiptAt(20),
         store: 'Mercadona',
         receipt_total: 10,
         patches: [],
@@ -1479,11 +1542,12 @@ describe('targeted receipt attach (25b)', () => {
     vi.mocked(api.scanReceipt).mockResolvedValue({
       scan_id: 'scan-t1',
       store: 'Mercadona',
-      receipt_date: '2026-07-21',
+      receipt_date: receiptAt(21),
       receipt_total: 8.13,
       matched: [],
       unmatched: [scannedLine],
       target_purchase: null,
+      photo_stored: true,
     })
     vi.mocked(api.submitReceiptPrices).mockResolvedValue({
       items_updated: 1,
@@ -1497,9 +1561,7 @@ describe('targeted receipt attach (25b)', () => {
       'input[type="file"]',
     ) as HTMLInputElement
     fireEvent.change(fileInput, {
-      target: {
-        files: [new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })],
-      },
+      target: { files: [new File(['x'], 'receipt', { type: 'image/jpeg' })] },
     })
   }
 
@@ -1522,6 +1584,7 @@ describe('targeted receipt attach (25b)', () => {
       'list1',
       expect.any(File),
       'p1',
+      null,
     )
     fireEvent.click(await screen.findByText('Confirmar (mock)'))
     await waitFor(() =>
@@ -1538,7 +1601,7 @@ describe('targeted receipt attach (25b)', () => {
     vi.mocked(api.scanReceipt).mockResolvedValueOnce({
       scan_id: 'scan-t2',
       store: 'Mercadona',
-      receipt_date: '2026-07-21',
+      receipt_date: receiptAt(21),
       receipt_total: 8.13,
       matched: [],
       unmatched: [scannedLine],
@@ -1548,6 +1611,7 @@ describe('targeted receipt attach (25b)', () => {
         opened_at: '2026-07-21T09:00:00',
         total: 8.13,
       },
+      photo_stored: true,
     })
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
@@ -1558,6 +1622,7 @@ describe('targeted receipt attach (25b)', () => {
         mockGetToken,
         'list1',
         expect.any(File),
+        null,
         null,
       ),
     )
@@ -1584,6 +1649,7 @@ describe('targeted receipt attach (25b)', () => {
       'list1',
       expect.any(File),
       null,
+      null,
     )
   })
 
@@ -1601,7 +1667,49 @@ describe('targeted receipt attach (25b)', () => {
       'list1',
       expect.any(File),
       null,
+      null,
     )
+  })
+
+  async function failTargetedScan() {
+    vi.mocked(api.scanReceipt).mockRejectedValueOnce(new TypeError('offline'))
+    const { container } = render(
+      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
+    )
+    await tapDashedThumb()
+    pickFile(container)
+    await screen.findByRole('button', { name: 'Reintentar' })
+    return container
+  }
+
+  const scannedPurchases = () =>
+    vi.mocked(api.scanReceipt).mock.calls.map((call) => call[3])
+
+  it('a retry keeps aiming at the tapped purchase', async () => {
+    await failTargetedScan()
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    await screen.findByText('Confirmar (mock)')
+    expect(scannedPurchases()).toEqual(['p1', 'p1'])
+  })
+
+  it('another photo keeps aiming at the tapped purchase', async () => {
+    const container = await failTargetedScan()
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir otra foto' }))
+    await screen.findByText('Tomar foto')
+    pickFile(container)
+
+    await screen.findByText('Confirmar (mock)')
+    expect(scannedPurchases()).toEqual(['p1', 'p1'])
+  })
+
+  it('cancelling a failed scan clears the aim for the next one', async () => {
+    const container = await failTargetedScan()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    pickFile(container)
+
+    await screen.findByText('Confirmar (mock)')
+    expect(scannedPurchases()).toEqual(['p1', null])
   })
 
   const illegibleScan: ReceiptScanResult = {
@@ -1612,6 +1720,7 @@ describe('targeted receipt attach (25b)', () => {
     matched: [],
     unmatched: [],
     target_purchase: null,
+    photo_stored: true,
   }
 
   it('a targeted illegible read stores the capture on the purchase and toasts', async () => {
@@ -1633,12 +1742,7 @@ describe('targeted receipt attach (25b)', () => {
       'list1',
       expect.any(File),
       'p1',
-    )
-    expect(uploadReceiptFile).toHaveBeenCalledWith(
-      mockGetToken,
-      'list1',
-      'scan-t1',
-      expect.any(File),
+      null,
     )
   })
 
@@ -1659,24 +1763,51 @@ describe('targeted receipt attach (25b)', () => {
       'list1',
       expect.any(File),
       null,
+      null,
     )
-    expect(uploadReceiptFile).toHaveBeenCalledWith(
-      mockGetToken,
-      'list1',
-      'scan-t1',
-      expect.any(File),
+  })
+
+  it('a targeted illegible read of a photo that was not stored promises nothing', async () => {
+    vi.mocked(api.scanReceipt).mockResolvedValue({
+      ...illegibleScan,
+      photo_stored: false,
+    })
+    const { container } = render(
+      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
     )
+    await tapDashedThumb()
+    pickFile(container)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No se pudo leer el ticket')
+    expect(alert).not.toHaveTextContent('guardada')
+  })
+
+  it('the rescue says when the photo was not stored', async () => {
+    vi.mocked(api.scanReceipt).mockResolvedValue({
+      ...illegibleScan,
+      photo_stored: false,
+    })
+    const { container } = render(
+      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
+    )
+    pickFile(container)
+    expect(
+      await screen.findByText(
+        'Se distinguen la tienda y el total; la foto no se puede guardar',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('the rescue offers the date the server read', async () => {
     vi.mocked(api.scanReceipt).mockResolvedValue({
       scan_id: 'scan-t1',
       store: 'Mercadona',
-      receipt_date: '2026-07-20',
+      receipt_date: receiptAt(20),
       receipt_total: null,
       matched: [],
       unmatched: [],
       target_purchase: null,
+      photo_stored: true,
     })
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,

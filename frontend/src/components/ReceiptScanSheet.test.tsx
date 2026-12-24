@@ -87,15 +87,18 @@ vi.mock('../lib/pdfjs', () => ({
   })),
 }))
 
+const RECEIPT_AT = new Date(2026, 3, 11).toISOString()
+
 function makeResult(
   overrides: Partial<ReceiptScanResult> = {},
 ): ReceiptScanResult {
   return {
     scan_id: 'scan-1',
     store: 'Mercadona',
-    receipt_date: '2026-04-11',
+    receipt_date: RECEIPT_AT,
     receipt_total: 9.45,
     target_purchase: null,
+    photo_stored: true,
     matched: [
       {
         receipt_name: 'BEBIDA ALMENDRAS 0%',
@@ -213,9 +216,10 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
   const onClose = vi.fn()
   const onReReadReceipt = vi.fn()
   const showToast = vi.fn()
-  render(
+  const result = makeResult()
+  const sheet = (changes: Partial<SheetProps> = {}) => (
     <ReceiptScanSheet
-      result={makeResult()}
+      result={result}
       candidateItems={candidateItems}
       store="Mercadona"
       getToken={() => Promise.resolve('t')}
@@ -224,9 +228,12 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
       onClose={onClose}
       onReReadReceipt={onReReadReceipt}
       {...overrides}
-    />,
+      {...changes}
+    />
   )
-  return { onConfirm, onClose, onReReadReceipt, showToast }
+  const { rerender } = render(sheet())
+  const update = (changes: Partial<SheetProps>) => rerender(sheet(changes))
+  return { onConfirm, onClose, onReReadReceipt, showToast, update }
 }
 
 const saveButton = () => screen.getByRole('button', { name: /Guardar compra/ })
@@ -428,7 +435,7 @@ describe('ReceiptScanSheet — save payload', () => {
       receipt_name: 'BEBIDA ALMENDRAS 0%',
       item_name: 'Bebida de almendra 0% azúcares',
     })
-    expect(meta).toEqual({ receiptDate: '2026-04-11', store: 'Mercadona' })
+    expect(meta).toEqual({ receiptDate: RECEIPT_AT, store: 'Mercadona' })
   })
 
   it('re-enables save when the submit resolves false', async () => {
@@ -450,6 +457,29 @@ describe('ReceiptScanSheet — re-read', () => {
 })
 
 describe('ReceiptScanSheet — thumbnail', () => {
+  it('falls back to the icon when the browser cannot show the photo', () => {
+    renderSheet({ imageUrl: 'blob:heic' })
+    fireEvent.error(document.querySelector('.rss-thumb__img')!)
+    expect(
+      screen.queryByRole('button', { name: 'Ampliar la foto del ticket' }),
+    ).not.toBeInTheDocument()
+    expect(document.querySelector('.rss-thumb__img')).toBeNull()
+    expect(document.querySelector('.rss-thumb--placeholder')).not.toBeNull()
+  })
+
+  it('shows a new photo after one the browser could not show', () => {
+    const { update } = renderSheet({ imageUrl: 'blob:heic' })
+    fireEvent.error(document.querySelector('.rss-thumb__img')!)
+    update({ imageUrl: 'blob:jpeg' })
+    expect(
+      screen.getByRole('button', { name: 'Ampliar la foto del ticket' }),
+    ).toBeInTheDocument()
+    expect(document.querySelector('.rss-thumb__img')).toHaveAttribute(
+      'src',
+      'blob:jpeg',
+    )
+  })
+
   it('renders an image thumbnail when given an imageUrl', () => {
     renderSheet({ imageUrl: 'blob:fake' })
     expect(

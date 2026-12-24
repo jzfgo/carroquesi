@@ -23,7 +23,7 @@ const RECEIPT_IMAGE = path.join(
 
 const ILLEGIBLE_SCAN = {
   store: 'Carrefour',
-  receipt_date: '2026-07-10',
+  receipt_date: '2026-07-09T22:00:00Z',
   receipt_total: 41.6,
   matched: [],
   unmatched: [],
@@ -500,23 +500,31 @@ test.describe('functional', () => {
     ).toHaveCount(0)
   })
 
-  test('a failed AI parse surfaces an error toast without opening the review sheet', async ({
-    page,
-  }) => {
+  test('a failed AI read keeps the photo and retries it', async ({ page }) => {
     await gotoList(page)
-    await page.route(/\/lists\/[^/]+\/receipt-scans$/, (route) =>
-      route.fulfill({
-        status: 502,
-        contentType: 'application/json',
-        body: JSON.stringify({ detail: 'receipt_unreadable' }),
-      }),
-    )
+    let reads = 0
+    await page.route(/\/lists\/[^/]+\/receipt-scans$/, (route) => {
+      reads += 1
+      return reads === 1
+        ? route.fulfill({
+            status: 502,
+            contentType: 'application/json',
+            body: JSON.stringify({ detail: 'receipt_unreadable' }),
+          })
+        : route.fallback()
+    })
 
     await uploadReceipt(page)
 
-    await expect(page.getByRole('alert')).toContainText(
-      'No se pudo leer el ticket',
-    )
+    const failed = page.getByRole('dialog', {
+      name: 'No se pudo leer el ticket',
+    })
+    await expect(failed).toBeVisible()
     await expect(page.locator('.psheet-tablehead')).toHaveCount(0)
+
+    await failed.getByRole('button', { name: 'Reintentar' }).click()
+    await expect(reviewSheet(page)).toBeVisible()
+    await expect(failed).toHaveCount(0)
+    expect(reads).toBe(2)
   })
 })

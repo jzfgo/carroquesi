@@ -1,6 +1,6 @@
-# ADR-015: Receipt images in Google Cloud Storage via backend-issued signed URLs
+# ADR-015: Receipt images in Google Cloud Storage, stored by the backend and read via signed URLs
 
-**Status:** Accepted, allowed types amended 2026-08-02, thumbnails amended 2026-10-12  
+**Status:** Accepted, allowed types amended 2026-08-02, thumbnails amended 2026-10-12, uploads moved to the backend 2026-12-24  
 **Date:** 2026-08-02
 
 ## Context
@@ -27,35 +27,37 @@ Two honest ways to let the app read and write that bucket:
 
 ## Decision
 
-**Backend-mediated V4 signed URLs.** The bucket stays private, `storage.rules`
+**The backend stores the file, and clients read it through V4 signed URLs.** The bucket stays private, `storage.rules`
 stays fully locked (`allow read: if false; allow write: if false`), and the
 Firebase client SDK is never used for Storage. The backend enforces list
-membership — and the consent model when it lands — before minting any URL.
+membership before minting any URL, and consent too before it stores a file.
 
-- **Uploads are a signed PUT direct to GCS.** The backend mints a short-lived
-  PUT URL and the client sends the bytes straight to the bucket; the image
-  never transits Cloud Run. The upload endpoint (JAV-133) is deliberately
-  constrained to this shape.
+- **The scan request stores the file it read.** *(Amended 2026-12-24.)*
+  `POST /lists/{list_id}/receipt-scans` reads the file (ADR-004), saves the
+  scan, then writes the same bytes to the bucket. A failed read stores nothing.
+  The write is retried for 10 s, with 5 s per attempt, so it adds about 15 s at
+  worst. A failed write never fails the scan: the
+  answer carries `photo_stored: false` and the app says no copy was kept. The
+  database connection is released during the write. Before this, the browser
+  uploaded the original with a signed PUT after the scan, so each scan sent two
+  files, and a lost upload went unnoticed.
+- **The kept photo is the copy that was read,** at most 1600 px wide, not the
+  original. A PDF is kept as it is.
 - **Object layout:** `receipts/{list_id}/{scan_id}.<ext>`. Keyed by list, not
   by user, so access and retention follow the list the receipt belongs to.
-- **The scan row records the path when the upload URL is minted.** The
-  backend never sees the bytes, so a `file_path` proves a URL was issued,
-  not that the upload finished. Minting again signs the same deterministic
-  path, which is how a failed upload heals. `file_pages` is the page count
-  the client reports, NULL for images: display metadata the server cannot
-  check.
+- **The scan row records the path once the bucket has the file.** Rows from
+  before 2026-12-24 recorded it when an upload URL was issued, so an old
+  `file_path` may name a file that never arrived. `file_pages` is the page count
+  the client reports, NULL for images: display metadata the server does not
+  check, so the backend needs no PDF library.
 - **Limits:** 10 MB per file; `image/jpeg`, `image/png`, `image/webp`, or
-  `application/pdf`. Both are enforced inside the signature — the signed URL
-  binds the exact `Content-Type` and an `X-Goog-Content-Length-Range`
-  condition — so GCS itself rejects an upload that exceeds them, even though
-  the bytes never pass through the backend. *(Amended 2026-08-02:
+  `application/pdf`. The scan endpoint answers 413 to a bigger file. HEIC can
+  be read but not stored: the browser converts it to JPEG when it can, and
+  otherwise the scan keeps no file. *(Amended 2026-08-02:
   `application/pdf` joined the original image-only list — supermarket apps
   export multi-page receipts as PDF, and a page count carried as scan
   metadata covers the multi-page display need. Same 10 MB cap; a PDF receipt
   is no heavier than a photo.)*
-  The request's `content_type` is a plain string, not a list of the allowed
-  types. The allowed set lives in `receipt_storage`, and an unknown type
-  answers 415, which says what is wrong, not a 422.
 - **Thumbnails are made by the backend, on first view.** *(Amended
   2026-10-12.)* The trip header shows a small box per stored receipt. Pointing
   that box at the original made every list view download multi-megabyte
@@ -63,14 +65,9 @@ membership — and the consent model when it lands — before minting any URL.
   …/receipts/{scan_id}/thumb-url` (membership only, like `file-url`) checks
   for `receipts/{list_id}/{scan_id}.thumb.jpg`; if it is missing, the backend
   downloads the original once, renders a small JPEG with Pillow, stores it, and
-  signs it. This is the one place the backend reads receipt bytes: a
-  download from GCS, not an upload from a phone, so the slow-client argument
-  below does not apply. The miniature records the GCS generation of the
+  signs it. The miniature records the GCS generation of the
   original it was made from, and a request whose original has a newer
-  generation renders it again. A re-upload can keep the same path, and its
-  bytes land long after the upload URL is minted, so deleting the miniature
-  at mint time would let a request in between store a miniature of the old
-  file. The list-delete purge covers it through the shared prefix. Making it on the
+  generation renders it again. The list-delete purge covers it through the shared prefix. Making it on the
   client at upload time was the alternative; it would leave every receipt
   stored before the change without a miniature.
 - **Retention: list-lifetime, no age cap.** Receipts live as long as their
@@ -97,11 +94,12 @@ mounts the Firebase Admin SDK key file at `/secrets/firebase-credentials`;
 that JSON contains a private key, so signing needs no extra credential and no
 IAM round-trip.
 
-**Signed PUT keeps large bodies out of Cloud Run.** Proxying 10 MB uploads
-through the backend would hold request slots for the slowest mobile
-connection among the list's members. The signature's content-type and length
-conditions preserve the limits the backend would otherwise have enforced by
-inspecting the body.
+**One upload, through Cloud Run.** *(Amended 2026-12-24.)* A signed PUT kept
+10 MB bodies out of the backend, so a slow phone never held a request. That
+stopped paying once the backend read the receipt: the scan already sends the
+file, and a second upload makes the slowest connections send it twice. A photo
+at 1600 px is well under 1 MB in most cases; a PDF may still reach 10 MB. The
+write to the bucket adds a short wait to a read that takes 10 to 20 s.
 
 **Reusing the Firebase default bucket adds no new infrastructure.** The
 bucket exists, the env plumbing exists, and a second bucket would be one more
@@ -109,14 +107,16 @@ knob with no behavior attached.
 
 ## Consequences
 
-- **Gained:** originals are kept, gated by Postgres-backed authorization,
+- **Gained:** receipts are kept, gated by Postgres-backed authorization,
   with no Firebase Storage SDK in the client bundle and no GCP dependency in
   the test suite (the GCS client is mocked).
 - **Accepted:** the backend must hold a service-account key file. V4 signing
   reads the private key locally, so this decision leans on the key staying a
   mounted file.
-- **Accepted:** orphan objects are possible — an upload whose scan row never
-  commits, or a scan row deleted without its file. A reconciliation sweep
+- **Accepted:** detail above 1600 px is lost for good. Nothing keeps the
+  original photo.
+- **Accepted:** orphan objects are possible — a file stored just before its path
+  fails to commit, or a scan row deleted without its file. A reconciliation sweep
   could compare the prefix against `receipt_scans`, but at this volume an
   orphan costs a fraction of a cent and the list-delete purge bounds its
   lifetime; the sweep is complexity not yet earned.
@@ -130,9 +130,6 @@ knob with no behavior attached.
   At most two decodes run at once per instance, so a list opening many
   unviewed trips cannot stack them. Raise the instance memory before raising
   either limit.
-- **Watch:** URL expiry vs. slow uploads. The PUT expiry must comfortably
-  cover a multi-megabyte photo on a bad mobile connection; if uploads start
-  failing at the margin, widen the expiry rather than retrying blind.
 - **Thumbnail details.** The miniature is keyed by scan, not by the
   original's extension, so a re-upload in another format still finds it. The
   original is downloaded pinned to the generation just read, so bytes
@@ -181,18 +178,14 @@ gcloud storage buckets describe gs://carroquesi.firebasestorage.app \
   --format="value(uniform_bucket_level_access,public_access_prevention)"
 ```
 
-### CORS (required since the 25b viewer / upload wiring)
+### CORS (required by the PDF viewer)
 
-The browser talks to the bucket directly in two ways that trigger CORS:
-
-- the signed **PUT** carries `x-goog-content-length-range`, a non-safelisted
-  header, so the browser preflights it;
-- the PDF viewer fetches the signed **GET** URL with `fetch` (pdf.js), which
-  needs a CORS response header to read the bytes.
+The PDF viewer fetches the signed **GET** URL with `fetch` (pdf.js), which needs
+a CORS response header to read the bytes.
 
 Plain `<img>` thumbnails need nothing — image elements are CORS-exempt —
 which is exactly why a missing policy is easy to miss: thumbnails work while
-uploads and PDF viewing fail. Apply the policy once:
+PDF viewing fails. Apply the policy once:
 
 ```bash
 # cors.json:
@@ -204,8 +197,8 @@ uploads and PDF viewing fail. Apply the policy once:
 #       "http://localhost:5174",
 #       "http://localhost:4173"
 #     ],
-#     "method": ["GET", "PUT"],
-#     "responseHeader": ["Content-Type", "x-goog-content-length-range"],
+#     "method": ["GET"],
+#     "responseHeader": ["Content-Type"],
 #     "maxAgeSeconds": 3600
 #   }
 # ]

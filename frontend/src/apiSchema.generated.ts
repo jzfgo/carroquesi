@@ -641,7 +641,7 @@ export interface paths {
         put?: never;
         /**
          * Scan Receipt File
-         * @description Reads a receipt photo or PDF with AI and matches its lines. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. The file itself is not kept: upload it with /receipts/{scan_id}/upload-url.
+         * @description Reads a receipt photo or PDF with AI, matches its lines and keeps the file. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. A file that cannot be kept does not fail the scan: `photo_stored` is false. `pages` is the page count of a PDF.
          */
         post: operations["scan_receipt_file_lists__list_id__receipt_scans_post"];
         delete?: never;
@@ -678,23 +678,6 @@ export interface paths {
         get: operations["get_receipt_thumb_url_lists__list_id__receipts__scan_id__thumb_url_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/lists/{list_id}/receipts/{scan_id}/upload-url": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Receipt Upload Url */
-        post: operations["create_receipt_upload_url_lists__list_id__receipts__scan_id__upload_url_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -949,6 +932,8 @@ export interface components {
              * Format: binary
              */
             file: string;
+            /** Pages */
+            pages?: number | null;
             /** Purchase Id */
             purchase_id?: string | null;
         };
@@ -1698,6 +1683,8 @@ export interface components {
         ReceiptScanResult: {
             /** Matched */
             matched: components["schemas"]["MatchedLine"][];
+            /** Photo Stored */
+            photo_stored: boolean;
             /** Receipt Date */
             receipt_date?: string | null;
             /** Receipt Total */
@@ -1750,20 +1737,6 @@ export interface components {
         ReceiptThumbUrlResult: {
             /** Url */
             url: string;
-        };
-        /** ReceiptUploadUrlRequest */
-        ReceiptUploadUrlRequest: {
-            /** Content Type */
-            content_type: string;
-            /** Pages */
-            pages?: number | null;
-        };
-        /** ReceiptUploadUrlResult */
-        ReceiptUploadUrlResult: {
-            /** Expires In */
-            expires_in: number;
-            /** Upload Url */
-            upload_url: string;
         };
         /** ReportPref */
         ReportPref: {
@@ -3575,46 +3548,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptThumbUrlResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_receipt_upload_url_lists__list_id__receipts__scan_id__upload_url_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user-id"?: string | null;
-                "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
-            };
-            path: {
-                list_id: string;
-                scan_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReceiptUploadUrlRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReceiptUploadUrlResult"];
                 };
             };
             /** @description Validation Error */

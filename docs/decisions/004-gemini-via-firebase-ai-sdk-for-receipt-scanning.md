@@ -44,9 +44,10 @@ Older rows may say `on_device`, or NULL when the SDK did not say.
 
 ## Rationale
 
-**The photo travels in the request.** Reading the stored original from the bucket
-was the alternative. It would make the user wait for an upload of up to 10 MB
-that runs in the background, and it would not work with storage disabled.
+**The photo travels in the request.** Reading it from the bucket was the
+alternative. It would need an upload before the read, and it would not work with
+storage disabled. The same request also stores the file once it is read
+([ADR-015](015-gcs-receipt-storage-signed-urls.md)).
 
 **One module knows the provider.** `services/ai.py` is the only one that imports
 `google-genai`. It takes a prompt, a standard JSON Schema and an optional file,
@@ -60,9 +61,13 @@ characters) without a brittle parsing layer.
 
 ## Consequences
 
-- **A photo goes to the model at most 1000 px wide** (`lib/receiptImage.ts`).
-  That width was measured to still parse correctly, and it cuts a 0.5 MB photo to
-  about 300 KB. The limit is on the width, not the long side: a receipt is
+- **A photo goes to the model at most 1600 px wide** (`lib/receiptImage.ts`).
+  The read does not need that width: stored receipts read at 400 to 1200 px wide
+  gave the same amounts, totals and dates as the originals. 1600 px was chosen
+  for the kept photo, since the copy that is read is the copy that is stored.
+  Full-resolution, blurred and dark phone photos were not measured. *(Amended
+  2026-12-24: the limit was 1000 px, for a copy that was read and discarded.)*
+  The limit is on the width, not the long side: a receipt is
   portrait, and each printed character needs pixels across. The app sends the
   original when the photo is already narrow enough, when the browser cannot
   decode or encode it, when the decode takes more than 10 s, or when the JPEG
@@ -75,7 +80,8 @@ characters) without a brittle parsing layer.
   - Not retried: a refusal, a rejected request, and a timeout (60 s), which would
     otherwise keep the user waiting for minutes.
 - **A failed read answers 502 `receipt_unreadable`** and stores nothing. The app
-  tells it apart from any other failure.
+  tells it apart from any other failure, keeps the photo in memory and offers to
+  send it again.
 - **The database connection is released while the model reads.** A read holds a
   request for 10 to 20 s, and a held connection would run the pool dry.
 - **The printed time degrades, the printed date does not** (`receipt_instant`). A
