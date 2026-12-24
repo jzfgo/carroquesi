@@ -128,6 +128,10 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(
         sheet.locator('.phv__row[aria-expanded="true"]'),
       ).toHaveCount(0)
+      await expect(sheet.locator('.phv__views .pills__pill')).toHaveCSS(
+        'border-top-width',
+        '0px',
+      )
       await expectScreenshot(page, `price-history-brand-${theme}.png`)
     })
   })
