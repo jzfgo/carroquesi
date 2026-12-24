@@ -207,7 +207,6 @@
 }
 
 .smart-input__clear {
-  box-sizing: border-box;
   width: var(--hit-min);
   height: var(--hit-min);
   border-radius: 50%;
