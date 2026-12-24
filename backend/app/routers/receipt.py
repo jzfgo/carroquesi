@@ -330,8 +330,9 @@ router.post(
     description=(
         "Reads a receipt photo or PDF with AI, matches its lines and keeps the file. Answers"
         " 502 `receipt_unreadable` when the AI read fails; nothing is stored then. A file that"
-        " cannot be kept does not fail the scan: `photo_stored` is false. `pages` is the page"
-        " count of a PDF."
+        " cannot be kept does not fail the scan: `photo_stored` is false."
+        " `photo_storage_enabled` is false when the server keeps no files at all. `pages` is"
+        " the page count of a PDF."
     ),
 )(scan_receipt_file)
 

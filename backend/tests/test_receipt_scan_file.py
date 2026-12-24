@@ -142,7 +142,10 @@ def test_a_page_count_below_one_costs_no_read(client, model):
     assert model.files == []
 
 
-def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(client, session, model, store):
+def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(
+    client, session, model, store, monkeypatch
+):
+    monkeypatch.setattr(get_settings(), "receipt_storage_bucket", "test-bucket")
     store.works = False
 
     response = _post(client)
@@ -150,6 +153,7 @@ def test_a_file_that_cannot_be_kept_does_not_fail_the_scan(client, session, mode
     assert response.status_code == 200
     body = response.json()
     assert body["photo_stored"] is False
+    assert body["photo_storage_enabled"] is True
     assert [line["item_id"] for line in body["matched"]] == ["item-pan"]
     scan = session.get_one(ReceiptScan, body["scan_id"])
     assert (scan.file_path, scan.file_content_type, scan.file_pages) == (None, None, None)

@@ -641,7 +641,7 @@ export interface paths {
         put?: never;
         /**
          * Scan Receipt File
-         * @description Reads a receipt photo or PDF with AI, matches its lines and keeps the file. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. A file that cannot be kept does not fail the scan: `photo_stored` is false. `pages` is the page count of a PDF.
+         * @description Reads a receipt photo or PDF with AI, matches its lines and keeps the file. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. A file that cannot be kept does not fail the scan: `photo_stored` is false. `photo_storage_enabled` is false when the server keeps no files at all. `pages` is the page count of a PDF.
          */
         post: operations["scan_receipt_file_lists__list_id__receipt_scans_post"];
         delete?: never;
