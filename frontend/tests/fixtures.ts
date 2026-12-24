@@ -17,7 +17,6 @@ import type {
   ReceiptPriceApplyResult,
   ReceiptScanResult,
   ReceiptScanSummary,
-  ReceiptUploadUrlResult,
   UserMe,
 } from '../src/types'
 import data from './fixtures.json' with { type: 'json' }
@@ -48,8 +47,6 @@ const SEED_UPDATED_AT: ListUpdatedAt = data.SEED_UPDATED_AT
 export const SEED_TRIPS: PurchasePage = data.SEED_TRIPS
 const SEED_RECEIPT_SCANS: ReceiptScanSummary[] = data.SEED_RECEIPT_SCANS
 const SEED_FILE_URL_RESULT: ReceiptFileUrlResult = data.SEED_FILE_URL_RESULT
-const SEED_UPLOAD_URL_RESULT: ReceiptUploadUrlResult =
-  data.SEED_UPLOAD_URL_RESULT
 
 const RECEIPT_FILE_BYTES = readFileSync(
   path.join(import.meta.dirname, 'receipt-file.png'),
@@ -82,15 +79,12 @@ async function installApiMocks(page: Page): Promise<void> {
         body: JSON.stringify(body),
       })
 
-    if (path.startsWith('/__gcs__/')) {
-      if (method === 'PUT') return route.fulfill({ status: 200, body: '' })
-      if (method === 'GET')
-        return route.fulfill({
-          status: 200,
-          contentType: 'image/png',
-          body: RECEIPT_FILE_BYTES,
-        })
-    }
+    if (path.startsWith('/__gcs__/') && method === 'GET')
+      return route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: RECEIPT_FILE_BYTES,
+      })
 
     if (method === 'POST' && path === '/auth/sync') return json(ALICE)
     if (method === 'GET' && path === '/users/me') return json(ALICE)
@@ -202,9 +196,6 @@ async function installApiMocks(page: Page): Promise<void> {
         return json(
           scansMatch[1] === 'trip-con-ticket' ? SEED_RECEIPT_SCANS : [],
         )
-
-      if (/^\/receipts\/[^/]+\/upload-url$/.test(sub) && method === 'POST')
-        return json(SEED_UPLOAD_URL_RESULT)
 
       if (/^\/receipts\/[^/]+\/file-url$/.test(sub) && method === 'GET')
         return json(SEED_FILE_URL_RESULT)

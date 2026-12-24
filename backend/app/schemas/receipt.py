@@ -57,6 +57,7 @@ class ReceiptScanResult(BaseModel):
     matched: list[MatchedLine]
     unmatched: list[UnmatchedLine]
     target_purchase: ReceiptScanTargetPurchase | None = None
+    photo_stored: bool
 
 
 class PricePatch(BaseModel):
@@ -109,16 +110,6 @@ class ReceiptPriceApplyResult(BaseModel):
     items_updated: int
     items_created: int
     items_skipped: int = 0
-
-
-class ReceiptUploadUrlRequest(BaseModel):
-    content_type: str
-    pages: int | None = Field(default=None, ge=1)
-
-
-class ReceiptUploadUrlResult(BaseModel):
-    upload_url: str
-    expires_in: int
 
 
 class ReceiptFileUrlResult(BaseModel):

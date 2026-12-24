@@ -98,6 +98,7 @@ function makeResult(
     receipt_date: RECEIPT_AT,
     receipt_total: 9.45,
     target_purchase: null,
+    photo_stored: true,
     matched: [
       {
         receipt_name: 'BEBIDA ALMENDRAS 0%',

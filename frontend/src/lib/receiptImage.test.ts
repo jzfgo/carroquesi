@@ -46,25 +46,37 @@ describe('shrinkReceipt', () => {
     vi.useRealTimers()
   })
 
-  it('scales a portrait receipt to 1000px wide, keeping its shape', async () => {
-    stubImage(1418, 3543)
+  it('scales a portrait receipt to 1600px wide, keeping its shape', async () => {
+    stubImage(2400, 6000)
     const toBlob = stubEncode(new Blob(['small'], { type: 'image/jpeg' }))
 
     const result = await shrinkReceipt(photo(1000))
 
-    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1000, 2499)
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1600, 4000)
     expect(toBlob).toHaveBeenCalledWith(
       expect.any(Function),
       'image/jpeg',
       0.85,
     )
-    expect(toBlob.mock.contexts[0]).toMatchObject({ width: 1000, height: 2499 })
+    expect(toBlob.mock.contexts[0]).toMatchObject({ width: 1600, height: 4000 })
     expect(result.type).toBe('image/jpeg')
     expect(result.name).toBe('receipt.jpg')
     expect(await result.text()).toBe('small')
     expect(HTMLCanvasElement.prototype.getContext).toHaveBeenCalledWith('2d')
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test')
   })
+
+  it.each(['image/jpeg', 'image/png', 'image/webp'])(
+    'sends a narrow %s as it is',
+    async (type) => {
+      stubImage(1600, 3200)
+      const toBlob = stubEncode(new Blob(['small']))
+      const file = photo(1000, type)
+
+      expect(await shrinkReceipt(file)).toBe(file)
+      expect(toBlob).not.toHaveBeenCalled()
+    },
+  )
 
   it('keeps a re-encode as big as the original, and drops a bigger one', async () => {
     stubImage(2000, 3000)
@@ -78,7 +90,7 @@ describe('shrinkReceipt', () => {
   })
 
   it.each([
-    ['is already narrow', 1000, 2000, 'load'],
+    ['is already narrow', 1600, 3200, 'load'],
     ['reports no size, as an SVG does', 0, 0, 'load'],
     ['reports no height', 2000, 0, 'load'],
     ['does not decode', 2000, 3000, 'error'],
@@ -94,7 +106,7 @@ describe('shrinkReceipt', () => {
 
   it.each([
     ['narrow', 800, 1600, 800, 1600],
-    ['wide', 2000, 3000, 1000, 1500],
+    ['wide', 2000, 3000, 1600, 2400],
   ])(
     'converts a %s HEIC even when the JPEG weighs more',
     async (_, w, h, outWidth, outHeight) => {

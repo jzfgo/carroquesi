@@ -98,6 +98,18 @@
             "title": "File",
             "type": "string"
           },
+          "pages": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
           "purchase_id": {
             "anyOf": [
               {
@@ -2624,6 +2636,10 @@
             "title": "Matched",
             "type": "array"
           },
+          "photo_stored": {
+            "title": "Photo Stored",
+            "type": "boolean"
+          },
           "receipt_date": {
             "anyOf": [
               {
@@ -2682,7 +2698,8 @@
         "required": [
           "scan_id",
           "matched",
-          "unmatched"
+          "unmatched",
+          "photo_stored"
         ],
         "title": "ReceiptScanResult",
         "type": "object"
@@ -2824,49 +2841,6 @@
           "url"
         ],
         "title": "ReceiptThumbUrlResult",
-        "type": "object"
-      },
-      "ReceiptUploadUrlRequest": {
-        "properties": {
-          "content_type": {
-            "title": "Content Type",
-            "type": "string"
-          },
-          "pages": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pages"
-          }
-        },
-        "required": [
-          "content_type"
-        ],
-        "title": "ReceiptUploadUrlRequest",
-        "type": "object"
-      },
-      "ReceiptUploadUrlResult": {
-        "properties": {
-          "expires_in": {
-            "title": "Expires In",
-            "type": "integer"
-          },
-          "upload_url": {
-            "title": "Upload Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "upload_url",
-          "expires_in"
-        ],
-        "title": "ReceiptUploadUrlResult",
         "type": "object"
       },
       "ReportPref": {
@@ -7628,7 +7602,7 @@
     },
     "/lists/{list_id}/receipt-scans": {
       "post": {
-        "description": "Reads a receipt photo or PDF with AI and matches its lines. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. The file itself is not kept: upload it with /receipts/{scan_id}/upload-url.",
+        "description": "Reads a receipt photo or PDF with AI, matches its lines and keeps the file. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. A file that cannot be kept does not fail the scan: `photo_stored` is false. `pages` is the page count of a PDF.",
         "operationId": "scan_receipt_file_lists__list_id__receipt_scans_post",
         "parameters": [
           {
@@ -7951,120 +7925,6 @@
           }
         ],
         "summary": "Get Receipt Thumb Url",
-        "tags": [
-          "receipt"
-        ]
-      }
-    },
-    "/lists/{list_id}/receipts/{scan_id}/upload-url": {
-      "post": {
-        "operationId": "create_receipt_upload_url_lists__list_id__receipts__scan_id__upload_url_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "list_id",
-            "required": true,
-            "schema": {
-              "title": "List Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "scan_id",
-            "required": true,
-            "schema": {
-              "title": "Scan Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-dev-user-id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Dev-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-dev-is-admin",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Dev-Is-Admin"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-api-key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Api-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReceiptUploadUrlRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReceiptUploadUrlResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Receipt Upload Url",
         "tags": [
           "receipt"
         ]
