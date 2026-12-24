@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.39.0] — 2026-12-24
+
+### Added
+- Upload a receipt once and keep the photo when a scan fails (JAV-438) (#761)
+
+
+### Fixed
+- **frontend:** Keep the photo of a HEIC receipt, or say it is not kept (#760)
+
+- **frontend:** Show the icon when a receipt photo cannot be displayed (#762)
+
+
+---
 ## [0.38.0] — 2026-12-24
 
 ### Added
