@@ -18,6 +18,7 @@ import {
   _resetCacheForTesting as resetDismissals,
 } from '../lib/dismissedSuggestions'
 import * as push from '../lib/push'
+import { shrinkReceipt } from '../lib/receiptImage'
 import { uploadReceiptFile } from '../lib/receiptUpload'
 import { markSharingIntent } from '../lib/sharingIntent'
 import type {
@@ -79,7 +80,8 @@ vi.mock('../lib/api')
 vi.mock('../lib/receiptImage', () => ({
   shrinkReceipt: vi.fn(async (file: File) => file),
 }))
-vi.mock('../lib/receiptUpload', () => ({
+vi.mock('../lib/receiptUpload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/receiptUpload')>()),
   uploadReceiptFile: vi.fn(async () => undefined),
 }))
 vi.mock('./ListMembersSheet', () => ({
@@ -1214,6 +1216,8 @@ describe('cost totals', () => {
   })
 })
 
+const receiptAt = (julyDay: number) => new Date(2026, 6, julyDay).toISOString()
+
 const scannedLine = {
   receipt_name: 'LECHE ENTERA',
   price_type: 'UNIT' as const,
@@ -1228,7 +1232,7 @@ describe('receipt price confirmation toast', () => {
   const mockScanResult: ReceiptScanResult = {
     scan_id: 'scan-1',
     store: 'Mercadona',
-    receipt_date: '2026-07-20',
+    receipt_date: receiptAt(20),
     receipt_total: 10,
     matched: [],
     unmatched: [scannedLine],
@@ -1325,6 +1329,44 @@ describe('receipt price confirmation toast', () => {
       'scan-1',
       file,
     )
+  })
+
+  function pickHeic(container: HTMLElement) {
+    const heic = new File(['x'], 'ticket.heic', { type: 'image/heic' })
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [heic] },
+    })
+  }
+
+  it('stores the converted copy of a photo the bucket refuses', async () => {
+    const converted = new File(['y'], 'receipt.jpg', { type: 'image/jpeg' })
+    vi.mocked(shrinkReceipt).mockResolvedValueOnce(converted)
+    const { container } = render(
+      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
+    )
+    pickHeic(container)
+
+    await screen.findByText('Confirmar (mock)')
+    expect(uploadReceiptFile).toHaveBeenCalledWith(
+      expect.any(Function),
+      'list1',
+      'scan-1',
+      converted,
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says the photo is not kept when it cannot be converted', async () => {
+    const { container } = render(
+      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
+    )
+    pickHeic(container)
+
+    await screen.findByText('Confirmar (mock)')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'La foto no se guarda: su formato no es compatible',
+    )
+    expect(uploadReceiptFile).not.toHaveBeenCalled()
   })
 
   it('opens the review even when storing the file fails', async () => {
@@ -1426,7 +1468,7 @@ describe('receipt price confirmation toast', () => {
       'list1',
       {
         scan_id: 'scan-1',
-        receipt_date: '2026-07-20',
+        receipt_date: receiptAt(20),
         store: 'Mercadona',
         receipt_total: 10,
         patches: [],
@@ -1479,7 +1521,7 @@ describe('targeted receipt attach (25b)', () => {
     vi.mocked(api.scanReceipt).mockResolvedValue({
       scan_id: 'scan-t1',
       store: 'Mercadona',
-      receipt_date: '2026-07-21',
+      receipt_date: receiptAt(21),
       receipt_total: 8.13,
       matched: [],
       unmatched: [scannedLine],
@@ -1492,14 +1534,12 @@ describe('targeted receipt attach (25b)', () => {
     })
   })
 
-  function pickFile(container: HTMLElement) {
+  function pickFile(container: HTMLElement, type = 'image/jpeg') {
     const fileInput = container.querySelector(
       'input[type="file"]',
     ) as HTMLInputElement
     fireEvent.change(fileInput, {
-      target: {
-        files: [new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })],
-      },
+      target: { files: [new File(['x'], 'receipt', { type })] },
     })
   }
 
@@ -1538,7 +1578,7 @@ describe('targeted receipt attach (25b)', () => {
     vi.mocked(api.scanReceipt).mockResolvedValueOnce({
       scan_id: 'scan-t2',
       store: 'Mercadona',
-      receipt_date: '2026-07-21',
+      receipt_date: receiptAt(21),
       receipt_total: 8.13,
       matched: [],
       unmatched: [scannedLine],
@@ -1668,11 +1708,37 @@ describe('targeted receipt attach (25b)', () => {
     )
   })
 
+  it('a targeted illegible read of a photo it cannot store promises nothing', async () => {
+    vi.mocked(api.scanReceipt).mockResolvedValue(illegibleScan)
+    const { container } = render(
+      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
+    )
+    await tapDashedThumb()
+    pickFile(container, 'image/heic')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No se pudo leer el ticket')
+    expect(alert).not.toHaveTextContent('guardada')
+    expect(uploadReceiptFile).not.toHaveBeenCalled()
+  })
+
+  it('the rescue says when the photo cannot be stored', async () => {
+    vi.mocked(api.scanReceipt).mockResolvedValue(illegibleScan)
+    const { container } = render(
+      <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
+    )
+    pickFile(container, 'image/heic')
+    expect(
+      await screen.findByText(
+        'Se distinguen la tienda y el total; la foto no se puede guardar',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('the rescue offers the date the server read', async () => {
     vi.mocked(api.scanReceipt).mockResolvedValue({
       scan_id: 'scan-t1',
       store: 'Mercadona',
-      receipt_date: '2026-07-20',
+      receipt_date: receiptAt(20),
       receipt_total: null,
       matched: [],
       unmatched: [],

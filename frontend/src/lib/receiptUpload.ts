@@ -10,14 +10,16 @@ const UPLOADABLE_TYPES = new Set([
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024
 
+export function storableReceipt(...candidates: File[]): File | null {
+  return candidates.find((file) => UPLOADABLE_TYPES.has(file.type)) ?? null
+}
+
 export async function uploadReceiptFile(
   getToken: () => Promise<string>,
   listId: string,
   scanId: string,
   file: File,
 ): Promise<void> {
-  if (!UPLOADABLE_TYPES.has(file.type)) return
-
   const pages =
     file.type === 'application/pdf' ? await countPdfPages(file) : undefined
 

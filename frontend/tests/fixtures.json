@@ -239,7 +239,7 @@
   "SEED_RECEIPT_RESULT": {
     "scan_id": "scan-e2e-1",
     "store": "Mercadona",
-    "receipt_date": "2026-07-10",
+    "receipt_date": "2026-07-09T22:00:00+00:00",
     "receipt_total": 4.35,
     "matched": [
       {

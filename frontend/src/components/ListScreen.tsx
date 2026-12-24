@@ -34,7 +34,11 @@ import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { canReceivePush, enablePush, permissionState } from '../lib/push'
 import { shrinkReceipt } from '../lib/receiptImage'
-import { countPdfPages, uploadReceiptFile } from '../lib/receiptUpload'
+import {
+  countPdfPages,
+  storableReceipt,
+  uploadReceiptFile,
+} from '../lib/receiptUpload'
 import { isScanAlreadyLinked } from '../lib/scanAlreadyLinked'
 import { hasSharingIntent } from '../lib/sharingIntent'
 import { storeKey } from '../lib/storeKey'
@@ -276,6 +280,7 @@ export function ListScreen({
     date: string | null
     total: number | null
     scanId: string
+    photoStored: boolean
   } | null>(null)
   const receiptImageUrlRef = useRef<string | null>(null)
   const [receiptUploading, setReceiptUploading] = useState(false)
@@ -477,23 +482,32 @@ export function ListScreen({
       try {
         const isPdf = file.type === 'application/pdf'
         const pdfPagesPromise = isPdf ? countPdfPages(file) : null
+        const scannedFile = await shrinkReceipt(file)
+        const storedFile = storableReceipt(file, scannedFile)
         const result = await scanReceipt(
           getToken,
           listId,
-          await shrinkReceipt(file),
+          scannedFile,
           receiptScanTarget?.purchaseId ?? null,
         )
-        void uploadReceiptFile(getToken, listId, result.scan_id, file).catch(
-          (e: unknown) => {
+        if (storedFile) {
+          void uploadReceiptFile(
+            getToken,
+            listId,
+            result.scan_id,
+            storedFile,
+          ).catch((e: unknown) => {
             console.error('Receipt file upload failed:', e)
-          },
-        )
+          })
+        }
 
         if (result.matched.length + result.unmatched.length === 0) {
           setReceiptImage(null, isPdf)
           if (receiptScanTarget) {
             setToast(
-              'No se pudo leer el ticket, pero la foto queda guardada en la compra',
+              storedFile
+                ? 'No se pudo leer el ticket, pero la foto queda guardada en la compra'
+                : 'No se pudo leer el ticket',
             )
             invalidateAfterTripChange()
             setReceiptScanTarget(null)
@@ -504,6 +518,7 @@ export function ListScreen({
             date: result.receipt_date ?? null,
             total: result.receipt_total ?? null,
             scanId: result.scan_id,
+            photoStored: storedFile !== null,
           })
           return
         }
@@ -522,6 +537,9 @@ export function ListScreen({
         }
         setReceiptScanResult(result)
         setReceiptImage(URL.createObjectURL(file), isPdf, pdfPages)
+        if (!storedFile) {
+          setToast('La foto no se guarda: su formato no es compatible')
+        }
       } catch (e) {
         console.error('Receipt scan failed:', e)
         setToast(
@@ -1354,6 +1372,7 @@ export function ListScreen({
           listId={listId}
           getToken={getToken}
           scanId={illegibleRescue.scanId}
+          photoStored={illegibleRescue.photoStored}
           rescuedStore={illegibleRescue.store}
           rescuedDate={illegibleRescue.date}
           rescuedTotal={illegibleRescue.total}

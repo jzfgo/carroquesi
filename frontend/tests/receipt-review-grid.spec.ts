@@ -218,7 +218,7 @@ for (const width of [360, 412]) {
     await gotoList(page, width)
     await mockReceiptScan(page, {
       store: 'Carrefour',
-      receipt_date: '2026-07-10',
+      receipt_date: '2026-07-09T22:00:00+00:00',
       receipt_total: 41.6,
       matched: [],
       unmatched: [],
