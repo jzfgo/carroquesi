@@ -154,6 +154,12 @@ jobs:
       - name: Lint
         run: uv run ruff check
 
+      - name: Import contracts
+        run: uv run lint-imports
+
+      - name: Dependency check
+        run: uv run deptry .
+
       - name: Comment ratchet
         run: python3 ../scripts/comment_ratchet.py
 
