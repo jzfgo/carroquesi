@@ -128,6 +128,13 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(
         sheet.locator('.phv__row[aria-expanded="true"]'),
       ).toHaveCount(0)
+      const pill = sheet.locator('.phv__views .pills__pill')
+      await expect(pill).toHaveCSS('border-top-width', '0px')
+      if (theme === 'dark') {
+        await expect(pill).toHaveCSS('box-shadow', 'none')
+      } else {
+        await expect(pill).not.toHaveCSS('box-shadow', 'none')
+      }
       await expectScreenshot(page, `price-history-brand-${theme}.png`)
     })
   })
