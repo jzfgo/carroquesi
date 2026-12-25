@@ -317,7 +317,7 @@ export function ListScreen({
     rebuyItem,
     retry,
     refresh,
-  } = useListItems(listId, getToken, setToast, confirmListGone, stack.refresh)
+  } = useListItems(listId, getToken, setToast, confirmListGone, stack)
 
   const commitDelete = useCallback(
     async (item: ListItem) => {

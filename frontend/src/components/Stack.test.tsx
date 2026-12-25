@@ -239,7 +239,7 @@ test('the archive door unfolds the rest in place and the sentinel pages more in'
     return Promise.resolve(
       offset === 0
         ? page([trip('a'), trip('b'), trip('c')], 5)
-        : page([trip('d'), trip('e')], 5),
+        : page([trip('c'), trip('d'), trip('e')], 5),
     )
   })
   renderStack()
@@ -494,6 +494,18 @@ test('a trip added between two pages shows no trip twice', async () => {
 
   await act(() => stack.refresh())
   expect(shownStores()).toEqual(names(0, 38))
+})
+
+test('a trip deleted between two pages leaves no gap', async () => {
+  const server = { trips: manyTrips(1, 38) }
+  serve(server)
+  renderStack()
+  await openArchive()
+  server.trips = server.trips.filter((t) => t.id !== 'n5.')
+  await reachSentinel()
+  await reachSentinel()
+  await reachSentinel()
+  expect(shownStores()).toEqual([...names(1, 4), ...names(6, 38)])
 })
 
 test('an older refresh that lands last does not undo a newer one', async () => {

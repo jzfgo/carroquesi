@@ -1600,7 +1600,7 @@ describe('useListItems — shared refresh', () => {
         mockGetToken,
         mockShowToast,
         undefined,
-        refreshStack,
+        { refresh: refreshStack, needsRefresh: () => false },
       )
       statuses.push(hook.status)
       return hook
@@ -1643,6 +1643,69 @@ describe('useListItems — shared refresh', () => {
     expect(refreshStack).toHaveBeenCalledTimes(2)
   })
 
+  it('a tick waits for a slow refresh instead of starting another', async () => {
+    let land: () => void = () => {}
+    const refreshStack = vi.fn<() => Promise<void>>()
+    refreshStack.mockImplementationOnce(
+      () => new Promise((resolve) => (land = resolve)),
+    )
+    refreshStack.mockResolvedValue(undefined)
+    await renderWithStack(refreshStack)
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-02T00:00:00',
+    } as never)
+    await tick()
+    await tick()
+    expect(refreshStack).toHaveBeenCalledTimes(1)
+
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-03T00:00:00',
+    } as never)
+    await act(async () => land())
+    await tick()
+    expect(refreshStack).toHaveBeenCalledTimes(2)
+  })
+
+  it('a refresh that never answers does not stop the poll for good', async () => {
+    const refreshStack = vi.fn<() => Promise<void>>()
+    refreshStack.mockImplementationOnce(() => new Promise(() => {}))
+    refreshStack.mockResolvedValue(undefined)
+    await renderWithStack(refreshStack)
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-02T00:00:00',
+    } as never)
+    for (let i = 0; i < 8; i++) await tick()
+    expect(refreshStack).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the stack on the next poll when its first read failed', async () => {
+    let failed = true
+    const refresh = vi.fn(async () => {
+      failed = false
+    })
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
+        refresh,
+        needsRefresh: () => failed,
+      }),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await tick()
+    await tick()
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('the poll reads nothing behind the error screen', async () => {
+    vi.mocked(api.getListItems).mockRejectedValue(new Error('Network'))
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    vi.mocked(api.getListItems).mockClear()
+    await tick()
+    expect(api.getListItems).not.toHaveBeenCalled()
+  })
+
   it('never goes back to loading on a refresh, even with no local cache', async () => {
     const { result, statuses } = await renderWithStack(vi.fn(async () => {}))
     localStorage.removeItem('cqs_list_cache_list-1')
@@ -1661,13 +1724,10 @@ describe('useListItems — shared refresh', () => {
     vi.mocked(api.getListItems).mockRejectedValueOnce(new Error('Network'))
     const refreshStack = vi.fn(async () => {})
     const { result } = renderHook(() =>
-      useListItems(
-        'list-1',
-        mockGetToken,
-        mockShowToast,
-        undefined,
-        refreshStack,
-      ),
+      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
+        refresh: refreshStack,
+        needsRefresh: () => false,
+      }),
     )
     await waitFor(() => expect(result.current.status).toBe('error'))
     act(() => result.current.retry())
@@ -1746,13 +1806,10 @@ describe('useListItems — rebuyItem', () => {
   const renderReady = async (refreshStack = vi.fn(async () => {})) => {
     const onListSuspect = vi.fn()
     const { result } = renderHook(() =>
-      useListItems(
-        'list-1',
-        mockGetToken,
-        mockShowToast,
-        onListSuspect,
-        refreshStack,
-      ),
+      useListItems('list-1', mockGetToken, mockShowToast, onListSuspect, {
+        refresh: refreshStack,
+        needsRefresh: () => false,
+      }),
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
     return { result, refreshStack, onListSuspect }

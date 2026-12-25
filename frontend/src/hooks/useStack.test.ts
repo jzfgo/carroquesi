@@ -91,9 +91,11 @@ test('a failed first read shows an empty stack, and a refresh fills it', async (
   const { result } = renderStackHook({ listId: 'l1' })
   await waitFor(() => expect(result.current.loading).toBe(false))
   expect(result.current.trips).toEqual([])
+  expect(result.current.needsRefresh()).toBe(true)
 
   await act(() => result.current.refresh())
   expect(result.current.trips.map((t) => t.id)).toEqual(['a'])
+  expect(result.current.needsRefresh()).toBe(false)
 })
 
 test('a failed refresh rejects and keeps the trips on screen', async () => {

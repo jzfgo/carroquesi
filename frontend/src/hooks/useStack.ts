@@ -34,6 +34,7 @@ export interface TripStack {
   hasMore: boolean
   loadMore: () => void
   refresh: () => Promise<void>
+  needsRefresh: () => boolean
   searchQuery: string
   searchResults: PurchaseSearchTrip[]
   searchHits: number | null
@@ -62,6 +63,7 @@ export function useStack(
   const openListId = useRef(listId)
   const refreshSeq = useRef(0)
   const appliedRefresh = useRef(0)
+  const firstReadFailed = useRef(false)
   const loadingMoreFrom = useRef<LoadedTrips | null>(null)
 
   const searchQuery = query.trim()
@@ -98,6 +100,7 @@ export function useStack(
       if (page.purchases.length < limit) break
     }
     appliedRefresh.current = seq
+    firstReadFailed.current = false
     commit({ listId, trips: uniqueById(trips), total })
   }, [getToken, listId, commit])
 
@@ -115,11 +118,15 @@ export function useStack(
     await Promise.all([readLoadedTrips(), runSearch()])
   }, [readLoadedTrips, runSearch])
 
+  const needsRefresh = useCallback(() => firstReadFailed.current, [])
+
   useEffect(() => {
     openListId.current = listId
+    firstReadFailed.current = false
     if (loadedRef.current?.listId !== listId) loadedRef.current = null
     readLoadedTrips().catch(() => {
       if (openListId.current === listId && loadedRef.current === null) {
+        firstReadFailed.current = true
         commit({ listId, trips: [], total: 0 })
       }
     })
@@ -143,7 +150,10 @@ export function useStack(
   }, [searchKey, searchQuery, runSearch])
 
   const current = loaded?.listId === listId ? loaded : null
-  const hasMore = current !== null && current.trips.length < current.total
+  const hasMore =
+    current !== null &&
+    current.trips.length > 0 &&
+    current.trips.length < current.total
 
   const loadMore = useCallback(() => {
     if (current === null || !hasMore || loadingMoreFrom.current === current) {
@@ -151,13 +161,15 @@ export function useStack(
     }
     loadingMoreFrom.current = current
     getPurchases(getToken, listId, {
-      offset: current.trips.length,
-      limit: PAGE,
+      offset: current.trips.length - 1,
+      limit: PAGE + 1,
     })
       .then((page) => {
         if (loadedRef.current !== current) return
         const known = new Set(current.trips.map((t) => t.id))
         const added = page.purchases.filter((t) => !known.has(t.id))
+        const joinsLoaded = added.length < page.purchases.length
+        if (!joinsLoaded) return readLoadedTrips()
         if (added.length === 0) return
         commit({ ...current, trips: [...current.trips, ...added] })
       })
@@ -165,7 +177,7 @@ export function useStack(
       .finally(() => {
         if (loadingMoreFrom.current === current) loadingMoreFrom.current = null
       })
-  }, [getToken, listId, current, hasMore, commit])
+  }, [getToken, listId, current, hasMore, commit, readLoadedTrips])
 
   const loadItems = useCallback(
     (purchaseId: string) => getPurchaseItems(getToken, listId, purchaseId),
@@ -194,6 +206,7 @@ export function useStack(
     hasMore,
     loadMore,
     refresh,
+    needsRefresh,
     searchQuery,
     searchResults: search?.results ?? [],
     searchHits: search?.key === searchKey ? search.results.length : null,

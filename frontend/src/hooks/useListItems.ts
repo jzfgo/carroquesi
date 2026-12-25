@@ -26,9 +26,12 @@ import type {
   Member,
   ParsedInput,
 } from '../types'
+import type { TripStack } from './useStack'
 
 const DUPLICATE_TOAST = 'Ya está en la lista'
 const OFFLINE_TOAST = 'Sin conexión'
+const POLL_MS = 5000
+const STUCK_SYNC_MS = 30 * 1000
 const UNPURCHASE_GRACE_MS = 15 * 60 * 1000
 
 type Status = 'loading' | 'error' | 'success'
@@ -99,8 +102,10 @@ export function useListItems(
   getToken: () => Promise<string>,
   showToast: (msg: string) => void,
   onListSuspect?: () => void,
-  refreshStack?: () => Promise<void>,
+  stack?: Pick<TripStack, 'refresh' | 'needsRefresh'>,
 ) {
+  const refreshStack = stack?.refresh
+  const stackNeedsRefresh = stack?.needsRefresh
   const [status, setStatus] = useState<Status>('loading')
   const [items, setItems] = useState<ListItem[]>([])
   const [members, setMembers] = useState<Map<string, Member>>(new Map())
@@ -122,6 +127,8 @@ export function useListItems(
   const openListId = useRef(listId)
   const readSeq = useRef(0)
   const appliedRead = useRef(0)
+  const openFailed = useRef(false)
+  const runningSync = useRef<{ listId: string; startedAt: number } | null>(null)
 
   const suspectListGone = useCallback(
     (err: unknown) => {
@@ -154,6 +161,7 @@ export function useListItems(
   const loadList = useCallback(async () => {
     const read = ++readSeq.current
     appliedRead.current = read
+    openFailed.current = false
     const cached = loadListCache(listId)
     if (cached) {
       const map = new Map<string, Member>()
@@ -189,7 +197,10 @@ export function useListItems(
       setStoreEntries(rawStores)
       lastUpdatedAt.current = updatedAtData.updated_at
     } catch {
-      if (!cached && openListId.current === listId) setStatus('error')
+      if (!cached && openListId.current === listId) {
+        openFailed.current = true
+        setStatus('error')
+      }
     }
   }, [listId, getToken, beginRead])
 
@@ -206,6 +217,13 @@ export function useListItems(
 
   const sync = useCallback(
     async (force: boolean) => {
+      const running = runningSync.current
+      const isBusy =
+        running?.listId === listId &&
+        Date.now() - running.startedAt < STUCK_SYNC_MS
+      if (!force && isBusy) return
+      const run = { listId, startedAt: Date.now() }
+      runningSync.current = run
       const isLocallyNewer = beginRead()
       const read = ++readSeq.current
       const readItems = async () => {
@@ -228,14 +246,25 @@ export function useListItems(
       try {
         const { updated_at } = await getListUpdatedAt(getToken, listId)
         const changed = updated_at !== lastUpdatedAt.current
-        if (!force && !changed && !rereadOnNextPoll.current) return
+        const owesRead =
+          changed || rereadOnNextPoll.current || stackNeedsRefresh?.()
+        if (!force && (openFailed.current || !owesRead)) return
         await Promise.all([readItems(), refreshStack?.()])
         if (read === appliedRead.current) lastUpdatedAt.current = updated_at
       } catch (err) {
         suspectListGone(err)
+      } finally {
+        if (runningSync.current === run) runningSync.current = null
       }
     },
-    [listId, getToken, beginRead, suspectListGone, refreshStack],
+    [
+      listId,
+      getToken,
+      beginRead,
+      suspectListGone,
+      refreshStack,
+      stackNeedsRefresh,
+    ],
   )
 
   const refresh = useCallback(() => sync(true), [sync])
@@ -258,7 +287,7 @@ export function useListItems(
       void sync(false)
     }
 
-    const id = setInterval(poll, 5000)
+    const id = setInterval(poll, POLL_MS)
     document.addEventListener('visibilitychange', poll)
     return () => {
       clearInterval(id)
