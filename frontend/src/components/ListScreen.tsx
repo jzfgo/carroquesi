@@ -9,6 +9,7 @@ import { useListSeen } from '../hooks/useListSeen'
 import { useOnline } from '../hooks/useOnline'
 import { useOwnBrandInference } from '../hooks/useOwnBrandInference'
 import { usePWAInstall } from '../hooks/usePWAInstall'
+import { useStack } from '../hooks/useStack'
 import {
   ApiError,
   deleteList,
@@ -17,7 +18,6 @@ import {
   getElsewhereMatch,
   getList,
   getSuggestions,
-  rebuyPurchaseItem,
   renameStore,
   scanReceipt,
   setDefaultList,
@@ -77,7 +77,7 @@ import { SaveTicketSheet } from './SaveTicketSheet'
 import { Sheet, type SheetHandle } from './Sheet'
 import { SmartInputBar } from './SmartInputBar'
 import { SmartSearchPill } from './SmartSearchPill'
-import { Stack, type StackHandle } from './Stack'
+import { Stack } from './Stack'
 import { Toast } from './Toast'
 
 interface Props {
@@ -153,7 +153,6 @@ export function ListScreen({
   const [elsewhereMatch, setElsewhereMatch] = useState<ElsewhereMatch | null>(
     null,
   )
-  const [stackHits, setStackHits] = useState<number | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
   const [actionSheetTarget, setActionSheetTarget] = useState<{
     item: ListItem
@@ -303,6 +302,7 @@ export function ListScreen({
     storeToAdd,
     dismiss: dismissInferredStore,
   } = useOwnBrandInference(parsed.brand, parsed.stores)
+  const stack = useStack(listId, getToken, searching ? filterQuery : '')
   const {
     status,
     items,
@@ -314,25 +314,21 @@ export function ListScreen({
     addItem,
     correctItem,
     removeItem,
+    rebuyItem,
     retry,
-  } = useListItems(listId, getToken, setToast, confirmListGone)
-
-  const stackRef = useRef<StackHandle>(null)
-  const invalidateAfterTripChange = useCallback(() => {
-    retry()
-    void stackRef.current?.refetch()
-  }, [retry])
+    refresh,
+  } = useListItems(listId, getToken, setToast, confirmListGone, stack)
 
   const commitDelete = useCallback(
     async (item: ListItem) => {
       const write = removeItem(item.id)
       if (item.purchased) {
-        await write.finally(() => stackRef.current?.refetch())
+        await write.finally(refresh)
       } else {
         await write
       }
     },
-    [removeItem],
+    [removeItem, refresh],
   )
   const handleOfflineDelete = useCallback(() => {
     setToast('Sin conexión')
@@ -511,7 +507,7 @@ export function ListScreen({
               ? 'No se pudo leer el ticket, pero la foto queda guardada en la compra'
               : 'No se pudo leer el ticket',
           )
-          invalidateAfterTripChange()
+          void refresh()
           setReceiptScanTarget(null)
           return
         }
@@ -540,14 +536,7 @@ export function ListScreen({
         setToast('Ticket leído, pero no se pudo guardar una copia')
       }
     },
-    [
-      getToken,
-      listId,
-      setReceiptImage,
-      receiptScanTarget,
-      invalidateAfterTripChange,
-      setToast,
-    ],
+    [getToken, listId, setReceiptImage, receiptScanTarget, refresh, setToast],
   )
 
   const handleFileChange = useCallback(
@@ -594,7 +583,7 @@ export function ListScreen({
         setReceiptScanResult(null)
         setReceiptScanTarget(null)
         setReceiptImage(null, false)
-        invalidateAfterTripChange()
+        void refresh()
       }
       try {
         const data = await submitReceiptPrices(getToken, listId, {
@@ -642,7 +631,7 @@ export function ListScreen({
       listId,
       receiptScanResult,
       receiptScanTarget,
-      invalidateAfterTripChange,
+      refresh,
       setReceiptImage,
       setToast,
     ],
@@ -698,19 +687,10 @@ export function ListScreen({
   )
 
   const handleStackRebuy = useCallback(
-    async (purchaseId: string, itemId: string) => {
-      if (isOffline) {
-        setToast('Sin conexión')
-        return
-      }
-      try {
-        await rebuyPurchaseItem(getToken, listId, purchaseId, itemId)
-        invalidateAfterTripChange()
-      } catch {
-        setToast('No se pudo volver a comprar')
-      }
+    (purchaseId: string, itemId: string) => {
+      void rebuyItem(purchaseId, itemId)
     },
-    [getToken, listId, isOffline, invalidateAfterTripChange, setToast],
+    [rebuyItem],
   )
 
   const handleMenuToggle = useCallback(() => {
@@ -1028,7 +1008,7 @@ export function ListScreen({
         query={filterQuery}
         elsewhereMatch={elsewhereMatch}
         onAddFromSearch={handleAddFromSearch}
-        stackHits={stackHits}
+        stackHits={stack.searchHits}
         onTogglePurchased={handleTogglePurchased}
         onOpenActions={handleItemMenuOpen}
         onOpenMenu={handleOpenRowMenu}
@@ -1043,9 +1023,7 @@ export function ListScreen({
         pendingCost={pendingCost}
         stack={
           <Stack
-            ref={stackRef}
-            listId={listId}
-            getToken={getToken}
+            stack={stack}
             onRebuy={handleStackRebuy}
             onOpenLine={handleItemMenuOpen}
             onOpenLineMenu={handleOpenLineMenu}
@@ -1058,9 +1036,6 @@ export function ListScreen({
             onUndoFocused={clearPendingUndoFocus}
             onCloseTrip={handleCloseTrip}
             onSaveTicket={handleSaveTicket}
-            query={filterQuery}
-            searching={searching}
-            onSearchResults={setStackHits}
             receiptScan={
               isEnabled(FLAGS.AI_RECEIPT_SCANNING) &&
               user?.receiptConsent === 'granted'
@@ -1082,9 +1057,7 @@ export function ListScreen({
           const activeItem = items.find((i) => i.id === activeItemId)
           if (!activeItem) return null
           const refreshLine = <T,>(write: Promise<T>): Promise<T> =>
-            activeItem.purchased
-              ? write.finally(() => void stackRef.current?.refetch())
-              : write
+            activeItem.purchased ? write.finally(() => void refresh()) : write
           return (
             <ItemFichaSheet
               item={activeItem}
@@ -1108,7 +1081,7 @@ export function ListScreen({
             actionSheetTarget.item.purchased
               ? () => {
                   if (actionSheetTarget.purchaseId) {
-                    void handleStackRebuy(
+                    handleStackRebuy(
                       actionSheetTarget.purchaseId,
                       actionSheetTarget.item.id,
                     )
@@ -1218,7 +1191,7 @@ export function ListScreen({
           showToast={setToast}
           onDone={() => {
             setCloseTrip(null)
-            invalidateAfterTripChange()
+            void refresh()
           }}
           onScanReceipt={
             isEnabled(FLAGS.AI_RECEIPT_SCANNING)
@@ -1241,7 +1214,7 @@ export function ListScreen({
           showToast={setToast}
           onDone={() => {
             setSaveTicketOpen(false)
-            invalidateAfterTripChange()
+            void refresh()
           }}
           onScanReceipt={
             isEnabled(FLAGS.AI_RECEIPT_SCANNING)
@@ -1266,7 +1239,7 @@ export function ListScreen({
           showToast={setToast}
           onDone={() => {
             setCorrectingTrip(null)
-            invalidateAfterTripChange()
+            void refresh()
           }}
         />
       )}
@@ -1420,7 +1393,7 @@ export function ListScreen({
           onDone={(alreadySaved) => {
             setIllegibleRescue(null)
             setReceiptImage(null, false)
-            invalidateAfterTripChange()
+            void refresh()
             setToast(
               alreadySaved ? 'El ticket ya estaba guardado' : 'Compra guardada',
             )
