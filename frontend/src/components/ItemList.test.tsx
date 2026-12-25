@@ -513,10 +513,16 @@ function FoldProbe() {
 }
 
 test.each([
-  ['the last pending item leaves the list', [makeItem('a')], []],
-  ['the cart closes and nothing is left', [makeCart('a')], [makeBought('a')]],
-  ['the first item lands on an empty list', [], [makeItem('a')]],
-])('keeps the stack mounted when %s', (_, before, after) => {
+  ['the last pending item leaves the list', [makeItem('a')], [], ''],
+  [
+    'the cart closes and nothing is left',
+    [makeCart('a')],
+    [makeBought('a')],
+    '',
+  ],
+  ['the first item lands on an empty list', [], [makeItem('a')], ''],
+  ['a search stops matching the pending sheet', [makeItem('a')], [], 'leche'],
+])('keeps the stack mounted when %s', (_, before, after, query) => {
   const list = (items: ListItem[]) => (
     <ItemList
       status="success"
@@ -524,6 +530,8 @@ test.each([
       onTogglePurchased={() => {}}
       onOpenActions={() => {}}
       onRetry={() => {}}
+      searching={query !== ''}
+      query={query}
       stack={<FoldProbe />}
     />
   )
