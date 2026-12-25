@@ -117,6 +117,11 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(dots.nth(0)).toHaveCSS('background-color', mercadona)
       await expect(dots.nth(1)).toHaveCSS('background-color', ahorramas)
       await expect(dots.nth(2)).toHaveCSS('background-color', aldi)
+      await expect
+        .poll(() =>
+          sheet.evaluate((el) => el.getAnimations({ subtree: true }).length),
+        )
+        .toBe(0)
       await sheet.getByRole('button', { name: /^Ahorramas/ }).click()
       await expect(sheet.locator('.phv__line--open').first()).toHaveCSS(
         'stroke-width',
