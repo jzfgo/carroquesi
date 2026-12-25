@@ -77,6 +77,14 @@ for (const { name: themeName, colorScheme } of THEMES) {
       await page.getByRole('button', { name: 'Ajustes' }).click()
       await expect(page.getByRole('dialog', { name: 'Ajustes' })).toBeVisible()
       await expect(page.getByText('Salir de la cuenta')).toBeVisible()
+      const segment = page.locator(
+        '.settings-sheet__segment-btn[aria-checked="true"]',
+      )
+      if (themeName === 'dark') {
+        await expect(segment).toHaveCSS('box-shadow', 'none')
+      } else {
+        await expect(segment).not.toHaveCSS('box-shadow', 'none')
+      }
       await expectScreenshot(page, `settings-sheet-${themeName}.png`)
     })
 

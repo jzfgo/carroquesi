@@ -617,7 +617,8 @@ tokens.
 **The Spaced-Not-Raised Rule.** Separation inside a screen is space or a
 tone change, never a shadow and never a line (_The Space-Not-Lines Rule_).
 Shadows are reserved for: bottom sheet, dropdown menu, toast, dragging card,
-the «Nueva lista» floating button, and the sheets on the ground.
+the «Nueva lista» floating button, the sheets on the ground, and, in light only,
+the selected pill of a segmented control.
 
 **The Sheets-On-The-Ground Exception.** The list sheet and the receipts are
 genuinely separate physical objects, so each casts real relief — onto the
@@ -636,17 +637,19 @@ For objects that leave the page (values are the light set; dark uses
 pure-black equivalents at higher opacity):
 
 - **`--shadow-sm`**: a card lifted off the stack; suggestion popovers.
-- **`--shadow-pill`**: the selected pill of a segmented control. `--shadow-sm`
-  in light, `none` in dark: there the pill is darker than its track, so a
-  shadow would blur its lower edge and make it look off-centre.
 - **`--shadow-md`**: dropdown and avatar menus, and the «Nueva lista»
   floating button.
 - **`--shadow-lg`**: toasts and a card being dragged.
 - **`--shadow-sheet`**: bottom sheets — note it casts **upward**.
 
-The other four are two-layer (a tight contact shadow plus a soft ambient one) and
+All four are two-layer (a tight contact shadow plus a soft ambient one) and
 tinted cool blue-grey in light so they read against the paper instead of
 smudging over it.
+
+One in-page exception, **`--shadow-pill`**: the selected pill of a segmented
+control. It is `--shadow-sm` in light and `none` in dark: there the pill is
+darker than its track, so a shadow would blur its lower edge and make it look
+off-centre.
 
 ## Shapes
 
