@@ -197,6 +197,7 @@ test.each([
   ['UNIT', null, '1'],
   ['MULTI', 3, '3'],
   ['KILOGRAM', 0.487, '487 g'],
+  ['KILOGRAM', 1, '1 kg'],
   ['KILOGRAM', 1.5, '1,5 kg'],
 ] as const)('a %s line of %s shows «%s»', (price_type, quantity, shown) => {
   expect(quantityDisplay(line({ price_type, quantity }))).toBe(shown)

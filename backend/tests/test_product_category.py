@@ -245,8 +245,8 @@ def test_the_newest_line_wins_whatever_its_id(
 ):
     list_id = _list(client)
     now = datetime.now(UTC)
-    _line(session, list_id, "Leche", LECHE_OTRA, id=newer_id, created_at=now)
     _line(session, list_id, "Leche", LECHE, id=older_id, created_at=now - timedelta(days=1))
+    _line(session, list_id, "Leche", LECHE_OTRA, id=newer_id, created_at=now)
 
     place_from_ean(session, session.get_one(ListItem, older_id))
 

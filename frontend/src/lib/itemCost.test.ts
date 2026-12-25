@@ -95,6 +95,11 @@ describe('lineAmount', () => {
     expect(lineAmount(2.5, null, '')).toBeNull()
   })
 
+  it('is unknown when a per-kilo line has no weight', () => {
+    expect(lineAmount(9, 'KILOGRAM', '1 l')).toBeNull()
+    expect(lineAmount(9, 'KILOGRAM', '3')).toBeNull()
+  })
+
   it('multiplies the price by the quantity', () => {
     expect(lineAmount(2.5, null, '2')).toBe(5)
     expect(lineAmount(9, 'KILOGRAM', '500 g')).toBe(4.5)
