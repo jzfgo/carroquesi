@@ -265,9 +265,15 @@ def test_a_new_code_keeps_a_typed_container(client: TestClient, session: Session
     assert changed["pack_container_source"] == "manual"
 
 
-@pytest.mark.parametrize(("source", "kept"), [("manual", BRIK), ("openfoodfacts", None)])
+@pytest.mark.parametrize(
+    ("source", "kept", "kept_source"), [("manual", BRIK, "manual"), ("openfoodfacts", None, None)]
+)
 def test_a_weighed_line_keeps_only_a_typed_container(
-    client: TestClient, session: Session, source: str, kept: dict | None
+    client: TestClient,
+    session: Session,
+    source: str,
+    kept: dict | None,
+    kept_source: str | None,
 ):
     lst = _list(client)
     line = _line(
@@ -284,6 +290,7 @@ def test_a_weighed_line_keeps_only_a_typed_container(
     drop_format_when_weighed(line)
 
     assert line.pack == kept
+    assert (line.pack_source, line.pack_container_source) == (kept_source, kept_source)
     assert line.name == "Leche"
 
 

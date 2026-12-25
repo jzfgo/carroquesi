@@ -293,7 +293,7 @@ def undo_from_name(item: ListItem) -> bool:
     container_source = item.pack_container_source if item.pack_container_source != "name" else None
     container = pack["container"] if container_source else None
     if size:
-        write_format(item, {**pack, "container": container}, item.pack_source, container_source)
+        write_format(item, {**pack, "container": None}, item.pack_source, None)
     elif container:
         write_format(item, container_alone(container), container_source, container_source)
     else:
