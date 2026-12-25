@@ -35,6 +35,7 @@
   --shadow-lg:
     0 2px 4px oklch(26.1% 0.038 273deg / 14%),
     0 16px 32px -8px oklch(26.1% 0.038 273deg / 24%);
+  --shadow-pill: var(--shadow-sm);
   --shadow-sheet:
     0 -2px 4px oklch(26.1% 0.038 273deg / 10%),
     0 -16px 40px -6px oklch(26.1% 0.038 273deg / 22%);
@@ -212,6 +213,7 @@
       0 1px 2px oklch(0% 0 0deg / 35%), 0 8px 18px -4px oklch(0% 0 0deg / 55%);
     --shadow-lg:
       0 2px 4px oklch(0% 0 0deg / 40%), 0 18px 36px -8px oklch(0% 0 0deg / 65%);
+    --shadow-pill: none;
     --shadow-sheet:
       0 -2px 4px oklch(0% 0 0deg / 30%),
       0 -18px 40px -6px oklch(0% 0 0deg / 55%);
@@ -285,6 +287,7 @@
   --shadow-lg:
     0 2px 4px oklch(26.1% 0.038 273deg / 14%),
     0 16px 32px -8px oklch(26.1% 0.038 273deg / 24%);
+  --shadow-pill: var(--shadow-sm);
   --shadow-sheet:
     0 -2px 4px oklch(26.1% 0.038 273deg / 10%),
     0 -16px 40px -6px oklch(26.1% 0.038 273deg / 22%);
@@ -376,6 +379,7 @@
     0 1px 2px oklch(0% 0 0deg / 35%), 0 8px 18px -4px oklch(0% 0 0deg / 55%);
   --shadow-lg:
     0 2px 4px oklch(0% 0 0deg / 40%), 0 18px 36px -8px oklch(0% 0 0deg / 65%);
+  --shadow-pill: none;
   --shadow-sheet:
     0 -2px 4px oklch(0% 0 0deg / 30%), 0 -18px 40px -6px oklch(0% 0 0deg / 55%);
   --focus-ring: 0 0 0 3px oklch(75.5% 0.125 271.6deg / 40%);

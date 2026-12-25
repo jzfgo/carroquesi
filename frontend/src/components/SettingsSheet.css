@@ -101,7 +101,7 @@
 
 .settings-sheet__segment-btn[aria-checked='true'] {
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-pill);
   font-weight: 600;
   color: var(--ink-0);
 }

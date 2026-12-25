@@ -636,12 +636,15 @@ For objects that leave the page (values are the light set; dark uses
 pure-black equivalents at higher opacity):
 
 - **`--shadow-sm`**: a card lifted off the stack; suggestion popovers.
+- **`--shadow-pill`**: the selected pill of a segmented control. `--shadow-sm`
+  in light, `none` in dark: there the pill is darker than its track, so a
+  shadow would blur its lower edge and make it look off-centre.
 - **`--shadow-md`**: dropdown and avatar menus, and the «Nueva lista»
   floating button.
 - **`--shadow-lg`**: toasts and a card being dragged.
 - **`--shadow-sheet`**: bottom sheets — note it casts **upward**.
 
-All four are two-layer (a tight contact shadow plus a soft ambient one) and
+The other four are two-layer (a tight contact shadow plus a soft ambient one) and
 tinted cool blue-grey in light so they read against the paper instead of
 smudging over it.
 

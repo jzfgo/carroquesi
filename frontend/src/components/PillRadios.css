@@ -44,7 +44,7 @@
   width: calc((100% - 9px) / 2);
   border-radius: 8px;
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-pill);
   transform: translateX(calc(var(--at) * (100% + 3px)));
 }
 

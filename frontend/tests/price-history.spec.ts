@@ -132,6 +132,8 @@ for (const theme of ['light', 'dark'] as const) {
         'border-top-width',
         '0px',
       )
+      const pill = expect(sheet.locator('.phv__views .pills__pill'))
+      await (theme === 'dark' ? pill : pill.not).toHaveCSS('box-shadow', 'none')
       await expectScreenshot(page, `price-history-brand-${theme}.png`)
     })
   })
