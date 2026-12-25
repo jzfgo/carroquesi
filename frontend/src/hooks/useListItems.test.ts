@@ -1666,6 +1666,62 @@ describe('useListItems — shared refresh', () => {
     expect(refreshStack).toHaveBeenCalledTimes(2)
   })
 
+  it('a tick waits for the items when the stack read failed first', async () => {
+    const refreshStack = vi.fn<() => Promise<void>>()
+    refreshStack.mockRejectedValueOnce(new Error('Network'))
+    refreshStack.mockResolvedValue(undefined)
+    await renderWithStack(refreshStack)
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-02T00:00:00',
+    } as never)
+    let land: () => void = () => {}
+    vi.mocked(api.getListItems).mockClear()
+    vi.mocked(api.getListItems).mockImplementationOnce(
+      () => new Promise((resolve) => (land = () => resolve([] as never))),
+    )
+    await tick()
+    await tick()
+    expect(api.getListItems).toHaveBeenCalledTimes(1)
+
+    await act(async () => land())
+    await tick()
+    expect(api.getListItems).toHaveBeenCalledTimes(2)
+  })
+
+  it('a tick waits for the items when the stores read failed first', async () => {
+    await renderWithStack(vi.fn(async () => {}))
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-02T00:00:00',
+    } as never)
+    vi.mocked(api.getListStores).mockRejectedValueOnce(new Error('Network'))
+    vi.mocked(api.getListItems).mockClear()
+    vi.mocked(api.getListItems).mockImplementationOnce(
+      () => new Promise(() => {}),
+    )
+    await tick()
+    await tick()
+    expect(api.getListItems).toHaveBeenCalledTimes(1)
+  })
+
+  it('a tick still waits for a slow poll after a forced refresh lands', async () => {
+    const refreshStack = vi.fn<() => Promise<void>>()
+    refreshStack.mockImplementationOnce(() => new Promise(() => {}))
+    refreshStack.mockResolvedValue(undefined)
+    const { result } = await renderWithStack(refreshStack)
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-02T00:00:00',
+    } as never)
+    await tick()
+    await act(async () => result.current.refresh())
+    expect(refreshStack).toHaveBeenCalledTimes(2)
+
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-03T00:00:00',
+    } as never)
+    await tick()
+    expect(refreshStack).toHaveBeenCalledTimes(2)
+  })
+
   it('a refresh that never answers does not stop the poll for good', async () => {
     const refreshStack = vi.fn<() => Promise<void>>()
     refreshStack.mockImplementationOnce(() => new Promise(() => {}))

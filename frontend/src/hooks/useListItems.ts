@@ -54,6 +54,13 @@ function withPatch(
   }
 }
 
+async function settleAll<T extends readonly unknown[]>(
+  reads: readonly [...{ [K in keyof T]: Promise<T[K]> }],
+) {
+  await Promise.allSettled(reads)
+  return Promise.all(reads)
+}
+
 function insertPending(items: ListItem[], added: ListItem): ListItem[] {
   const firstPurchasedIdx = items.findIndex((i) => i.purchased)
   if (firstPurchasedIdx === -1) return [...items, added]
@@ -128,7 +135,7 @@ export function useListItems(
   const readSeq = useRef(0)
   const appliedRead = useRef(0)
   const openFailed = useRef(false)
-  const runningSync = useRef<{ listId: string; startedAt: number } | null>(null)
+  const runningSyncs = useRef<{ listId: string; startedAt: number }[]>([])
 
   const suspectListGone = useCallback(
     (err: unknown) => {
@@ -217,17 +224,18 @@ export function useListItems(
 
   const sync = useCallback(
     async (force: boolean) => {
-      const running = runningSync.current
-      const isBusy =
-        running?.listId === listId &&
-        Date.now() - running.startedAt < STUCK_SYNC_MS
-      if (!force && isBusy) return
+      const running = runningSyncs.current.filter(
+        (r) => r.listId === listId && Date.now() - r.startedAt < STUCK_SYNC_MS,
+      )
+      if (!force && running.length > 0) return
       const run = { listId, startedAt: Date.now() }
-      runningSync.current = run
+      runningSyncs.current = [...running, run]
       const isLocallyNewer = beginRead()
       const read = ++readSeq.current
       const readItems = async () => {
-        const [raw, rawStores] = await Promise.all([
+        const [raw, rawStores] = await settleAll<
+          [ListItem[], ListStoreEntry[]]
+        >([
           getListItems(getToken, listId) as Promise<ListItem[]>,
           getListStores(getToken, listId) as Promise<ListStoreEntry[]>,
         ])
@@ -249,12 +257,12 @@ export function useListItems(
         const owesRead =
           changed || rereadOnNextPoll.current || stackNeedsRefresh?.()
         if (!force && (openFailed.current || !owesRead)) return
-        await Promise.all([readItems(), refreshStack?.()])
+        await settleAll([readItems(), refreshStack?.() ?? Promise.resolve()])
         if (read === appliedRead.current) lastUpdatedAt.current = updated_at
       } catch (err) {
         suspectListGone(err)
       } finally {
-        if (runningSync.current === run) runningSync.current = null
+        runningSyncs.current = runningSyncs.current.filter((r) => r !== run)
       }
     },
     [
