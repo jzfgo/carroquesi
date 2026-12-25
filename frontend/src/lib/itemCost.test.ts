@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ListItem } from '../types'
 import {
   computeCostSummary,
+  lineAmount,
   type PackFormat,
   parseQuantityFactor,
   tripDateLabel,
@@ -76,6 +77,27 @@ describe('computeCostSummary — purchased_quantity', () => {
     })
     const result = computeCostSummary([item])
     expect(result).toBeNull()
+  })
+
+  it('marks the total partial when a per-kilo item has no weight', () => {
+    const weighed = makeItem({ price: 1.79, price_per: 'KILOGRAM' })
+    const counted = makeItem({ price: 2, quantity: '3' })
+    expect(computeCostSummary([weighed, counted])).toEqual({
+      total: 6,
+      partial: true,
+    })
+  })
+})
+
+describe('lineAmount', () => {
+  it('is unknown without a quantity', () => {
+    expect(lineAmount(2.5, null, null)).toBeNull()
+    expect(lineAmount(2.5, null, '')).toBeNull()
+  })
+
+  it('multiplies the price by the quantity', () => {
+    expect(lineAmount(2.5, null, '2')).toBe(5)
+    expect(lineAmount(9, 'KILOGRAM', '500 g')).toBe(4.5)
   })
 })
 
