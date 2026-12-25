@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { vi } from 'vitest'
 import type { CostSummary } from '../lib/itemCost'
 import type { DueSuggestion, ListItem } from '../types'
@@ -500,4 +501,34 @@ test('the header count excludes suggestions', () => {
     suggestions: [makeSuggestion('Leche'), makeSuggestion('Pan')],
   })
   expect(container.querySelector('.paper__title-count')?.textContent).toBe('2')
+})
+
+function FoldProbe() {
+  const [open, setOpen] = useState(false)
+  return (
+    <button onClick={() => setOpen(true)}>
+      {open ? 'abierto' : 'plegado'}
+    </button>
+  )
+}
+
+test.each([
+  ['the last pending item leaves the list', [makeItem('a')], []],
+  ['the cart closes and nothing is left', [makeCart('a')], [makeBought('a')]],
+  ['the first item lands on an empty list', [], [makeItem('a')]],
+])('keeps the stack mounted when %s', (_, before, after) => {
+  const list = (items: ListItem[]) => (
+    <ItemList
+      status="success"
+      items={items}
+      onTogglePurchased={() => {}}
+      onOpenActions={() => {}}
+      onRetry={() => {}}
+      stack={<FoldProbe />}
+    />
+  )
+  const { rerender } = render(list(before))
+  fireEvent.click(screen.getByText('plegado'))
+  rerender(list(after))
+  expect(screen.getByText('abierto')).toBeInTheDocument()
 })
