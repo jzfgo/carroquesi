@@ -15,8 +15,10 @@ dependencies = [
     "jinja2>=3.1.6",
     "pillow>=12.3.0",
     "psycopg2-binary>=2.9.12",
+    "pydantic>=2.12.5",
     "pydantic-settings>=2.13.1",
     "rapidfuzz>=3.14.5",
+    "sqlalchemy>=2.0.48",
     "sqlmodel>=0.0.39",
     "uvicorn[standard]>=0.51.0",
 ]
@@ -34,6 +36,7 @@ exclude-newer = "7d"
 
 [dependency-groups]
 dev = [
+    "deptry>=0.25.1",
     "import-linter>=2.16",
     "mutmut>=3.8.1",
     "pytest>=9.0.2",
@@ -69,6 +72,10 @@ also_copy = ["app/", "openapi.json", "alembic.ini", "alembic/", "scripts/"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+# Loaded by name, never imported: EmailStr, the database driver, the server.
+[tool.deptry.per_rule_ignores]
+DEP002 = ["email-validator", "psycopg2-binary", "uvicorn"]
+
 [tool.importlinter]
 root_package = "app"
 
@@ -88,25 +95,4 @@ layers = [
 [[tool.importlinter.contracts]]
 name = "Routers do not import each other"
 type = "independence"
-modules = [
-    "app.routers.admin",
-    "app.routers.auth",
-    "app.routers.barcode",
-    "app.routers.chains",
-    "app.routers.feedback",
-    "app.routers.internal",
-    "app.routers.invites",
-    "app.routers.items",
-    "app.routers.lists",
-    "app.routers.members",
-    "app.routers.notifications",
-    "app.routers.prices",
-    "app.routers.purchases",
-    "app.routers.receipt",
-    "app.routers.report_opt_out",
-    "app.routers.share",
-    "app.routers.shortcuts",
-    "app.routers.stores",
-    "app.routers.suggestions",
-    "app.routers.waitlist",
-]
+modules = ["app.routers.*"]
