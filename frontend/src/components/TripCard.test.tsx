@@ -648,3 +648,32 @@ test('does not collapse a closed trip when its only line is collapsing', () => {
     'trip-card-wrap--collapsing',
   )
 })
+
+test('a refreshed trip without lines keeps the old ones until the new ones land', async () => {
+  let land: (lines: ListItem[]) => void = () => {}
+  const loadItems = vi.fn(
+    () => new Promise<ListItem[]>((resolve) => (land = resolve)),
+  )
+  const { rerender } = render(
+    <TripCard
+      trip={makeTrip({ items: [makeLine()] })}
+      defaultExpanded
+      loadItems={loadItems}
+    />,
+  )
+  expect(loadItems).not.toHaveBeenCalled()
+
+  rerender(
+    <TripCard
+      trip={makeTrip({ items: null })}
+      defaultExpanded
+      loadItems={loadItems}
+    />,
+  )
+  expect(screen.getByText('Yogur natural')).toBeInTheDocument()
+  expect(loadItems).toHaveBeenCalledTimes(1)
+
+  await act(async () => land([makeLine({ name: 'Yogur griego' })]))
+  expect(screen.getByText('Yogur griego')).toBeInTheDocument()
+  expect(screen.queryByText('Yogur natural')).not.toBeInTheDocument()
+})

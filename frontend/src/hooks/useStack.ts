@@ -5,9 +5,11 @@ import {
   getReceiptFileUrl,
   getReceiptScans,
   getReceiptThumbUrl,
+  searchPurchases,
 } from '../lib/api'
 import type {
   ListItem,
+  PurchaseSearchTrip,
   PurchaseSummary,
   ReceiptFileUrlResult,
   ReceiptScanSummary,
@@ -16,96 +18,154 @@ import type {
 
 const PAGE = 20
 const FIRST_PAGE = 12
+const MAX_PAGE = 100
+const SEARCH_DEBOUNCE_MS = 300
 
-interface UseStack {
+interface LoadedTrips {
+  listId: string
+  trips: PurchaseSummary[]
+  total: number
+}
+
+export interface TripStack {
   trips: PurchaseSummary[]
   total: number
   loading: boolean
-  loadingMore: boolean
   hasMore: boolean
   loadMore: () => void
-  refetch: () => Promise<void>
+  refresh: () => Promise<void>
+  searchQuery: string
+  searchResults: PurchaseSearchTrip[]
+  searchHits: number | null
   loadItems: (purchaseId: string) => Promise<ListItem[]>
   loadReceiptScans: (purchaseId: string) => Promise<ReceiptScanSummary[]>
   loadReceiptFileUrl: (scanId: string) => Promise<ReceiptFileUrlResult>
   loadReceiptThumbUrl: (scanId: string) => Promise<ReceiptThumbUrlResult>
 }
 
+function uniqueById(trips: PurchaseSummary[]): PurchaseSummary[] {
+  return [...new Map(trips.map((t) => [t.id, t])).values()]
+}
+
+function windowSize(loaded: LoadedTrips | null, total: number): number {
+  if (loaded === null || loaded.trips.length < FIRST_PAGE) return FIRST_PAGE
+  return loaded.trips.length + Math.max(0, total - loaded.total)
+}
+
 export function useStack(
   listId: string,
   getToken: () => Promise<string>,
-): UseStack {
-  const [trips, setTrips] = useState<PurchaseSummary[]>([])
-  const [total, setTotal] = useState(0)
-  const [serverOffset, setServerOffset] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const inFlight = useRef(false)
+  query = '',
+): TripStack {
+  const [loaded, setLoaded] = useState<LoadedTrips | null>(null)
+  const loadedRef = useRef<LoadedTrips | null>(null)
+  const openListId = useRef(listId)
+  const refreshSeq = useRef(0)
+  const appliedRefresh = useRef(0)
+  const loadingMoreFrom = useRef<LoadedTrips | null>(null)
 
-  const fetchPage = useCallback(
-    (at: number) =>
-      at === 0
-        ? getPurchases(getToken, listId, {
-            offset: 0,
-            limit: FIRST_PAGE,
-            includeItems: true,
-          })
-        : getPurchases(getToken, listId, { offset: at, limit: PAGE }),
-    [getToken, listId],
-  )
+  const searchQuery = query.trim()
+  const searchKey = `${listId}:${searchQuery}`
+  const [search, setSearch] = useState<{
+    key: string
+    results: PurchaseSearchTrip[]
+  } | null>(null)
+  const activeSearch = useRef({ key: searchKey, query: searchQuery })
+  const searchSeq = useRef(0)
+  const appliedSearch = useRef(0)
 
-  const applyFirstPage = useCallback(
-    (page: { purchases: PurchaseSummary[]; total: number }) => {
-      setTrips(page.purchases)
-      setTotal(page.total)
-      setServerOffset(page.purchases.length)
-    },
-    [],
-  )
+  const commit = useCallback((next: LoadedTrips) => {
+    loadedRef.current = next
+    setLoaded(next)
+  }, [])
+
+  const readLoadedTrips = useCallback(async () => {
+    const seq = ++refreshSeq.current
+    const trips: PurchaseSummary[] = []
+    let total = 0
+    for (;;) {
+      const missing = windowSize(loadedRef.current, total) - trips.length
+      if (missing <= 0) break
+      const limit = Math.min(MAX_PAGE, missing)
+      const page = await getPurchases(getToken, listId, {
+        offset: trips.length,
+        limit,
+        includeItems: true,
+      })
+      if (openListId.current !== listId || seq < appliedRefresh.current) return
+      trips.push(...page.purchases)
+      total = page.total
+      if (page.purchases.length < limit) break
+    }
+    appliedRefresh.current = seq
+    commit({ listId, trips: uniqueById(trips), total })
+  }, [getToken, listId, commit])
+
+  const runSearch = useCallback(async () => {
+    const { key, query: q } = activeSearch.current
+    if (q === '') return
+    const seq = ++searchSeq.current
+    const { results } = await searchPurchases(getToken, listId, q)
+    if (activeSearch.current.key !== key || seq < appliedSearch.current) return
+    appliedSearch.current = seq
+    setSearch({ key, results })
+  }, [getToken, listId])
+
+  const refresh = useCallback(async () => {
+    await Promise.all([readLoadedTrips(), runSearch()])
+  }, [readLoadedTrips, runSearch])
 
   useEffect(() => {
-    let cancelled = false
-    fetchPage(0)
-      .then((page) => {
-        if (!cancelled) applyFirstPage(page)
-      })
-      .catch(() => {
-        if (!cancelled) setTrips([])
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
+    openListId.current = listId
+    if (loadedRef.current?.listId !== listId) loadedRef.current = null
+    readLoadedTrips().catch(() => {
+      if (openListId.current === listId && loadedRef.current === null) {
+        commit({ listId, trips: [], total: 0 })
+      }
+    })
+  }, [listId, readLoadedTrips, commit])
+
+  useEffect(() => {
+    activeSearch.current = { key: searchKey, query: searchQuery }
+    if (searchQuery === '') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale results when leaving search
+      setSearch(null)
+      return
     }
-  }, [fetchPage, applyFirstPage])
+    const id = setTimeout(() => {
+      runSearch().catch(() => {
+        if (activeSearch.current.key === searchKey) {
+          setSearch({ key: searchKey, results: [] })
+        }
+      })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(id)
+  }, [searchKey, searchQuery, runSearch])
 
-  const refetch = useCallback(
-    () =>
-      fetchPage(0)
-        .then(applyFirstPage)
-        .catch(() => undefined),
-    [fetchPage, applyFirstPage],
-  )
-
-  const hasMore = serverOffset < total
+  const current = loaded?.listId === listId ? loaded : null
+  const hasMore = current !== null && current.trips.length < current.total
 
   const loadMore = useCallback(() => {
-    if (inFlight.current || serverOffset >= total) return
-    inFlight.current = true
-    setLoadingMore(true)
-    fetchPage(serverOffset)
+    if (current === null || !hasMore || loadingMoreFrom.current === current) {
+      return
+    }
+    loadingMoreFrom.current = current
+    getPurchases(getToken, listId, {
+      offset: current.trips.length,
+      limit: PAGE,
+    })
       .then((page) => {
-        setTrips((prev) => [...prev, ...page.purchases])
-        setTotal(page.total)
-        setServerOffset((prev) => prev + page.purchases.length)
+        if (loadedRef.current !== current) return
+        const known = new Set(current.trips.map((t) => t.id))
+        const added = page.purchases.filter((t) => !known.has(t.id))
+        if (added.length === 0) return
+        commit({ ...current, trips: [...current.trips, ...added] })
       })
       .catch(() => undefined)
       .finally(() => {
-        inFlight.current = false
-        setLoadingMore(false)
+        if (loadingMoreFrom.current === current) loadingMoreFrom.current = null
       })
-  }, [fetchPage, serverOffset, total])
+  }, [getToken, listId, current, hasMore, commit])
 
   const loadItems = useCallback(
     (purchaseId: string) => getPurchaseItems(getToken, listId, purchaseId),
@@ -128,13 +188,15 @@ export function useStack(
   )
 
   return {
-    trips,
-    total,
-    loading,
-    loadingMore,
+    trips: current?.trips ?? [],
+    total: current?.total ?? 0,
+    loading: current === null,
     hasMore,
     loadMore,
-    refetch,
+    refresh,
+    searchQuery,
+    searchResults: search?.results ?? [],
+    searchHits: search?.key === searchKey ? search.results.length : null,
     loadItems,
     loadReceiptScans,
     loadReceiptFileUrl,

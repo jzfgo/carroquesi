@@ -7,6 +7,7 @@ import {
   getListMembers,
   getListStores,
   getListUpdatedAt,
+  rebuyPurchaseItem,
   updateItem,
 } from '../lib/api'
 import { AVATAR_COLORS } from '../lib/avatarColors'
@@ -50,6 +51,16 @@ function withPatch(
   }
 }
 
+function insertPending(items: ListItem[], added: ListItem): ListItem[] {
+  const firstPurchasedIdx = items.findIndex((i) => i.purchased)
+  if (firstPurchasedIdx === -1) return [...items, added]
+  return [
+    ...items.slice(0, firstPurchasedIdx),
+    added,
+    ...items.slice(firstPurchasedIdx),
+  ]
+}
+
 function toMember(m: BackendMember, index: number): Member {
   return {
     id: m.user_id,
@@ -88,6 +99,7 @@ export function useListItems(
   getToken: () => Promise<string>,
   showToast: (msg: string) => void,
   onListSuspect?: () => void,
+  refreshStack?: () => Promise<void>,
 ) {
   const [status, setStatus] = useState<Status>('loading')
   const [items, setItems] = useState<ListItem[]>([])
@@ -107,6 +119,9 @@ export function useListItems(
     stores: ListStoreEntry[]
   } | null>(null)
   const rereadOnNextPoll = useRef(false)
+  const openListId = useRef(listId)
+  const readSeq = useRef(0)
+  const appliedRead = useRef(0)
 
   const suspectListGone = useCallback(
     (err: unknown) => {
@@ -136,7 +151,9 @@ export function useListItems(
       (writtenAt.current.get(`${listId}:${itemId}`) ?? 0) > startedAt
   }, [listId])
 
-  const fetchAll = useCallback(async () => {
+  const loadList = useCallback(async () => {
+    const read = ++readSeq.current
+    appliedRead.current = read
     const cached = loadListCache(listId)
     if (cached) {
       const map = new Map<string, Member>()
@@ -157,27 +174,71 @@ export function useListItems(
           getListStores(getToken, listId) as Promise<ListStoreEntry[]>,
           getListUpdatedAt(getToken, listId),
         ])
+      if (openListId.current !== listId) return
+      const map = new Map<string, Member>()
+      rawMembers.forEach((m, i) => map.set(m.user_id, toMember(m, i)))
+      setMembers(map)
+      cachedMeta.current = { listId, members: rawMembers, stores: rawStores }
+      setStatus('success')
+      if (read < appliedRead.current) return
       setItems((prev) => {
         const merged = reconcileItems(rawItems, prev, isLocallyNewer)
         if (merged.keptLocal) rereadOnNextPoll.current = true
         return merged.items
       })
-      const map = new Map<string, Member>()
-      rawMembers.forEach((m, i) => map.set(m.user_id, toMember(m, i)))
-      setMembers(map)
       setStoreEntries(rawStores)
       lastUpdatedAt.current = updatedAtData.updated_at
-      cachedMeta.current = { listId, members: rawMembers, stores: rawStores }
-      setStatus('success')
     } catch {
-      if (!cached) setStatus('error')
+      if (!cached && openListId.current === listId) setStatus('error')
     }
   }, [listId, getToken, beginRead])
 
   useEffect(() => {
+    openListId.current = listId
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchAll()
-  }, [fetchAll])
+    void loadList()
+  }, [listId, loadList])
+
+  const retry = useCallback(() => {
+    void loadList()
+    refreshStack?.().catch(() => undefined)
+  }, [loadList, refreshStack])
+
+  const sync = useCallback(
+    async (force: boolean) => {
+      const isLocallyNewer = beginRead()
+      const read = ++readSeq.current
+      const readItems = async () => {
+        const [raw, rawStores] = await Promise.all([
+          getListItems(getToken, listId) as Promise<ListItem[]>,
+          getListStores(getToken, listId) as Promise<ListStoreEntry[]>,
+        ])
+        if (openListId.current !== listId || read < appliedRead.current) return
+        appliedRead.current = read
+        setItems((prev) => {
+          const merged = reconcileItems(raw, prev, isLocallyNewer)
+          rereadOnNextPoll.current = merged.keptLocal
+          return merged.items
+        })
+        setStoreEntries(rawStores)
+        if (cachedMeta.current?.listId === listId) {
+          cachedMeta.current.stores = rawStores
+        }
+      }
+      try {
+        const { updated_at } = await getListUpdatedAt(getToken, listId)
+        const changed = updated_at !== lastUpdatedAt.current
+        if (!force && !changed && !rereadOnNextPoll.current) return
+        await Promise.all([readItems(), refreshStack?.()])
+        if (read === appliedRead.current) lastUpdatedAt.current = updated_at
+      } catch (err) {
+        suspectListGone(err)
+      }
+    },
+    [listId, getToken, beginRead, suspectListGone, refreshStack],
+  )
+
+  const refresh = useCallback(() => sync(true), [sync])
 
   useEffect(() => {
     const cached = cachedMeta.current
@@ -192,33 +253,9 @@ export function useListItems(
   }, [items, listId])
 
   useEffect(() => {
-    const poll = async () => {
+    const poll = () => {
       if (document.visibilityState === 'hidden') return
-      const isLocallyNewer = beginRead()
-      try {
-        const data = await getListUpdatedAt(getToken, listId)
-        const changed =
-          lastUpdatedAt.current !== null &&
-          data.updated_at !== lastUpdatedAt.current
-        if (changed || rereadOnNextPoll.current) {
-          const [raw, rawStores] = await Promise.all([
-            getListItems(getToken, listId) as Promise<ListItem[]>,
-            getListStores(getToken, listId) as Promise<ListStoreEntry[]>,
-          ])
-          setItems((prev) => {
-            const merged = reconcileItems(raw, prev, isLocallyNewer)
-            rereadOnNextPoll.current = merged.keptLocal
-            return merged.items
-          })
-          setStoreEntries(rawStores)
-          if (cachedMeta.current?.listId === listId) {
-            cachedMeta.current.stores = rawStores
-          }
-        }
-        lastUpdatedAt.current = data.updated_at
-      } catch (err) {
-        suspectListGone(err)
-      }
+      void sync(false)
     }
 
     const id = setInterval(poll, 5000)
@@ -227,7 +264,7 @@ export function useListItems(
       clearInterval(id)
       document.removeEventListener('visibilitychange', poll)
     }
-  }, [listId, getToken, beginRead, suspectListGone])
+  }, [sync])
 
   const togglePurchased = useCallback(
     async (itemId: string) => {
@@ -318,15 +355,7 @@ export function useListItems(
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       }
-      setItems((prev) => {
-        const firstPurchasedIdx = prev.findIndex((i) => i.purchased)
-        if (firstPurchasedIdx === -1) return [...prev, temp]
-        return [
-          ...prev.slice(0, firstPurchasedIdx),
-          temp,
-          ...prev.slice(firstPurchasedIdx),
-        ]
-      })
+      setItems((prev) => insertPending(prev, temp))
       markWritten(tempId)
       try {
         const created = (await createItem(getToken, listId, {
@@ -357,6 +386,34 @@ export function useListItems(
         suspectListGone(err)
         markWritten(tempId)
         return null
+      }
+    },
+    [getToken, listId, showToast, markWritten, suspectListGone],
+  )
+
+  const rebuyItem = useCallback(
+    async (purchaseId: string, itemId: string) => {
+      if (!isOnline()) {
+        showToast(OFFLINE_TOAST)
+        return
+      }
+      try {
+        const line = await rebuyPurchaseItem(
+          getToken,
+          listId,
+          purchaseId,
+          itemId,
+        )
+        if (openListId.current !== listId) return
+        setItems((prev) =>
+          prev.some((i) => i.id === line.id)
+            ? prev.map((i) => (i.id === line.id ? line : i))
+            : insertPending(prev, line),
+        )
+        markWritten(line.id)
+      } catch (err) {
+        showToast('No se pudo volver a comprar')
+        suspectListGone(err)
       }
     },
     [getToken, listId, showToast, markWritten, suspectListGone],
@@ -449,6 +506,8 @@ export function useListItems(
     addItem,
     correctItem,
     removeItem,
-    retry: fetchAll,
+    rebuyItem,
+    retry,
+    refresh,
   }
 }

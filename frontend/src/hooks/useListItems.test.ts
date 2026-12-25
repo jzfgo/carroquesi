@@ -1581,3 +1581,243 @@ describe('useListItems — correctItem', () => {
     reportRequestOutcome(true)
   })
 })
+
+describe('useListItems — shared refresh', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    reportRequestOutcome(true)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const renderWithStack = async (refreshStack: () => Promise<void>) => {
+    const statuses: string[] = []
+    const { result } = renderHook(() => {
+      const hook = useListItems(
+        'list-1',
+        mockGetToken,
+        mockShowToast,
+        undefined,
+        refreshStack,
+      )
+      statuses.push(hook.status)
+      return hook
+    })
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    return { result, statuses }
+  }
+
+  const tick = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+
+  it('refreshes the stack when the poll sees a change, and only then', async () => {
+    const refreshStack = vi.fn(async () => {})
+    await renderWithStack(refreshStack)
+    await tick()
+    expect(refreshStack).not.toHaveBeenCalled()
+
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-02T00:00:00',
+    } as never)
+    await tick()
+    expect(refreshStack).toHaveBeenCalledTimes(1)
+    await tick()
+    expect(refreshStack).toHaveBeenCalledTimes(1)
+  })
+
+  it('tries again on the next poll when the stack read failed', async () => {
+    const refreshStack = vi.fn<() => Promise<void>>()
+    refreshStack.mockRejectedValueOnce(new Error('Network'))
+    refreshStack.mockResolvedValue(undefined)
+    await renderWithStack(refreshStack)
+    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
+      updated_at: '2026-01-02T00:00:00',
+    } as never)
+    await tick()
+    await tick()
+    await tick()
+    expect(refreshStack).toHaveBeenCalledTimes(2)
+  })
+
+  it('never goes back to loading on a refresh, even with no local cache', async () => {
+    const { result, statuses } = await renderWithStack(vi.fn(async () => {}))
+    localStorage.removeItem('cqs_list_cache_list-1')
+    statuses.length = 0
+    vi.mocked(api.getListItems).mockResolvedValue([
+      { ...item1, name: 'Leche entera' },
+    ] as never)
+
+    await act(() => result.current.refresh())
+
+    expect(result.current.items[0].name).toBe('Leche entera')
+    expect(new Set(statuses)).toEqual(new Set(['success']))
+  })
+
+  it('retry reads the list and the stack again after a failed open', async () => {
+    vi.mocked(api.getListItems).mockRejectedValueOnce(new Error('Network'))
+    const refreshStack = vi.fn(async () => {})
+    const { result } = renderHook(() =>
+      useListItems(
+        'list-1',
+        mockGetToken,
+        mockShowToast,
+        undefined,
+        refreshStack,
+      ),
+    )
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    act(() => result.current.retry())
+    expect(result.current.status).toBe('loading')
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(refreshStack).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refresh of the last list that lands late never shows in the next one', async () => {
+    const { result, rerender } = renderHook(
+      ({ id }) => useListItems(id, mockGetToken, mockShowToast),
+      { initialProps: { id: 'list-1' } },
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let landOld: (items: ListItem[]) => void = () => {}
+    vi.mocked(api.getListItems).mockImplementationOnce(
+      () => new Promise((resolve) => (landOld = resolve)) as never,
+    )
+    let old: Promise<void> = Promise.resolve()
+    await act(async () => {
+      old = result.current.refresh()
+    })
+    const other = { ...item1, id: 'item-9', list_id: 'list-9' }
+    vi.mocked(api.getListItems).mockResolvedValue([other] as never)
+    rerender({ id: 'list-9' })
+    await waitFor(() => expect(result.current.items).toEqual([other]))
+    await act(async () => {
+      landOld([item1])
+      await old
+    })
+    expect(result.current.items).toEqual([other])
+    localStorage.removeItem('cqs_list_cache_list-9')
+  })
+
+  it('an older read that lands last does not undo a newer one', async () => {
+    const { result } = await renderWithStack(vi.fn(async () => {}))
+    let landOld: (items: ListItem[]) => void = () => {}
+    vi.mocked(api.getListItems).mockImplementationOnce(
+      () => new Promise((resolve) => (landOld = resolve)) as never,
+    )
+    let old: Promise<void> = Promise.resolve()
+    await act(async () => {
+      old = result.current.refresh()
+    })
+    vi.mocked(api.getListItems).mockResolvedValue([
+      { ...item1, name: 'Nueva' },
+    ] as never)
+    await act(() => result.current.refresh())
+    await act(async () => {
+      landOld([item1])
+      await old
+    })
+    expect(result.current.items[0].name).toBe('Nueva')
+  })
+})
+
+describe('useListItems — rebuyItem', () => {
+  const bought: ListItem = {
+    ...item1,
+    id: 'bought-1',
+    name: 'Pan',
+    purchased: true,
+    purchased_at: '2026-01-01T00:00:00Z',
+  }
+  const line: ListItem = { ...item1, id: 'line-1', name: 'Pan' }
+
+  beforeEach(() => {
+    reportRequestOutcome(true)
+    vi.mocked(api.getListItems).mockResolvedValue([item1, bought] as never)
+  })
+
+  afterEach(() => {
+    reportRequestOutcome(true)
+  })
+
+  const renderReady = async (refreshStack = vi.fn(async () => {})) => {
+    const onListSuspect = vi.fn()
+    const { result } = renderHook(() =>
+      useListItems(
+        'list-1',
+        mockGetToken,
+        mockShowToast,
+        onListSuspect,
+        refreshStack,
+      ),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    return { result, refreshStack, onListSuspect }
+  }
+
+  it('inserts the new line with the pending ones and leaves the stack alone', async () => {
+    vi.mocked(api.rebuyPurchaseItem).mockResolvedValue(line)
+    const { result, refreshStack } = await renderReady()
+    await act(() => result.current.rebuyItem('p1', 'bought-1'))
+    expect(result.current.items.map((i) => i.id)).toEqual([
+      'item-1',
+      'line-1',
+      'bought-1',
+    ])
+    expect(refreshStack).not.toHaveBeenCalled()
+  })
+
+  it('updates the pending line the server already had', async () => {
+    vi.mocked(api.rebuyPurchaseItem).mockResolvedValue({
+      ...item1,
+      quantity: '3',
+    })
+    const { result } = await renderReady()
+    await act(() => result.current.rebuyItem('p1', 'bought-1'))
+    expect(result.current.items.map((i) => i.id)).toEqual([
+      'item-1',
+      'bought-1',
+    ])
+    expect(result.current.items[0].quantity).toBe('3')
+  })
+
+  it('keeps the line when a read from before the re-buy lands after it', async () => {
+    vi.mocked(api.rebuyPurchaseItem).mockResolvedValue(line)
+    const { result } = await renderReady()
+    let landRead: (items: ListItem[]) => void = () => {}
+    vi.mocked(api.getListItems).mockImplementationOnce(
+      () => new Promise((resolve) => (landRead = resolve)) as never,
+    )
+    let read: Promise<void> = Promise.resolve()
+    await act(async () => {
+      read = result.current.refresh()
+    })
+    await act(() => result.current.rebuyItem('p1', 'bought-1'))
+    await act(async () => {
+      landRead([item1, bought])
+      await read
+    })
+    expect(result.current.items.map((i) => i.id)).toContain('line-1')
+  })
+
+  it('refuses offline with a toast and sends nothing', async () => {
+    const { result } = await renderReady()
+    act(() => reportRequestOutcome(false))
+    await act(() => result.current.rebuyItem('p1', 'bought-1'))
+    expect(api.rebuyPurchaseItem).not.toHaveBeenCalled()
+    expect(mockShowToast).toHaveBeenCalledWith('Sin conexión')
+  })
+
+  it('says so and reports a 404 answer', async () => {
+    const gone = new ApiError(404, 'gone')
+    gone.status = 404
+    vi.mocked(api.rebuyPurchaseItem).mockRejectedValue(gone)
+    const { result, onListSuspect } = await renderReady()
+    await act(() => result.current.rebuyItem('p1', 'bought-1'))
+    expect(mockShowToast).toHaveBeenCalledWith('No se pudo volver a comprar')
+    expect(onListSuspect).toHaveBeenCalled()
+  })
+})
