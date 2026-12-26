@@ -170,8 +170,9 @@ export function useStack(
         const added = page.purchases.filter((t) => !known.has(t.id))
         const joinsLoaded = added.length < page.purchases.length
         if (!joinsLoaded) return readLoadedTrips()
-        if (added.length === 0) return
-        commit({ ...current, trips: [...current.trips, ...added] })
+        const total = Math.min(current.total, page.total)
+        if (added.length === 0 && total === current.total) return
+        commit({ ...current, trips: [...current.trips, ...added], total })
       })
       .catch(() => undefined)
       .finally(() => {
