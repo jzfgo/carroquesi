@@ -21,6 +21,8 @@ add a value, an account address, a rotation date or a known weakness here.
 
 ## Steps
 
+After a leak, do step 5 first.
+
 1. Create the new secret at its provider (see the table).
 2. Store it. `gh secret list` shows the repository's secrets, and
    `gh secret list --env <environment>` an environment's. Set it in every place
@@ -40,7 +42,9 @@ add a value, an account address, a rotation date or a known weakness here.
 
    For a secret of the frontend deploy, use `deploy-frontend.yml`.
 4. Check what the secret is for (last column of the table).
-5. Disable the old secret, check again, then delete it.
+5. At the provider, disable the old key, check again, then delete it. For
+   `firebase-credentials`, also disable the old version in Secret Manager.
+   Overwriting a GitHub secret does not revoke the old value.
 
 ## The secrets
 
@@ -56,13 +60,18 @@ add a value, an account address, a rotation date or a known weakness here.
 | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` | Reviews fail | The next PR gets its review |
 | `GEMINI_API_KEY` | Google AI Studio | The fallback review fails | The next fallback run passes |
 
+`openssl rand -hex 32` makes a long random string.
+
 ## The ones with a catch
 
 - **`DATABASE_URL`.** There is no overlap: the old password stops working for
   new connections at the reset, so store the new URL and deploy right away. On
   Neon a reset applies to one branch only, so do it on each branch. Open
-  sessions stay connected until the compute restarts. After
-  `just staging-db-reset`, check that staging still connects.
+  sessions stay connected until the compute restarts. Neon
+  does not always keep a branch's own password when the branch is reset from
+  its parent. If staging stops connecting after `just staging-db-reset`, reset
+  the role's password on the staging branch, store the new URL in the Staging
+  secret and deploy staging.
 - **`firebase-credentials`.** It is in Google Secret Manager, not in GitHub.
   Add a new version of the secret there. The app reads the file once and keeps
   it, so it needs a deploy all the same. Staging and production use the same
@@ -70,8 +79,9 @@ add a value, an account address, a rotation date or a known weakness here.
   deploy both before you disable the old key. The key also signs the receipt
   links ([ADR-015](decisions/015-gcs-receipt-storage-signed-urls.md)). A local
   `firebase-credentials.json` made from the old key needs replacing too.
-- **The trigger tokens.** The same value is in the scheduler job, in its
-  `X-Trigger-Token` header. Change it there right after the deploy. A missed
+- **The trigger tokens.** Each scheduler job sends the same value in its
+  `X-Trigger-Token` header. Change it there right after the deploy, in every
+  environment you rotate. A missed
   report run is safe: the next one sends what is pending
   ([ADR-018](decisions/018-scheduled-jobs-via-a-token-guarded-endpoint.md)).
 - **`EMAIL_TOKEN_SECRET`.** Rotate it only after a leak. A leaked one can only
