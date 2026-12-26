@@ -42,38 +42,43 @@ export function FeedbackSheet({
       onClose={onClose}
       guard={message.trim() !== ''}
     >
-      <form className="feedback-sheet__form" onSubmit={handleSubmit}>
-        <h2 className="feedback-sheet__title">Enviar feedback</h2>
-        <label className="feedback-sheet__field">
-          <span>Mensaje</span>
-          <textarea
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            rows={5}
-            placeholder="Cuéntanos qué funciona, qué falla o qué mejorarías"
-          />
-        </label>
-        <label className="feedback-sheet__field">
-          <span id={emailLabelId}>Email opcional</span>
-          <ClearField
-            label="email"
-            hasValue={email.length > 0}
-            onClear={() => {
-              setEmail('')
-              emailRef.current?.focus()
-            }}
-          >
-            <input
-              ref={emailRef}
-              aria-labelledby={emailLabelId}
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="tu@email.com"
+      <form
+        className="feedback-sheet__form modal-sheet__view"
+        onSubmit={handleSubmit}
+      >
+        <div className="feedback-sheet__body modal-sheet__body">
+          <h2 className="feedback-sheet__title">Enviar feedback</h2>
+          <label className="feedback-sheet__field">
+            <span>Mensaje</span>
+            <textarea
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              rows={5}
+              placeholder="Cuéntanos qué funciona, qué falla o qué mejorarías"
             />
-          </ClearField>
-        </label>
-        <div className="feedback-sheet__actions">
+          </label>
+          <label className="feedback-sheet__field">
+            <span id={emailLabelId}>Email opcional</span>
+            <ClearField
+              label="email"
+              hasValue={email.length > 0}
+              onClear={() => {
+                setEmail('')
+                emailRef.current?.focus()
+              }}
+            >
+              <input
+                ref={emailRef}
+                aria-labelledby={emailLabelId}
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="tu@email.com"
+              />
+            </ClearField>
+          </label>
+        </div>
+        <div className="feedback-sheet__actions modal-sheet__foot">
           <button
             type="submit"
             className="feedback-sheet__primary"

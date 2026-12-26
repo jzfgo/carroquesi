@@ -1,7 +1,11 @@
-.consent {
+.consent__text {
+  padding: 0 var(--gutter);
+}
+
+.consent__actions {
   display: flex;
   flex-direction: column;
-  padding: 0 var(--gutter);
+  padding: var(--space-5) var(--gutter) 0;
 }
 
 .consent__icon {
@@ -32,8 +36,8 @@
   line-height: 1.5;
 }
 
-.consent__body:has(+ .consent__accept) {
-  margin-bottom: var(--space-5);
+.consent__body:last-child {
+  margin-bottom: 0;
 }
 
 .consent__accept {

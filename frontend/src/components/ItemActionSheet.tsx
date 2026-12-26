@@ -21,7 +21,7 @@ export function ItemActionSheet({ item, onRebuy, onDelete, onClose }: Props) {
       label={item.name}
       onClose={onClose}
     >
-      <div className="item-actions">
+      <div className="item-actions modal-sheet__body">
         <p className="item-actions__title">{item.name}</p>
         {item.purchased && onRebuy && (
           <button

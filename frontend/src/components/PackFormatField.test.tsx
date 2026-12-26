@@ -102,3 +102,52 @@ test('the source note goes once a field is touched', () => {
     screen.queryByText(/Sacado de la línea del ticket/),
   ).not.toBeInTheDocument()
 })
+
+const suggestionList = () =>
+  screen.queryByRole('listbox', { name: 'Sugerencias de envase' })
+
+test('Escape closes only the list, and a tap on the field opens it again', () => {
+  const onDocumentKey = vi.fn()
+  document.addEventListener('keydown', onDocumentKey)
+  renderField()
+  fireEvent.focus(container())
+  expect(suggestionList()).toBeInTheDocument()
+
+  fireEvent.keyDown(container(), { key: 'Escape' })
+  expect(suggestionList()).not.toBeInTheDocument()
+  expect(onDocumentKey).not.toHaveBeenCalled()
+
+  fireEvent.click(container())
+  expect(suggestionList()).toBeInTheDocument()
+
+  fireEvent.keyDown(container(), { key: 'Escape' })
+  fireEvent.keyDown(container(), { key: 'Escape' })
+  expect(onDocumentKey).toHaveBeenCalledOnce()
+  document.removeEventListener('keydown', onDocumentKey)
+})
+
+test('a tap outside closes the list and keeps the text', () => {
+  renderField()
+  fireEvent.focus(container())
+  fireEvent.change(container(), { target: { value: 'bo' } })
+  fireEvent.pointerDown(suggestionList()!)
+  expect(suggestionList()).toBeInTheDocument()
+
+  fireEvent.pointerDown(screen.getByText('Unidades'))
+  expect(suggestionList()).not.toBeInTheDocument()
+  expect(container()).toHaveValue('bo')
+})
+
+test('a swipe over the list never reaches the sheet', () => {
+  const onTouchStart = vi.fn()
+  render(
+    <div onTouchStart={onTouchStart}>
+      <PackFormatField initial={null} price={1} units={1} onChange={vi.fn()} />
+    </div>,
+  )
+  fireEvent.focus(container())
+  fireEvent.touchStart(suggestionList()!)
+  expect(onTouchStart).not.toHaveBeenCalled()
+  fireEvent.touchStart(container())
+  expect(onTouchStart).toHaveBeenCalledOnce()
+})

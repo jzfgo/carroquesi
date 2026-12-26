@@ -11,8 +11,11 @@
 .ficha {
   display: flex;
   flex-direction: column;
-  max-height: 78dvh;
-  overflow-y: auto;
+}
+
+.ficha > .modal-sheet__body {
+  display: flex;
+  flex-direction: column;
 }
 
 .ficha--sub {

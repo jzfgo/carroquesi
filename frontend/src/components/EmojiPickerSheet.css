@@ -1,7 +1,5 @@
-.emoji-picker-sheet {
+.emoji-picker-sheet__body {
   padding-inline: var(--gutter);
-  max-height: 60dvh;
-  overflow-y: auto;
 }
 
 .emoji-picker-sheet__title {

@@ -17,9 +17,9 @@ export function NewStoreStep({
     if (store) onConfirm(store)
   }
   return (
-    <div className="adjust-sheet__view">
+    <div className="adjust-sheet__view modal-sheet__view">
       <SheetBackButton label={backLabel} onClick={onBack} />
-      <div className="adjust-sheet__body">
+      <div className="adjust-sheet__body modal-sheet__body">
         <label className="adjust-field">
           <span className="psheet-label adjust-field__label">Tienda</span>
           <input
@@ -34,7 +34,7 @@ export function NewStoreStep({
           />
         </label>
       </div>
-      <div className="adjust-sheet__footer">
+      <div className="adjust-sheet__footer modal-sheet__foot">
         <PrimaryButton onClick={confirm} disabled={text.trim() === ''}>
           Usar esta tienda
         </PrimaryButton>

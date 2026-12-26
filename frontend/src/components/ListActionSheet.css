@@ -263,7 +263,7 @@
 }
 
 .list-action-sheet__warning {
-  margin: 0 0 var(--space-5);
+  margin: 0;
   padding: 0 var(--gutter);
   font-size: var(--fs-14);
   line-height: 1.45;
@@ -277,7 +277,7 @@
   box-sizing: border-box;
   width: calc(100% - 2 * var(--gutter));
   min-height: var(--hit-tap);
-  margin: 0 var(--gutter) var(--space-2);
+  margin: var(--space-5) var(--gutter) var(--space-2);
   padding: 0 16px;
   background: var(--tomate-0);
   color: var(--accent-fg);

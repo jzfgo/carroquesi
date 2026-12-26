@@ -102,7 +102,7 @@ export function ListActionSheet({
       }
     >
       {subState === 'actions' && (
-        <div className="list-options">
+        <div className="list-options modal-sheet__body">
           <div className="list-options__identity">
             <span className="list-options__emoji-tile" aria-hidden>
               {listEmoji ?? ''}
@@ -244,7 +244,7 @@ export function ListActionSheet({
       )}
 
       {subState === 'stores' && (
-        <div className="list-options">
+        <div className="list-options modal-sheet__body">
           <p className="list-options__sub-title">Tiendas</p>
           {(storeEntries ?? []).map((entry) =>
             editingStoreKey === entry.store_key ? (
@@ -305,25 +305,30 @@ export function ListActionSheet({
       )}
 
       {subState === 'confirm-delete' && (
-        <div className="list-options">
-          <p className="list-options__sub-title">{listName}</p>
-          <p className="list-action-sheet__warning">
-            Se eliminarán todos los productos. Esta acción no se puede deshacer.
-          </p>
-          <button
-            className="list-action-sheet__confirm-btn"
-            onClick={onDelete}
-            aria-label="Sí, eliminar lista"
-          >
-            Sí, eliminar lista
-          </button>
-          <button
-            className="list-action-sheet__cancel-btn"
-            onClick={() => setSubState('actions')}
-            aria-label="Cancelar"
-          >
-            Cancelar
-          </button>
+        <div className="list-options modal-sheet__view">
+          <div className="modal-sheet__body">
+            <p className="list-options__sub-title">{listName}</p>
+            <p className="list-action-sheet__warning">
+              Se eliminarán todos los productos. Esta acción no se puede
+              deshacer.
+            </p>
+          </div>
+          <div className="modal-sheet__foot">
+            <button
+              className="list-action-sheet__confirm-btn"
+              onClick={onDelete}
+              aria-label="Sí, eliminar lista"
+            >
+              Sí, eliminar lista
+            </button>
+            <button
+              className="list-action-sheet__cancel-btn"
+              onClick={() => setSubState('actions')}
+              aria-label="Cancelar"
+            >
+              Cancelar
+            </button>
+          </div>
         </div>
       )}
     </Sheet>

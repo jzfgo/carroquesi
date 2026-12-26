@@ -166,10 +166,10 @@ export function AdjustProductSheet({
   }
 
   return (
-    <div className="adjust-sheet__view">
+    <div className="adjust-sheet__view modal-sheet__view">
       <SheetBackButton label="Cerrar compra" onClick={onBack} />
 
-      <div className="adjust-sheet__body">
+      <div className="adjust-sheet__body modal-sheet__body">
         <label className="adjust-field">
           <span id={nameLabelId} className="psheet-label adjust-field__label">
             Producto
@@ -281,7 +281,7 @@ export function AdjustProductSheet({
         </label>
       </div>
 
-      <div className="adjust-sheet__footer">
+      <div className="adjust-sheet__footer modal-sheet__foot">
         <PrimaryButton
           onClick={commit}
           disabled={name.trim() === '' || pack === undefined}

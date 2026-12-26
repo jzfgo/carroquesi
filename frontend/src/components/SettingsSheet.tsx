@@ -146,7 +146,7 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
       ) : aboutOpen ? (
         <AboutBody onBack={() => setAboutOpen(false)} />
       ) : (
-        <>
+        <div className="modal-sheet__body">
           <header className="settings-sheet__identity">
             <span className="settings-sheet__avatar" aria-hidden="true">
               {user?.photoUrl ? (
@@ -410,7 +410,7 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
               Salir de la cuenta
             </button>
           </footer>
-        </>
+        </div>
       )}
     </Sheet>
   )

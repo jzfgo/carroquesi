@@ -166,207 +166,208 @@ export function ReceiptLineResolveBody({
     <>
       <SheetBackButton label={backLabel} onClick={onBack} />
 
-      <div className="rss-ticketline">
-        <span className="psheet-label">Línea del ticket</span>
-        <div className="rss-ticketline__row">
-          <span className="rss-ticketline__raw">{line.receipt_name}</span>
-          <span className="rss-ticketline__num">
-            {quantityDisplay(line)} · {formatAmount(lineTotal(line))}
-          </span>
+      <div className="modal-sheet__body">
+        <div className="rss-ticketline">
+          <span className="psheet-label">Línea del ticket</span>
+          <div className="rss-ticketline__row">
+            <span className="rss-ticketline__raw">{line.receipt_name}</span>
+            <span className="rss-ticketline__num">
+              {quantityDisplay(line)} · {formatAmount(lineTotal(line))}
+            </span>
+          </div>
         </div>
-      </div>
 
-      <div className="rss-qtyprice">
-        <QuantityPriceRow
-          id="rss-qty"
-          quantity={qtyDraft}
-          priceText={priceDraft}
-          suffix={deriveUnit(qtyDraft).suffix}
-          onQuantityChange={setQtyDraft}
-          onPriceChange={setPriceDraft}
-          onQuantityBlur={commitQuantity}
-          onPriceBlur={commitPrice}
-        >
-          {onScanLabel && <ScanLabelButton onClick={onScanLabel} />}
-          {corrected && (
-            <div className="rss-corrected" role="status">
-              <span className="rss-corrected__label">
-                Importe corregido{' '}
-                <span className="rss-corrected__paper">
-                  · en el ticket{' '}
-                  <span className="rss-corrected__num">
-                    {formatAmount(lineTotal(line))}
+        <div className="rss-qtyprice">
+          <QuantityPriceRow
+            id="rss-qty"
+            quantity={qtyDraft}
+            priceText={priceDraft}
+            suffix={deriveUnit(qtyDraft).suffix}
+            onQuantityChange={setQtyDraft}
+            onPriceChange={setPriceDraft}
+            onQuantityBlur={commitQuantity}
+            onPriceBlur={commitPrice}
+          >
+            {onScanLabel && <ScanLabelButton onClick={onScanLabel} />}
+            {corrected && (
+              <div className="rss-corrected" role="status">
+                <span className="rss-corrected__label">
+                  Importe corregido{' '}
+                  <span className="rss-corrected__paper">
+                    · en el ticket{' '}
+                    <span className="rss-corrected__num">
+                      {formatAmount(lineTotal(line))}
+                    </span>
                   </span>
                 </span>
-              </span>
-              <span className="rss-corrected__value">
-                {formatAmount(total)}
-              </span>
+                <span className="rss-corrected__value">
+                  {formatAmount(total)}
+                </span>
+              </div>
+            )}
+          </QuantityPriceRow>
+          {deriveUnit(qtyBase).pricePer !== 'KILOGRAM' && (
+            <div className="rss-pack">
+              <PackFormatField
+                key={radioId ?? ''}
+                initial={pack}
+                price={effectiveUnitPrice(line, state)}
+                units={parseQuantityFactor(qtyBase, null)}
+                onChange={(next) => {
+                  if (next !== undefined) onChangePack(next)
+                }}
+                foldWhenEmpty
+                containers={recentContainers(candidateItems)}
+                hasEan={
+                  candidateItems.find((it) => it.id === radioId)?.ean != null
+                }
+                sourceNote={
+                  packFromReceipt
+                    ? 'Sacado de la línea del ticket. Corrígelo si no es así.'
+                    : undefined
+                }
+              />
             </div>
           )}
-        </QuantityPriceRow>
-        {deriveUnit(qtyBase).pricePer !== 'KILOGRAM' && (
-          <div className="rss-pack">
-            <PackFormatField
-              key={radioId ?? ''}
-              initial={pack}
-              price={effectiveUnitPrice(line, state)}
-              units={parseQuantityFactor(qtyBase, null)}
-              onChange={(next) => {
-                if (next !== undefined) onChangePack(next)
-              }}
-              foldWhenEmpty
-              containers={recentContainers(candidateItems)}
-              hasEan={
-                candidateItems.find((it) => it.id === radioId)?.ean != null
-              }
-              sourceNote={
-                packFromReceipt
-                  ? 'Sacado de la línea del ticket. Corrígelo si no es así.'
-                  : undefined
-              }
-            />
-          </div>
-        )}
-      </div>
-
-      <div className="rss-resolve-body">
-        <div className="rss-pending">
-          <span className="psheet-label">
-            {targeted ? 'En esta compra' : 'Pendientes de asignar'} ·{' '}
-            {visibleItems.length}
-          </span>
-          {visibleItems.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              role="radio"
-              aria-checked={radioId === item.id}
-              className={`rss-pending__row ${radioId === item.id ? 'rss-pending__row--on' : ''}`}
-              onClick={() => onSelectRadio(item.id)}
-            >
-              <span className="rss-radio" aria-hidden="true" />
-              <span className="rss-pending__text">
-                <span className="rss-pending__name">{item.name}</span>
-                <span className="rss-pending__sub">
-                  {itemSubLabel(item, targeted)}
-                </span>
-              </span>
-            </button>
-          ))}
         </div>
 
-        <div className="rss-create">
-          <span className="psheet-label">
-            {targeted
-              ? 'Si no estaba en esta compra'
-              : 'Si no estaba en la lista'}
-          </span>
-          {showPreview && (
-            <div className="rss-create__preview">
-              <span className="rss-create__preview-name">{previewName}</span>
-              {parsed.brand && (
-                <span className="rss-create__preview-brand">
-                  {parsed.brand}
-                </span>
-              )}
-            </div>
-          )}
-          {onPickSuggestion && suggestions.length > 0 && (
-            <div className="rss-create__suggestions">
-              {suggestions.slice(0, 5).map((suggestion) => (
-                <button
-                  type="button"
-                  key={`${suggestion.name}#${suggestion.brand ?? ''}`}
-                  className="rss-create__suggestion"
-                  onClick={() => onPickSuggestion(suggestion)}
-                >
-                  {suggestion.name}
-                  {suggestion.brand && (
-                    <span className="rss-create__suggestion-brand">
-                      {suggestion.brand}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="rss-create__bar">
-            <ClearField
-              label="nombre"
-              hasValue={createText.length > 0}
-              onClear={() => {
-                onChangeCreateText('')
-                createInputRef.current?.focus()
-              }}
-            >
-              <input
-                ref={createInputRef}
-                className="rss-create__input"
-                type="text"
-                value={createText}
-                placeholder="Nombre del producto  #marca"
-                aria-label="Nombre del producto"
-                onChange={(e) => onChangeCreateText(e.target.value)}
-              />
-            </ClearField>
-            {onRequestScan && (
+        <div className="rss-resolve-body">
+          <div className="rss-pending">
+            <span className="psheet-label">
+              {targeted ? 'En esta compra' : 'Pendientes de asignar'} ·{' '}
+              {visibleItems.length}
+            </span>
+            {visibleItems.map((item) => (
               <button
                 type="button"
-                className="rss-create__scan"
-                onClick={onRequestScan}
-                aria-label="Escanear código de barras"
+                key={item.id}
+                role="radio"
+                aria-checked={radioId === item.id}
+                className={`rss-pending__row ${radioId === item.id ? 'rss-pending__row--on' : ''}`}
+                onClick={() => onSelectRadio(item.id)}
               >
-                <ScanBarcode size={20} />
+                <span className="rss-radio" aria-hidden="true" />
+                <span className="rss-pending__text">
+                  <span className="rss-pending__name">{item.name}</span>
+                  <span className="rss-pending__sub">
+                    {itemSubLabel(item, targeted)}
+                  </span>
+                </span>
               </button>
-            )}
+            ))}
           </div>
-          {scannedCode && radioId == null && parsed.ean == null && (
-            <div className="rss-create__code">
-              <ScanBarcode size={14} aria-hidden="true" />
-              <span className="rss-create__code-value">{scannedCode}</span>
-              {onClearScannedCode && (
+
+          <div className="rss-create">
+            <span className="psheet-label">
+              {targeted
+                ? 'Si no estaba en esta compra'
+                : 'Si no estaba en la lista'}
+            </span>
+            {showPreview && (
+              <div className="rss-create__preview">
+                <span className="rss-create__preview-name">{previewName}</span>
+                {parsed.brand && (
+                  <span className="rss-create__preview-brand">
+                    {parsed.brand}
+                  </span>
+                )}
+              </div>
+            )}
+            {onPickSuggestion && suggestions.length > 0 && (
+              <div className="rss-create__suggestions">
+                {suggestions.slice(0, 5).map((suggestion) => (
+                  <button
+                    type="button"
+                    key={`${suggestion.name}#${suggestion.brand ?? ''}`}
+                    className="rss-create__suggestion"
+                    onClick={() => onPickSuggestion(suggestion)}
+                  >
+                    {suggestion.name}
+                    {suggestion.brand && (
+                      <span className="rss-create__suggestion-brand">
+                        {suggestion.brand}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="rss-create__bar">
+              <ClearField
+                label="nombre"
+                hasValue={createText.length > 0}
+                onClear={() => {
+                  onChangeCreateText('')
+                  createInputRef.current?.focus()
+                }}
+              >
+                <input
+                  ref={createInputRef}
+                  className="rss-create__input"
+                  type="text"
+                  value={createText}
+                  placeholder="Nombre del producto  #marca"
+                  aria-label="Nombre del producto"
+                  onChange={(e) => onChangeCreateText(e.target.value)}
+                />
+              </ClearField>
+              {onRequestScan && (
                 <button
                   type="button"
-                  className="rss-create__code-clear"
-                  aria-label="Quitar código"
-                  onClick={onClearScannedCode}
+                  className="rss-create__scan"
+                  onClick={onRequestScan}
+                  aria-label="Escanear código de barras"
                 >
-                  <X size={14} aria-hidden="true" />
+                  <ScanBarcode size={20} />
                 </button>
               )}
             </div>
-          )}
-          <div className="rss-create__help">
-            <button
-              type="button"
-              className="rss-create__help-link"
-              aria-expanded={helpOpen}
-              onClick={() => setHelpOpen((open) => !open)}
-            >
-              ¿Cómo escribir más rápido?
-            </button>
+            {scannedCode && radioId == null && parsed.ean == null && (
+              <div className="rss-create__code">
+                <ScanBarcode size={14} aria-hidden="true" />
+                <span className="rss-create__code-value">{scannedCode}</span>
+                {onClearScannedCode && (
+                  <button
+                    type="button"
+                    className="rss-create__code-clear"
+                    aria-label="Quitar código"
+                    onClick={onClearScannedCode}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="rss-create__help">
+              <button
+                type="button"
+                className="rss-create__help-link"
+                aria-expanded={helpOpen}
+                onClick={() => setHelpOpen((open) => !open)}
+              >
+                ¿Cómo escribir más rápido?
+              </button>
+            </div>
+            {helpOpen && (
+              <ul className="rss-create__legend">
+                <li>
+                  <code>#marca</code>
+                  <span>añade la marca</span>
+                </li>
+                <li>
+                  <code>+cantidad</code>
+                  <span>añade la cantidad</span>
+                </li>
+                <li>
+                  <code>"comillas"</code>
+                  <span>para valores con espacios</span>
+                </li>
+              </ul>
+            )}
           </div>
-          {helpOpen && (
-            <ul className="rss-create__legend">
-              <li>
-                <code>#marca</code>
-                <span>añade la marca</span>
-              </li>
-              <li>
-                <code>+cantidad</code>
-                <span>añade la cantidad</span>
-              </li>
-              <li>
-                <code>"comillas"</code>
-                <span>para valores con espacios</span>
-              </li>
-            </ul>
-          )}
         </div>
       </div>
-
-      <div className="psheet-foot">
+      <div className="psheet-foot modal-sheet__foot">
         <PrimaryButton disabled={!canAssign} onClick={onAssign}>
           Asignar
         </PrimaryButton>

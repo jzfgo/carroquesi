@@ -30,6 +30,12 @@ if (typeof Element !== 'undefined' && !Element.prototype.animate) {
   Element.prototype.animate = () => ({}) as Animation
 }
 
+if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.showPopover) {
+  HTMLElement.prototype.showPopover = function () {
+    this.style.display = 'block'
+  }
+}
+
 if (typeof window !== 'undefined' && !window.matchMedia) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,

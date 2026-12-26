@@ -1,5 +1,6 @@
 import { Info, Plus } from 'lucide-react'
 import { type ReactNode, useId, useRef, useState } from 'react'
+import { useFloatingSuggestions } from '../hooks/useFloatingSuggestions'
 import { containerSuggestions } from '../lib/containers'
 import { formatFigure } from '../lib/formatPrice'
 import { type PackFormat, unitPrice } from '../lib/itemCost'
@@ -65,6 +66,16 @@ export function PackFormatField({
   const [touched, setTouched] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
 
+  const suggestions = suggesting
+    ? containerSuggestions(containerText, containers).filter(
+        (s) => s !== containerText.trim().toLowerCase(),
+      )
+    : []
+  const showsSuggestions = suggestions.length > 0
+  const { anchorRef, listRef } = useFloatingSuggestions(showsSuggestions, () =>
+    setSuggesting(false),
+  )
+
   if (!open) {
     return (
       <button
@@ -88,12 +99,6 @@ export function PackFormatField({
   const badWeight = readPackWeight(weightText).kind === 'invalid'
   const shelf =
     pack && price != null ? unitPrice(price, null, null, pack) : null
-
-  const suggestions = suggesting
-    ? containerSuggestions(containerText, containers).filter(
-        (s) => s !== containerText.trim().toLowerCase(),
-      )
-    : []
 
   function update(count: string, weight: string, container: string) {
     setCountText(count)
@@ -167,12 +172,16 @@ export function PackFormatField({
         <span className="pack-field__cap">
           Envase <span className="pack-field__opt">· opcional</span>
         </span>
-        <div className="pack-field__anchor">
-          {suggestions.length > 0 && (
+        <div className="pack-field__anchor" ref={anchorRef}>
+          {showsSuggestions && (
             <div
+              ref={listRef}
+              popover="manual"
               role="listbox"
               aria-label="Sugerencias de envase"
               className="smart-input__suggestions pack-field__suggestions"
+              onTouchStart={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.preventDefault()}
             >
               {suggestions.map((suggestion, i) => (
                 <button
@@ -181,7 +190,6 @@ export function PackFormatField({
                   role="option"
                   aria-selected={i === 0}
                   className={`smart-input__suggestion${i === 0 ? ' smart-input__suggestion--top' : ''}`}
-                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     update(countText, weightText, suggestion)
                     setSuggesting(false)
@@ -211,6 +219,12 @@ export function PackFormatField({
                 setSuggesting(true)
               }}
               onFocus={() => setSuggesting(true)}
+              onClick={() => setSuggesting(true)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || !showsSuggestions) return
+                e.stopPropagation()
+                setSuggesting(false)
+              }}
               onBlur={() => setSuggesting(false)}
               placeholder="ej. brik, botella, lata"
               autoComplete="off"
