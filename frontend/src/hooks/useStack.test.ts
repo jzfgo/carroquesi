@@ -185,7 +185,7 @@ test('loading more keeps its total when a trip was added on top meanwhile', asyn
   await waitFor(() => expect(result.current.hasMore).toBe(true))
 
   vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page('t12', 't13'),
+    ...page('t11', 't12', 't13'),
     total: 14,
   })
   await act(async () => result.current.loadMore())
