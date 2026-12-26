@@ -17,6 +17,14 @@ const RECEIPT_IMAGE = path.join(
   import.meta.dirname,
   '../public/transparent.png',
 )
+const FOUR_MEMBERS = ['alice', 'bob', 'carol', 'dave'].map((name) => ({
+  id: `member-${name}`,
+  user_id: `seed-user-${name}`,
+  list_id: LIST_ID,
+  display_name: name,
+  photo_url: null,
+  created_at: '2026-06-01T00:00:00Z',
+}))
 
 const row = (page: Page, name: string) =>
   page.locator('.item-card').filter({ hasText: name })
@@ -139,6 +147,9 @@ for (const height of [640, 400]) {
   test(`the members keep «Salir de esta lista» under the invite at ${height}px`, async ({
     page,
   }) => {
+    await page.route(`**/lists/${LIST_ID}/members`, (route) =>
+      route.fulfill({ json: FOUR_MEMBERS }),
+    )
     await openList(page, height)
     await page.getByRole('button', { name: 'Abrir menú' }).click()
     await page
@@ -151,6 +162,7 @@ for (const height of [640, 400]) {
     })
     const leave = sheet.getByRole('button', { name: 'Salir de esta lista' })
     await expect(leave).toBeVisible()
+    if (height === 400) expect(await overflows(sheet)).toBe(true)
     await expectFixedFooter(sheet, invite)
     await expectFixedFooter(sheet, leave)
     const inviteBox = await invite.boundingBox()
