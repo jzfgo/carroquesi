@@ -27,6 +27,11 @@ HTML or read the source.
 ## Home
 
 - Archiving is personal: the other members see no change.
+- An archived list sends no push notifications to the member who archived it.
+  If that member is the owner, it sends no monthly report either. Both go back
+  to how they were on unarchiving.
+- Archiving the default list clears the default, and no other list takes it.
+  «Deshacer» gives it back; unarchiving later does not.
 - «Archivadas» goes below the lists, with its count, only if there is any.
 - With every list archived: «No tienes listas activas», no mascot, and the
   usual «Nueva lista» button.
