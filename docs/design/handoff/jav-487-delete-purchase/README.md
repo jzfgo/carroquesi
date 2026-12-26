@@ -16,7 +16,9 @@ The data is made up.
 | `confirmar.dc.html`       | 2 · Confirmation, in the same sheet               |
 | `confirmar-vacia.dc.html` | 3 · Confirmation: no store, no products, no total |
 
-The frames load `./support.js`, which is not here: open them as plain HTML.
+The frames load `./support.js`, but the viewer script sits one folder up
+(`../support.js`), so the canvas runtime does not load here. Open them as plain
+HTML or read the source.
 `canvas.json` keeps the layout and the canvas note. It is restated below.
 
 ## The button
@@ -32,8 +34,10 @@ The frames load `./support.js`, which is not here: open them as plain HTML.
 - It names the purchase: store, date, number of products and total. These are
   the saved values, not the unsaved ones in the form.
 - With no store: «Sin tienda». With no products: «sin productos», and the text
-  leaves out the line about products and prices. With no total, it is left out.
-- «Cancelar» on the left, «Eliminar» in red on the right.
+  leaves out the line about products and prices. With no total, it is left out:
+  «sáb 19 dic · 12 productos».
+- «Cancelar» on the left, «Eliminar» in red on the right. The confirmation of
+  «Eliminar lista» stacks its buttons: do not copy that layout here.
 - «Cancelar» goes back to frame 1 with the unsaved changes intact.
 
 ## Not in these frames
