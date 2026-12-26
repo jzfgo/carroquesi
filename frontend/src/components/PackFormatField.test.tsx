@@ -137,3 +137,17 @@ test('a tap outside closes the list and keeps the text', () => {
   expect(suggestionList()).not.toBeInTheDocument()
   expect(container()).toHaveValue('bo')
 })
+
+test('a swipe over the list never reaches the sheet', () => {
+  const onTouchStart = vi.fn()
+  render(
+    <div onTouchStart={onTouchStart}>
+      <PackFormatField initial={null} price={1} units={1} onChange={vi.fn()} />
+    </div>,
+  )
+  fireEvent.focus(container())
+  fireEvent.touchStart(suggestionList()!)
+  expect(onTouchStart).not.toHaveBeenCalled()
+  fireEvent.touchStart(container())
+  expect(onTouchStart).toHaveBeenCalledOnce()
+})

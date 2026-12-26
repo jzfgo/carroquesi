@@ -117,3 +117,21 @@ test('a tap calls the latest close', () => {
   expect(onClose).not.toHaveBeenCalled()
   expect(latest).toHaveBeenCalledOnce()
 })
+
+test('the list follows the field when a render moves it', () => {
+  const { box, onClose, rerender } = setUp()
+  box.top = 250
+  rerender(<Harness open onClose={onClose} />)
+  expect(list()).toHaveStyle({ bottom: '394px', maxHeight: '238px' })
+})
+
+test('a browser without the Popover API still places the list', () => {
+  const { showPopover } = HTMLElement.prototype
+  Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+  try {
+    setUp()
+    expect(list()).toHaveStyle({ bottom: '344px' })
+  } finally {
+    HTMLElement.prototype.showPopover = showPopover
+  }
+})

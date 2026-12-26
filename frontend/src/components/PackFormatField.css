@@ -196,7 +196,7 @@
   width: 100%;
 }
 
-.pack-field__suggestions {
+.smart-input__suggestions.pack-field__suggestions {
   position: fixed;
   inset: auto;
   margin: 0;

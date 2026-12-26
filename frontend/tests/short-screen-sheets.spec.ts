@@ -150,6 +150,7 @@ for (const height of [640, 400]) {
     const list = sheet.getByRole('listbox', { name: 'Sugerencias de envase' })
     const options = list.getByRole('option')
     await expect(options).toHaveCount(5)
+    await expect(list).toHaveCSS('overflow-y', 'auto')
     if (height === 640) await expectWholeOption(options.first())
     for (const option of await options.all()) {
       await option.scrollIntoViewIfNeeded()
@@ -193,6 +194,9 @@ test('tapping outside closes the suggestions, never the sheet', async ({
   const list = sheet.getByRole('listbox', { name: 'Sugerencias de envase' })
   await field.fill('bo')
   await expect(list).toBeVisible()
+  const listBox = await list.boundingBox()
+  const fieldBox = await field.boundingBox()
+  expect(fieldBox!.y - listBox!.y - listBox!.height).toBeCloseTo(4, 0)
 
   await page.mouse.click(180, 10)
   await expect(list).toBeHidden()

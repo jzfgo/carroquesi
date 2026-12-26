@@ -468,7 +468,8 @@ sight. The top safe area and the environment band add to those 28px. When the
 content does not fit, only the body scrolls. The buttons that finish the step
 sit in the foot, always whole and in sight, with `--space-5` above them and no
 line. An action that is one more row of the content («Salir de la cuenta»,
-«Eliminar lista») scrolls with it.
+«Eliminar lista») scrolls with it. The unreadable ticket (18c) follows the same
+rule: its tips are content, so they sit above the buttons.
 
 **Sheets bleed.** The «Por comprar» sheet and the tickets span the full width
 of the screen (of `#root`, on a wide window), with no side margin. Stacked

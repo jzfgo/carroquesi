@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 const GAP = 4
 const SCREEN_MARGIN = 8
@@ -11,24 +11,23 @@ export function useFloatingSuggestions(open: boolean, onClose: () => void) {
     onCloseRef.current = onClose
   })
 
-  useLayoutEffect(() => {
-    if (!open) return
+  const place = useCallback(() => {
     const anchor = anchorRef.current
     const list = listRef.current
     if (!anchor || !list) return
+    const box = anchor.getBoundingClientRect()
+    const screenTop = window.visualViewport?.offsetTop ?? 0
+    const bottomEdge = box.top - GAP
+    list.style.left = `${box.left}px`
+    list.style.width = `${box.width}px`
+    list.style.bottom = `${window.innerHeight - bottomEdge}px`
+    list.style.maxHeight = `${Math.max(bottomEdge - screenTop - SCREEN_MARGIN, 0)}px`
+  }, [])
 
-    const place = () => {
-      const box = anchor.getBoundingClientRect()
-      const screenTop = window.visualViewport?.offsetTop ?? 0
-      const bottomEdge = box.top - GAP
-      list.style.left = `${box.left}px`
-      list.style.width = `${box.width}px`
-      list.style.bottom = `${window.innerHeight - bottomEdge}px`
-      list.style.maxHeight = `${Math.max(bottomEdge - screenTop - SCREEN_MARGIN, 0)}px`
-    }
-
-    list.showPopover()
-    place()
+  useLayoutEffect(() => {
+    if (!open) return
+    const list = listRef.current
+    if (list && 'showPopover' in list) list.showPopover()
     window.addEventListener('resize', place)
     window.visualViewport?.addEventListener('resize', place)
     document.addEventListener('scroll', place, true)
@@ -37,7 +36,9 @@ export function useFloatingSuggestions(open: boolean, onClose: () => void) {
       window.visualViewport?.removeEventListener('resize', place)
       document.removeEventListener('scroll', place, true)
     }
-  }, [open])
+  }, [open, place])
+
+  useLayoutEffect(place)
 
   useEffect(() => {
     if (!open) return
