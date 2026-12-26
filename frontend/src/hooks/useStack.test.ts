@@ -137,3 +137,78 @@ test('a refresh keeps the search results until the new ones land', async () => {
   })
   expect(result.current.searchHits).toBe(1)
 })
+
+const ids = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => `t${from + i}`)
+
+test('loading more stops when the trips left were deleted', async () => {
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page(...ids(1, 12)),
+    total: 13,
+  })
+  const { result } = renderStackHook({ listId: 'l1' })
+  await waitFor(() => expect(result.current.hasMore).toBe(true))
+
+  vi.mocked(getPurchases).mockResolvedValueOnce({ ...page('t12'), total: 12 })
+  await act(async () => result.current.loadMore())
+
+  expect(result.current.total).toBe(12)
+  expect(result.current.hasMore).toBe(false)
+  expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 12))
+})
+
+test('loading more takes the lower total along with the trips it adds', async () => {
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page(...ids(1, 12)),
+    total: 14,
+  })
+  const { result } = renderStackHook({ listId: 'l1' })
+  await waitFor(() => expect(result.current.hasMore).toBe(true))
+
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page('t12', 't13'),
+    total: 13,
+  })
+  await act(async () => result.current.loadMore())
+
+  expect(result.current.total).toBe(13)
+  expect(result.current.hasMore).toBe(false)
+  expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 13))
+})
+
+test('a refresh after loading more still makes room for a trip added on top', async () => {
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page(...ids(1, 12)),
+    total: 13,
+  })
+  const { result } = renderStackHook({ listId: 'l1' })
+  await waitFor(() => expect(result.current.hasMore).toBe(true))
+
+  const stored = ['t0', ...ids(1, 13)]
+  vi.mocked(getPurchases).mockImplementation(
+    async (_getToken, _listId, { offset = 0, limit = 20 } = {}) => ({
+      ...page(...stored.slice(offset, offset + limit)),
+      total: stored.length,
+    }),
+  )
+  await act(async () => result.current.loadMore())
+  expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 13))
+
+  await act(() => result.current.refresh())
+  expect(result.current.trips.map((t) => t.id)).toEqual(stored)
+})
+
+test('loading more leaves the stack as it is when the answer brings nothing new', async () => {
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page(...ids(1, 12)),
+    total: 13,
+  })
+  const { result } = renderStackHook({ listId: 'l1' })
+  await waitFor(() => expect(result.current.hasMore).toBe(true))
+  const before = result.current.trips
+
+  vi.mocked(getPurchases).mockResolvedValueOnce({ ...page('t12'), total: 13 })
+  await act(async () => result.current.loadMore())
+
+  expect(result.current.trips).toBe(before)
+})
