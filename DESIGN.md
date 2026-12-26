@@ -617,7 +617,8 @@ tokens.
 **The Spaced-Not-Raised Rule.** Separation inside a screen is space or a
 tone change, never a shadow and never a line (_The Space-Not-Lines Rule_).
 Shadows are reserved for: bottom sheet, dropdown menu, toast, dragging card,
-the «Nueva lista» floating button, and the sheets on the ground.
+the «Nueva lista» floating button, the sheets on the ground, and, in light only,
+the selected pill of a segmented control.
 
 **The Sheets-On-The-Ground Exception.** The list sheet and the receipts are
 genuinely separate physical objects, so each casts real relief — onto the
@@ -627,8 +628,9 @@ two sheets does the rest. The list sheet and the receipts cast the same
 relief: what tells them apart is the perforation, the rim light on the
 receipt's cut edge and its miniature. A closed ticket has the same face and
 the same cast as the live sheet: no layer dims it. This
-is the **only** sanctioned in-page relief and it does not generalise to cards,
-rows, or sections.
+is the **only** sanctioned in-page relief besides the segmented control's pill
+(`--shadow-pill`, below), and it does not generalise to cards, rows, or
+sections.
 
 ### Shadow Vocabulary
 
@@ -644,6 +646,12 @@ pure-black equivalents at higher opacity):
 All four are two-layer (a tight contact shadow plus a soft ambient one) and
 tinted cool blue-grey in light so they read against the paper instead of
 smudging over it.
+
+One in-page exception, **`--shadow-pill`**: the selected pill of a segmented
+control. It is `--shadow-sm` in light and `none` in dark: there the pill is
+darker than its track, so a shadow would blur its lower edge and make it look
+off-centre. The pill carries no lit edge in either theme: in dark, that edge
+lands on the track's own colour.
 
 ## Shapes
 

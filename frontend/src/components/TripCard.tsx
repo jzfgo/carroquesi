@@ -84,29 +84,35 @@ export function TripCard({
   const emptyClosed = !proto && !search && trip.line_count === 0
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [lines, setLines] = useState<ListItem[] | null>(trip.items ?? null)
+  const [linesStale, setLinesStale] = useState(trip.items == null)
   const [motion, setMotion] = useState<Motion>(null)
   const cardRef = useRef<HTMLElement>(null)
 
   const [prevTrip, setPrevTrip] = useState(trip)
   if (trip !== prevTrip) {
     setPrevTrip(trip)
-    setLines(trip.items ?? null)
+    if (trip.items) setLines(trip.items)
+    setLinesStale(trip.items == null)
   }
 
   useEffect(() => {
-    if (search || emptyClosed || !expanded || lines !== null) return
+    if (search || emptyClosed || !expanded || !linesStale) return
     let cancelled = false
     loadItems(trip.id)
       .then((items) => {
-        if (!cancelled) setLines(items)
+        if (cancelled) return
+        setLines(items)
+        setLinesStale(false)
       })
       .catch(() => {
-        if (!cancelled) setLines([])
+        if (cancelled) return
+        setLines((prev) => prev ?? [])
+        setLinesStale(false)
       })
     return () => {
       cancelled = true
     }
-  }, [search, emptyClosed, expanded, lines, loadItems, trip.id])
+  }, [search, emptyClosed, expanded, linesStale, loadItems, trip])
 
   const awaitingLines = motion === 'opening' && !search && lines === null
   useEffect(() => {

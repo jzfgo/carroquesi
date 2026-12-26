@@ -93,6 +93,9 @@ for (const width of [360, 412]) {
     const segment = await boxOf(sheet.locator('.settings-sheet__segment'))
     expect(segment.x).toBeCloseTo(GUTTER, 0)
     expect(right(segment)).toBeCloseTo(edge, 0)
+    await expect(
+      sheet.locator('.settings-sheet__segment-btn[aria-checked="true"]'),
+    ).toHaveCSS('border-top-width', '0px')
 
     for (const title of await sheet
       .locator('.settings-sheet__row-title')

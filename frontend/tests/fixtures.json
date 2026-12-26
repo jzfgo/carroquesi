@@ -275,7 +275,8 @@
       }
     ],
     "target_purchase": null,
-    "photo_stored": true
+    "photo_stored": true,
+    "photo_storage_enabled": true
   },
   "SEED_STORES": {
     "seed-list-compra": [

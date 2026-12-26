@@ -164,7 +164,9 @@ const emptyHookResult = {
   addItem: vi.fn(),
   correctItem: vi.fn(async (): Promise<ListItem | null> => null),
   removeItem: vi.fn(),
+  rebuyItem: vi.fn(),
   retry: vi.fn(),
+  refresh: vi.fn(async () => {}),
 }
 
 beforeEach(() => {
@@ -276,7 +278,7 @@ async function renameInFicha(from: string, to: string) {
 }
 
 describe('ListScreen', () => {
-  it('reads the stack again once a ficha edit on a bought line lands', async () => {
+  it('refreshes the screen once a ficha edit on a bought line lands', async () => {
     const bought = boughtInStack()
     const correctItem = vi.fn(async () => bought)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
@@ -289,10 +291,12 @@ describe('ListScreen', () => {
     await renameInFicha('Leche', 'Leche entera')
 
     expect(correctItem).toHaveBeenCalledWith('b1', { name: 'Leche entera' })
-    await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(emptyHookResult.refresh).toHaveBeenCalledTimes(1),
+    )
   })
 
-  it('reads the stack again once a bought line is deleted after the undo window', async () => {
+  it('refreshes the screen once a bought line is deleted after the undo window', async () => {
     const bought = boughtInStack()
     const removeItem = vi.fn(async () => {})
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
@@ -323,7 +327,9 @@ describe('ListScreen', () => {
     }
 
     expect(removeItem).toHaveBeenCalledWith('b1')
-    await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(emptyHookResult.refresh).toHaveBeenCalledTimes(1),
+    )
   })
 
   it('replaces a deleted pending row with «Deshacer» and restores it on tap without calling removeItem', async () => {
@@ -362,14 +368,11 @@ describe('ListScreen', () => {
     expect(screen.getByText('Pan')).toBeInTheDocument()
   })
 
-  it('re-buys a stack ticket line through the action sheet via rebuyPurchaseItem', async () => {
+  it('re-buys a stack ticket line through the action sheet via rebuyItem', async () => {
     const bought = boughtInStack()
-    const retry = vi.fn()
-    vi.mocked(api.rebuyPurchaseItem).mockResolvedValueOnce(bought)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [bought],
-      retry,
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
 
@@ -383,14 +386,8 @@ describe('ListScreen', () => {
     )
 
     await waitFor(() =>
-      expect(api.rebuyPurchaseItem).toHaveBeenCalledWith(
-        expect.any(Function),
-        'list1',
-        'p1',
-        'b1',
-      ),
+      expect(emptyHookResult.rebuyItem).toHaveBeenCalledWith('p1', 'b1'),
     )
-    expect(retry).toHaveBeenCalled()
   })
 
   it('offers «Volver a comprar» in the action sheet for an in-cart item and clones it', async () => {
@@ -423,7 +420,7 @@ describe('ListScreen', () => {
     })
   })
 
-  it('re-buys a ticket line via its row action sheet using rebuyPurchaseItem', async () => {
+  it('re-buys a ticket line via its row action sheet using rebuyItem', async () => {
     const bought = boughtInStack()
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
@@ -438,12 +435,7 @@ describe('ListScreen', () => {
     )
 
     await waitFor(() =>
-      expect(api.rebuyPurchaseItem).toHaveBeenCalledWith(
-        expect.any(Function),
-        'list1',
-        'p1',
-        'b1',
-      ),
+      expect(emptyHookResult.rebuyItem).toHaveBeenCalledWith('p1', 'b1'),
     )
   })
 
@@ -461,7 +453,7 @@ describe('ListScreen', () => {
     await renameInFicha('Pan', 'Pan integral')
     expect(correctItem).toHaveBeenCalledWith('i1', { name: 'Pan integral' })
     await act(async () => {})
-    expect(api.getPurchases).toHaveBeenCalledTimes(1)
+    expect(emptyHookResult.refresh).not.toHaveBeenCalled()
   })
 
   it('renders the list name in the header', () => {
@@ -1235,6 +1227,7 @@ describe('receipt price confirmation toast', () => {
     unmatched: [scannedLine],
     target_purchase: null,
     photo_stored: true,
+    photo_storage_enabled: true,
   }
 
   beforeEach(() => {
@@ -1339,6 +1332,18 @@ describe('receipt price confirmation toast', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Ticket leído, pero no se pudo guardar una copia',
     )
+  })
+
+  it('opens the review with no warning when storage is off', async () => {
+    vi.mocked(api.scanReceipt).mockResolvedValue({
+      ...mockScanResult,
+      photo_stored: false,
+      photo_storage_enabled: false,
+    })
+    renderAndPick()
+
+    await screen.findByText('Confirmar (mock)')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('retries a failed read with the same photo', async () => {
@@ -1548,6 +1553,7 @@ describe('targeted receipt attach (25b)', () => {
       unmatched: [scannedLine],
       target_purchase: null,
       photo_stored: true,
+      photo_storage_enabled: true,
     })
     vi.mocked(api.submitReceiptPrices).mockResolvedValue({
       items_updated: 1,
@@ -1612,6 +1618,7 @@ describe('targeted receipt attach (25b)', () => {
         total: 8.13,
       },
       photo_stored: true,
+      photo_storage_enabled: true,
     })
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
@@ -1721,6 +1728,7 @@ describe('targeted receipt attach (25b)', () => {
     unmatched: [],
     target_purchase: null,
     photo_stored: true,
+    photo_storage_enabled: true,
   }
 
   it('a targeted illegible read stores the capture on the purchase and toasts', async () => {
@@ -1808,6 +1816,7 @@ describe('targeted receipt attach (25b)', () => {
       unmatched: [],
       target_purchase: null,
       photo_stored: true,
+      photo_storage_enabled: true,
     })
     const { container } = render(
       <ListScreen listId="list1" listName="Test" listOwnerId="u1" />,
@@ -1838,7 +1847,6 @@ describe('targeted receipt attach (25b)', () => {
     const sheet = await screen.findByRole('dialog', {
       name: 'No se lee el ticket',
     })
-    const purchasesCallsBefore = vi.mocked(api.getPurchases).mock.calls.length
     fireEvent.click(
       within(sheet).getByRole('button', {
         name: 'Guardar solo la tienda y el total',
@@ -1852,9 +1860,7 @@ describe('targeted receipt attach (25b)', () => {
       ).not.toBeInTheDocument(),
     )
     await waitFor(() =>
-      expect(vi.mocked(api.getPurchases).mock.calls.length).toBeGreaterThan(
-        purchasesCallsBefore,
-      ),
+      expect(emptyHookResult.refresh).toHaveBeenCalledTimes(1),
     )
   })
 })
@@ -1942,7 +1948,7 @@ describe('price logging from the ficha', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
   }
 
-  it('saves the price with the line, reloads the stack, then closes', async () => {
+  it('saves the price with the line, refreshes the screen, then closes', async () => {
     const correctItem = vi.fn(async () => ({ ...record, price: 2.95 }))
     await correctThePrice(correctItem)
 
@@ -1955,7 +1961,7 @@ describe('price logging from the ficha', () => {
         screen.queryByRole('button', { name: 'Guardar' }),
       ).not.toBeInTheDocument(),
     )
-    expect(vi.mocked(api.getPurchases).mock.calls.length).toBeGreaterThan(1)
+    expect(emptyHookResult.refresh).toHaveBeenCalledTimes(1)
   })
 
   it('a failed save keeps the sheet open with its draft', async () => {

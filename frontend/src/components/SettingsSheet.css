@@ -89,7 +89,6 @@
   min-height: var(--hit-min);
   padding: 0;
   border: none;
-  border-top: 1px solid transparent;
   border-radius: 8px;
   background: none;
   font-family: inherit;
@@ -101,9 +100,8 @@
 }
 
 .settings-sheet__segment-btn[aria-checked='true'] {
-  border-top-color: var(--edge-lit-2);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-pill);
   font-weight: 600;
   color: var(--ink-0);
 }

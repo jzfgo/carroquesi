@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.39.1] — 2026-12-26
+
+### Fixed
+- Skip the lost copy warning when receipt storage is off (#765)
+
+- **frontend:** Centre the clear button in the input bar's round end (#766)
+
+- **frontend:** Centre the segmented pill in its track in dark mode (#767)
+
+- **frontend:** Refresh the items and the stack together (JAV-454) (#768)
+
+- **frontend:** Keep the stack unfolded when the list empties (#771)
+
+
+---
 ## [0.39.0] — 2026-12-24
 
 ### Added

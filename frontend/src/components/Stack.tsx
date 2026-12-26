@@ -1,26 +1,13 @@
 import { ChevronRight, Receipt } from 'lucide-react'
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react'
-import { useStack } from '../hooks/useStack'
-import { searchPurchases } from '../lib/api'
-import type { ListItem, PurchaseSearchTrip, PurchaseSummary } from '../types'
+import { useEffect, useRef, useState } from 'react'
+import type { TripStack } from '../hooks/useStack'
+import type { ListItem, PurchaseSummary } from '../types'
 import type { ReceiptScanTarget } from './ReceiptScanSheet'
 import './Stack.css'
 import { TripCard } from './TripCard'
 
-export interface StackHandle {
-  refetch: () => Promise<void>
-}
-
 interface Props {
-  listId: string
-  getToken: () => Promise<string>
-  ref?: React.Ref<StackHandle>
+  stack: TripStack
   onRebuy?: (purchaseId: string, itemId: string) => void
   onOpenLine?: (itemId: string) => void
   onOpenLineMenu?: (purchaseId: string, item: ListItem) => void
@@ -33,9 +20,6 @@ interface Props {
   onUndoFocused?: () => void
   onCloseTrip?: (purchaseId: string, initialDate?: string) => void
   onSaveTicket?: () => void
-  query?: string
-  searching?: boolean
-  onSearchResults?: (hits: number | null) => void
   receiptScan?: boolean
   onScanReceipt?: (target: ReceiptScanTarget) => void
   onReceiptError?: () => void
@@ -45,9 +29,7 @@ interface Props {
 const VISIBLE = 10
 
 export function Stack({
-  listId,
-  getToken,
-  ref,
+  stack,
   onRebuy,
   onOpenLine,
   onOpenLineMenu,
@@ -60,9 +42,6 @@ export function Stack({
   onUndoFocused,
   onCloseTrip,
   onSaveTicket,
-  query = '',
-  searching = false,
-  onSearchResults,
   receiptScan = false,
   onScanReceipt,
   onReceiptError,
@@ -74,59 +53,15 @@ export function Stack({
     loading,
     hasMore,
     loadMore,
-    refetch,
+    searchQuery,
+    searchResults,
     loadItems,
     loadReceiptScans,
     loadReceiptFileUrl,
     loadReceiptThumbUrl,
-  } = useStack(listId, getToken)
+  } = stack
   const [unfolded, setUnfolded] = useState(false)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
-
-  const trimmed = query.trim()
-  const searchActive = searching && trimmed !== ''
-  const [searchResults, setSearchResults] = useState<PurchaseSearchTrip[]>([])
-  const refetchAll = useCallback(async () => {
-    if (searchActive) {
-      await searchPurchases(getToken, listId, trimmed)
-        .then((r) => {
-          setSearchResults(r.results)
-          onSearchResults?.(r.results.length)
-        })
-        .catch(() => {})
-    }
-    await refetch()
-  }, [searchActive, getToken, listId, trimmed, onSearchResults, refetch])
-  useImperativeHandle(ref, () => ({ refetch: refetchAll }), [refetchAll])
-  useEffect(() => {
-    if (!searchActive) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale results when leaving search
-      setSearchResults([])
-      onSearchResults?.(null)
-      return
-    }
-    let cancelled = false
-    onSearchResults?.(null)
-    const id = setTimeout(() => {
-      void searchPurchases(getToken, listId, trimmed)
-        .then((r) => {
-          if (!cancelled) {
-            setSearchResults(r.results)
-            onSearchResults?.(r.results.length)
-          }
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setSearchResults([])
-            onSearchResults?.(0)
-          }
-        })
-    }, 300)
-    return () => {
-      cancelled = true
-      clearTimeout(id)
-    }
-  }, [searchActive, trimmed, getToken, listId, onSearchResults])
 
   useEffect(() => {
     if (!unfolded || !hasMore) return
@@ -137,9 +72,9 @@ export function Stack({
     })
     io.observe(el)
     return () => io.disconnect()
-  }, [unfolded, hasMore, loadMore, trips.length])
+  }, [unfolded, hasMore, loadMore])
 
-  if (searchActive) {
+  if (searchQuery !== '') {
     return (
       <section className="stack" aria-label="Resultados">
         {searchResults.map((r) => (
@@ -210,20 +145,20 @@ export function Stack({
   if (loading) return null
   if (trips.length === 0) return <section className="stack">{saveDoor}</section>
 
-  const visible = trips.slice(0, VISIBLE)
-  const rest = trips.slice(VISIBLE)
-  const behind = total - visible.length
+  const shown = unfolded ? trips : trips.slice(0, VISIBLE)
+  const behind = total - shown.length
   const showArchiveDoor = !unfolded && behind > 0
 
   return (
     <section className="stack" aria-label="Compras">
-      {visible.map((trip) => (
-        <TripCard key={trip.id} trip={trip} defaultExpanded {...cardProps} />
+      {shown.map((trip, index) => (
+        <TripCard
+          key={trip.id}
+          trip={trip}
+          defaultExpanded={index < VISIBLE}
+          {...cardProps}
+        />
       ))}
-      {unfolded &&
-        rest.map((trip) => (
-          <TripCard key={trip.id} trip={trip} {...cardProps} />
-        ))}
       {unfolded && hasMore && (
         <div ref={sentinelRef} className="stack__sentinel" aria-hidden />
       )}

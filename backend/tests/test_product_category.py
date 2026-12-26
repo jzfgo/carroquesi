@@ -9,8 +9,13 @@ from app.core.config import get_settings
 from app.db.models import BarcodeCache, Category, List, ListItem, ListProduct, Purchase
 from app.db.session import get_session
 from app.routers import internal
+from app.services import product_category
 from app.services.classifier import get_classifier
-from app.services.product_category import category_from_tags, fill_from_openfoodfacts
+from app.services.product_category import (
+    category_from_tags,
+    fill_from_openfoodfacts,
+    place_from_ean,
+)
 
 LECHE = "8410000000017"
 LECHE_OTRA = "8410000000024"
@@ -232,6 +237,53 @@ def test_a_line_that_inherits_an_ean_places_its_product(client: TestClient, sess
 
     assert item["ean"] == LECHE
     assert _rows(session) == {("leche", ""): ("en:whole-milks", "openfoodfacts")}
+
+
+@pytest.mark.parametrize(("newer_id", "older_id"), [("a", "b"), ("b", "a")])
+def test_the_newest_line_wins_whatever_its_id(
+    client: TestClient, session: Session, newer_id: str, older_id: str
+):
+    list_id = _list(client)
+    now = datetime.now(UTC)
+    _line(session, list_id, "Leche", LECHE, id=older_id, created_at=now - timedelta(days=1))
+    _line(session, list_id, "Leche", LECHE_OTRA, id=newer_id, created_at=now)
+
+    place_from_ean(session, session.get_one(ListItem, older_id))
+
+    assert _rows(session) == {("leche", ""): ("en:skimmed-milks", "openfoodfacts")}
+
+
+@pytest.mark.parametrize(
+    ("winner", "expected"),
+    [
+        (("en:milks", "typed"), ("en:milks", "typed")),
+        (("en:milks", "ai"), ("en:whole-milks", "openfoodfacts")),
+    ],
+)
+def test_a_write_that_loses_the_race_follows_the_source_order(
+    client: TestClient,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    winner: tuple[str, str],
+    expected: tuple[str, str],
+):
+    list_id = _list(client)
+    _line(session, list_id, "Leche", LECHE, id="line")
+    _store(session, list_id, "leche", *winner)
+    find_row = product_category._row
+    lookups = []
+
+    def not_there_at_first(*args):
+        lookups.append(args)
+        return None if len(lookups) == 1 else find_row(*args)
+
+    monkeypatch.setattr(product_category, "_row", not_there_at_first)
+
+    place_from_ean(session, session.get_one(ListItem, "line"))
+    session.commit()
+
+    assert len(lookups) == 2
+    assert _rows(session) == {("leche", ""): expected}
 
 
 def test_a_rebuy_places_its_product(client: TestClient, session: Session):

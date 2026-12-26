@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { UnmatchedLine } from '../types'
 import {
   effectiveLineTotal,
@@ -6,8 +6,13 @@ import {
   effectiveQuantity,
   effectiveQuantityDisplay,
   effectiveUnitPrice,
+  formatReceiptDate,
   isDiscountLine,
+  type LineResolution,
   type LineState,
+  quantityDisplay,
+  resolutionItemId,
+  resolutionName,
   sameQuantityText,
   unitPriceToTotal,
 } from './receiptReview'
@@ -153,5 +158,64 @@ describe('quantity override', () => {
     expect(
       effectiveQuantityDisplay(weighed, state({ quantity: '  346 g ' })),
     ).toBe('346 g')
+  })
+})
+
+describe('line resolution', () => {
+  test.each(['matched', 'linked'] as const)(
+    'a %s line gives its item id and name',
+    (kind) => {
+      const resolution: LineResolution = {
+        kind,
+        itemId: 'item-1',
+        itemName: 'Leche',
+        brand: null,
+      }
+      expect(resolutionItemId(resolution)).toBe('item-1')
+      expect(resolutionName(resolution)).toBe('Leche')
+    },
+  )
+
+  test('a created line has a name but no item yet', () => {
+    const resolution: LineResolution = {
+      kind: 'created',
+      name: 'Pan',
+      brand: null,
+      ean: null,
+    }
+    expect(resolutionItemId(resolution)).toBeNull()
+    expect(resolutionName(resolution)).toBe('Pan')
+  })
+
+  test('an unassigned line has neither', () => {
+    expect(resolutionItemId({ kind: 'unassigned' })).toBeNull()
+    expect(resolutionName({ kind: 'unassigned' })).toBeNull()
+  })
+})
+
+test.each([
+  ['UNIT', null, '1'],
+  ['MULTI', 3, '3'],
+  ['KILOGRAM', 0.487, '487 g'],
+  ['KILOGRAM', 1, '1 kg'],
+  ['KILOGRAM', 1.5, '1,5 kg'],
+] as const)('a %s line of %s shows «%s»', (price_type, quantity, shown) => {
+  expect(quantityDisplay(line({ price_type, quantity }))).toBe(shown)
+})
+
+describe('formatReceiptDate', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('shows day and month, and the year only when it is not this one', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 5, 15))
+    expect(formatReceiptDate('2026-03-05')).toBe('5 mar')
+    expect(formatReceiptDate('2025-12-31')).toBe('31 dic 2025')
+  })
+
+  test('is empty without a date', () => {
+    expect(formatReceiptDate(null)).toBeNull()
   })
 })

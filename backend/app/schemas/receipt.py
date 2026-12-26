@@ -58,6 +58,7 @@ class ReceiptScanResult(BaseModel):
     unmatched: list[UnmatchedLine]
     target_purchase: ReceiptScanTargetPurchase | None = None
     photo_stored: bool
+    photo_storage_enabled: bool
 
 
 class PricePatch(BaseModel):

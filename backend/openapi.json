@@ -2636,6 +2636,10 @@
             "title": "Matched",
             "type": "array"
           },
+          "photo_storage_enabled": {
+            "title": "Photo Storage Enabled",
+            "type": "boolean"
+          },
           "photo_stored": {
             "title": "Photo Stored",
             "type": "boolean"
@@ -2699,7 +2703,8 @@
           "scan_id",
           "matched",
           "unmatched",
-          "photo_stored"
+          "photo_stored",
+          "photo_storage_enabled"
         ],
         "title": "ReceiptScanResult",
         "type": "object"
@@ -7602,7 +7607,7 @@
     },
     "/lists/{list_id}/receipt-scans": {
       "post": {
-        "description": "Reads a receipt photo or PDF with AI, matches its lines and keeps the file. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. A file that cannot be kept does not fail the scan: `photo_stored` is false. `pages` is the page count of a PDF.",
+        "description": "Reads a receipt photo or PDF with AI, matches its lines and keeps the file. Answers 502 `receipt_unreadable` when the AI read fails; nothing is stored then. A file that cannot be kept does not fail the scan: `photo_stored` is false. `photo_storage_enabled` is false when the server keeps no files at all. `pages` is the page count of a PDF.",
         "operationId": "scan_receipt_file_lists__list_id__receipt_scans_post",
         "parameters": [
           {

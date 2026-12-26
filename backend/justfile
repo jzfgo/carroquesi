@@ -17,10 +17,11 @@ dev scope="local":
 serve scope="local":
     uv run fastapi run {{ if scope == "network" { "--host 0.0.0.0" } else { "--host localhost" } }} --port {{ port }}
 
-# Lint (ruff check + import-linter)
+# Lint (ruff check + import-linter + deptry)
 lint:
     uv run ruff check
     uv run lint-imports
+    uv run deptry .
 
 # Type-check (ty)
 typecheck:
