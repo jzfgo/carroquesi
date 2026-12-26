@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pantalla Archivadas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&amp;family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1a3fa0}a:hover{color:#15161b}
+button{all:unset;box-sizing:border-box;cursor:pointer}
+button:focus-visible{outline:2px solid #1a3fa0;outline-offset:-2px}
+.scr{box-sizing:border-box;position:relative;overflow:hidden;background:#efeff0;font-family:Geist,ui-sans-serif,system-ui,sans-serif;color:#15161b}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:20px 16px 12px}
+.h1{margin:0;font:400 26px/1.15 'Bree Serif',Georgia,serif}
+.av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1a3fa0;color:#efeff0;font-size:14px;font-weight:600;line-height:1}
+.row{display:flex;gap:12px;align-items:center;width:100%;min-height:52px;padding:4px 16px;box-sizing:border-box}
+.em{flex:0 0 36px;display:flex;align-items:center;justify-content:center;font-size:28px;line-height:1}
+.nm{flex:1;min-width:0;font-size:16px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt{font-size:14px;color:#666976;font-variant-numeric:tabular-nums}
+.fab{position:absolute;right:16px;bottom:20px;display:flex;gap:8px;align-items:center;min-height:48px;padding:0 20px 0 16px;border-radius:999px;background:#1a3fa0;color:#efeff0;font-size:15px;font-weight:600;line-height:1;box-shadow:0 1px 2px rgba(30,34,52,.12),0 6px 14px -4px rgba(30,34,52,.18)}
+.un{display:flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;margin-right:-12px;color:#1a3fa0}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;padding-bottom:16px;display:flex;flex-direction:column;box-shadow:0 1px 1.5px rgba(23,26,44,.16),0 4px 9px -4px rgba(23,26,44,.3)}
+.op{display:grid;grid-template-columns:20px 1fr auto;gap:12px;align-items:center;width:100%;min-height:52px;padding:4px 16px;box-sizing:border-box;color:#353742}
+.op.t{min-height:60px;padding:6px 16px}
+.lb{font-size:15px;font-weight:500;line-height:1.3;color:#15161b}
+.sb{display:block;margin-top:2px;font-size:13px;line-height:1.3;font-weight:400;color:#666976}
+.mt{display:flex;align-items:center;gap:10px;color:#666976;font:600 13px/1 'JetBrains Mono',monospace}
+.sw{display:flex;align-items:center;width:44px;height:26px;padding:0 3px;border-radius:999px;background:#a2a2a3}
+.sw.on{background:#1a3fa0;justify-content:flex-end}
+.kn{width:20px;height:20px;border-radius:50%;background:#fff}
+.del{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:24px;font-size:14px;font-weight:500;color:#c0392b}
+</style>
+</helmet>
+<div class="scr" style="width: 390px; height: 620px">
+<header style="display: flex; align-items: center; min-height: 56px; padding: 0 10px"><button type="button" aria-label="Volver a las listas" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: #1a3fa0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="m12 19-7-7 7-7"></path> <path d="M19 12H5"></path></svg></button><h1 class="h1" style="flex: 1; text-align: center">Archivadas</h1><span style="width: 44px"></span></header>
+<main>
+<div class="row"><button type="button" style="display: flex; flex: 1; min-width: 0; gap: 12px; align-items: center; min-height: 44px"><span class="em" aria-hidden="true">🌿</span><span class="nm">Sierra</span></button><button type="button" class="un" aria-label="Desarchivar Sierra"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M12 13v8"></path> <path d="M20 8v11a2 2 0 0 1-2 2h-2"></path> <path d="M4 8v11a2 2 0 0 0 2 2h2"></path> <path d="m9 16 3-3 3 3"></path> <rect x="2" y="3" width="20" height="5" rx="1"></rect></svg></button></div>
+<div class="row"><button type="button" style="display: flex; flex: 1; min-width: 0; gap: 12px; align-items: center; min-height: 44px"><span class="em" aria-hidden="true">🧁</span><span class="nm">Cumple de Marta</span></button><button type="button" class="un" aria-label="Desarchivar Cumple de Marta"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M12 13v8"></path> <path d="M20 8v11a2 2 0 0 1-2 2h-2"></path> <path d="M4 8v11a2 2 0 0 0 2 2h2"></path> <path d="m9 16 3-3 3 3"></path> <rect x="2" y="3" width="20" height="5" rx="1"></rect></svg></button></div>
+<div class="row"><button type="button" style="display: flex; flex: 1; min-width: 0; gap: 12px; align-items: center; min-height: 44px"><span class="em" aria-hidden="true">🔥</span><span class="nm">Barbacoa de fin de curso 2026</span></button><button type="button" class="un" aria-label="Desarchivar Barbacoa de fin de curso 2026"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M12 13v8"></path> <path d="M20 8v11a2 2 0 0 1-2 2h-2"></path> <path d="M4 8v11a2 2 0 0 0 2 2h2"></path> <path d="m9 16 3-3 3 3"></path> <rect x="2" y="3" width="20" height="5" rx="1"></rect></svg></button></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":620}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
