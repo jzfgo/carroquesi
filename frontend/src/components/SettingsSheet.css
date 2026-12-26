@@ -1,8 +1,3 @@
-.settings-sheet {
-  max-height: 92dvh;
-  overflow-y: auto;
-}
-
 .settings-sheet__identity {
   display: flex;
   align-items: center;

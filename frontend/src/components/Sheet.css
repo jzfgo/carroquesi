@@ -37,6 +37,10 @@
     0 20lvh 0 0 var(--surface),
     0 28lvh 0 0 var(--surface),
     var(--sheet-cast);
+  max-height: calc(
+    100dvh - var(--environment-band-height, env(safe-area-inset-top, 0px)) -
+      28px
+  );
   padding-bottom: max(env(safe-area-inset-bottom), 16px);
   outline: none;
   animation: modal-sheet-enter var(--dur-slow) var(--ease-spring);
@@ -74,6 +78,27 @@
   height: 4px;
   border-radius: 2px;
   background: var(--border);
+}
+
+.modal-sheet__view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.modal-sheet__body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.modal-sheet__body:has(+ .modal-sheet__foot) {
+  margin-bottom: -4px;
+  padding-bottom: 4px;
+}
+
+.modal-sheet__foot {
+  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

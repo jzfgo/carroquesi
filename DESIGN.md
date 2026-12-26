@@ -442,8 +442,8 @@ settings. Spacing, margins, icons, borders, radii and touch areas stay in
 `px`: the implicit grid depends on them. An emoji in a fixed tile and a
 fixed-column field glyph in the item ficha are icons and keep their size in
 `px`. A box that holds text takes `min-height`, never
-`height`, so the text is not cut when it grows. A sheet's height is a share
-of `dvh`, the visible screen, not of `vh`. Stylelint refuses any other
+`height`, so the text is not cut when it grows. A sheet's height is measured in
+`dvh`, the visible screen, not in `vh`. Stylelint refuses any other
 `font-size`. The px values on this page are the size at the default 16px.
 
 **The Provisional Face Rule.** The written face is not settled and an
@@ -461,6 +461,14 @@ supermarket aisle, not a desktop. `#root` caps at 1126px and is centred, so a
 wide window reads as a phone on a page rather than a stretched app.
 
 Spacing follows the 4px base scale (`--space-1`…`--space-9`).
+
+**A bottom sheet is a body and a foot.** A bottom sheet fits its content and
+grows up to 28px below the top of the screen, so half of the title bar stays in
+sight. The top safe area and the environment band add to those 28px. When the
+content does not fit, only the body scrolls. The buttons that finish the step
+sit in the foot, always whole and in sight, with `--space-5` above them and no
+line. An action that is one more row of the content («Salir de la cuenta»,
+«Eliminar lista») scrolls with it.
 
 **Sheets bleed.** The «Por comprar» sheet and the tickets span the full width
 of the screen (of `#root`, on a wide window), with no side margin. Stacked

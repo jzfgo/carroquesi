@@ -54,43 +54,45 @@ export function PriceField({
   }
 
   return (
-    <div className="price-field">
-      <div className="price-field__row">
-        <input
-          className="price-field__input"
-          type="text"
-          inputMode="decimal"
-          placeholder="0,00"
-          aria-label="Precio"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') done()
-          }}
-          autoFocus
-        />
-        <PillRadios
-          className="pills--segmented price-field__unit"
-          label="Unidad del precio"
-          options={UNITS}
-          value={unit}
-          onChange={setUnit}
-        />
-      </div>
-      {amount !== null && quantity && (
-        <div className="price-field__amount">
-          <span className="price-field__amount-label">
-            Importe{' '}
-            <span className="price-field__quantity">
-              {formatQuantityInline(quantity)}
-            </span>
-          </span>
-          <span className="price-field__total">{formatAmount(amount)}</span>
+    <div className="price-field modal-sheet__view">
+      <div className="price-field__body modal-sheet__body">
+        <div className="price-field__row">
+          <input
+            className="price-field__input"
+            type="text"
+            inputMode="decimal"
+            placeholder="0,00"
+            aria-label="Precio"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') done()
+            }}
+            autoFocus
+          />
+          <PillRadios
+            className="pills--segmented price-field__unit"
+            label="Unidad del precio"
+            options={UNITS}
+            value={unit}
+            onChange={setUnit}
+          />
         </div>
-      )}
+        {amount !== null && quantity && (
+          <div className="price-field__amount">
+            <span className="price-field__amount-label">
+              Importe{' '}
+              <span className="price-field__quantity">
+                {formatQuantityInline(quantity)}
+              </span>
+            </span>
+            <span className="price-field__total">{formatAmount(amount)}</span>
+          </div>
+        )}
+      </div>
       <button
         type="button"
-        className="ficha__done-btn price-field__done"
+        className="ficha__done-btn price-field__done modal-sheet__foot"
         disabled={!ready}
         onClick={done}
       >

@@ -246,8 +246,11 @@ for (const width of [360, 412]) {
       expect(await hitBox(pill)).toEqual([true, true, true, true])
     }
 
+    const tips = await boxOf(sheet.locator('.rill-tips__eyebrow'))
+    nearPixel(tips.y - bottom(card), GROUP_GAP)
+    const lastTip = await boxOf(sheet.locator('.rill-tip').last())
     const buttons = await sheet.locator('.rill-btn').all()
-    nearPixel((await boxOf(buttons[0])).y - bottom(card), GROUP_GAP)
+    nearPixel((await boxOf(buttons[0])).y - bottom(lastTip), GROUP_GAP)
     for (let i = 0; i < buttons.length; i++) {
       const b = await boxOf(buttons[i])
       nearPixel(b.height, BUTTON)
@@ -255,8 +258,6 @@ for (const width of [360, 412]) {
         nearPixel(b.y - bottom(await boxOf(buttons[i - 1])), BUTTON_GAP)
       }
     }
-    const tips = await boxOf(sheet.locator('.rill-tips__eyebrow'))
-    nearPixel(tips.y - bottom(await boxOf(buttons[2])), GROUP_GAP)
   })
 
   test(`«Guardar un ticket» sits on the grid at ${width}px`, async ({

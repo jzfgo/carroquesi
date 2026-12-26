@@ -15,25 +15,27 @@ export function EmojiPickerSheet({ current, onSelect, onClose }: Props) {
       label="Elegir emoji"
       onClose={onClose}
     >
-      <p className="emoji-picker-sheet__title">Elegir emoji</p>
-      <div className="emoji-picker-sheet__grid">
-        <button
-          className={`emoji-picker-sheet__item emoji-picker-sheet__item--none${current === null ? ' emoji-picker-sheet__item--active' : ''}`}
-          onClick={() => onSelect(null)}
-          aria-label="Ninguno"
-        >
-          ∅
-        </button>
-        {CURATED_EMOJIS.map((emoji) => (
+      <div className="emoji-picker-sheet__body modal-sheet__body">
+        <p className="emoji-picker-sheet__title">Elegir emoji</p>
+        <div className="emoji-picker-sheet__grid">
           <button
-            key={emoji}
-            className={`emoji-picker-sheet__item${emoji === current ? ' emoji-picker-sheet__item--active' : ''}`}
-            onClick={() => onSelect(emoji)}
-            aria-label={emoji}
+            className={`emoji-picker-sheet__item emoji-picker-sheet__item--none${current === null ? ' emoji-picker-sheet__item--active' : ''}`}
+            onClick={() => onSelect(null)}
+            aria-label="Ninguno"
           >
-            {emoji}
+            ∅
           </button>
-        ))}
+          {CURATED_EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              className={`emoji-picker-sheet__item${emoji === current ? ' emoji-picker-sheet__item--active' : ''}`}
+              onClick={() => onSelect(emoji)}
+              aria-label={emoji}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
       </div>
     </Sheet>
   )

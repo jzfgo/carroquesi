@@ -972,172 +972,173 @@ export function ItemFichaSheet({
             : () => go('main')
       }
     >
-      <div key={subState}>
+      <div key={subState} className="modal-sheet__view">
         {subState === 'main' && (
-          <div className="ficha">
-            <div className="ficha__header">
-              <div className="ficha__title">{shown.name}</div>
-            </div>
-
-            <LastPriceBlock
-              history={history}
-              item={item}
-              displayStore={displayStore}
-              onOpen={() => go('history')}
-            />
-
-            <div className="ficha__section">
-              <div className="ficha__eyebrow ficha__section-eyebrow">
-                Producto
+          <div className="ficha modal-sheet__view">
+            <div className="modal-sheet__body">
+              <div className="ficha__header">
+                <div className="ficha__title">{shown.name}</div>
               </div>
-              <ProductField
-                glyph="Aa"
-                compact
-                label="Nombre"
-                value={shown.name}
-                empty="Sin nombre"
-                onEdit={() => {
-                  setRenameValue(shown.name)
-                  go('rename')
-                }}
-                {...catalogueAction('name')}
-              />
-              <ProductField
-                glyph={FIELD_SIGILS.brand}
-                label="Marca"
-                value={shown.brand}
-                empty="Sin marca"
-                onEdit={() => go('brand')}
-                {...catalogueAction('brand')}
-              />
-              <ProductField
-                glyph="≈"
-                label="Categoría"
-                value={category.current?.name ?? null}
-                empty="Sin categoría"
-                guess={category.guess}
-                source={category.source}
-                onEdit={() => {
-                  setCategoryQuery('')
-                  if (categoriesFailed) fetchCategories()
-                  go('category')
-                }}
-                {...categoryAction()}
-              />
-              <ProductField
-                glyph={FIELD_SIGILS.quantity}
-                label="Cantidad"
-                value={shown.quantity}
-                empty="Sin cantidad"
-                onEdit={() => go('quantity')}
-              />
-              {hasFormat && (
-                <ProductField
-                  glyph={FIELD_SIGILS.pack}
-                  label="Formato"
-                  value={shown.pack ? formatPack(shown.pack) : null}
-                  empty="Sin formato"
-                  mono
-                  source={
-                    shown.pack_source === 'openfoodfacts'
-                      ? FROM_OPENFOODFACTS
-                      : shown.pack_source === 'copied'
-                        ? FROM_LIST
-                        : packFromName
-                          ? FROM_NAME
-                          : undefined
-                  }
-                  undo={
-                    packFromName && shown.name_as_entered
-                      ? {
-                          label: `Deshacer: devolver «${formatPack(shown.pack!)}» al nombre`,
-                          onUndo: undoFromName,
-                        }
-                      : undefined
-                  }
-                  note={
-                    shown.pack && !hasSize(shown.pack)
-                      ? 'Sin tamaño: no se compara por litro'
-                      : undefined
-                  }
-                  onEdit={() => {
-                    setDraftPack(shown.pack ?? null)
-                    go('format')
-                  }}
-                  {...catalogueAction('pack')}
-                />
-              )}
-              <ProductField
-                glyph={FIELD_SIGILS.stores}
-                label="Tiendas"
-                value={storeNames.length > 0 ? storeNames.join(', ') : null}
-                empty="Sin tiendas"
-                onEdit={() => go('stores')}
-              />
-              <ProductField
-                glyph={FIELD_SIGILS.ean}
-                label="Código"
-                value={shown.ean}
-                empty="Sin código"
-                mono
-                onEdit={() => {
-                  setCodeDraft(shown.ean ?? '')
-                  go('code')
-                }}
-                action={
-                  <button
-                    type="button"
-                    className="ficha__icon-btn"
-                    aria-label="Escanear el código de barras"
-                    onClick={() => setScanning(true)}
-                  >
-                    <ScanBarcode size={18} aria-hidden />
-                  </button>
-                }
-              />
-            </div>
 
-            {purchased && (
-              <div className="ficha__section">
-                <div className="ficha__section-head">
-                  <span className="ficha__eyebrow">En esta compra</span>
-                  <span className="ficha__section-meta">{purchaseMeta}</span>
-                </div>
-                <ProductField
-                  glyph="€"
-                  label="Precio"
-                  value={
-                    shown.price != null
-                      ? formatUnitPrice(shown.price, shown.price_per)
-                      : null
-                  }
-                  empty="Sin precio"
-                  mono
-                  note={
-                    amount !== null && boughtQty
-                      ? `${formatQuantityInline(boughtQty)} · ${formatAmount(amount)}`
-                      : undefined
-                  }
-                  onEdit={() => go('price')}
-                />
-              </div>
-            )}
+              <LastPriceBlock
+                history={history}
+                item={item}
+                displayStore={displayStore}
+                onOpen={() => go('history')}
+              />
 
-            {rastroSegments.length > 0 && (
               <div className="ficha__section">
                 <div className="ficha__eyebrow ficha__section-eyebrow">
-                  Rastro
+                  Producto
                 </div>
-                <p className="ficha__rastro">
-                  {rastroSegments.map((seg, i) =>
-                    typeof seg === 'string' ? seg : <b key={i}>{seg.b}</b>,
-                  )}
-                </p>
+                <ProductField
+                  glyph="Aa"
+                  compact
+                  label="Nombre"
+                  value={shown.name}
+                  empty="Sin nombre"
+                  onEdit={() => {
+                    setRenameValue(shown.name)
+                    go('rename')
+                  }}
+                  {...catalogueAction('name')}
+                />
+                <ProductField
+                  glyph={FIELD_SIGILS.brand}
+                  label="Marca"
+                  value={shown.brand}
+                  empty="Sin marca"
+                  onEdit={() => go('brand')}
+                  {...catalogueAction('brand')}
+                />
+                <ProductField
+                  glyph="≈"
+                  label="Categoría"
+                  value={category.current?.name ?? null}
+                  empty="Sin categoría"
+                  guess={category.guess}
+                  source={category.source}
+                  onEdit={() => {
+                    setCategoryQuery('')
+                    if (categoriesFailed) fetchCategories()
+                    go('category')
+                  }}
+                  {...categoryAction()}
+                />
+                <ProductField
+                  glyph={FIELD_SIGILS.quantity}
+                  label="Cantidad"
+                  value={shown.quantity}
+                  empty="Sin cantidad"
+                  onEdit={() => go('quantity')}
+                />
+                {hasFormat && (
+                  <ProductField
+                    glyph={FIELD_SIGILS.pack}
+                    label="Formato"
+                    value={shown.pack ? formatPack(shown.pack) : null}
+                    empty="Sin formato"
+                    mono
+                    source={
+                      shown.pack_source === 'openfoodfacts'
+                        ? FROM_OPENFOODFACTS
+                        : shown.pack_source === 'copied'
+                          ? FROM_LIST
+                          : packFromName
+                            ? FROM_NAME
+                            : undefined
+                    }
+                    undo={
+                      packFromName && shown.name_as_entered
+                        ? {
+                            label: `Deshacer: devolver «${formatPack(shown.pack!)}» al nombre`,
+                            onUndo: undoFromName,
+                          }
+                        : undefined
+                    }
+                    note={
+                      shown.pack && !hasSize(shown.pack)
+                        ? 'Sin tamaño: no se compara por litro'
+                        : undefined
+                    }
+                    onEdit={() => {
+                      setDraftPack(shown.pack ?? null)
+                      go('format')
+                    }}
+                    {...catalogueAction('pack')}
+                  />
+                )}
+                <ProductField
+                  glyph={FIELD_SIGILS.stores}
+                  label="Tiendas"
+                  value={storeNames.length > 0 ? storeNames.join(', ') : null}
+                  empty="Sin tiendas"
+                  onEdit={() => go('stores')}
+                />
+                <ProductField
+                  glyph={FIELD_SIGILS.ean}
+                  label="Código"
+                  value={shown.ean}
+                  empty="Sin código"
+                  mono
+                  onEdit={() => {
+                    setCodeDraft(shown.ean ?? '')
+                    go('code')
+                  }}
+                  action={
+                    <button
+                      type="button"
+                      className="ficha__icon-btn"
+                      aria-label="Escanear el código de barras"
+                      onClick={() => setScanning(true)}
+                    >
+                      <ScanBarcode size={18} aria-hidden />
+                    </button>
+                  }
+                />
               </div>
-            )}
 
+              {purchased && (
+                <div className="ficha__section">
+                  <div className="ficha__section-head">
+                    <span className="ficha__eyebrow">En esta compra</span>
+                    <span className="ficha__section-meta">{purchaseMeta}</span>
+                  </div>
+                  <ProductField
+                    glyph="€"
+                    label="Precio"
+                    value={
+                      shown.price != null
+                        ? formatUnitPrice(shown.price, shown.price_per)
+                        : null
+                    }
+                    empty="Sin precio"
+                    mono
+                    note={
+                      amount !== null && boughtQty
+                        ? `${formatQuantityInline(boughtQty)} · ${formatAmount(amount)}`
+                        : undefined
+                    }
+                    onEdit={() => go('price')}
+                  />
+                </div>
+              )}
+
+              {rastroSegments.length > 0 && (
+                <div className="ficha__section">
+                  <div className="ficha__eyebrow ficha__section-eyebrow">
+                    Rastro
+                  </div>
+                  <p className="ficha__rastro">
+                    {rastroSegments.map((seg, i) =>
+                      typeof seg === 'string' ? seg : <b key={i}>{seg.b}</b>,
+                    )}
+                  </p>
+                </div>
+              )}
+            </div>
             {dirty && (
-              <div className="ficha__footer">
+              <div className="ficha__footer modal-sheet__foot">
                 <button
                   className="ficha__save"
                   disabled={saving || looking}
@@ -1151,65 +1152,67 @@ export function ItemFichaSheet({
         )}
 
         {subState === 'rename' && (
-          <div className="ficha ficha--sub">
-            <div className="ficha__input-row">
-              <ClearField
-                label="nombre"
-                hasValue={renameValue.length > 0}
-                onClear={() => {
-                  setRenameValue('')
-                  renameInputRef.current?.focus()
-                }}
-              >
-                <input
-                  ref={renameInputRef}
-                  className="ficha__input"
-                  type="text"
-                  value={renameValue}
-                  onChange={(e) => setRenameValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && trimmed) {
-                      edit({ name: trimmed })
-                      go('main')
-                    }
+          <div className="ficha ficha--sub modal-sheet__view">
+            <div className="modal-sheet__body">
+              <div className="ficha__input-row">
+                <ClearField
+                  label="nombre"
+                  hasValue={renameValue.length > 0}
+                  onClear={() => {
+                    setRenameValue('')
+                    renameInputRef.current?.focus()
                   }}
-                  autoFocus
-                  aria-label="Nombre del producto"
-                />
-              </ClearField>
-            </div>
-            {purchased && (
-              <p className="ficha__rename-note">
-                Sus precios pasan al historial de precios del nuevo nombre.
-              </p>
-            )}
-            {suggestions.length > 0 && (
-              <ul
-                className="ficha__suggestions"
-                aria-label="Productos de la lista"
-              >
-                {suggestions.map((s) => (
-                  <li key={productKey(s)}>
-                    <button
-                      className="ficha__suggestion"
-                      onClick={() => {
-                        edit({ name: s.name, brand: s.brand })
+                >
+                  <input
+                    ref={renameInputRef}
+                    className="ficha__input"
+                    type="text"
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && trimmed) {
+                        edit({ name: trimmed })
                         go('main')
-                      }}
-                    >
-                      <span>{s.name}</span>
-                      {s.brand && (
-                        <span className="ficha__suggestion-brand">
-                          {s.brand}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      }
+                    }}
+                    autoFocus
+                    aria-label="Nombre del producto"
+                  />
+                </ClearField>
+              </div>
+              {purchased && (
+                <p className="ficha__rename-note">
+                  Sus precios pasan al historial de precios del nuevo nombre.
+                </p>
+              )}
+              {suggestions.length > 0 && (
+                <ul
+                  className="ficha__suggestions"
+                  aria-label="Productos de la lista"
+                >
+                  {suggestions.map((s) => (
+                    <li key={productKey(s)}>
+                      <button
+                        className="ficha__suggestion"
+                        onClick={() => {
+                          edit({ name: s.name, brand: s.brand })
+                          go('main')
+                        }}
+                      >
+                        <span>{s.name}</span>
+                        {s.brand && (
+                          <span className="ficha__suggestion-brand">
+                            {s.brand}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <button
-              className="ficha__done-btn"
+              className="ficha__done-btn modal-sheet__foot"
               onClick={() => {
                 edit({ name: trimmed })
                 go('main')
@@ -1223,7 +1226,7 @@ export function ItemFichaSheet({
         )}
 
         {subState === 'category' && (
-          <div className="ficha ficha--sub">
+          <div className="ficha ficha--sub modal-sheet__body">
             <div className="ficha__header">
               <div className="ficha__title">{shown.name}</div>
               <div className="ficha__subtitle">Categoría</div>
@@ -1294,7 +1297,7 @@ export function ItemFichaSheet({
         )}
 
         {(subState === 'brand' || subState === 'quantity') && (
-          <div className="ficha ficha--sub">
+          <div className="ficha ficha--sub modal-sheet__view">
             <TagEditor
               item={shown}
               field={subState}
@@ -1308,7 +1311,7 @@ export function ItemFichaSheet({
         )}
 
         {subState === 'stores' && (
-          <div className="ficha ficha--sub">
+          <div className="ficha ficha--sub modal-sheet__body">
             <StoreEditor
               item={shown}
               items={listItems}
@@ -1321,18 +1324,20 @@ export function ItemFichaSheet({
         )}
 
         {subState === 'format' && (
-          <div className="ficha ficha--sub ficha--format">
-            <PackFormatField
-              initial={shown.pack ?? null}
-              price={shown.price}
-              units={parseQuantityFactor(boughtQty, null)}
-              onChange={setDraftPack}
-              containers={recentContainers(listItems)}
-              hasEan={shown.ean != null}
-              sourceNote={fromTheName(shown) ? FROM_NAME_NOTE : undefined}
-            />
+          <div className="ficha ficha--sub ficha--format modal-sheet__view">
+            <div className="modal-sheet__body">
+              <PackFormatField
+                initial={shown.pack ?? null}
+                price={shown.price}
+                units={parseQuantityFactor(boughtQty, null)}
+                onChange={setDraftPack}
+                containers={recentContainers(listItems)}
+                hasEan={shown.ean != null}
+                sourceNote={fromTheName(shown) ? FROM_NAME_NOTE : undefined}
+              />
+            </div>
             <button
-              className="ficha__done-btn"
+              className="ficha__done-btn modal-sheet__foot"
               disabled={draftPack === undefined}
               onClick={() => {
                 if (draftPack === undefined) return
@@ -1359,49 +1364,51 @@ export function ItemFichaSheet({
         )}
 
         {subState === 'code' && (
-          <div className="ficha ficha--sub">
-            <div className="ficha__header">
-              <div className="ficha__title">{shown.name}</div>
-              <div className="ficha__subtitle">Código de barras</div>
-            </div>
-            <div className="ficha__code">
-              <label className="ficha__code-label" htmlFor="ficha-code">
-                Código
-              </label>
-              <div className="ficha__input-row ficha__input-row--flush">
-                <ClearField
-                  label="código"
-                  hasValue={codeDraft.length > 0}
-                  onClear={() => {
-                    setCodeDraft('')
-                    codeInputRef.current?.focus()
-                  }}
-                >
-                  <input
-                    ref={codeInputRef}
-                    id="ficha-code"
-                    className="ficha__input ficha__input--mono"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={codeDraft}
-                    onChange={(e) => setCodeDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && EAN.test(typedCode)) {
-                        takeCode(typedCode, false)
-                      }
-                    }}
-                    autoFocus
-                  />
-                </ClearField>
+          <div className="ficha ficha--sub modal-sheet__view">
+            <div className="modal-sheet__body">
+              <div className="ficha__header">
+                <div className="ficha__title">{shown.name}</div>
+                <div className="ficha__subtitle">Código de barras</div>
               </div>
-              <p className="ficha__help">
-                Las 8 o 13 cifras que hay bajo las barras. Al guardarlo, se
-                rellena lo que falte, igual que al escanearlo.
-              </p>
+              <div className="ficha__code">
+                <label className="ficha__code-label" htmlFor="ficha-code">
+                  Código
+                </label>
+                <div className="ficha__input-row ficha__input-row--flush">
+                  <ClearField
+                    label="código"
+                    hasValue={codeDraft.length > 0}
+                    onClear={() => {
+                      setCodeDraft('')
+                      codeInputRef.current?.focus()
+                    }}
+                  >
+                    <input
+                      ref={codeInputRef}
+                      id="ficha-code"
+                      className="ficha__input ficha__input--mono"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={codeDraft}
+                      onChange={(e) => setCodeDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && EAN.test(typedCode)) {
+                          takeCode(typedCode, false)
+                        }
+                      }}
+                      autoFocus
+                    />
+                  </ClearField>
+                </div>
+                <p className="ficha__help">
+                  Las 8 o 13 cifras que hay bajo las barras. Al guardarlo, se
+                  rellena lo que falte, igual que al escanearlo.
+                </p>
+              </div>
             </div>
             <button
-              className="ficha__done-btn"
+              className="ficha__done-btn modal-sheet__foot"
               disabled={!EAN.test(typedCode)}
               onClick={() => takeCode(typedCode, false)}
             >
@@ -1411,27 +1418,29 @@ export function ItemFichaSheet({
         )}
 
         {subState === 'confirm-code' && pendingCode && (
-          <div className="ficha ficha--sub">
-            <div className="ficha__header ficha__header--plain">
-              <div className="ficha__title">¿Cambiar el código?</div>
-              <p className="ficha__lede">
-                {shown.name} ya tiene otro código. Si has escaneado otro
-                formato, quizá sea mejor añadirlo como otro producto.
-              </p>
+          <div className="ficha ficha--sub modal-sheet__view">
+            <div className="modal-sheet__body">
+              <div className="ficha__header ficha__header--plain">
+                <div className="ficha__title">¿Cambiar el código?</div>
+                <p className="ficha__lede">
+                  {shown.name} ya tiene otro código. Si has escaneado otro
+                  formato, quizá sea mejor añadirlo como otro producto.
+                </p>
+              </div>
+              <div className="ficha__code">
+                <dl className="ficha__compare">
+                  <dt>Tiene</dt>
+                  <dd className="ficha__compare-old">{shown.ean}</dd>
+                  <dt>{pendingCode.scanned ? 'Escaneado' : 'Escrito'}</dt>
+                  <dd className="ficha__compare-new">{pendingCode.ean}</dd>
+                </dl>
+                <p className="ficha__help">
+                  Lo que escribiste tú no cambia. Solo se rellenan los datos que
+                  falten.
+                </p>
+              </div>
             </div>
-            <div className="ficha__code">
-              <dl className="ficha__compare">
-                <dt>Tiene</dt>
-                <dd className="ficha__compare-old">{shown.ean}</dd>
-                <dt>{pendingCode.scanned ? 'Escaneado' : 'Escrito'}</dt>
-                <dd className="ficha__compare-new">{pendingCode.ean}</dd>
-              </dl>
-              <p className="ficha__help">
-                Lo que escribiste tú no cambia. Solo se rellenan los datos que
-                falten.
-              </p>
-            </div>
-            <div className="ficha__choice">
+            <div className="ficha__choice modal-sheet__foot">
               <button
                 className="ficha__choice-no"
                 onClick={() => {
@@ -1456,7 +1465,7 @@ export function ItemFichaSheet({
         )}
 
         {subState === 'history' && history && (
-          <div className="ficha ficha--sub">
+          <div className="ficha ficha--sub modal-sheet__body">
             <PriceHistoryView
               history={history}
               productName={item.name}
@@ -1466,7 +1475,7 @@ export function ItemFichaSheet({
         )}
 
         {subState === 'price' && (
-          <div className="ficha ficha--sub">
+          <div className="ficha ficha--sub modal-sheet__view">
             <div className="ficha__header">
               <div className="ficha__title">{shown.name}</div>
               <div className="ficha__subtitle">Precio</div>

@@ -374,7 +374,6 @@
   flex-direction: column;
   gap: 8px;
   padding: var(--space-5) var(--gutter) 0;
-  flex-shrink: 0;
 }
 
 .psheet-primary,

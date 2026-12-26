@@ -112,113 +112,133 @@ export function ReceiptIllegibleSheet({
 
   return (
     <Sheet className="rill" label="No se lee el ticket" onClose={onClose} guard>
-      <div className="rill-head">
-        <span className="rill-head__thumb" aria-hidden>
-          <ImageOff size={20} strokeWidth={1.8} />
-        </span>
-        <span className="rill-head__text">
-          <span className="rill-head__title">No se lee el ticket</span>
-          <span className="rill-head__sub">
-            {photoStored
-              ? 'Se distinguen la tienda y el total; la foto se guarda con la compra'
-              : 'Se distinguen la tienda y el total; la foto no se puede guardar'}
+      <div className="modal-sheet__body">
+        <div className="rill-head">
+          <span className="rill-head__thumb" aria-hidden>
+            <ImageOff size={20} strokeWidth={1.8} />
           </span>
-        </span>
-      </div>
-
-      <div className="rill-card">
-        <div className="rill-field">
-          <span className="rill-field__label">Tienda</span>
-          {editing === 'store' ? (
-            <input
-              className="rill-field__input"
-              list="rill-stores"
-              value={store}
-              placeholder="Nombre de la tienda"
-              autoFocus
-              onChange={(e) => setStore(e.target.value)}
-              onBlur={() => setEditing(null)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') setEditing(null)
-              }}
-            />
-          ) : (
-            <button
-              type="button"
-              className="rill-pill"
-              onClick={() => setEditing('store')}
-            >
-              {store.trim() || 'Poner tienda'}
-              <ChevronDown size={12} strokeWidth={2} />
-            </button>
-          )}
-          <datalist id="rill-stores">
-            {stores.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
+          <span className="rill-head__text">
+            <span className="rill-head__title">No se lee el ticket</span>
+            <span className="rill-head__sub">
+              {photoStored
+                ? 'Se distinguen la tienda y el total; la foto se guarda con la compra'
+                : 'Se distinguen la tienda y el total; la foto no se puede guardar'}
+            </span>
+          </span>
         </div>
 
-        <div className="rill-field">
-          <span className="rill-field__label">Fecha</span>
-          {editing === 'date' ? (
-            <input
-              type="date"
-              className="rill-field__input"
-              value={date}
-              max={todayInputValue()}
-              autoFocus
-              onChange={(e) => {
-                if (e.target.value) setDate(e.target.value)
-                setEditing(null)
-              }}
-              onBlur={() => setEditing(null)}
-            />
-          ) : (
-            <button
-              type="button"
-              className="rill-pill"
-              onClick={() => setEditing('date')}
-            >
-              {formatDayLabel(date)}
-              <ChevronDown size={12} strokeWidth={2} />
-            </button>
-          )}
-        </div>
-
-        <div className="rill-field">
-          <span className="rill-field__label">Total</span>
-          {editing === 'total' ? (
-            <span className="rill-total-edit">
+        <div className="rill-card">
+          <div className="rill-field">
+            <span className="rill-field__label">Tienda</span>
+            {editing === 'store' ? (
               <input
-                className="rill-field__input rill-field__input--total"
-                inputMode="decimal"
-                value={totalText}
-                placeholder="0,00"
+                className="rill-field__input"
+                list="rill-stores"
+                value={store}
+                placeholder="Nombre de la tienda"
                 autoFocus
-                onChange={(e) => setTotalText(e.target.value)}
+                onChange={(e) => setStore(e.target.value)}
                 onBlur={() => setEditing(null)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') setEditing(null)
                 }}
               />
-              <span className="rill-total-edit__euro">€</span>
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="rill-pill rill-pill--total"
-              onClick={() => setEditing('total')}
-            >
-              {totalText.trim() || '0,00'}
-              {'\u00a0'}€
-              <Pencil size={12} strokeWidth={2} />
-            </button>
-          )}
+            ) : (
+              <button
+                type="button"
+                className="rill-pill"
+                onClick={() => setEditing('store')}
+              >
+                {store.trim() || 'Poner tienda'}
+                <ChevronDown size={12} strokeWidth={2} />
+              </button>
+            )}
+            <datalist id="rill-stores">
+              {stores.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </div>
+
+          <div className="rill-field">
+            <span className="rill-field__label">Fecha</span>
+            {editing === 'date' ? (
+              <input
+                type="date"
+                className="rill-field__input"
+                value={date}
+                max={todayInputValue()}
+                autoFocus
+                onChange={(e) => {
+                  if (e.target.value) setDate(e.target.value)
+                  setEditing(null)
+                }}
+                onBlur={() => setEditing(null)}
+              />
+            ) : (
+              <button
+                type="button"
+                className="rill-pill"
+                onClick={() => setEditing('date')}
+              >
+                {formatDayLabel(date)}
+                <ChevronDown size={12} strokeWidth={2} />
+              </button>
+            )}
+          </div>
+
+          <div className="rill-field">
+            <span className="rill-field__label">Total</span>
+            {editing === 'total' ? (
+              <span className="rill-total-edit">
+                <input
+                  className="rill-field__input rill-field__input--total"
+                  inputMode="decimal"
+                  value={totalText}
+                  placeholder="0,00"
+                  autoFocus
+                  onChange={(e) => setTotalText(e.target.value)}
+                  onBlur={() => setEditing(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') setEditing(null)
+                  }}
+                />
+                <span className="rill-total-edit__euro">€</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="rill-pill rill-pill--total"
+                onClick={() => setEditing('total')}
+              >
+                {totalText.trim() || '0,00'}
+                {'\u00a0'}€
+                <Pencil size={12} strokeWidth={2} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="rill-tips">
+          <div className="rill-tips__eyebrow">Para que salga a la primera</div>
+          <div className="rill-tips__list">
+            <div className="rill-tip">
+              <Sun size={15} strokeWidth={1.8} aria-hidden />
+              <span>Sobre una superficie lisa y con luz de frente</span>
+            </div>
+            <div className="rill-tip">
+              <ScanLine size={15} strokeWidth={1.8} aria-hidden />
+              <span>Que quepa entero, del encabezado al total</span>
+            </div>
+            <div className="rill-tip">
+              <ZapOff size={15} strokeWidth={1.8} aria-hidden />
+              <span>Evita reflejos y sombras sobre el papel</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="rill-actions">
+      <div className="rill-actions modal-sheet__foot">
         <button
           type="button"
           className="rill-btn rill-btn--primary"
@@ -242,24 +262,6 @@ export function ReceiptIllegibleSheet({
         >
           Descartar
         </button>
-      </div>
-
-      <div className="rill-tips">
-        <div className="rill-tips__eyebrow">Para que salga a la primera</div>
-        <div className="rill-tips__list">
-          <div className="rill-tip">
-            <Sun size={15} strokeWidth={1.8} aria-hidden />
-            <span>Sobre una superficie lisa y con luz de frente</span>
-          </div>
-          <div className="rill-tip">
-            <ScanLine size={15} strokeWidth={1.8} aria-hidden />
-            <span>Que quepa entero, del encabezado al total</span>
-          </div>
-          <div className="rill-tip">
-            <ZapOff size={15} strokeWidth={1.8} aria-hidden />
-            <span>Evita reflejos y sombras sobre el papel</span>
-          </div>
-        </div>
       </div>
     </Sheet>
   )

@@ -120,15 +120,17 @@ export function LabelScanFlow({
 
   if (step.kind === 'error') {
     return (
-      <div className="label-read">
-        <div className="label-read__head">
-          <h2 className="label-read__title">No reconozco esta etiqueta</h2>
+      <div className="label-read modal-sheet__view">
+        <div className="modal-sheet__body">
+          <div className="label-read__head">
+            <h2 className="label-read__title">No reconozco esta etiqueta</h2>
+          </div>
+          <p className="label-read__text">
+            Puede que el código esté arrugado, mojado o tapado por otra
+            pegatina. Si no, escribe el peso y el precio tú.
+          </p>
         </div>
-        <p className="label-read__text">
-          Puede que el código esté arrugado, mojado o tapado por otra pegatina.
-          Si no, escribe el peso y el precio tú.
-        </p>
-        <div className="label-read__actions">
+        <div className="label-read__actions modal-sheet__foot">
           <button
             type="button"
             className="label-read__primary"
@@ -170,7 +172,7 @@ export function LabelScanFlow({
     })
 
   return (
-    <div className="label-read">
+    <div className="label-read modal-sheet__view">
       <div className="label-read__head">
         <h2 className="label-read__title">
           {warn ? 'Revisa la etiqueta' : 'Etiqueta leída'}
@@ -187,7 +189,7 @@ export function LabelScanFlow({
         </p>
       </div>
 
-      <div className="label-read__body">
+      <div className="label-read__body modal-sheet__body">
         <div className="label-figs">
           <div className="label-figs__cell">
             <span className="label-figs__cap">Peso</span>
@@ -324,62 +326,65 @@ export function LabelScanFlow({
         )}
       </div>
 
-      <div className="label-read__actions">
-        {warn ? (
-          <>
-            <button
-              type="button"
-              className="label-read__primary"
-              onClick={rescan}
-            >
-              Volver a escanear
-            </button>
-            <button
-              type="button"
-              className="label-read__secondary"
-              onClick={use}
-              disabled={refused}
-            >
-              Usarla de todas formas
-            </button>
-          </>
+      <div className="modal-sheet__foot">
+        <div className="label-read__actions">
+          {warn ? (
+            <>
+              <button
+                type="button"
+                className="label-read__primary"
+                onClick={rescan}
+              >
+                Volver a escanear
+              </button>
+              <button
+                type="button"
+                className="label-read__secondary"
+                onClick={use}
+                disabled={refused}
+              >
+                Usarla de todas formas
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="label-read__primary"
+                onClick={use}
+                disabled={refused}
+              >
+                Usar en esta línea
+              </button>
+              <button
+                type="button"
+                className="label-read__secondary"
+                onClick={rescan}
+              >
+                Volver a escanear
+              </button>
+            </>
+          )}
+        </div>
+        {refused ? (
+          <p className="label-read__small label-read__small--foot">
+            Con una cifra imposible no se guarda nada hasta corregirla o
+            borrarla.
+          </p>
+        ) : warn && lineTotal != null ? (
+          <p className="label-read__small label-read__small--foot">
+            Usarla guarda el peso y el €/kg. El importe sigue siendo el del
+            ticket.
+          </p>
         ) : (
-          <>
-            <button
-              type="button"
-              className="label-read__primary"
-              onClick={use}
-              disabled={refused}
-            >
-              Usar en esta línea
-            </button>
-            <button
-              type="button"
-              className="label-read__secondary"
-              onClick={rescan}
-            >
-              Volver a escanear
-            </button>
-          </>
+          label.reduced &&
+          before == null && (
+            <p className="label-read__small label-read__small--foot">
+              Sin precio anterior, la línea guarda lo que pagaste.
+            </p>
+          )
         )}
       </div>
-      {refused ? (
-        <p className="label-read__small label-read__small--foot">
-          Con una cifra imposible no se guarda nada hasta corregirla o borrarla.
-        </p>
-      ) : warn && lineTotal != null ? (
-        <p className="label-read__small label-read__small--foot">
-          Usarla guarda el peso y el €/kg. El importe sigue siendo el del
-          ticket.
-        </p>
-      ) : (
-        label.reduced &&
-        before == null && (
-          <p className="label-read__small label-read__small--foot">
-            Sin precio anterior, la línea guarda lo que pagaste.
-          </p>
-        )
-      )}
     </div>
   )
 }

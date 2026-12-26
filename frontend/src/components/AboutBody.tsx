@@ -22,7 +22,7 @@ export function AboutBody({ onBack }: Props) {
   return (
     <>
       <SheetBackButton label="Ajustes" onClick={onBack} />
-      <div className="about">
+      <div className="about modal-sheet__body">
         <h2 className="about__title">CarroQueSí</h2>
         <p className="about__text">La lista de la compra que se comparte.</p>
         <p className="about__version">v{__APP_VERSION__}</p>

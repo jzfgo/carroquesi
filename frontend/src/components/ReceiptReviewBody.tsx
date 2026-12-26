@@ -172,7 +172,7 @@ export function ReceiptReviewBody({
         />
       </PurchaseSheetHead>
 
-      <PurchaseTable checks className="rss-body">
+      <PurchaseTable checks className="rss-body modal-sheet__body">
         <PurchaseTableHead
           count={lines.length}
           leading={
@@ -287,7 +287,7 @@ export function ReceiptReviewBody({
         </PurchaseHelp>
       </PurchaseTable>
 
-      <div className="psheet-foot">
+      <div className="psheet-foot modal-sheet__foot">
         {targeted &&
           priorTotal != null &&
           receiptTotal != null &&

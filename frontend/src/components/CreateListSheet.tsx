@@ -42,27 +42,29 @@ export function CreateListSheet({ emoji, onCreate, onClose }: Props) {
       label="Nueva lista"
       onClose={onClose}
     >
-      <p className="create-list-sheet__title">Nueva lista</p>
-      <div className="create-list-sheet__identity">
-        <span className="create-list-sheet__emoji-tile" aria-hidden>
-          {emoji}
-        </span>
-        <input
-          autoFocus
-          className="create-list-sheet__name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void handleSubmit()
-          }}
-          placeholder="Nombre de la lista"
-          aria-label="Nombre de la lista"
-        />
+      <div className="modal-sheet__body">
+        <p className="create-list-sheet__title">Nueva lista</p>
+        <div className="create-list-sheet__identity">
+          <span className="create-list-sheet__emoji-tile" aria-hidden>
+            {emoji}
+          </span>
+          <input
+            autoFocus
+            className="create-list-sheet__name"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleSubmit()
+            }}
+            placeholder="Nombre de la lista"
+            aria-label="Nombre de la lista"
+          />
+        </div>
       </div>
       <button
         type="button"
-        className="create-list-sheet__submit"
+        className="create-list-sheet__submit modal-sheet__foot"
         disabled={!name.trim() || creating}
         onClick={() => void handleSubmit()}
       >

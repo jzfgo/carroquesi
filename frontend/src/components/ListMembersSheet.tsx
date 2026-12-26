@@ -207,33 +207,37 @@ export function ListMembersSheet({
       }
     >
       {subState.kind === 'confirm-remove' && (
-        <div className="list-members-sheet__confirm">
-          <h2 className="list-members-sheet__confirm-title">
-            ¿Quitar a {subState.member.display_name} de la lista?
-          </h2>
-          <button
-            type="button"
-            className="list-members-sheet__confirm-btn"
-            onClick={() => {
-              const target = subState.member.user_id
-              setSubState({ kind: 'members' })
-              void handleRemove(target)
-            }}
-          >
-            Sí, quitar
-          </button>
-          <button
-            type="button"
-            className="list-members-sheet__cancel-btn"
-            onClick={() => setSubState({ kind: 'members' })}
-          >
-            Cancelar
-          </button>
+        <div className="list-members-sheet__confirm modal-sheet__view">
+          <div className="modal-sheet__body">
+            <h2 className="list-members-sheet__confirm-title">
+              ¿Quitar a {subState.member.display_name} de la lista?
+            </h2>
+          </div>
+          <div className="list-members-sheet__confirm-actions modal-sheet__foot">
+            <button
+              type="button"
+              className="list-members-sheet__confirm-btn"
+              onClick={() => {
+                const target = subState.member.user_id
+                setSubState({ kind: 'members' })
+                void handleRemove(target)
+              }}
+            >
+              Sí, quitar
+            </button>
+            <button
+              type="button"
+              className="list-members-sheet__cancel-btn"
+              onClick={() => setSubState({ kind: 'members' })}
+            >
+              Cancelar
+            </button>
+          </div>
         </div>
       )}
 
       {subState.kind === 'transfer' && (
-        <div className="list-members-sheet__transfer">
+        <div className="list-members-sheet__transfer modal-sheet__body">
           <h2 className="list-members-sheet__confirm-title">
             Salir de esta lista
           </h2>
@@ -279,85 +283,88 @@ export function ListMembersSheet({
 
           {loadState === 'ready' && (
             <>
-              <header className="list-members-sheet__header">
-                <h2 className="list-members-sheet__title">Miembros</h2>
-                <span className="list-members-sheet__count">
-                  {members.length} de {MAX_MEMBERS}
-                </span>
-              </header>
-
-              {members.map((member) => (
-                <div
-                  key={member.user_id}
-                  className="list-members-sheet__member-row"
-                >
-                  <Avatar member={member} />
-                  <span className="list-members-sheet__member-name">
-                    {member.display_name}
-                    {member.user_id === ownerId && (
-                      <span className="list-members-sheet__owner-badge">
-                        <Crown size={11} aria-hidden="true" /> Propietario
-                      </span>
-                    )}
+              <div className="modal-sheet__body">
+                <header className="list-members-sheet__header">
+                  <h2 className="list-members-sheet__title">Miembros</h2>
+                  <span className="list-members-sheet__count">
+                    {members.length} de {MAX_MEMBERS}
                   </span>
-                  {isOwner && member.user_id !== currentUserId && (
-                    <button
-                      className="list-members-sheet__remove-btn"
-                      onClick={() =>
-                        setSubState({ kind: 'confirm-remove', member })
-                      }
-                      aria-label={`Quitar a ${member.display_name}`}
-                    >
-                      Quitar
-                    </button>
-                  )}
-                </div>
-              ))}
+                </header>
 
-              <div className="list-members-sheet__invite">
-                {!listFull &&
-                  (fallbackUrl ? (
-                    <input
-                      className="list-members-sheet__fallback-input"
-                      readOnly
-                      value={fallbackUrl}
-                      aria-label="Enlace de invitación"
-                      onFocus={(e) => e.target.select()}
-                    />
-                  ) : (
-                    <button
-                      className="list-members-sheet__invite-btn"
-                      onClick={() => void handleCopyInvite()}
-                      disabled={inviteLimitReached}
-                    >
-                      <Link2 size={16} /> Copiar enlace de invitación
-                    </button>
-                  ))}
-                {inviteLimitReached && (
-                  <p className="list-members-sheet__invite-limit">
-                    Límite de invitaciones alcanzado. Espera a que expiren o se
-                    acepten.
-                  </p>
-                )}
-                <p className="list-members-sheet__capacity">
-                  {capacityNote(remaining)}
-                </p>
-              </div>
-
-              {showLeave && (
-                <div className="list-members-sheet__leave">
-                  <button
-                    type="button"
-                    className="list-members-sheet__leave-btn"
-                    onClick={() => {
-                      if (isOwner) setSubState({ kind: 'transfer' })
-                      else void handleRemove(currentUserId)
-                    }}
+                {members.map((member) => (
+                  <div
+                    key={member.user_id}
+                    className="list-members-sheet__member-row"
                   >
-                    Salir de esta lista
-                  </button>
+                    <Avatar member={member} />
+                    <span className="list-members-sheet__member-name">
+                      {member.display_name}
+                      {member.user_id === ownerId && (
+                        <span className="list-members-sheet__owner-badge">
+                          <Crown size={11} aria-hidden="true" /> Propietario
+                        </span>
+                      )}
+                    </span>
+                    {isOwner && member.user_id !== currentUserId && (
+                      <button
+                        className="list-members-sheet__remove-btn"
+                        onClick={() =>
+                          setSubState({ kind: 'confirm-remove', member })
+                        }
+                        aria-label={`Quitar a ${member.display_name}`}
+                      >
+                        Quitar
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="modal-sheet__foot">
+                <div className="list-members-sheet__invite">
+                  {!listFull &&
+                    (fallbackUrl ? (
+                      <input
+                        className="list-members-sheet__fallback-input"
+                        readOnly
+                        value={fallbackUrl}
+                        aria-label="Enlace de invitación"
+                        onFocus={(e) => e.target.select()}
+                      />
+                    ) : (
+                      <button
+                        className="list-members-sheet__invite-btn"
+                        onClick={() => void handleCopyInvite()}
+                        disabled={inviteLimitReached}
+                      >
+                        <Link2 size={16} /> Copiar enlace de invitación
+                      </button>
+                    ))}
+                  {inviteLimitReached && (
+                    <p className="list-members-sheet__invite-limit">
+                      Límite de invitaciones alcanzado. Espera a que expiren o
+                      se acepten.
+                    </p>
+                  )}
+                  <p className="list-members-sheet__capacity">
+                    {capacityNote(remaining)}
+                  </p>
                 </div>
-              )}
+
+                {showLeave && (
+                  <div className="list-members-sheet__leave">
+                    <button
+                      type="button"
+                      className="list-members-sheet__leave-btn"
+                      onClick={() => {
+                        if (isOwner) setSubState({ kind: 'transfer' })
+                        else void handleRemove(currentUserId)
+                      }}
+                    >
+                      Salir de esta lista
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </>

@@ -154,7 +154,7 @@ export function SaveTicketSheet({
       label={step === 'store' ? 'Nueva tienda' : title}
     >
       {step === 'store' ? (
-        <div>
+        <div className="modal-sheet__view">
           <button
             type="button"
             className="save-sheet__back"
@@ -163,7 +163,7 @@ export function SaveTicketSheet({
             <ChevronLeft size={22} strokeWidth={1.8} aria-hidden />
             {title}
           </button>
-          <div className="save-sheet__body">
+          <div className="save-sheet__body modal-sheet__body">
             <label className="save-field">
               <span className="save-field__label">Tienda</span>
               <input
@@ -178,7 +178,7 @@ export function SaveTicketSheet({
               />
             </label>
           </div>
-          <div className="save-sheet__footer">
+          <div className="save-sheet__footer modal-sheet__foot">
             <button
               type="button"
               className="save-sheet__save"
@@ -190,73 +190,74 @@ export function SaveTicketSheet({
           </div>
         </div>
       ) : (
-        <div>
-          <div className="save-sheet__head">
-            <h2 className="save-sheet__title">{title}</h2>
-            <p className="save-sheet__subtitle">
-              {trip
-                ? 'Cambia la tienda, la fecha o el total'
-                : 'De una compra que no apuntaste aquí'}
-            </p>
+        <div className="modal-sheet__view">
+          <div className="modal-sheet__body">
+            <div className="save-sheet__head">
+              <h2 className="save-sheet__title">{title}</h2>
+              <p className="save-sheet__subtitle">
+                {trip
+                  ? 'Cambia la tienda, la fecha o el total'
+                  : 'De una compra que no apuntaste aquí'}
+              </p>
+            </div>
+
+            {onScanReceipt && !trip && (
+              <button
+                type="button"
+                className="save-sheet__scan"
+                onClick={onScanReceipt}
+              >
+                <Receipt size={16} aria-hidden /> Escanear el ticket
+              </button>
+            )}
+
+            <div className="save-sheet__field-block">
+              <span className="save-field__label">Tienda · opcional</span>
+              <StoreSelect
+                className="save-sheet__store"
+                options={stores}
+                value={store}
+                onSelect={setStore}
+                onAddNew={() => {
+                  setNewStoreText('')
+                  setStoreSubsheet(true)
+                }}
+                emptyLabel="Sin tienda"
+              />
+            </div>
+
+            <div className="save-sheet__row">
+              <label className="save-sheet__field-block">
+                <span className="save-field__label">Fecha</span>
+                <span className="save-date">
+                  <Calendar size={14} aria-hidden />
+                  <input
+                    type="date"
+                    className="save-date__input"
+                    value={date}
+                    max={today()}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </span>
+              </label>
+              <label className="save-sheet__field-block">
+                <span className="save-field__label">
+                  {trip?.total != null ? 'Total' : 'Total · opcional'}
+                </span>
+                <span className="save-total">
+                  <input
+                    className="save-total__input"
+                    value={totalText}
+                    onChange={(e) => setTotalText(e.target.value)}
+                    placeholder="0,00"
+                    inputMode="decimal"
+                  />
+                  <span className="save-total__euro">€</span>
+                </span>
+              </label>
+            </div>
           </div>
-
-          {onScanReceipt && !trip && (
-            <button
-              type="button"
-              className="save-sheet__scan"
-              onClick={onScanReceipt}
-            >
-              <Receipt size={16} aria-hidden /> Escanear el ticket
-            </button>
-          )}
-
-          <div className="save-sheet__field-block">
-            <span className="save-field__label">Tienda · opcional</span>
-            <StoreSelect
-              className="save-sheet__store"
-              options={stores}
-              value={store}
-              onSelect={setStore}
-              onAddNew={() => {
-                setNewStoreText('')
-                setStoreSubsheet(true)
-              }}
-              emptyLabel="Sin tienda"
-            />
-          </div>
-
-          <div className="save-sheet__row">
-            <label className="save-sheet__field-block">
-              <span className="save-field__label">Fecha</span>
-              <span className="save-date">
-                <Calendar size={14} aria-hidden />
-                <input
-                  type="date"
-                  className="save-date__input"
-                  value={date}
-                  max={today()}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </span>
-            </label>
-            <label className="save-sheet__field-block">
-              <span className="save-field__label">
-                {trip?.total != null ? 'Total' : 'Total · opcional'}
-              </span>
-              <span className="save-total">
-                <input
-                  className="save-total__input"
-                  value={totalText}
-                  onChange={(e) => setTotalText(e.target.value)}
-                  placeholder="0,00"
-                  inputMode="decimal"
-                />
-                <span className="save-total__euro">€</span>
-              </span>
-            </label>
-          </div>
-
-          <div className="save-sheet__footer">
+          <div className="save-sheet__footer modal-sheet__foot">
             <button
               type="button"
               className="save-sheet__save"

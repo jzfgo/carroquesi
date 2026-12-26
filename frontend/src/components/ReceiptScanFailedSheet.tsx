@@ -20,7 +20,7 @@ export function ReceiptScanFailedSheet({
     : 'No se pudo procesar el ticket'
   return (
     <Sheet className="rill" label={title} onClose={onClose}>
-      <div className="rill-head">
+      <div className="rill-head modal-sheet__body">
         <span className="rill-head__thumb" aria-hidden>
           <ImageOff size={20} strokeWidth={1.8} />
         </span>
@@ -32,7 +32,7 @@ export function ReceiptScanFailedSheet({
         </span>
       </div>
 
-      <div className="rill-actions">
+      <div className="rill-actions modal-sheet__foot">
         <button
           type="button"
           className="rill-btn rill-btn--primary"
