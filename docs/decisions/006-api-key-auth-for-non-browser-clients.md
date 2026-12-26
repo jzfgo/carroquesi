@@ -1,7 +1,26 @@
 # ADR-006: Static per-user API keys for non-browser clients
 
-**Status:** Accepted, storage design amended 2026-07-17, scope tradeoffs re-accepted 2026-12-08  
+**Status:** Retired 2026-12-26  
 **Date:** 2026-07-16
+
+## Retired (2026-12-26)
+
+The Siri shortcut and its API keys are gone: the `X-Api-Key` path, the
+`/account/api-key` and `/shortcuts` routes, the signed `cqs.shortcut`, its build
+script and the `api_keys` table. Firebase sign-in is the only way in.
+
+- **Setup was too hard.** Download, install, grant access and paste a key. Most
+  of that is Apple's model, so we could not remove it.
+- **Nobody used it.** Production held two keys, and neither had been used since
+  2026-07-17.
+- **The key was a cost with no return.** It opened almost the whole account and
+  never expired.
+
+A native iOS app is the way back to Siri. It signs in with Firebase and reads
+real list ids, so it needs neither a static key nor the `"default"` alias of
+[ADR-007](007-per-user-default-list.md).
+
+The rest of this record is the design as it was, kept for its reasons.
 
 ## Context
 

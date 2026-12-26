@@ -1,7 +1,18 @@
 # ADR-007: Explicit per-user default list
 
-**Status:** Accepted  
+**Status:** Accepted, `"default"` alias retired 2026-12-26  
 **Date:** 2026-07-18
+
+## Amendment (2026-12-26): the flag stays, the alias goes
+
+The Siri shortcut is retired ([ADR-006](006-api-key-auth-for-non-browser-clients.md)),
+and it was the only client of `list_id="default"`. So the resolver
+(`require_member_or_default`) and the setup gate (409 `no_default_list`) are gone.
+
+The default list itself stays as decided below: the flag on `list_members`, one
+per user, assigned on the first list, never promoted, and moved with
+`PUT /lists/{list_id}/default`. The app only shows it. A client that needs the
+default reads `is_default` from `GET /lists` and uses the real id.
 
 ## Context
 

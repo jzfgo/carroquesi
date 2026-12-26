@@ -70,30 +70,6 @@ async function apiFetch(
   return res.json()
 }
 
-export function shortcutFileUrl(): string {
-  return `${BACKEND_URL}/shortcuts/cqs.shortcut`
-}
-
-export function openShortcutImport(): void {
-  window.location.href = shortcutFileUrl()
-}
-
-export function issueApiKey(
-  getToken: () => Promise<string>,
-): Promise<{ key: string | null; created: boolean }> {
-  return apiFetch(getToken, '/account/api-key', {
-    method: 'POST',
-  }) as Promise<{ key: string | null; created: boolean }>
-}
-
-export function regenerateApiKey(
-  getToken: () => Promise<string>,
-): Promise<{ key: string; regenerated_at: string }> {
-  return apiFetch(getToken, '/account/api-key/regenerate', {
-    method: 'POST',
-  }) as Promise<{ key: string; regenerated_at: string }>
-}
-
 export function syncUser(getToken: () => Promise<string>) {
   return apiFetch(getToken, '/auth/sync', { method: 'POST' })
 }

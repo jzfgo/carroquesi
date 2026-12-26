@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from sqlmodel import col, select
 
 from app.db.models import List, ListItem, ListMember
-from app.dependencies import CurrentSession, CurrentUser, MemberDep, MemberOrDefaultDep
+from app.dependencies import CurrentSession, CurrentUser, MemberDep
 from app.schemas.due_suggestions import DueSuggestionRead
 from app.schemas.lists import ListUpdatedAtRead
 from app.schemas.suggestions import ElsewhereMatchRead, SuggestionRead
@@ -111,7 +111,7 @@ router.get("/lists/{list_id}/items/elsewhere", response_model=ElsewhereMatchRead
 
 
 def get_due_suggestions(
-    list_and_user: MemberOrDefaultDep,
+    list_and_user: MemberDep,
     session: CurrentSession,
 ):
     lst, _ = list_and_user

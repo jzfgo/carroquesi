@@ -317,16 +317,6 @@ class UserFeature(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_now)
 
 
-class ApiKey(SQLModel, table=True):
-    __tablename__ = "api_keys"
-
-    id: str = Field(default_factory=_uuid, primary_key=True)
-    user_id: str = Field(foreign_key="users.id", unique=True)
-    key_hash: str = Field(unique=True, index=True)
-    last_used_at: datetime | None = None
-    created_at: datetime = Field(default_factory=_now)
-
-
 class PushToken(SQLModel, table=True):
     __tablename__ = "push_tokens"
 

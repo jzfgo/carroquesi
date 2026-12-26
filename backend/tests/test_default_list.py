@@ -11,7 +11,6 @@ from app.services.default_list import (
     backfill_all_defaults,
     ensure_default,
     has_default,
-    resolve_default,
     set_default,
 )
 
@@ -153,9 +152,6 @@ def test_set_default_moves_the_default_whatever_the_row_order(session: Session):
     set_default(session, user.id, by_id[0].list_id)
     session.flush()
 
-    default = resolve_default(session, user.id)
-    assert default is not None
-    assert default.id == by_id[0].list_id
     assert _defaults(session, user.id) == [by_id[0].list_id]
 
 

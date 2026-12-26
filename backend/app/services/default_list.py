@@ -38,14 +38,6 @@ def set_default(session: Session, user_id: str, list_id: str) -> None:
     )
 
 
-def resolve_default(session: Session, user_id: str) -> List | None:
-    return session.exec(
-        select(List)
-        .join(ListMember, col(ListMember.list_id) == List.id)
-        .where(ListMember.user_id == user_id, col(ListMember.is_default).is_(True))
-    ).first()
-
-
 def backfill_all_defaults(session: Session) -> int:
     user_ids = session.exec(select(ListMember.user_id).distinct()).all()
     assigned = 0
