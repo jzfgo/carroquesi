@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Confirmar: eliminar la compra</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&amp;family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1a3fa0}a:hover{color:#2c56c1}
+button{all:unset;box-sizing:border-box;cursor:pointer}
+button:focus-visible{outline:2px solid #1a3fa0;outline-offset:2px}
+.h{margin:0;font:400 22px/1.2 'Bree Serif',Georgia,serif;color:#15161b}
+.sub{margin:2px 0 0;font-size:13px;line-height:1.4;color:#666976}
+.lb{font-size:11px;line-height:1.5;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#666976}
+.fb{display:flex;flex-direction:column;gap:8px;min-width:0}
+.box{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:1px solid #b9b9ba;border-radius:10px;background:#e6e6e7;font-size:15px;font-weight:500;color:#15161b}
+.box input{all:unset;flex:1;width:100%;min-width:0}
+.i{flex:none;display:block;fill:none;stroke:#666976;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.del{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;font-size:14px;line-height:1;font-weight:500;color:#c0392b}
+.cta{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;font-size:15px;line-height:1;font-weight:600}
+.what{font-size:15px;line-height:1.4;font-weight:600;color:#15161b}
+.meta{font-size:13px;line-height:1.4;color:#666976}
+.warn{margin:0;font-size:14px;line-height:1.45;color:#353742}
+</style>
+</helmet>
+<div style="width:402px;height:280px;box-sizing:border-box;background:#efeff0;padding-top:24px;font-family:'Geist',system-ui,sans-serif">
+<div style="height:256px;box-sizing:border-box;background:#ffffff;border-radius:16px 16px 0 0;box-shadow:0 -1px 3px rgb(21 22 27 / 8%);overflow:hidden">
+<div style="display:flex;justify-content:center;align-items:center;height:28px"><span style="width:36px;height:4px;border-radius:2px;background:#b9b9ba"></span></div>
+<div style="padding:0 16px">
+<h1 class="h">¿Eliminar esta compra?</h1>
+<div style="display:flex;flex-direction:column;gap:2px;padding-top:16px"><span class="what">Mercadona</span><span class="meta">sáb 19 dic · 12 productos · 47,83 €</span></div>
+<p class="warn" style="padding-top:16px">Se borrarán también sus productos y sus precios. Esta acción no se puede deshacer.</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:24px"><button class="cta" style="border:1px solid #b9b9ba;color:#353742">Cancelar</button><button class="cta" style="background:#c0392b;color:#ffffff">Eliminar</button></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":402,"height":280}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

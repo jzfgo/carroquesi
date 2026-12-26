@@ -1,0 +1,46 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-26T23:23:00Z"
+  },
+  "title": "Eliminar una compra · JAV-487",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "corregir.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 402,
+      "h": 414,
+      "title": "1 · Corregir la compra, con «Eliminar compra»"
+    },
+    "confirmar.dc.html": {
+      "x": 482,
+      "y": 0,
+      "w": 402,
+      "h": 280,
+      "title": "2 · Confirmación, en el mismo sheet"
+    },
+    "confirmar-vacia.dc.html": {
+      "x": 964,
+      "y": 0,
+      "w": 402,
+      "h": 260,
+      "title": "3 · Confirmación: sin tienda, sin productos ni total"
+    }
+  },
+  "order": ["corregir.dc.html", "confirmar.dc.html", "confirmar-vacia.dc.html"],
+  "notes": {
+    "n487a": {
+      "x": 1446,
+      "y": 0,
+      "w": 360,
+      "fill": "orange",
+      "text": "Aprobado (27 dic 2026). «Eliminar compra» va debajo de «Guardar cambios», lo último del sheet. Los dos forman el pie, que queda fijo abajo (JAV-482). Mismo estilo que «Eliminar lista».\n\nCancelar vuelve a (1) con los cambios sin guardar. Los datos de la confirmación son los guardados, no los del formulario. Lo que falte (total, productos) no se menciona como error."
+    }
+  },
+  "designSystems": []
+}
