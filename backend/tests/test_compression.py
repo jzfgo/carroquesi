@@ -33,3 +33,10 @@ def test_compressed_response_keeps_the_cors_headers(api: TestClient):
     assert response.headers["content-encoding"] == "gzip"
     assert response.headers["access-control-allow-origin"] == origin
     assert "Accept-Encoding" in response.headers["vary"]
+
+
+def test_small_response_is_not_compressed(api: TestClient):
+    response = api.get("/health", headers={"Accept-Encoding": "gzip"})
+
+    assert response.status_code == 200
+    assert "content-encoding" not in response.headers
