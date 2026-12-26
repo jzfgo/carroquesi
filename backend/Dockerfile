@@ -34,6 +34,6 @@ ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8080
 
-# Run migrations then start the server.
-# Alembic is idempotent — won't re-apply already-applied migrations.
-CMD alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8080
+# Starts the server only. Each deploy first runs `alembic upgrade head` once,
+# with this same image (see .github/workflows/deploy-backend.yml).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

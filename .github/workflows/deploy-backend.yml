@@ -28,6 +28,12 @@ on:
   # Pick the branch in the dispatch UI; the environment follows the ref.
   workflow_dispatch:
 
+# One deploy at a time per environment, so two migrations never overlap. A
+# running deploy is never cancelled: that could stop it halfway.
+concurrency:
+  group: deploy-backend-${{ github.ref_name == 'main' && 'production' || 'staging' }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -66,6 +72,29 @@ jobs:
           docker build -t "$IMAGE" ./backend
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      # Runs before the service changes: if it fails, the current revision keeps
+      # serving. It is a Cloud Run job, not a command on this runner, because
+      # this repo's Actions logs are public and a failed migration can print rows.
+      - name: Migrate the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JOB: ${{ vars.CLOUDRUN_SERVICE }}-migrate
+          REGION: ${{ vars.GCP_REGION }}
+        run: |
+          if ! gcloud run jobs deploy "$JOB" \
+            --region "$REGION" \
+            --image "$IMAGE" \
+            --command alembic \
+            --args upgrade,head \
+            --set-env-vars "^@@^DATABASE_URL=${DATABASE_URL}" \
+            --max-retries 0 \
+            --task-timeout 10m \
+            --wait \
+            --quiet; then
+            echo "::error::The migration failed, so the service was not deployed. Read the logs of the Cloud Run job ${JOB} in Google Cloud."
+            exit 1
+          fi
 
       - uses: google-github-actions/deploy-cloudrun@v3
         with:
