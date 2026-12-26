@@ -44,7 +44,9 @@ After a leak, do step 5 first.
 4. Check what the secret is for (last column of the table).
 5. At the provider, disable the old key, check again, then delete it. For
    `firebase-credentials`, also disable the old version in Secret Manager.
-   Overwriting a GitHub secret does not revoke the old value.
+   Overwriting a GitHub secret does not revoke a provider's key. Two kinds have
+   nothing to disable: a string you made yourself ends with the deploy, and a
+   database password ends with its reset.
 
 ## The secrets
 
@@ -67,11 +69,9 @@ After a leak, do step 5 first.
 - **`DATABASE_URL`.** There is no overlap: the old password stops working for
   new connections at the reset, so store the new URL and deploy right away. On
   Neon a reset applies to one branch only, so do it on each branch. Open
-  sessions stay connected until the compute restarts. Neon
-  does not always keep a branch's own password when the branch is reset from
-  its parent. If staging stops connecting after `just staging-db-reset`, reset
-  the role's password on the staging branch, store the new URL in the Staging
-  secret and deploy staging.
+  sessions stay connected until the compute restarts. If staging stops
+  connecting after `just staging-db-reset`, reset the role's password on the
+  staging branch, store the new URL in the Staging secret and deploy staging.
 - **`firebase-credentials`.** It is in Google Secret Manager, not in GitHub.
   Add a new version of the secret there. The app reads the file once and keeps
   it, so it needs a deploy all the same. Staging and production use the same
@@ -79,11 +79,10 @@ After a leak, do step 5 first.
   deploy both before you disable the old key. The key also signs the receipt
   links ([ADR-015](decisions/015-gcs-receipt-storage-signed-urls.md)). A local
   `firebase-credentials.json` made from the old key needs replacing too.
-- **The trigger tokens.** Each scheduler job sends the same value in its
+- **The trigger tokens.** Each scheduler job sends its own token in the
   `X-Trigger-Token` header. Change it there right after the deploy, in every
-  environment you rotate. A missed
-  report run is safe: the next one sends what is pending
-  ([ADR-018](decisions/018-scheduled-jobs-via-a-token-guarded-endpoint.md)).
+  environment you rotate. A missed report run is safe: the next one sends what
+  is pending ([ADR-018](decisions/018-scheduled-jobs-via-a-token-guarded-endpoint.md)).
 - **`EMAIL_TOKEN_SECRET`.** Rotate it only after a leak. A leaked one can only
   stop reports ([ADR-020](decisions/020-email-over-plain-smtp.md)).
 
