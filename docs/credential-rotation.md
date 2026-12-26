@@ -13,9 +13,9 @@ add a value, an account address, a rotation date or a known weakness here.
   providers let two keys live at the same time. The database password and the
   shared tokens do not.
 - **A new secret of the app does nothing until a deploy.** GitHub passes
-  secrets to a deploy, and Cloud Run keeps them in that revision. The two
-  review secrets, `CLAUDE_CODE_OAUTH_TOKEN` and `GEMINI_API_KEY`, need no
-  deploy: the next workflow run reads them.
+  secrets to a deploy, and Cloud Run keeps them in that revision and in the
+  migration job. The two review secrets, `CLAUDE_CODE_OAUTH_TOKEN` and
+  `GEMINI_API_KEY`, need no deploy: the next workflow run reads them.
 - **A person does it, not an agent.** The value must not pass through an
   agent's context.
 - **Do not put a value on the command line.** It stays in the shell history.

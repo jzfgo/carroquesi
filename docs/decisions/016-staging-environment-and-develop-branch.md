@@ -29,8 +29,9 @@ A staging deployment fed by a `develop` branch:
   delete production files).
 - The staging DB is a Neon branch of production, reset on demand
   (`just staging-db-reset`). The reset scrubs `push_tokens`: the copy holds
-  real FCM tokens and staging shares the prod sender. Each post-reset deploy
-  re-runs `alembic upgrade head` — a rehearsal of the next production release.
+  real FCM tokens and staging shares the prod sender. The reset then starts a
+  staging deploy, whose migration job runs `alembic upgrade head` on the fresh
+  copy — a rehearsal of the next production release.
 - Access gate: `WAITLIST_ENABLED=true` with nobody granted. The waitlist
   gates new-user creation only, so users copied from production sign in
   normally; strangers hit the wall.
