@@ -83,8 +83,8 @@ changelog:
 # Reset the staging DB from production and scrub device tokens. The copy
 # holds real FCM tokens and staging shares the prod sender — without the
 # DELETE, staging tests could notify real phones. The copy has production's
-# schema, so it ends by starting a staging deploy, which migrates it (the
-# migration rehearsal). Staging can fail until that deploy ends.
+# schema, so it then runs a staging deploy, which migrates it (the migration
+# rehearsal), and waits for it. Staging can fail until that deploy ends.
 staging-db-reset:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -95,7 +95,8 @@ staging-db-reset:
     # run leaves staging unscrubbed: re-run before using staging.
     staging_url="$(neonctl connection-string staging --project-id "$NEON_PROJECT_ID")"
     psql "$staging_url" -c 'DELETE FROM push_tokens;'
-    gh workflow run deploy-backend.yml --ref develop
+    run_url="$(gh workflow run deploy-backend.yml --ref develop)"
+    gh run watch "${run_url##*/}" --compact --exit-status
 
 alias ss := servers-status
 alias sk := servers-kill

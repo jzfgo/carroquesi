@@ -156,6 +156,8 @@ The backend image does not migrate the database when it starts. Before each new 
 docker run --rm -e DATABASE_URL <image> alembic upgrade head
 ```
 
+If the database runs on the same machine, add `--network host`.
+
 The canonical deployment does this in `.github/workflows/deploy-backend.yml`, as a Cloud Run job.
 
 Whatever you deploy on, the backup policy for it is yours to own. [ADR-008](docs/decisions/008-database-backup-policy.md) documents the canonical deployment's; the Neon commands won't apply elsewhere, but the decision structure does.

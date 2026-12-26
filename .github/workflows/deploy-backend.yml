@@ -11,7 +11,9 @@ name: Deploy Backend
 #   SMTP_HOST, SMTP_PORT, SMTP_USER, EMAIL_FROM, EMAIL_REDIRECT_TO, ADMIN_NOTIFICATION_EMAIL  (email; empty host = off)
 #   CLASSIFY_MODEL, GOOGLE_CLOUD_LOCATION  (product classification; empty model = AI step off)
 #   RECEIPT_MODEL  (reads receipts; empty = scanning off)
-#   Secrets: SMTP_PASSWORD, EMAIL_TOKEN_SECRET, REPORT_TRIGGER_TOKEN, CLASSIFY_TRIGGER_TOKEN
+#   Secrets: DATABASE_URL, GCP_SA_KEY (its account needs roles/run.admin
+#   to deploy the service and run the migration job),
+#   SMTP_PASSWORD, EMAIL_TOKEN_SECRET, REPORT_TRIGGER_TOKEN, CLASSIFY_TRIGGER_TOKEN
 #   (the same names exist in both the Production and Staging environments)
 
 on:
@@ -29,7 +31,8 @@ on:
   workflow_dispatch:
 
 # One deploy at a time per environment, so two migrations never overlap. A
-# running deploy is never cancelled: that could stop it halfway.
+# running deploy is never cancelled: that could stop it halfway. A waiting one
+# is dropped when a newer one arrives.
 concurrency:
   group: deploy-backend-${{ github.ref_name == 'main' && 'production' || 'staging' }}
   cancel-in-progress: false
