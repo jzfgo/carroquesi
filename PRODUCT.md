@@ -20,7 +20,7 @@ There is one privileged role, `is_admin`, carried as a Firebase custom claim rat
 
 CarroQueSí is a collaborative grocery list. A list is shared by its members; anyone can add items, anyone can mark them purchased, and everyone sees the change within seconds. On top of that base it remembers: what the list's members rebuy and when it is due again, what each item cost, and where.
 
-**The honest statement of what this project is:** its primary deliverable is *craft and the writing that comes out of it* — shipping quality, the engineering decisions, and the public writeups (Siri Shortcuts, receipt AI, the sync model). Real users exist and are served properly, but user growth is not the success metric.
+**The honest statement of what this project is:** its primary deliverable is *craft and the writing that comes out of it* — shipping quality, the engineering decisions, and the public writeups (receipt AI, the sync model). Real users exist and are served properly, but user growth is not the success metric.
 
 That does not soften the design bar; it sets it. The measure of the craft is whether a non-technical family member succeeds with the app **unaided**. A feature only the maintainer would use is feature creep, not a feature — this test was applied explicitly in 2026-07 to drop MCP integration from tracked goals. Design work is judged against that bar, not against a demo.
 
