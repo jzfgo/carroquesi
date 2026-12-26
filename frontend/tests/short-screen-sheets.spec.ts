@@ -136,6 +136,28 @@ for (const height of [640, 400]) {
     ).toBeInViewport({ ratio: 1 })
   })
 
+  test(`the members keep «Salir de esta lista» under the invite at ${height}px`, async ({
+    page,
+  }) => {
+    await openList(page, height)
+    await page.getByRole('button', { name: 'Abrir menú' }).click()
+    await page
+      .locator('.list-action-sheet')
+      .getByRole('button', { name: /Miembros/ })
+      .click()
+    const sheet = page.locator('.list-members-sheet')
+    const invite = sheet.getByRole('button', {
+      name: 'Copiar enlace de invitación',
+    })
+    const leave = sheet.getByRole('button', { name: 'Salir de esta lista' })
+    await expect(leave).toBeVisible()
+    await expectFixedFooter(sheet, invite)
+    await expectFixedFooter(sheet, leave)
+    const inviteBox = await invite.boundingBox()
+    const leaveBox = await leave.boundingBox()
+    expect(inviteBox!.y + inviteBox!.height).toBeLessThanOrEqual(leaveBox!.y)
+  })
+
   test(`every container suggestion can be reached at ${height}px`, async ({
     page,
   }) => {
@@ -195,8 +217,8 @@ test('tapping outside closes the suggestions, never the sheet', async ({
   await field.fill('bo')
   await expect(list).toBeVisible()
   const listBox = await list.boundingBox()
-  const fieldBox = await field.boundingBox()
-  expect(fieldBox!.y - listBox!.y - listBox!.height).toBeCloseTo(4, 0)
+  const anchorBox = await sheet.locator('.pack-field__anchor').boundingBox()
+  expect(anchorBox!.y - listBox!.y - listBox!.height).toBeCloseTo(4, 0)
 
   await page.mouse.click(180, 10)
   await expect(list).toBeHidden()
