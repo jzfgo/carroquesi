@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.39.3] — 2026-12-26
+
+### Fixed
+- **backend:** Migrate once per deploy, not at every container start (JAV-24) (#780)
+
+
+---
 ## [0.39.2] — 2026-12-26
 
 ### Changed

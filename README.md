@@ -150,4 +150,16 @@ For reference, the **canonical deployment** (the one the maintainer runs) uses:
 
 **Firebase Auth is the one genuine exception.** It is a dependency, not a deployment choice: the backend validates Firebase ID tokens via the Admin SDK ([ADR-002](docs/decisions/002-firebase-auth-only-postgres-for-data.md)), so a Firebase project is required no matter where you host. Firebase *Hosting* is not required — the two are independent despite the shared name.
 
+The backend image does not migrate the database when it starts. Before each new version, run its migrations once with the same image, and `DATABASE_URL` set in your shell:
+
+```bash
+docker run --rm -e DATABASE_URL <image> alembic upgrade head
+```
+
+If the database runs on the same machine, add `--network host`. On Docker Desktop, use `host.docker.internal` as the host in `DATABASE_URL` instead.
+
+The canonical deployment does this in `.github/workflows/deploy-backend.yml`, as a Cloud Run job.
+
 Whatever you deploy on, the backup policy for it is yours to own. [ADR-008](docs/decisions/008-database-backup-policy.md) documents the canonical deployment's; the Neon commands won't apply elsewhere, but the decision structure does.
+
+To replace a leaked or old secret, follow [docs/credential-rotation.md](docs/credential-rotation.md).

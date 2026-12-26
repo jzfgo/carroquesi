@@ -82,8 +82,9 @@ changelog:
 
 # Reset the staging DB from production and scrub device tokens. The copy
 # holds real FCM tokens and staging shares the prod sender — without the
-# DELETE, staging tests could notify real phones. The next staging deploy
-# re-runs alembic against the fresh branch (the migration rehearsal).
+# DELETE, staging tests could notify real phones. The copy has production's
+# schema, so it then runs a staging deploy, which migrates it (the migration
+# rehearsal), and waits for it. Staging can fail until that deploy ends.
 staging-db-reset:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -94,6 +95,12 @@ staging-db-reset:
     # run leaves staging unscrubbed: re-run before using staging.
     staging_url="$(neonctl connection-string staging --project-id "$NEON_PROJECT_ID")"
     psql "$staging_url" -c 'DELETE FROM push_tokens;'
+    run_url="$(gh workflow run deploy-backend.yml --ref develop)"
+    if [[ -z "$run_url" ]]; then
+        echo "The staging deploy started, but gh returned no run URL. Find it with: gh run list --workflow deploy-backend.yml" >&2
+        exit 1
+    fi
+    gh run watch "${run_url##*/}" --compact --exit-status
 
 alias ss := servers-status
 alias sk := servers-kill
