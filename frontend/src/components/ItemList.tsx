@@ -30,7 +30,6 @@ interface Props {
   onClone?: (itemId: string) => void
   pendingCost?: CostSummary | null
   totalItems?: number
-  footer?: ReactNode
   stack?: ReactNode
   displayStore?: (raw: string) => string
   onCloseTrip?: () => void
@@ -75,7 +74,6 @@ export function ItemList({
   onClone,
   pendingCost,
   totalItems,
-  footer,
   stack,
   displayStore = (raw) => raw,
   onCloseTrip,
@@ -321,8 +319,6 @@ export function ItemList({
           </div>
         )}
       </section>
-      {footer}
-
       {stack}
     </div>
   )
