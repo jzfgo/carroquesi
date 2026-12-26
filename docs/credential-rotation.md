@@ -12,8 +12,10 @@ add a value, an account address, a rotation date or a known weakness here.
 - **Otherwise, add the new secret before you remove the old one.** Most
   providers let two keys live at the same time. The database password and the
   shared tokens do not.
-- **A new secret does nothing until a deploy.** GitHub passes secrets to a
-  deploy, and Cloud Run keeps them in that revision.
+- **A new secret of the app does nothing until a deploy.** GitHub passes
+  secrets to a deploy, and Cloud Run keeps them in that revision. The two
+  review secrets, `CLAUDE_CODE_OAUTH_TOKEN` and `GEMINI_API_KEY`, need no
+  deploy: the next workflow run reads them.
 - **A person does it, not an agent.** The value must not pass through an
   agent's context.
 - **Do not put a value on the command line.** It stays in the shell history.
@@ -33,7 +35,7 @@ After a leak, do step 5 first.
    gh secret set NAME --env <environment>   # Production or Staging
    ```
 
-3. Deploy. Staging first, then production:
+3. Deploy, unless it is a review secret. Staging first, then production:
 
    ```bash
    gh workflow run deploy-backend.yml --ref develop
