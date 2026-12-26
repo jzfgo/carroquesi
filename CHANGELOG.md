@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.39.2] — 2026-12-26
+
+### Changed
+- **backend:** Compress API responses (#775)
+
+
+### Fixed
+- **frontend:** Stop loading trips that were deleted (#774)
+
+
+---
 ## [0.39.1] — 2026-12-26
 
 ### Fixed
