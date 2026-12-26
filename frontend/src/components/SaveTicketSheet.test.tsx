@@ -1,13 +1,26 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { manualPurchase, patchPurchase } from '../lib/api'
+import {
+  ApiError,
+  deletePurchase,
+  manualPurchase,
+  patchPurchase,
+} from '../lib/api'
+import { isOnline } from '../lib/connectivity'
 import { formatFigure } from '../lib/formatPrice'
 import { tripDateInput } from '../lib/itemCost'
 import type { PurchaseSummary } from '../types'
 import { SaveTicketSheet } from './SaveTicketSheet'
 import { ADD_STORE } from './StoreSelect'
 
-vi.mock('../lib/api', () => ({
+vi.mock('../lib/connectivity', async (original) => ({
+  ...(await original<typeof import('../lib/connectivity')>()),
+  isOnline: vi.fn(() => true),
+}))
+
+vi.mock('../lib/api', async (original) => ({
+  ApiError: (await original<typeof import('../lib/api')>()).ApiError,
+  deletePurchase: vi.fn(() => Promise.resolve()),
   manualPurchase: vi.fn(() => Promise.resolve({})),
   patchPurchase: vi.fn(() => Promise.resolve({})),
 }))
@@ -311,4 +324,145 @@ test('a manual save sends a renamed store by its raw spelling', async () => {
 test('a total with sub-cent digits reads as unchanged when the sheet opens', () => {
   renderSheet({ trip: makeTrip({ total: 12.345 }) })
   expect(saveChanges()).toBeDisabled()
+})
+
+function renderDeletable(over: Partial<PurchaseSummary> = {}) {
+  vi.mocked(deletePurchase).mockReset().mockResolvedValue(undefined)
+  vi.mocked(isOnline).mockReturnValue(true)
+  const onDeleted = vi.fn()
+  const showToast = vi.fn()
+  const onListSuspect = vi.fn()
+  const { onDone, onClose } = renderSheet({
+    trip: makeTrip(over),
+    onDeleted,
+    onListSuspect,
+    showToast,
+  })
+  return { onDeleted, onListSuspect, showToast, onDone, onClose }
+}
+
+const askToDelete = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar compra' }))
+
+const confirmDelete = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+test('saving a new ticket offers no deletion', () => {
+  renderSheet({ onDeleted: vi.fn() })
+  expect(screen.queryByText('Eliminar compra')).not.toBeInTheDocument()
+})
+
+test('the confirmation names the saved purchase, not the unsaved edits', () => {
+  renderDeletable({ opened_at: '2025-07-21T09:00:00Z' })
+  typeTotal('99')
+  askToDelete()
+  expect(
+    screen.getByRole('dialog', { name: '¿Eliminar esta compra?' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('Lidl')).toBeInTheDocument()
+  expect(
+    screen.getByText(`lun 21 jul 2025 · 2 productos · ${formatFigure(10)} €`),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'Se borrarán también sus productos y sus precios. Esta acción no se puede deshacer.',
+    ),
+  ).toBeInTheDocument()
+  expect(deletePurchase).not.toHaveBeenCalled()
+})
+
+test('an empty purchase with no store or total says so', () => {
+  renderDeletable({
+    opened_at: '2025-07-21T09:00:00Z',
+    store: null,
+    total: null,
+    line_count: 0,
+  })
+  askToDelete()
+  expect(screen.getByText('Sin tienda')).toBeInTheDocument()
+  expect(
+    screen.getByText('lun 21 jul 2025 · sin productos'),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText('Esta acción no se puede deshacer.'),
+  ).toBeInTheDocument()
+})
+
+test('one line is counted in the singular', () => {
+  renderDeletable({ line_count: 1 })
+  askToDelete()
+  expect(screen.getByText(/ · 1 producto · /)).toBeInTheDocument()
+})
+
+test.each([
+  [
+    'Cancelar',
+    () => fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })),
+  ],
+  ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+])('%s goes back with the edits and the focus in place', (_, goBack) => {
+  const { onClose } = renderDeletable()
+  typeTotal('12,5')
+  askToDelete()
+  expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+  goBack()
+  expect(screen.getByPlaceholderText<HTMLInputElement>('0,00').value).toBe(
+    '12,5',
+  )
+  expect(screen.getByRole('button', { name: 'Eliminar compra' })).toHaveFocus()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(deletePurchase).not.toHaveBeenCalled()
+})
+
+test('confirming deletes the purchase once and reports it', async () => {
+  const { onDeleted, onDone } = renderDeletable()
+  askToDelete()
+  confirmDelete()
+  expect(screen.getByRole('button', { name: 'Eliminando…' })).toBeDisabled()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByText('Eliminando…')).toBeInTheDocument()
+  await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce())
+  expect(deletePurchase).toHaveBeenCalledExactlyOnceWith(getToken, 'l1', 'p1')
+  expect(onDone).not.toHaveBeenCalled()
+})
+
+test('a purchase that is already gone counts as deleted', async () => {
+  const { onDeleted, showToast } = renderDeletable()
+  vi.mocked(deletePurchase).mockRejectedValue(new ApiError(404, 'gone'))
+  askToDelete()
+  confirmDelete()
+  await waitFor(() => expect(onDeleted).toHaveBeenCalled())
+  expect(showToast).not.toHaveBeenCalled()
+})
+
+test('a failed deletion says so and stays on the confirmation', async () => {
+  const { onDeleted, showToast } = renderDeletable()
+  vi.mocked(deletePurchase).mockRejectedValue(new ApiError(500, 'boom'))
+  askToDelete()
+  confirmDelete()
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith('No se pudo eliminar la compra'),
+  )
+  expect(screen.getByRole('button', { name: 'Eliminar' })).toBeEnabled()
+  expect(onDeleted).not.toHaveBeenCalled()
+})
+
+test('a refused deletion asks whether the list is still the user’s', async () => {
+  const { onDeleted, onListSuspect } = renderDeletable()
+  vi.mocked(deletePurchase).mockRejectedValue(new ApiError(403, 'no'))
+  askToDelete()
+  confirmDelete()
+  await waitFor(() => expect(onListSuspect).toHaveBeenCalledOnce())
+  expect(onDeleted).not.toHaveBeenCalled()
+})
+
+test('offline deletes nothing', () => {
+  const { showToast } = renderDeletable()
+  vi.mocked(isOnline).mockReturnValue(false)
+  askToDelete()
+  confirmDelete()
+  expect(showToast).toHaveBeenCalledWith('Sin conexión')
+  expect(deletePurchase).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Eliminar' })).toBeEnabled()
+  vi.mocked(isOnline).mockReturnValue(true)
 })

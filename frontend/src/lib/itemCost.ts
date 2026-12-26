@@ -170,6 +170,19 @@ export function tripDateLabel(openedAt: string, proto: boolean): string {
   })
 }
 
+export function tripDayLabel(openedAt: string): string {
+  const d = parseServerInstant(openedAt)
+  const weekday = d.toLocaleDateString('es', { weekday: 'short' })
+  const day = d.toLocaleDateString('es', {
+    day: 'numeric',
+    month: 'short',
+    ...(d.getFullYear() === new Date().getFullYear()
+      ? {}
+      : { year: 'numeric' }),
+  })
+  return `${weekday} ${day}`
+}
+
 export function tripDateInput(openedAt: string): string {
   const d = parseServerInstant(openedAt)
   const p = (n: number) => String(n).padStart(2, '0')
