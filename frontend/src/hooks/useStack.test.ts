@@ -212,3 +212,26 @@ test('loading more leaves the stack as it is when the answer brings nothing new'
 
   expect(result.current.trips).toBe(before)
 })
+
+test('trips loaded late never replace the ones a refresh brought meanwhile', async () => {
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page(...ids(1, 12)),
+    total: 13,
+  })
+  const { result } = renderStackHook({ listId: 'l1' })
+  await waitFor(() => expect(result.current.hasMore).toBe(true))
+
+  const late = deferred<PurchasePage>()
+  vi.mocked(getPurchases).mockReturnValueOnce(late.promise)
+  act(() => result.current.loadMore())
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page('t0', ...ids(1, 11)),
+    total: 14,
+  })
+  await act(() => result.current.refresh())
+  const refreshed = result.current.trips
+
+  await act(async () => late.resolve({ ...page('t12', 't13'), total: 13 }))
+  expect(result.current.trips).toBe(refreshed)
+  expect(result.current.total).toBe(14)
+})
