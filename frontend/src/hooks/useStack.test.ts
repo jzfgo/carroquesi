@@ -176,6 +176,25 @@ test('loading more takes the lower total along with the trips it adds', async ()
   expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 13))
 })
 
+test('loading more keeps its total when a trip was added on top meanwhile', async () => {
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page(...ids(1, 12)),
+    total: 13,
+  })
+  const { result } = renderStackHook({ listId: 'l1' })
+  await waitFor(() => expect(result.current.hasMore).toBe(true))
+
+  vi.mocked(getPurchases).mockResolvedValueOnce({
+    ...page('t12', 't13'),
+    total: 14,
+  })
+  await act(async () => result.current.loadMore())
+
+  expect(result.current.total).toBe(13)
+  expect(result.current.hasMore).toBe(false)
+  expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 13))
+})
+
 test('a refresh after loading more still makes room for a trip added on top', async () => {
   vi.mocked(getPurchases).mockResolvedValueOnce({
     ...page(...ids(1, 12)),
