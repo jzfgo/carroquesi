@@ -151,3 +151,5 @@ For reference, the **canonical deployment** (the one the maintainer runs) uses:
 **Firebase Auth is the one genuine exception.** It is a dependency, not a deployment choice: the backend validates Firebase ID tokens via the Admin SDK ([ADR-002](docs/decisions/002-firebase-auth-only-postgres-for-data.md)), so a Firebase project is required no matter where you host. Firebase *Hosting* is not required — the two are independent despite the shared name.
 
 Whatever you deploy on, the backup policy for it is yours to own. [ADR-008](docs/decisions/008-database-backup-policy.md) documents the canonical deployment's; the Neon commands won't apply elsewhere, but the decision structure does.
+
+To replace a leaked or old secret, follow [docs/credential-rotation.md](docs/credential-rotation.md).
