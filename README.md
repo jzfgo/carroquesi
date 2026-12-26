@@ -156,7 +156,7 @@ The backend image does not migrate the database when it starts. Before each new 
 docker run --rm -e DATABASE_URL <image> alembic upgrade head
 ```
 
-If the database runs on the same machine, add `--network host`.
+If the database runs on the same machine, add `--network host`. On Docker Desktop, use `host.docker.internal` as the host in `DATABASE_URL` instead.
 
 The canonical deployment does this in `.github/workflows/deploy-backend.yml`, as a Cloud Run job.
 

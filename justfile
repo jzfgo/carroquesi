@@ -96,6 +96,10 @@ staging-db-reset:
     staging_url="$(neonctl connection-string staging --project-id "$NEON_PROJECT_ID")"
     psql "$staging_url" -c 'DELETE FROM push_tokens;'
     run_url="$(gh workflow run deploy-backend.yml --ref develop)"
+    if [[ -z "$run_url" ]]; then
+        echo "The staging deploy started, but gh returned no run URL. Find it with: gh run list --workflow deploy-backend.yml" >&2
+        exit 1
+    fi
     gh run watch "${run_url##*/}" --compact --exit-status
 
 alias ss := servers-status
