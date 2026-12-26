@@ -10,7 +10,6 @@ import * as reactRouter from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
 import * as FeatureFlagsContext from '../contexts/FeatureFlagsContext'
-import * as useApplePlatformModule from '../hooks/useApplePlatform'
 import * as usePWAInstallModule from '../hooks/usePWAInstall'
 import * as api from '../lib/api'
 import { reportRequestOutcome } from '../lib/connectivity'
@@ -33,7 +32,6 @@ vi.mock('react-router-dom', async (importOriginal) => {
   }
 })
 vi.mock('../hooks/usePWAInstall')
-vi.mock('../hooks/useApplePlatform')
 
 const mockGetToken = vi.fn(async () => 'token')
 const mockSignOut = vi.fn(async () => undefined)
@@ -88,16 +86,6 @@ beforeEach(() => {
     isIOS: false,
     promptInstall: vi.fn(async () => undefined),
   })
-  vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(false)
-  vi.mocked(api.openShortcutImport).mockImplementation(() => {})
-  vi.mocked(api.issueApiKey).mockResolvedValue({
-    key: null,
-    created: false,
-  } as never)
-  vi.mocked(api.regenerateApiKey).mockResolvedValue({
-    key: 'cqs_test-key',
-    regenerated_at: '',
-  } as never)
 })
 
 const twoLists = [
@@ -256,16 +244,6 @@ describe('DashboardScreen — settings sheet wiring', () => {
     vi.unstubAllGlobals()
   })
 
-  it('the settings sheet names the default list as the Siri destination', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }))
-    expect(screen.getByText('Añade a «Mercado»')).toBeInTheDocument()
-    await waitFor(() => expect(api.issueApiKey).toHaveBeenCalledOnce())
-  })
-
   it('"Contar algo al equipo" swaps to the feedback sheet with the email prefilled', async () => {
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
@@ -341,20 +319,28 @@ describe('DashboardScreen — settings sheet wiring', () => {
     ).toBeInTheDocument()
   })
 
-  it('sheet toasts (e.g. a failed key issuance) surface through the dashboard toast', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    vi.mocked(api.issueApiKey).mockRejectedValue(new Error('boom'))
+  it('sheet toasts (e.g. a consent that fails to save) surface through the dashboard toast', async () => {
+    vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
+      isEnabled: (flag: string) => flag === 'ai_receipt_scanning',
+    })
+    const auth = AuthContext.useAuth()
+    vi.mocked(AuthContext.useAuth).mockReturnValue({
+      ...auth,
+      user: auth.user && { ...auth.user, receiptConsent: 'granted' },
+      recordReceiptConsent: vi.fn(() => Promise.reject(new Error('boom'))),
+    })
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Mercado'))
     fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }))
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'No se pudo preparar el atajo de Siri. Inténtalo de nuevo.',
-        ),
-      ).toBeInTheDocument(),
+    fireEvent.click(
+      screen.getByRole('switch', { name: /leer tickets con ia/i }),
     )
+    expect(
+      await screen.findByText(
+        'No se pudo guardar tu preferencia. Inténtalo de nuevo.',
+      ),
+    ).toBeInTheDocument()
   })
 })
 

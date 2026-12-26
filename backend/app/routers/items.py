@@ -12,7 +12,7 @@ from app.db.models import (
     User,
     pack_columns,
 )
-from app.dependencies import CurrentSession, MemberDep, MemberOrDefaultDep
+from app.dependencies import CurrentSession, MemberDep
 from app.schemas.items import ItemCreate, ItemRead, ItemUpdate
 from app.services import trips
 from app.services.client_day import ClientTimezone
@@ -83,7 +83,7 @@ def _notify_safely(session: Session, lst: List, actor: User, event: str, name: s
 
 def get_items(
     list_id: str,
-    list_and_user: MemberOrDefaultDep,
+    list_and_user: MemberDep,
     session: CurrentSession,
 ):
     lst, _ = list_and_user
@@ -105,7 +105,7 @@ router.get("", response_model=list[ItemRead])(get_items)
 
 def add_item(
     body: ItemCreate,
-    list_and_user: MemberOrDefaultDep,
+    list_and_user: MemberDep,
     session: CurrentSession,
 ):
     lst, current_user = list_and_user
@@ -141,7 +141,7 @@ router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)(ad
 def update_item(
     item_id: str,
     body: ItemUpdate,
-    list_and_user: MemberOrDefaultDep,
+    list_and_user: MemberDep,
     session: CurrentSession,
     client_tz: ClientTimezone,
 ):

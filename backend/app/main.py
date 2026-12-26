@@ -25,7 +25,6 @@ from app.routers import (
     receipt,
     report_opt_out,
     share,
-    shortcuts,
     stores,
     suggestions,
     waitlist,
@@ -80,7 +79,6 @@ app.include_router(stores.router)
 app.include_router(share.router)
 app.include_router(feedback.router)
 app.include_router(waitlist.router)
-app.include_router(shortcuts.router)
 app.include_router(notifications.router)
 app.include_router(notifications.list_seen_router)
 app.include_router(internal.router)

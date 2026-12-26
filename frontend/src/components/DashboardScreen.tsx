@@ -77,8 +77,6 @@ export function DashboardScreen() {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false)
 
-  const defaultList = lists?.find((l) => l.is_default) ?? null
-
   useEffect(() => {
     if (!toast) return
     const id = setTimeout(() => setToast(null), 3000)
@@ -260,7 +258,6 @@ export function DashboardScreen() {
       )}
       {settingsOpen && (
         <SettingsSheet
-          defaultListName={defaultList?.name ?? null}
           onFeedback={() => {
             setSettingsOpen(false)
             setFeedbackOpen(true)

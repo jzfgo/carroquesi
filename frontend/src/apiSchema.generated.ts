@@ -4,43 +4,6 @@
  */
 
 export interface paths {
-    "/account/api-key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Issue Api Key
-         * @description Issues a key only when the user has none, and never rotates one. When a key already exists it answers key=null, because the stored hash cannot be shown again. Rotation goes through /account/api-key/regenerate. Answers 409 no_default_list when the user has no default list.
-         */
-        post: operations["issue_api_key_account_api_key_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/account/api-key/regenerate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Regenerate Api Key */
-        post: operations["regenerate_api_key_account_api_key_regenerate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/users/{user_id}/features": {
         parameters: {
             query?: never;
@@ -765,23 +728,6 @@ export interface paths {
         post: operations["register_token_notifications_tokens_post"];
         /** Unregister Token */
         delete: operations["unregister_token_notifications_tokens_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/shortcuts/cqs.shortcut": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download Shortcut */
-        get: operations["download_shortcut_shortcuts_cqs_shortcut_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1861,83 +1807,12 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    issue_api_key_account_api_key_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user-id"?: string | null;
-                "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    regenerate_api_key_account_api_key_regenerate_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user-id"?: string | null;
-                "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     toggle_user_feature_admin_users__user_id__features_patch: {
         parameters: {
             query?: never;
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 user_id: string;
@@ -1976,7 +1851,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2011,7 +1885,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 ean: string;
@@ -2046,7 +1919,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2079,7 +1951,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2115,7 +1986,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2157,7 +2027,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 digits: string;
@@ -2200,7 +2069,6 @@ export interface operations {
                 "user-agent"?: string | null;
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2259,7 +2127,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2323,7 +2190,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 invite_id: string;
@@ -2356,7 +2222,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 invite_id: string;
@@ -2391,7 +2256,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2425,7 +2289,6 @@ export interface operations {
                 "idempotency-key"?: string | null;
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2462,7 +2325,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2497,7 +2359,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2530,7 +2391,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2569,7 +2429,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2602,7 +2461,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2637,7 +2495,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2672,7 +2529,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2707,7 +2563,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2748,7 +2603,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2783,7 +2637,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 item_id: string;
@@ -2817,7 +2670,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
                 "x-client-timezone"?: string | null;
             };
             path: {
@@ -2858,7 +2710,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2894,7 +2745,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2929,7 +2779,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -2968,7 +2817,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 user_id: string;
@@ -3002,7 +2850,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3039,7 +2886,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3074,7 +2920,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3115,7 +2960,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3150,7 +2994,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
                 "x-client-timezone"?: string | null;
             };
             path: {
@@ -3190,7 +3033,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
                 "x-client-timezone"?: string | null;
             };
             path: {
@@ -3232,7 +3074,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3267,7 +3108,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
                 "x-client-timezone"?: string | null;
             };
             path: {
@@ -3308,7 +3148,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 purchase_id: string;
@@ -3344,7 +3183,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 purchase_id: string;
@@ -3381,7 +3219,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3418,7 +3255,6 @@ export interface operations {
                 "x-client-timezone"?: string | null;
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3458,7 +3294,6 @@ export interface operations {
                 "x-client-timezone"?: string | null;
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3497,7 +3332,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3533,7 +3367,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3569,7 +3402,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3602,7 +3434,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3637,7 +3468,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 store_key: string;
@@ -3677,7 +3507,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path: {
                 list_id: string;
@@ -3712,7 +3541,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -3747,7 +3575,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -3776,26 +3603,6 @@ export interface operations {
             };
         };
     };
-    download_shortcut_shortcuts_cqs_shortcut_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     get_suggestions_suggestions_get: {
         parameters: {
             query: {
@@ -3804,7 +3611,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -3837,7 +3643,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -3870,7 +3675,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -3907,7 +3711,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -3977,7 +3780,6 @@ export interface operations {
             header?: {
                 "x-dev-user-id"?: string | null;
                 "x-dev-is-admin"?: string | null;
-                "x-api-key"?: string | null;
             };
             path?: never;
             cookie?: never;

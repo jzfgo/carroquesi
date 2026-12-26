@@ -1,7 +1,7 @@
 # Siri Shortcuts Integration — Design Spec
 
 **Date:** 2026-07-16 (superseded in part 2026-07-17 — see Addendum)
-**Status:** Approved, redesign in progress
+**Status:** Retired 2026-12-26 ([ADR-006](../../decisions/006-api-key-auth-for-non-browser-clients.md))
 **Linear:** [JAV-7](https://linear.app/jzfgo/issue/JAV-7/siri-shortcuts-integration)
 
 ---

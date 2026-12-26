@@ -31,8 +31,8 @@ The day in a date-based guard is the **viewer's calendar day**.
   request.
 - The backend resolves the header in `app/services/client_day.py` and
   evaluates both guards in that zone. A missing or unrecognized zone
-  falls back to **UTC** — non-browser clients (Siri Shortcuts, ADR-006)
-  keep working unchanged, with UTC-day semantics.
+  falls back to **UTC** — a client that does not send it gets
+  UTC-day semantics.
 - Both frontend mirrors delegate to `lib/isSameCalendarDay.ts`, which
   compares local date components, so the mirrors and the server agree on
   which calendar they are talking about.

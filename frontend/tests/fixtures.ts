@@ -96,9 +96,6 @@ async function installApiMocks(page: Page): Promise<void> {
       return json({ ...ALICE, receipt_consent: body.consent ?? null })
     }
 
-    if (method === 'POST' && path === '/account/api-key')
-      return json({ key: null, created: false })
-
     if (path === '/lists') {
       if (method === 'GET') return json(SEED_LISTS)
       if (method === 'POST') {

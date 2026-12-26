@@ -134,7 +134,7 @@ header.
   purchased item with no live trip row as closed and emits the Unix epoch
   (`1970-01-01T00:00:00Z`) in `purchase_ends_at` so clients read it as closed
   too — the write-grace window still rescues fresh writes either way.
-- A repeat purchase (Siri, a retried request) of a purchased line never
+- A repeat purchase (a retried request) of a purchased line never
   stamps `updated_at`, or it would reopen the grace window on a closed trip.
   The request stays a repeat when every other field it sends is a product
   correction or equals the current value.

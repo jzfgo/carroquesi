@@ -1,7 +1,18 @@
 # ADR-007: Explicit per-user default list
 
-**Status:** Accepted  
+**Status:** Accepted, `"default"` alias retired 2026-12-26  
 **Date:** 2026-07-18
+
+## Amendment (2026-12-26): the flag stays, the alias goes
+
+The Siri shortcut is retired ([ADR-006](006-api-key-auth-for-non-browser-clients.md)),
+and it was the only client of `list_id="default"`. So the resolver
+(`require_member_or_default`) and the setup gate (409 `no_default_list`) are gone.
+
+The default list itself stays as decided below: the flag on `list_members`, one
+per user, assigned on the first list, never promoted, and moved with
+`PUT /lists/{list_id}/default`. The app only shows it. A client that needs the
+default reads `is_default` from `GET /lists` and uses the real id.
 
 ## Context
 
@@ -32,11 +43,11 @@ list X and want different defaults. So the flag lives on `list_members`, not
   accepts: `set_default` clears the user's other defaults before it sets the new
   one, and `ensure_default` sets the flag in a savepoint. When it loses a race
   to a concurrent first list, the new membership simply stays non-default.
-- **Resolver:** `"default"` resolves **only** to the caller's flagged
+- **Resolver** *(retired, see the amendment)*: `"default"` resolves **only** to the caller's flagged
   membership. There is **no most-recently-updated fallback** — a non-deterministic
   fallback is precisely the behavior this feature removes. If the user has no
   default, the resolver returns 404.
-- **Only the Siri routes take `"default"`.** `require_member_or_default` is a
+- **Only the Siri routes take `"default"`** *(retired)*. `require_member_or_default` is a
   separate dependency from `require_member`. Folding it in would silently
   widen `"default"` to every list-scoped router (members, invites, …), which
   nobody needs or reviewed for that use.
@@ -48,7 +59,7 @@ list X and want different defaults. So the flag lives on `list_members`, not
   leaves you with no default (the resolver then 404s). Silently repointing
   "default" at a list the user didn't choose would be exactly the kind of silent
   destination change this feature exists to eliminate. Re-selecting is explicit.
-- **Siri-setup gate:** because a shortcut with no default would only 404,
+- **Siri-setup gate** *(retired)*: because a shortcut with no default would only 404,
   `POST /account/api-key` (the setup entry point) is gated on the user having a
   default (409 `no_default_list`), and the frontend blocks the "Añadir atajo a
   Siri" action with a nudge to mark a list first.
