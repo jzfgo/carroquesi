@@ -4,8 +4,8 @@ from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import func
-from sqlmodel import col, select
+from sqlalchemy import delete, func, update
+from sqlmodel import Session, col, select
 
 from app.db.models import List, ListItem, Purchase, ReceiptScan, User, pack_columns
 from app.dependencies import CurrentSession, MemberDep
@@ -570,6 +570,15 @@ def _shift_local_days(instant: datetime, days: int, tz: tzinfo) -> datetime:
     return (local + timedelta(days=days)).replace(tzinfo=tz).astimezone(UTC)
 
 
+def _recorded_trip(session: Session, list_id: str, purchase_id: str, now: datetime) -> Purchase:
+    trip = session.get(Purchase, purchase_id)
+    if trip is None or trip.list_id != list_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Purchase not found")
+    if trip.closed_at is None and _as_utc(trip.tears_off_at) > now:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Purchase is still open")
+    return trip
+
+
 def correct_purchase(
     purchase_id: str,
     body: PurchasePatchBody,
@@ -578,12 +587,8 @@ def correct_purchase(
     client_tz: ClientTimezone,
 ):
     lst, _ = list_and_user
-    trip = session.get(Purchase, purchase_id)
-    if trip is None or trip.list_id != lst.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Purchase not found")
     now = datetime.now(UTC)
-    if trip.closed_at is None and _as_utc(trip.tears_off_at) > now:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Purchase is still open")
+    trip = _recorded_trip(session, lst.id, purchase_id, now)
     sent = body.model_fields_set
     lines = session.exec(select(ListItem).where(ListItem.purchase_id == trip.id)).all()
 
@@ -636,3 +641,32 @@ def correct_purchase(
 
 
 router.patch("/{purchase_id}", response_model=PurchaseRead)(correct_purchase)
+
+
+def delete_purchase(
+    purchase_id: str,
+    session: CurrentSession,
+    list_and_user: MemberDep,
+):
+    lst, _ = list_and_user
+    now = datetime.now(UTC)
+    trip = _recorded_trip(session, lst.id, purchase_id, now)
+    session.exec(
+        update(ReceiptScan).where(col(ReceiptScan.purchase_id) == trip.id).values(purchase_id=None)
+    )
+    session.exec(delete(ListItem).where(col(ListItem.purchase_id) == trip.id))
+    session.delete(trip)
+    lst.updated_at = now
+    session.add(lst)
+    session.commit()
+
+
+router.delete(
+    "/{purchase_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    description=(
+        "Deletes a recorded purchase and every line on it. This cannot be undone. "
+        "Its receipt scans and their files are kept, linked to no purchase. "
+        "The open cart answers 409."
+    ),
+)(delete_purchase)

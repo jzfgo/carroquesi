@@ -174,6 +174,13 @@ header.
   `is_open`. A manual purchase of today keeps `closed_at` at tonight's
   midnight, so `is_open` reads it as open, yet it is a record on the stack
   and must be correctable at once.
+- Deleting a purchase (`DELETE /lists/{id}/purchases/{purchase_id}`) follows
+  the same rule as correcting it. Its lines are deleted, not returned to the
+  pending list: a purchase saved by mistake or twice says nothing about what
+  is still to buy. Its receipt scans and their files stay, with
+  `purchase_id` NULL ([ADR-015](015-gcs-receipt-storage-signed-urls.md)).
+  What the receipt taught (`receipt_name_mappings`,
+  `chain_article_mappings`) stays too. There is no undo.
 - A close needs a store; a manual purchase does not. Whoever closes a trip
   was in the shop, and a ticket belongs to one shop, so the store is stated
   once on the close and its lines carry none. Someone writing a shop down
