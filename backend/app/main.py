@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.core.config import get_settings
 from app.core.firebase import get_firebase_app
@@ -50,6 +51,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="CarroQueSí API", lifespan=lifespan)
 
+app.add_middleware(GZipMiddleware, compresslevel=6)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().allowed_origins,
