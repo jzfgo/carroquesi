@@ -1383,6 +1383,7 @@
           "item_brand": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "type": "string"
               },
               {
@@ -1392,14 +1393,17 @@
             "title": "Item Brand"
           },
           "item_name": {
+            "maxLength": 200,
             "title": "Item Name",
             "type": "string"
           },
           "receipt_name": {
+            "maxLength": 200,
             "title": "Receipt Name",
             "type": "string"
           },
           "store": {
+            "maxLength": 100,
             "title": "Store",
             "type": "string"
           }

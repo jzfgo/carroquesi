@@ -439,6 +439,24 @@ describe('ReceiptScanSheet — save payload', () => {
     expect(meta).toEqual({ receiptDate: RECEIPT_AT, store: 'Mercadona' })
   })
 
+  it('saves a line whose name is too long to learn, without its mapping', async () => {
+    const [first, ...rest] = makeResult().matched
+    const { onConfirm } = renderSheet({
+      result: makeResult({
+        matched: [{ ...first, receipt_name: 'A'.repeat(201) }, ...rest],
+      }),
+    })
+    fireEvent.click(screen.getByRole('checkbox', { name: /MANI DULCE/ }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [patches, mappings] = onConfirm.mock.calls[0]
+    expect(patches).toHaveLength(3)
+    expect(mappings.map((m) => m.receipt_name)).toEqual([
+      'BACON LONCHAS',
+      'YOGUR NATURAL',
+    ])
+  })
+
   it('re-enables save when the submit resolves false', async () => {
     renderSheet({
       onConfirm: vi.fn<SheetProps['onConfirm']>(async () => false),

@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field
 
 from app.schemas.chains import ArticleCode
 from app.schemas.items import ITEM_BRAND_MAX_LENGTH, ITEM_NAME_MAX_LENGTH, PackFormat
+from app.schemas.stores import STORE_NAME_MAX_LENGTH
+
+RECEIPT_NAME_MAX_LENGTH = 200
 
 
 class ParsedLine(BaseModel):
@@ -75,10 +78,10 @@ class PricePatch(BaseModel):
 
 
 class NameMappingCreate(BaseModel):
-    store: str
-    receipt_name: str
-    item_name: str
-    item_brand: str | None = None
+    store: str = Field(max_length=STORE_NAME_MAX_LENGTH)
+    receipt_name: str = Field(max_length=RECEIPT_NAME_MAX_LENGTH)
+    item_name: str = Field(max_length=ITEM_NAME_MAX_LENGTH)
+    item_brand: str | None = Field(default=None, max_length=ITEM_BRAND_MAX_LENGTH)
 
 
 class NewPurchasedItem(BaseModel):
