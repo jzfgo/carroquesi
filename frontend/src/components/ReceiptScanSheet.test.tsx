@@ -446,7 +446,7 @@ describe('ReceiptScanSheet — save gating', () => {
     )
   })
 
-  it('stops a new product at the longest name the API takes', () => {
+  it('stops the new product text, brand included, at the API limit of a name', () => {
     renderSheet()
     fireEvent.click(openRow('MANI DULCE'))
     expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveAttribute(
