@@ -1098,6 +1098,19 @@ def test_a_name_over_the_limit_is_refused_on_create_and_on_rename(client: TestCl
     assert (created.status_code, renamed.status_code) == (422, 422)
 
 
+def test_a_brand_over_the_limit_is_refused_on_create_and_on_update(client: TestClient):
+    lst = _create_list(client)
+    url = f"/lists/{lst['id']}/items"
+    item = client.post(url, json={"name": "Leche", "brand": "a" * 200})
+    assert item.status_code == 201
+
+    too_long = "b" * 201
+    created = client.post(url, json={"name": "Pan", "brand": too_long})
+    updated = client.patch(f"{url}/{item.json()['id']}", json={"brand": too_long})
+
+    assert (created.status_code, updated.status_code) == (422, 422)
+
+
 def test_bought_by_weight_ignores_case_and_accents(client: TestClient):
     lst = _create_list(client)
     _bought(client, lst["id"], "Sandía", price_per="KILOGRAM", brand="Huerta")

@@ -4,7 +4,10 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.chains import ArticleCode
-from app.schemas.items import ITEM_NAME_MAX_LENGTH, PackFormat
+from app.schemas.items import ITEM_BRAND_MAX_LENGTH, ITEM_NAME_MAX_LENGTH, PackFormat
+from app.schemas.stores import STORE_NAME_MAX_LENGTH
+
+RECEIPT_NAME_MAX_LENGTH = 200
 
 
 class ParsedLine(BaseModel):
@@ -65,7 +68,7 @@ class PricePatch(BaseModel):
     item_id: str
     price: float
     price_per: Literal["KILOGRAM"] | None = None
-    store: str | None = None
+    store: str | None = Field(default=None, max_length=STORE_NAME_MAX_LENGTH)
     quantity: str | None = None
     article: ArticleCode | None = None
     reduced: bool | None = None
@@ -75,19 +78,19 @@ class PricePatch(BaseModel):
 
 
 class NameMappingCreate(BaseModel):
-    store: str
-    receipt_name: str
-    item_name: str
-    item_brand: str | None = None
+    store: str = Field(max_length=STORE_NAME_MAX_LENGTH)
+    receipt_name: str = Field(max_length=RECEIPT_NAME_MAX_LENGTH)
+    item_name: str = Field(max_length=ITEM_NAME_MAX_LENGTH)
+    item_brand: str | None = Field(default=None, max_length=ITEM_BRAND_MAX_LENGTH)
 
 
 class NewPurchasedItem(BaseModel):
     name: str = Field(min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
-    brand: str | None = None
+    brand: str | None = Field(default=None, max_length=ITEM_BRAND_MAX_LENGTH)
     ean: str | None = None
     price: float
     price_per: Literal["KILOGRAM"] | None = None
-    store: str | None = None
+    store: str | None = Field(default=None, max_length=STORE_NAME_MAX_LENGTH)
     quantity: str | None = None
     article: ArticleCode | None = None
     reduced: bool = False
@@ -99,7 +102,7 @@ class NewPurchasedItem(BaseModel):
 class ReceiptPriceBatch(BaseModel):
     scan_id: str | None = None
     receipt_date: str | None = None
-    store: str | None = None
+    store: str | None = Field(default=None, max_length=STORE_NAME_MAX_LENGTH)
     receipt_total: float | None = None
     patches: list[PricePatch] = []
     new_items: list[NewPurchasedItem] = []

@@ -46,6 +46,20 @@ vi.mock('./BarcodeScanner', () => ({
       >
         leer código
       </button>
+      <button
+        onClick={() =>
+          onResult({
+            ean: '8410000000456',
+            name: null,
+            brand: 'Frit',
+            stores: [],
+            pack: null,
+            list_pack: null,
+          })
+        }
+      >
+        leer código sin nombre
+      </button>
       <button onClick={() => onNotFound('8410000000999')}>no encontrado</button>
       <button onClick={() => onError('Error al buscar el producto')}>
         error escáner
@@ -406,6 +420,41 @@ describe('ReceiptScanSheet — save gating', () => {
     )
   })
 
+  it('never offers a store too long to save', () => {
+    const tooLong = 'A'.repeat(101)
+    renderSheet({
+      store: tooLong,
+      storeOptions: [tooLong, 'Lidl'],
+    })
+    const pill = screen.getByRole('combobox', { name: 'Tienda' })
+    expect(screen.getByText('Poner tienda')).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled()
+    expect(
+      Array.from((pill as HTMLSelectElement).options, (o) => o.value),
+    ).toEqual(expect.arrayContaining(['Lidl', 'Mercadona']))
+    expect(screen.queryByText(tooLong)).not.toBeInTheDocument()
+  })
+
+  it('stops a new store at the longest name the API takes', () => {
+    renderSheet()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tienda' }), {
+      target: { value: ADD_STORE },
+    })
+    expect(screen.getByPlaceholderText('Nombre de la tienda')).toHaveAttribute(
+      'maxlength',
+      '100',
+    )
+  })
+
+  it('stops the new product text, brand included, at the API limit of a name', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveAttribute(
+      'maxlength',
+      '200',
+    )
+  })
+
   it('the date pill sets the receipt date', () => {
     renderSheet({ result: makeResult({ receipt_date: null }) })
     fireEvent.change(screen.getByLabelText('Fecha'), {
@@ -437,6 +486,24 @@ describe('ReceiptScanSheet — save payload', () => {
       item_name: 'Bebida de almendra 0% azúcares',
     })
     expect(meta).toEqual({ receiptDate: RECEIPT_AT, store: 'Mercadona' })
+  })
+
+  it('saves a line whose name is too long to learn, without its mapping', async () => {
+    const [first, ...rest] = makeResult().matched
+    const { onConfirm } = renderSheet({
+      result: makeResult({
+        matched: [{ ...first, receipt_name: 'A'.repeat(201) }, ...rest],
+      }),
+    })
+    fireEvent.click(screen.getByRole('checkbox', { name: /MANI DULCE/ }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [patches, mappings] = onConfirm.mock.calls[0]
+    expect(patches).toHaveLength(3)
+    expect(mappings.map((m) => m.receipt_name)).toEqual([
+      'BACON LONCHAS',
+      'YOGUR NATURAL',
+    ])
   })
 
   it('re-enables save when the submit resolves false', async () => {
@@ -557,6 +624,12 @@ describe('ReceiptScanSheet — targeted attach (25b)', () => {
     expect(
       screen.getByRole('heading', { name: 'Añadir ticket a esta compra' }),
     ).toBeInTheDocument()
+  })
+
+  it('asks for a store when the one on record is too long to save', () => {
+    renderTargeted({ target: { ...target, store: 'A'.repeat(101) } })
+    expect(screen.getByRole('combobox', { name: 'Tienda' })).toBeEnabled()
+    expect(document.querySelectorAll('.psheet-pill--locked')).toHaveLength(1)
   })
 
   it('locks the store and date pills to the record', () => {
@@ -1009,6 +1082,37 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     const [, , newItems] = onConfirm.mock.calls[0]
     expect(newItems).toEqual([
       expect.objectContaining({ brand: 'Otra', ean: '8410000000123' }),
+    ])
+  })
+
+  it('asks for a name when the scanned product has none', async () => {
+    const { onConfirm } = renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'leer código sin nombre' }),
+    )
+    expect(screen.getByText('8410000000456')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Asignar' })).toBeDisabled()
+    expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveValue(
+      ' #Frit',
+    )
+
+    fireEvent.change(screen.getByPlaceholderText(/Nombre del producto/), {
+      target: { value: 'Cacahuetes #Frit' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [, , newItems] = onConfirm.mock.calls[0]
+    expect(newItems).toEqual([
+      expect.objectContaining({
+        name: 'Cacahuetes',
+        brand: 'Frit',
+        ean: '8410000000456',
+      }),
     ])
   })
 

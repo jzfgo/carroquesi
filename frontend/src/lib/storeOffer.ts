@@ -1,3 +1,4 @@
+import { fittingStore } from './fieldLimits'
 import { storeKey } from './storeKey'
 
 export function storeOffer(
@@ -8,10 +9,12 @@ export function storeOffer(
   const out: string[] = []
   for (const raw of raws) {
     if (!raw) continue
+    const shown = fittingStore(displayStore(raw))
+    if (!shown) continue
     const key = storeKey(raw)
     if (seen.has(key)) continue
     seen.add(key)
-    out.push(displayStore(raw))
+    out.push(shown)
   }
   return out
 }

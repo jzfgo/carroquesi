@@ -7,6 +7,7 @@ from sqlmodel import select
 from app.db.models import BarcodeCache
 from app.dependencies import CurrentSession, CurrentUser, require_member
 from app.schemas.barcode import BarcodeRead
+from app.schemas.items import ITEM_BRAND_MAX_LENGTH, ITEM_NAME_MAX_LENGTH
 from app.services.openfoodfacts_product import OpenFoodFactsUnavailable, fetch_product
 from app.services.pack_from_name import format_from_openfoodfacts, format_in_list
 from app.services.store_key import store_key
@@ -26,11 +27,15 @@ def _parse_stores(raw: str | None) -> list[str]:
     return list(by_key.values())
 
 
+def _within(limit: int, text: str | None) -> str | None:
+    return None if text is None or len(text) > limit else text
+
+
 def _to_read(entry: BarcodeCache, list_pack: dict | None = None) -> BarcodeRead:
     return BarcodeRead(
         ean=entry.ean,
-        name=entry.name,
-        brand=entry.brand,
+        name=_within(ITEM_NAME_MAX_LENGTH, entry.name),
+        brand=_within(ITEM_BRAND_MAX_LENGTH, entry.brand),
         stores=_parse_stores(entry.stores),
         pack=format_from_openfoodfacts(entry.quantity),
         list_pack=list_pack,

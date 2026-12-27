@@ -5,7 +5,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.chains import ArticleCode
-from app.schemas.items import ITEM_NAME_MAX_LENGTH, ItemRead, PackFormat
+from app.schemas.items import ITEM_BRAND_MAX_LENGTH, ITEM_NAME_MAX_LENGTH, ItemRead, PackFormat
+from app.schemas.stores import STORE_NAME_MAX_LENGTH
 
 
 class PurchaseLine(BaseModel):
@@ -14,7 +15,7 @@ class PurchaseLine(BaseModel):
     price_per: Literal["KILOGRAM"] | None = None
     quantity: str | None = None
     name: str | None = Field(default=None, min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
-    brand: str | None = None
+    brand: str | None = Field(default=None, max_length=ITEM_BRAND_MAX_LENGTH)
     article: ArticleCode | None = None
     reduced: bool = False
     price_before: float | None = None
@@ -24,7 +25,7 @@ class PurchaseLine(BaseModel):
 
 class PurchaseNewItem(BaseModel):
     name: str = Field(min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
-    brand: str | None = None
+    brand: str | None = Field(default=None, max_length=ITEM_BRAND_MAX_LENGTH)
     ean: str | None = None
     price: float | None = None
     price_per: Literal["KILOGRAM"] | None = None
@@ -37,7 +38,7 @@ class PurchaseNewItem(BaseModel):
 
 class PurchaseCloseBody(BaseModel):
     purchase_id: str | None = None
-    store: str = Field(min_length=1, max_length=100)
+    store: str = Field(min_length=1, max_length=STORE_NAME_MAX_LENGTH)
     total: float | None = None
     lines: list[PurchaseLine] = Field(min_length=1, max_length=200)
     new_items: list[PurchaseNewItem] = Field(default_factory=list, max_length=200)
@@ -45,14 +46,14 @@ class PurchaseCloseBody(BaseModel):
 
 
 class PurchaseManualBody(BaseModel):
-    store: str | None = Field(default=None, max_length=100)
+    store: str | None = Field(default=None, max_length=STORE_NAME_MAX_LENGTH)
     date: date_cls
     total: float | None = None
     scan_id: str | None = None
 
 
 class PurchasePatchBody(BaseModel):
-    store: str | None = Field(default=None, max_length=100)
+    store: str | None = Field(default=None, max_length=STORE_NAME_MAX_LENGTH)
     date: date_cls | None = None
     total: float | None = None
 
