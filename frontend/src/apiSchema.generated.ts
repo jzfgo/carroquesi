@@ -1378,6 +1378,8 @@ export interface components {
              * @default false
              */
             is_sin_precio: boolean;
+            /** Item Id */
+            item_id: string;
             /** Name */
             name: string;
             /** Own */

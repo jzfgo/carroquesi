@@ -1,5 +1,12 @@
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { formatChartDate } from '../lib/chartDate'
 import {
   formatBasisPrice,
@@ -247,11 +254,13 @@ function Record({
   basis,
   details,
   delay,
+  onOpen,
 }: {
   purchase: Purchase
   basis: PriceBasis
   details: (string | null)[]
   delay: number
+  onOpen: (() => void) | null
 }) {
   const { entry, value, day } = purchase
   const pack = entry.price_per !== 'KILOGRAM' && entry.pack
@@ -263,11 +272,8 @@ function Record({
   ]
     .filter(Boolean)
     .join(' ')
-  return (
-    <li
-      className="phv__record"
-      style={{ '--delay': `${delay}ms` } as React.CSSProperties}
-    >
+  const body = (
+    <>
       <span>
         <span className="phv__record-date">
           {day ? formatChartDate(day) : '—'}
@@ -301,6 +307,26 @@ function Record({
           </span>
         )}
       </span>
+    </>
+  )
+  return (
+    <li
+      className="phv__record"
+      style={{ '--delay': `${delay}ms` } as React.CSSProperties}
+    >
+      {onOpen ? (
+        <button
+          type="button"
+          className="phv__record-row"
+          data-purchase={entry.item_id}
+          onClick={onOpen}
+        >
+          {body}
+          <ChevronRight size={14} className="phv__record-chevron" aria-hidden />
+        </button>
+      ) : (
+        <div className="phv__record-row">{body}</div>
+      )}
     </li>
   )
 }
@@ -311,20 +337,25 @@ function Group({
   color,
   basis,
   open,
+  all,
   delay,
   details,
+  openPurchase,
   onToggle,
+  onAll,
 }: {
   group: PurchaseGroup
   name: string
   color: string | null
   basis: PriceBasis
   open: boolean
+  all: boolean
   delay: number
   details: (purchase: Purchase) => (string | null)[]
+  openPurchase: (itemId: string) => (() => void) | null
   onToggle: () => void
+  onAll: (all: boolean) => void
 }) {
-  const [all, setAll] = useState(false)
   const { purchases, latest } = group
   const last = purchases[0].day
   const shown = open && all ? purchases : purchases.slice(0, FEW)
@@ -337,10 +368,7 @@ function Group({
         type="button"
         className="phv__row"
         aria-expanded={open}
-        onClick={() => {
-          setAll(false)
-          onToggle()
-        }}
+        onClick={onToggle}
       >
         <span className="phv__lead">
           <span className="phv__lead-dot">
@@ -373,11 +401,12 @@ function Group({
             <ul>
               {shown.map((purchase, i) => (
                 <Record
-                  key={i}
+                  key={purchase.entry.item_id}
                   purchase={purchase}
                   basis={basis}
                   details={details(purchase)}
                   delay={60 + Math.min(i, LAST_STAGGERED) * 35}
+                  onOpen={openPurchase(purchase.entry.item_id)}
                 />
               ))}
             </ul>
@@ -385,7 +414,7 @@ function Group({
               <button
                 type="button"
                 className="phv__more"
-                onClick={() => setAll(!all)}
+                onClick={() => onAll(!all)}
               >
                 {open && all ? 'Ver menos' : `Ver las ${purchases.length}`}
               </button>
@@ -416,29 +445,57 @@ function Note({ dashed, children }: { dashed?: boolean; children: ReactNode }) {
   )
 }
 
+const scrollerOf = (root: HTMLElement | null) =>
+  root?.closest('.modal-sheet__body')
+
+function returnTarget(root: HTMLElement, itemId: string): HTMLElement | null {
+  const purchase = [
+    ...root.querySelectorAll<HTMLElement>('[data-purchase]'),
+  ].find((row) => row.dataset.purchase === itemId)
+  if (purchase && !purchase.closest('[inert]')) return purchase
+  return (
+    purchase?.closest('.phv__group')?.querySelector<HTMLElement>('.phv__row') ??
+    root.querySelector<HTMLElement>('.phv__row[aria-expanded="true"]') ??
+    root.querySelector<HTMLElement>('.phv__title')
+  )
+}
+
 export function PriceHistoryView({
   history,
   productName,
   displayStore,
+  openable,
+  onOpenPurchase,
 }: {
   history: PriceHistoryResponse
   productName: string
   displayStore: (raw: string) => string
+  openable: ReadonlySet<string>
+  onOpenPurchase: (itemId: string) => void
 }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const leftRef = useRef<{ itemId: string; scrollTop: number } | null>(null)
   const [today] = useState(() => tripDateInput(new Date().toISOString()))
   const { basis, purchases } = useMemo(
     () => readPurchases(history.entries),
     [history.entries],
   )
-  const [view, setView] = useState<HistoryView>('store')
+  const [pickedView, setPickedView] = useState<HistoryView>('store')
   const [range, setRange] = useState(() => firstRange(purchases, today))
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
+  const [pickedFormats, setPickedFormats] = useState<ReadonlySet<string>>(
+    new Set(),
+  )
   const [open, setOpen] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
 
   const brands = brandOrder(purchases)
   const hasBrands = brands.length >= 2
   const hasNames = new Set(purchases.map((p) => foldKey(p.entry.name))).size > 1
+  const view = hasBrands ? pickedView : 'store'
   const formats = formatCounts(purchases)
+  const chosen = new Set(
+    formats.map((f) => f.name).filter((name) => pickedFormats.has(name)),
+  )
   const order = view === 'store' ? history.store_order : brands
   const color = (key: string) => seriesColor(order, key)
 
@@ -474,10 +531,39 @@ export function PriceHistoryView({
         : null,
   ]
 
+  function toggle(key: string | null) {
+    setOpen(key)
+    setAll(false)
+  }
+
+  function openPurchase(itemId: string) {
+    if (!openable.has(itemId)) return null
+    return () => {
+      leftRef.current = {
+        itemId,
+        scrollTop: scrollerOf(rootRef.current)?.scrollTop ?? 0,
+      }
+      onOpenPurchase(itemId)
+    }
+  }
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const left = leftRef.current
+    if (!root || !left) return
+    leftRef.current = null
+    for (const animation of root.getAnimations({ subtree: true })) {
+      animation.finish()
+    }
+    const scroller = scrollerOf(root)
+    if (scroller) scroller.scrollTop = left.scrollTop
+    returnTarget(root, left.itemId)?.focus({ preventScroll: true })
+  }, [])
+
   return (
-    <div className="phv">
+    <div ref={rootRef} className="phv">
       <div className="ficha__header">
-        <h2 className="ficha__title phv__title">
+        <h2 className="ficha__title phv__title" tabIndex={-1}>
           {history.category ? (
             <>
               <span className="phv__title-kind">Categoría:</span>{' '}
@@ -499,8 +585,8 @@ export function PriceHistoryView({
           options={VIEWS}
           value={view}
           onChange={(next) => {
-            setView(next)
-            setOpen(null)
+            setPickedView(next)
+            toggle(null)
           }}
         />
       )}
@@ -509,7 +595,10 @@ export function PriceHistoryView({
           <FormatFilter
             formats={formats}
             chosen={chosen}
-            onChange={setChosen}
+            onChange={(next) => {
+              setPickedFormats(next)
+              setAll(false)
+            }}
           />
         ) : (
           <span className="phv__bar-label">Precio medio {step}</span>
@@ -553,9 +642,12 @@ export function PriceHistoryView({
             color={drawn.has(group.key) ? color(group.key) : null}
             basis={basis}
             open={open === group.key}
+            all={all}
             delay={80 + Math.min(i, LAST_STAGGERED) * 45}
             details={details}
-            onToggle={() => setOpen(open === group.key ? null : group.key)}
+            openPurchase={openPurchase}
+            onToggle={() => toggle(open === group.key ? null : group.key)}
+            onAll={setAll}
           />
         ))}
       </div>

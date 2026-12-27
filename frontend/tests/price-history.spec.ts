@@ -53,34 +53,63 @@ const MILK: [string, string | null, string, number, keyof typeof PACKS][] = [
   ['2026-04-11', 'Central Lechera Asturiana', 'Mercadona', 1.99, 'l15'],
 ]
 
-const HISTORY = {
+const MILK_LINES = MILK.map(([day, brand, store, amount, pack], i) => ({
+  ...CAFE,
+  id: `milk-${i}`,
+  name: 'Leche entera',
+  brand,
+  quantity: null,
+  purchased_quantity: null,
+  price: amount,
+  price_per: null,
+  price_store: store,
+  pack: PACKS[pack],
+  purchased: true,
+  purchased_at: `${day}T11:00:00Z`,
+  purchase_id: 'milk-trip',
+  purchase_ends_at: `${day}T23:00:00Z`,
+}))
+
+type MilkLine = (typeof MILK_LINES)[number]
+
+const historyOf = (lines: MilkLine[]) => ({
   category: { id: 'en:whole-milks', name: 'Leche entera' },
   store_order: ['ahorramas', 'mercadona', 'aldi'],
-  entries: MILK.map(([day, brand, store, amount, pack]) => ({
-    name: 'Leche entera',
-    brand,
-    own: brand === 'Río',
-    amount,
+  entries: lines.map((line) => ({
+    item_id: line.id,
+    name: line.name,
+    brand: line.brand,
+    own: line.brand === 'Río',
+    amount: line.price,
     price_per: null,
-    store,
-    purchased_at: `${day}T11:00:00Z`,
+    store: line.price_store,
+    purchased_at: line.purchased_at,
     quantity: null,
     is_sin_precio: false,
     reduced: false,
     price_before: null,
-    pack: PACKS[pack],
+    pack: line.pack,
   })),
-}
+})
 
 async function openSheet(page: Page) {
   await page.clock.setFixedTime(new Date('2026-12-22T11:00:00Z'))
   await hidePrimingCard(page)
-  await page.route(new RegExp(`/items/${CAFE.id}/prices`), (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify(HISTORY),
-    }),
+  let lines = MILK_LINES
+  await page.route(/\/items\/[^/]+\/prices$/, (route) =>
+    route.fulfill({ json: historyOf(lines) }),
   )
+  await page.route(new RegExp(`/lists/${LIST_ID}/items$`), (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: [...SEED_ITEMS[LIST_ID], ...lines] })
+      : route.fallback(),
+  )
+  await page.route(/\/items\/milk-\d+$/, (route) => {
+    const id = route.request().url().split('/').pop()
+    const patch = route.request().postDataJSON() as Partial<MilkLine>
+    lines = lines.map((line) => (line.id === id ? { ...line, ...patch } : line))
+    return route.fulfill({ json: lines.find((line) => line.id === id) })
+  })
   await page.goto(`/lists/${LIST_ID}`)
   await page
     .locator('.item-card')
@@ -173,4 +202,55 @@ test('the format list closes on a tap outside, and the sheet stays', async ({
   await page.mouse.click(5, 5)
   await expect(sheet.getByRole('group', { name: 'Formatos' })).toHaveCount(0)
   await expect(sheet.getByRole('radio', { name: 'Por tienda' })).toBeVisible()
+})
+
+test('correcting a purchase comes back to the same point of the history', async ({
+  page,
+}) => {
+  const sheet = await openSheet(page)
+  await sheet.locator('button.ficha__last').click()
+  await sheet.getByRole('radio', { name: '6 meses' }).click()
+  await sheet.getByRole('button', { name: /^Formato/ }).click()
+  await sheet.getByRole('checkbox', { name: /^1 L/ }).click()
+  await page.keyboard.press('Escape')
+  await sheet.getByRole('button', { name: /^Ahorramas/ }).click()
+  await sheet.getByRole('button', { name: 'Ver las 14' }).click()
+
+  const purchase = sheet.locator('[data-purchase="milk-27"]')
+  await purchase.scrollIntoViewIfNeeded()
+  await expect(purchase).toHaveCSS('min-height', '44px')
+  await expect
+    .poll(() =>
+      sheet.evaluate((el) => el.getAnimations({ subtree: true }).length),
+    )
+    .toBe(0)
+  const body = sheet.locator('.modal-sheet__body', {
+    has: page.locator('.phv'),
+  })
+  const scrolled = await body.evaluate((el) => el.scrollTop)
+  expect(scrolled).toBeGreaterThan(0)
+
+  await purchase.click()
+  await expect(sheet.locator('.ficha__title:visible')).toHaveText(
+    'Leche entera',
+  )
+  await expect(sheet.locator('button.ficha__last')).toHaveCount(0)
+  await sheet.getByRole('button', { name: /^€\s*Precio|^Precio/ }).click()
+  await sheet.getByRole('textbox').first().fill('1,34')
+  await sheet.getByRole('button', { name: 'Hecho' }).click()
+  await sheet.getByRole('button', { name: 'Guardar' }).click()
+
+  await expect(purchase).toBeFocused()
+  expect(
+    await sheet
+      .locator('.phv')
+      .evaluate((el) => el.getAnimations({ subtree: true }).length),
+  ).toBe(0)
+  await expect(purchase).toContainText('1,34')
+  await expect(sheet.getByRole('radio', { name: '6 meses' })).toBeChecked()
+  await expect(sheet.getByRole('button', { name: /^Formato/ })).toContainText(
+    '1 L',
+  )
+  await expect(sheet.getByRole('button', { name: 'Ver menos' })).toBeVisible()
+  expect(await body.evaluate((el) => el.scrollTop)).toBe(scrolled)
 })

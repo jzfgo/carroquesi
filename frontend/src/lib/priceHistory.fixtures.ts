@@ -1,11 +1,14 @@
 import type { PriceHistoryEntry } from '../types'
 
+let lines = 0
+
 export function bought(
   day: string | null,
   amount: number | null,
   over: Partial<PriceHistoryEntry> = {},
 ): PriceHistoryEntry {
   return {
+    item_id: `line-${++lines}`,
     name: 'Leche entera',
     brand: null,
     own: true,

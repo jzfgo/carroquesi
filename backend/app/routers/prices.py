@@ -34,6 +34,7 @@ def get_price_history(
     category, products = category_products(session, list_id, own)
     entries = [
         PriceHistoryEntry(
+            item_id=i.id,
             name=i.name,
             brand=i.brand,
             own=product_key(i.name, i.brand) == own,

@@ -68,10 +68,15 @@ React from a CDN.
 - Each purchase says what the group does not: the brand in «Por tienda», the
   store in «Por marca». It adds the product's name when the category holds
   several.
+- A tap on a purchase opens the item sheet of that line, in the same sheet
+  (JAV-486, no frame). The purchase has the chevron of the item sheet's rows.
+  Its «Último precio» does not open another history. Saving or leaving goes
+  back to the same view, period, formats, open row and scroll. If the purchase
+  is no longer in the history, a toast says «Ya no está en Leche entera».
 - To the left of a row, the colour dot next to the name, and the grey chevron
   below it, next to the summary: right when closed, down when open. The dot is
-  10px with 16px on each side. Names and purchases start at 42px. Prices end
-  at the 16px gutter.
+  10px with 16px on each side. Names and purchases start at 42px. A row's price
+  ends at the 16px gutter; a purchase's, before its chevron.
 - A row with nothing in the chart has no dot.
 
 ## The chart

@@ -1633,6 +1633,10 @@
             "title": "Is Sin Precio",
             "type": "boolean"
           },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1715,6 +1719,7 @@
           }
         },
         "required": [
+          "item_id",
           "name",
           "brand",
           "own",

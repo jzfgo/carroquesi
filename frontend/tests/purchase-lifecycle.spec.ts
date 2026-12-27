@@ -84,6 +84,7 @@ async function installClosedTrip(page: Page) {
           store_order: ['mercadona'],
           entries: [
             {
+              item_id: ITEM_MANTEQUILLA.id,
               name: ITEM_MANTEQUILLA.name,
               brand: ITEM_MANTEQUILLA.brand,
               own: true,
