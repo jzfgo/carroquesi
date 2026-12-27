@@ -197,7 +197,7 @@ export function Sheet({
 
   const swipe = useSwipeToDismiss(panelRef, dismiss)
   useFocusTrap(panelRef)
-  useKeyboardInset(panelRef)
+  useKeyboardInset(panelRef, scrimRef)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

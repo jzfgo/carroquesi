@@ -453,13 +453,15 @@ describe('focus management', () => {
 })
 
 describe('on-screen keyboard', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   function stubViewport(height: number, offsetTop = 0, scale = 1) {
     const viewport = Object.assign(new EventTarget(), {
       height,
       offsetTop,
       scale,
     })
-    vi.stubGlobal('innerHeight', 754)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(754)
     vi.stubGlobal('visualViewport', viewport)
     vi.stubGlobal('scrollTo', vi.fn())
     return viewport
@@ -509,6 +511,21 @@ describe('on-screen keyboard', () => {
     viewport.offsetTop = 349
     viewport.dispatchEvent(new Event('resize'))
     expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 134)
+  })
+
+  it('does not trust innerHeight, which shrinks for a moment on iOS', () => {
+    const viewport = stubViewport(754)
+    renderSheet()
+    vi.stubGlobal('innerHeight', 384)
+    viewport.height = 384
+    viewport.dispatchEvent(new Event('resize'))
+    expect(inset()).toBe('370px')
+  })
+
+  it('ignores a rounding error in the zoom level', () => {
+    stubViewport(384, 0, 1.0000001)
+    renderSheet()
+    expect(inset()).toBe('370px')
   })
 
   it('leaves the page alone while it is pinch-zoomed', () => {

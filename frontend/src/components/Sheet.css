@@ -104,6 +104,12 @@
   flex-shrink: 0;
 }
 
+@supports (-webkit-touch-callout: none) {
+  .modal-sheet[aria-modal='true'] :is(input, textarea) {
+    font-size: var(--fs-16);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-sheet,
   .modal-sheet-scrim {

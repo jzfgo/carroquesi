@@ -1,19 +1,24 @@
 import { useLayoutEffect } from 'react'
 
-export function useKeyboardInset(ref: React.RefObject<HTMLElement | null>) {
+const ZOOM_TOLERANCE = 0.01
+
+type ElementRef = React.RefObject<HTMLElement | null>
+
+export function useKeyboardInset(panelRef: ElementRef, scrimRef: ElementRef) {
   useLayoutEffect(() => {
     const viewport = window.visualViewport
-    const el = ref.current
-    if (!viewport || !el) return
+    const panel = panelRef.current
+    const scrim = scrimRef.current
+    if (!viewport || !panel || !scrim) return
     let pageTop = window.scrollY
     const update = () => {
-      const zoomed = viewport.scale !== 1
+      const zoomed = viewport.scale > 1 + ZOOM_TOLERANCE
       if (viewport.offsetTop === 0) pageTop = window.scrollY
-      else if (!zoomed) window.scrollTo(0, pageTop)
+      else if (!zoomed) window.scrollTo(window.scrollX, pageTop)
       const covered = zoomed
         ? 0
-        : window.innerHeight - viewport.offsetTop - viewport.height
-      el.style.setProperty(
+        : scrim.offsetHeight - viewport.offsetTop - viewport.height
+      panel.style.setProperty(
         '--keyboard-inset',
         `${Math.max(Math.round(covered), 0)}px`,
       )
@@ -27,5 +32,5 @@ export function useKeyboardInset(ref: React.RefObject<HTMLElement | null>) {
       viewport.removeEventListener('scroll', update)
       window.removeEventListener('scroll', update)
     }
-  }, [ref])
+  }, [panelRef, scrimRef])
 }
