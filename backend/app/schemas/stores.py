@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field, field_validator
 
+STORE_NAME_MAX_LENGTH = 100
+
 
 class StoreRead(BaseModel):
     store_key: str
@@ -7,7 +9,7 @@ class StoreRead(BaseModel):
 
 
 class StoreRename(BaseModel):
-    display_name: str = Field(max_length=100)
+    display_name: str = Field(max_length=STORE_NAME_MAX_LENGTH)
 
     @field_validator("display_name")
     @classmethod

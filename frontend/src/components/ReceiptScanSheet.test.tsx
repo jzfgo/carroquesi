@@ -46,6 +46,20 @@ vi.mock('./BarcodeScanner', () => ({
       >
         leer código
       </button>
+      <button
+        onClick={() =>
+          onResult({
+            ean: '8410000000456',
+            name: null,
+            brand: 'Frit',
+            stores: [],
+            pack: null,
+            list_pack: null,
+          })
+        }
+      >
+        leer código sin nombre
+      </button>
       <button onClick={() => onNotFound('8410000000999')}>no encontrado</button>
       <button onClick={() => onError('Error al buscar el producto')}>
         error escáner
@@ -437,6 +451,24 @@ describe('ReceiptScanSheet — save payload', () => {
       item_name: 'Bebida de almendra 0% azúcares',
     })
     expect(meta).toEqual({ receiptDate: RECEIPT_AT, store: 'Mercadona' })
+  })
+
+  it('saves a line whose name is too long to learn, without its mapping', async () => {
+    const [first, ...rest] = makeResult().matched
+    const { onConfirm } = renderSheet({
+      result: makeResult({
+        matched: [{ ...first, receipt_name: 'A'.repeat(201) }, ...rest],
+      }),
+    })
+    fireEvent.click(screen.getByRole('checkbox', { name: /MANI DULCE/ }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [patches, mappings] = onConfirm.mock.calls[0]
+    expect(patches).toHaveLength(3)
+    expect(mappings.map((m) => m.receipt_name)).toEqual([
+      'BACON LONCHAS',
+      'YOGUR NATURAL',
+    ])
   })
 
   it('re-enables save when the submit resolves false', async () => {
@@ -1009,6 +1041,37 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     const [, , newItems] = onConfirm.mock.calls[0]
     expect(newItems).toEqual([
       expect.objectContaining({ brand: 'Otra', ean: '8410000000123' }),
+    ])
+  })
+
+  it('asks for a name when the scanned product has none', async () => {
+    const { onConfirm } = renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Escanear código de barras' }),
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'leer código sin nombre' }),
+    )
+    expect(screen.getByText('8410000000456')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Asignar' })).toBeDisabled()
+    expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveValue(
+      ' #Frit',
+    )
+
+    fireEvent.change(screen.getByPlaceholderText(/Nombre del producto/), {
+      target: { value: 'Cacahuetes #Frit' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
+    const [, , newItems] = onConfirm.mock.calls[0]
+    expect(newItems).toEqual([
+      expect.objectContaining({
+        name: 'Cacahuetes',
+        brand: 'Frit',
+        ean: '8410000000456',
+      }),
     ])
   })
 

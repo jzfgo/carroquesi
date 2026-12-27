@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isOnline } from '../lib/connectivity'
+import { mappingFits } from '../lib/fieldLimits'
 import { formatUnitPrice } from '../lib/formatPrice'
 import { formatQuantity } from '../lib/formatQuantity'
 import { parseQuantityFactor, type PackFormat } from '../lib/itemCost'
@@ -537,12 +538,13 @@ export default function ReceiptScanSheet({
       }
       const itemName = resolutionName(r)
       if (itemName && store) {
-        mappings.push({
+        const mapping: NameMapping = {
           store,
           receipt_name: line.receipt_name,
           item_name: itemName,
           item_brand: null,
-        })
+        }
+        if (mappingFits(mapping)) mappings.push(mapping)
       }
     })
 
