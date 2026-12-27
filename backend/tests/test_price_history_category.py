@@ -63,6 +63,16 @@ def test_two_brands_of_a_category_share_a_history_from_either_sheet(client, sess
         assert [e["brand"] for e in history["entries"] if e["own"]] == [own]
 
 
+def test_every_entry_names_the_line_it_comes_from(client, session, list_id):
+    rio = _buy(client, list_id, "Leche entera", "Río", 1.02, "Ahorramas")
+    pascual = _buy(client, list_id, "Leche", "Pascual", 1.79, "Mercadona")
+    _place(session, list_id, "Leche entera", "Río", WHOLE)
+    _place(session, list_id, "Leche", "Pascual", WHOLE)
+
+    entries = _history(client, list_id, rio)["entries"]
+    assert {(e["item_id"], e["brand"]) for e in entries} == {(rio, "Río"), (pascual, "Pascual")}
+
+
 def test_a_guessed_category_counts_like_any_other(client, session, list_id):
     rio = _buy(client, list_id, "Leche entera", "Río", 1.02, "Ahorramas")
     _buy(client, list_id, "Leche", "Pascual", 1.79, "Mercadona")

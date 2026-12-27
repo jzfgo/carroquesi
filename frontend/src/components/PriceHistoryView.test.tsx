@@ -40,6 +40,8 @@ function renderView(
       }}
       productName="Leche Río"
       displayStore={(raw) => raw}
+      openable={new Set()}
+      onOpenPurchase={() => {}}
     />,
   )
 }

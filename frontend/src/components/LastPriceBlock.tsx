@@ -123,7 +123,7 @@ export function LastPriceBlock({
   history: PriceHistoryResponse | null
   item: ListItem
   displayStore: (raw: string) => string
-  onOpen: () => void
+  onOpen?: () => void
 }) {
   const entries = history?.entries ?? []
   const latest =
@@ -179,7 +179,8 @@ export function LastPriceBlock({
     ? `de la categoría ${history.category.name}`
     : `de ${item.name}`
 
-  if (entries.length === 0) return <div className="ficha__last">{body}</div>
+  if (entries.length === 0 || !onOpen)
+    return <div className="ficha__last">{body}</div>
   return (
     <button
       type="button"

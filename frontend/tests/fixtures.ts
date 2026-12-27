@@ -290,6 +290,7 @@ async function installApiMocks(page: Page): Promise<void> {
             item.price != null
               ? [
                   {
+                    item_id: item.id,
                     is_sin_precio: false,
                     reduced: false,
                     price_before: item.price_before ?? null,

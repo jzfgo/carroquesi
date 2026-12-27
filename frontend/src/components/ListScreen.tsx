@@ -31,6 +31,7 @@ import { isDismissed, writeDismissal } from '../lib/dismissedSuggestions'
 import { FLAGS } from '../lib/featureFlags'
 import { isTripOpen } from '../lib/isTripOpen'
 import { computeCostSummary, tripDateInput } from '../lib/itemCost'
+import type { ItemDraft } from '../lib/itemDraft'
 import { archive, ARCHIVE_COPY, unarchive } from '../lib/listArchive'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
@@ -1096,8 +1097,11 @@ export function ListScreen({
         (() => {
           const activeItem = items.find((i) => i.id === activeItemId)
           if (!activeItem) return null
-          const refreshLine = <T,>(write: Promise<T>): Promise<T> =>
-            activeItem.purchased ? write.finally(() => void refresh()) : write
+          const saveLine = (itemId: string, patch: ItemDraft) => {
+            const write = correctItem(itemId, patch)
+            const line = items.find((i) => i.id === itemId)
+            return line?.purchased ? write.finally(() => void refresh()) : write
+          }
           return (
             <ItemFichaSheet
               item={activeItem}
@@ -1106,8 +1110,7 @@ export function ListScreen({
               getToken={getToken}
               listId={listId}
               listItems={items}
-              purchased={activeItem.purchased}
-              onSave={(patch) => refreshLine(correctItem(activeItemId, patch))}
+              onSave={saveLine}
               onToast={(t) => setToastState(t)}
               onClose={() => setActiveItemId(null)}
             />

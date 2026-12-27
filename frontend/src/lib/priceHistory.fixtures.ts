@@ -6,6 +6,7 @@ export function bought(
   over: Partial<PriceHistoryEntry> = {},
 ): PriceHistoryEntry {
   return {
+    item_id: `${day}-${amount}-${over.brand ?? ''}-${over.store ?? ''}`,
     name: 'Leche entera',
     brand: null,
     own: true,

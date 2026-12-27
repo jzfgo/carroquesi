@@ -12,7 +12,7 @@ const UNITS: { value: Unit; label: string }[] = [
   { value: 'kg', label: '€/kg' },
 ]
 
-export interface LinePrice {
+interface LinePrice {
   price: number | null
   price_per: 'KILOGRAM' | null
 }

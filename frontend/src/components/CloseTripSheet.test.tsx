@@ -263,6 +263,7 @@ test('«Confirmar los precios sugeridos» applies the inherited price, and a dis
     store_order: [],
     entries: [
       {
+        item_id: 'i1',
         name: 'Leche',
         brand: null,
         own: true,
@@ -427,6 +428,7 @@ test('a reduced price is never suggested again', async () => {
     store_order: [],
     entries: [
       {
+        item_id: 'i1',
         name: 'Leche',
         brand: null,
         own: true,
@@ -441,6 +443,7 @@ test('a reduced price is never suggested again', async () => {
         pack: null,
       },
       {
+        item_id: 'i1',
         name: 'Leche',
         brand: null,
         own: true,
@@ -833,6 +836,7 @@ test('a line whose format went back to its name closes with the undo', async () 
 
 test('the price of another product of the category is never suggested', async () => {
   const entry = {
+    item_id: 'i1',
     name: 'Leche',
     price_per: null,
     store: 'Mercadona',

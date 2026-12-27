@@ -17,7 +17,8 @@ const AMOUNT_END = 2 * GUTTER + 14
 const GROUP_GAP = 24
 const HIT_TAP = 48
 
-const entry = (amount: number, store: string, day: string) => ({
+const entry = (amount: number, store: string, day: string, line: number) => ({
+  item_id: SEED_ITEMS[LIST_ID][line].id,
   amount,
   is_sin_precio: false,
   price_per: null,
@@ -42,9 +43,9 @@ const right = (b: { x: number; width: number }) => b.x + b.width
 const bottom = (b: { y: number; height: number }) => b.y + b.height
 
 const PRICED = [
-  entry(4.2, 'Mercadona', '07-01'),
-  entry(4.5, 'Mercadona', '06-01'),
-  entry(4.9, 'Carrefour', '04-01'),
+  entry(4.2, 'Mercadona', '07-01', 0),
+  entry(4.5, 'Mercadona', '06-01', 1),
+  entry(4.9, 'Carrefour', '04-01', 2),
 ]
 
 async function openFicha(
@@ -173,9 +174,12 @@ for (const width of [360, 412]) {
     for (const text of ['.phv__name', '.phv__record-date']) {
       expect((await boxOf(ficha.locator(text))).x).toBeCloseTo(42, 0)
     }
-    for (const figure of ['.phv__price', '.phv__record-figure']) {
-      expect(right(await boxOf(ficha.locator(figure)))).toBeCloseTo(edge, 0)
+    for (const atEdge of ['.phv__price', '.phv__record-chevron']) {
+      expect(right(await boxOf(ficha.locator(atEdge)))).toBeCloseTo(edge, 0)
     }
+    expect(
+      right(await boxOf(ficha.locator('.phv__record-figure'))),
+    ).toBeCloseTo(width - AMOUNT_END, 0)
     for (const radio of await ficha.getByRole('radio').all()) {
       expect((await boxOf(radio)).height).toBeGreaterThanOrEqual(44)
     }
