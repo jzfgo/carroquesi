@@ -342,6 +342,16 @@ class ReportRun(SQLModel, table=True):
     finished_at: datetime | None = None
 
 
+class ListArchive(SQLModel, table=True):
+    __tablename__ = "list_archives"
+    __table_args__ = (UniqueConstraint("user_id", "list_id"),)
+
+    id: str = Field(default_factory=_uuid, primary_key=True)
+    user_id: str = Field(foreign_key="users.id")
+    list_id: str = Field(foreign_key="lists.id")
+    archived_at: datetime = Field(default_factory=_now)
+
+
 class ReportOptOut(SQLModel, table=True):
     __tablename__ = "report_opt_outs"
     __table_args__ = (UniqueConstraint("user_id", "list_id"),)

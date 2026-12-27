@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ApiError, getList } from '../lib/api'
+import type { ArchiveNotice } from '../lib/listArchive'
 import { isNetworkError } from '../lib/networkError'
 import type { ApiList } from '../types'
 import { ListScreen } from './ListScreen'
@@ -108,13 +109,25 @@ export function ListRoute() {
       listEmoji={list.emoji}
       listOwnerId={list.owner_id}
       isDefault={list.is_default}
+      isArchived={Boolean(list.archived_at)}
       onRename={(newName) =>
         setList((prev) => (prev ? { ...prev, name: newName } : null))
       }
       onSetDefault={(isDefault) =>
         setList((prev) => (prev ? { ...prev, is_default: isDefault } : null))
       }
-      onBack={() => navigate('/')}
+      onArchived={(wasDefault) => {
+        const notice: ArchiveNotice = {
+          kind: 'archived',
+          listId: list.id,
+          wasDefault,
+        }
+        navigate('/', { state: { notice } })
+      }}
+      onUnarchived={() =>
+        setList((prev) => (prev ? { ...prev, archived_at: null } : null))
+      }
+      onBack={() => navigate(list.archived_at ? '/archived' : '/')}
       onListGone={setError}
     />
   )

@@ -249,6 +249,30 @@ export interface paths {
         patch: operations["update_list_lists__list_id__patch"];
         trace?: never;
     };
+    "/lists/{list_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Archive List
+         * @description Archives the list for the caller only: no other member sees a change. If it was the caller's default list, it stops being it and no other list takes its place. Safe to repeat: a second call keeps the first date.
+         */
+        put: operations["archive_list_lists__list_id__archive_put"];
+        post?: never;
+        /**
+         * Unarchive List
+         * @description Brings the list back for the caller. It does not become the default again. Safe to repeat, and on a list that is not archived.
+         */
+        delete: operations["unarchive_list_lists__list_id__archive_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lists/{list_id}/default": {
         parameters: {
             query?: never;
@@ -1185,6 +1209,8 @@ export interface components {
         };
         /** ListRead */
         ListRead: {
+            /** Archived At */
+            archived_at?: string | null;
             /**
              * Cart Count
              * @default 0
@@ -2415,6 +2441,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ListRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_list_lists__list_id__archive_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+            };
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_list_lists__list_id__archive_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+            };
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

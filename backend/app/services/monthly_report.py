@@ -13,6 +13,7 @@ from app.services.client_day import parse_timezone
 from app.services.feature_flags import is_enabled
 from app.services.insights.data import local_month, month_bounds, shift_month
 from app.services.insights.engine import SpendReport, compute_report
+from app.services.list_archive import archived_at
 from app.services.report_email import build_report_email
 from app.services.report_opt_out import is_opted_out
 
@@ -66,6 +67,8 @@ def run_monthly_reports(session: Session, now: datetime) -> RunSummary:
         if not is_enabled(owner.id, FLAG, session):
             continue
         if is_opted_out(session, owner.id, lst.id):
+            continue
+        if archived_at(session, owner.id, lst.id) is not None:
             continue
         tz = owner_timezone(owner)
         period = report_period(now, tz)

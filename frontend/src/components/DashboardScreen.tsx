@@ -12,98 +12,48 @@ import {
   arrayMove,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
+import { Archive, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { useLists } from '../hooks/useLists'
 import { useOnline } from '../hooks/useOnline'
 import { usePageTitle } from '../hooks/usePageTitle'
 import type { FeedbackPayload } from '../lib/api'
-import { createList, getLists, submitFeedback } from '../lib/api'
-import type { ApiList } from '../types'
+import { createList, setDefaultList, submitFeedback } from '../lib/api'
+import {
+  ARCHIVE_COPY,
+  archive,
+  unarchive,
+  type ArchiveNotice,
+} from '../lib/listArchive'
 import { CreateList } from './CreateList'
 import './DashboardScreen.css'
 import { FeedbackSheet } from './FeedbackSheet'
+import { ListsLoadState } from './ListsLoadState'
 import { SettingsSheet } from './SettingsSheet'
 import { SortableListCard } from './SortableListCard'
 import { Toast } from './Toast'
 
-function loadOrder(userId: string): string[] | null {
-  try {
-    const raw = localStorage.getItem(`list-order-${userId}`)
-    return raw ? (JSON.parse(raw) as string[]) : null
-  } catch {
-    return null
-  }
-}
-
-function saveOrder(userId: string, ids: string[]) {
-  localStorage.setItem(`list-order-${userId}`, JSON.stringify(ids))
-}
-
-function applyOrder(lists: ApiList[], order: string[] | null): ApiList[] {
-  if (!order) return lists
-  const map = new Map(lists.map((l) => [l.id, l]))
-  const sorted = order.flatMap((id) => (map.has(id) ? [map.get(id)!] : []))
-  const rest = lists.filter((l) => !order.includes(l.id))
-  return [...sorted, ...rest]
-}
-
-function loadDashboardCache(userId: string): ApiList[] | null {
-  try {
-    const raw = localStorage.getItem(`cqs_dashboard_cache_${userId}`)
-    return raw ? (JSON.parse(raw) as ApiList[]) : null
-  } catch {
-    return null
-  }
-}
-
-function saveDashboardCache(userId: string, lists: ApiList[]) {
-  try {
-    localStorage.setItem(`cqs_dashboard_cache_${userId}`, JSON.stringify(lists))
-  } catch {
-    return
-  }
-}
-
 export function DashboardScreen() {
   const { user, getToken } = useAuth()
   const navigate = useNavigate()
-  const [lists, setLists] = useState<ApiList[] | null>(null)
-  const [fetchError, setFetchError] = useState(false)
+  const location = useLocation()
+  const { lists, fetchError, refetch, reorder } = useLists()
   const isOffline = !useOnline()
   usePageTitle(undefined)
   const [toast, setToast] = useState<string | null>(null)
+  const [notice, setNotice] = useState(
+    () =>
+      (location.state as { notice?: ArchiveNotice | null } | null)?.notice ??
+      null,
+  )
+  useEffect(() => {
+    if (location.state) navigate('/', { replace: true, state: null })
+  }, [location.state, navigate])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 3000)
-    return () => clearTimeout(id)
-  }, [toast])
-
-  const fetchLists = useCallback(
-    async (silent = false) => {
-      const cached = loadDashboardCache(user!.id)
-      if (cached) {
-        const ordered = applyOrder(cached, loadOrder(user!.id))
-        setLists(ordered)
-      } else if (!silent) {
-        setLists(null)
-        setFetchError(false)
-      }
-      try {
-        const data = (await getLists(getToken)) as ApiList[]
-        const ordered = applyOrder(data, loadOrder(user!.id))
-        setLists(ordered)
-        saveDashboardCache(user!.id, data)
-      } catch {
-        if (!cached && !silent) setFetchError(true)
-      }
-    },
-    [getToken, user],
-  )
 
   const handleFeedbackSubmit = useCallback(
     async (payload: FeedbackPayload) => {
@@ -129,19 +79,15 @@ export function DashboardScreen() {
     (event: DragEndEvent) => {
       const { active, over } = event
       if (!over || active.id === over.id) return
-      setLists((prev) => {
-        if (!prev) return prev
-        const oldIndex = prev.findIndex((l) => l.id === active.id)
-        const newIndex = prev.findIndex((l) => l.id === over.id)
-        const next = arrayMove(prev, oldIndex, newIndex)
-        saveOrder(
-          user!.id,
-          next.map((l) => l.id),
-        )
-        return next
-      })
+      reorder((prev) =>
+        arrayMove(
+          prev,
+          prev.findIndex((l) => l.id === active.id),
+          prev.findIndex((l) => l.id === over.id),
+        ),
+      )
     },
-    [user],
+    [reorder],
   )
 
   const sensors = useSensors(
@@ -150,11 +96,6 @@ export function DashboardScreen() {
       activationConstraint: { delay: 250, tolerance: 5 },
     }),
   )
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: shows cached data synchronously while fresh fetch is in flight
-    void fetchLists()
-  }, [fetchLists])
 
   const handleCreate = useCallback(
     async (name: string, emoji: string, createKey: string) => {
@@ -168,39 +109,45 @@ export function DashboardScreen() {
         setToast('No se pudo confirmar si se creó la lista')
         return false
       }
-      await fetchLists()
+      await refetch()
       return true
     },
-    [getToken, fetchLists, isOffline],
+    [getToken, refetch, isOffline],
   )
 
-  if (fetchError) {
-    return (
-      <div className="dashboard-screen dashboard-screen--centered">
-        <p style={{ margin: 0, color: 'var(--ink-2)' }}>
-          No se pudieron cargar tus listas
-        </p>
-        <button
-          className="dashboard-screen__retry"
-          onClick={() => void fetchLists()}
-        >
-          Reintentar
-        </button>
-      </div>
-    )
+  const handleUndo = async ({ kind, listId, wasDefault }: ArchiveNotice) => {
+    setNotice(null)
+    if (isOffline) {
+      setToast('No disponible sin conexión')
+      return
+    }
+    const undoesArchive = kind === 'archived'
+    try {
+      await (undoesArchive ? unarchive : archive)(getToken, user!.id, listId)
+    } catch {
+      setToast(
+        undoesArchive
+          ? ARCHIVE_COPY.unarchiveFailed
+          : ARCHIVE_COPY.archiveFailed,
+      )
+      return
+    }
+    if (wasDefault) {
+      try {
+        await setDefaultList(getToken, listId)
+      } catch {
+        setToast('No se pudo marcar como predeterminada')
+      }
+    }
+    await refetch()
   }
 
-  if (lists === null) {
-    return (
-      <div
-        role="status"
-        aria-label="Cargando"
-        className="dashboard-screen dashboard-screen--centered"
-      >
-        <span className="dashboard-screen__spinner" />
-      </div>
-    )
+  if (fetchError || lists === null) {
+    return <ListsLoadState failed={fetchError} onRetry={() => void refetch()} />
   }
+
+  const active = lists.filter((list) => !list.archived_at)
+  const archivedCount = lists.length - active.length
 
   return (
     <div className="dashboard-screen">
@@ -226,16 +173,26 @@ export function DashboardScreen() {
           </div>
         ) : (
           <section className="dashboard-screen__panel">
+            {active.length === 0 && (
+              <div className="dashboard-screen__none-active">
+                <h2 className="dashboard-screen__none-active-title">
+                  No tienes listas activas
+                </h2>
+                <p className="dashboard-screen__none-active-lead">
+                  Crea una o recupera una archivada.
+                </p>
+              </div>
+            )}
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
               onDragEnd={handleDragEnd}
             >
               <SortableContext
-                items={lists.map((l) => l.id)}
+                items={active.map((l) => l.id)}
                 strategy={verticalListSortingStrategy}
               >
-                {lists.map((list) => (
+                {active.map((list) => (
                   <SortableListCard
                     key={list.id}
                     list={list}
@@ -244,6 +201,22 @@ export function DashboardScreen() {
                 ))}
               </SortableContext>
             </DndContext>
+            {archivedCount > 0 && (
+              <button
+                className="list-card dashboard-screen__archived"
+                onClick={() => navigate('/archived')}
+                aria-label={`Archivadas, ${archivedCount}`}
+              >
+                <span className="list-card__emoji" aria-hidden>
+                  <Archive size={20} />
+                </span>
+                <span className="list-card__name">Archivadas</span>
+                <span className="dashboard-screen__archived-count">
+                  {archivedCount}
+                  <ChevronRight size={14} aria-hidden />
+                </span>
+              </button>
+            )}
             <CreateList onCreate={handleCreate} />
           </section>
         )}
@@ -264,6 +237,16 @@ export function DashboardScreen() {
           }}
           onToast={setToast}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {notice && (
+        <Toast
+          message={ARCHIVE_COPY[notice.kind]}
+          action={{
+            label: 'Deshacer',
+            onClick: () => void handleUndo(notice),
+          }}
+          onDismiss={() => setNotice(null)}
         />
       )}
       {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}

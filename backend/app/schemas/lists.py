@@ -38,3 +38,4 @@ class ListRead(BaseModel):
     cart_count: int = 0
     members: list[ListMemberBrief] = []
     is_default: bool = False
+    archived_at: datetime | None = None

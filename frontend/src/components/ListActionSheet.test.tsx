@@ -25,11 +25,14 @@ const baseProps = {
   currentUserId: 'u1',
   ownerId: 'u1',
   isDefault: false,
+  isArchived: false,
   onRename: vi.fn(),
   onEmojiChange: vi.fn(),
   onDelete: vi.fn(),
   onSetDefault: vi.fn(),
   onDefaultLocked: vi.fn(),
+  onArchive: vi.fn(),
+  onUnarchive: vi.fn(),
   onClose: vi.fn(),
 }
 
@@ -193,4 +196,26 @@ test('ESC from the main menu closes the sheet', () => {
   render(<ListActionSheet {...baseProps} />)
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(baseProps.onClose).toHaveBeenCalled()
+})
+
+test('any member can archive, without a confirmation', () => {
+  render(<ListActionSheet {...baseProps} ownerId="u2" />)
+  fireEvent.click(screen.getByRole('button', { name: /^archivar lista/i }))
+  expect(baseProps.onArchive).toHaveBeenCalledTimes(1)
+  expect(baseProps.onUnarchive).not.toHaveBeenCalled()
+})
+
+test('an archived list offers unarchiving and hides the default and the report', () => {
+  withFlags(FLAGS.MONTHLY_REPORT)
+  render(<ListActionSheet {...baseProps} isArchived />)
+  expect(screen.queryByText('Lista predeterminada')).not.toBeInTheDocument()
+  expect(screen.queryByText('Informe mensual')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: /^archivar lista/i }),
+  ).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^desarchivar lista/i }))
+  expect(baseProps.onUnarchive).toHaveBeenCalledTimes(1)
+  expect(
+    screen.getByRole('button', { name: 'Eliminar lista' }),
+  ).toBeInTheDocument()
 })

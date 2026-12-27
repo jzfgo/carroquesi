@@ -10,6 +10,7 @@ from sqlmodel import Session, col, select
 from app.db.models import (
     ChainArticleMapping,
     List,
+    ListArchive,
     ListInvite,
     ListItem,
     ListMember,
@@ -29,7 +30,7 @@ from app.schemas.lists import (
     ListUpdate,
     ReportPref,
 )
-from app.services import feature_flags, receipt_storage
+from app.services import feature_flags, list_archive, receipt_storage
 from app.services.default_list import ensure_default, set_default
 from app.services.public_name import public_name
 from app.services.report_opt_out import is_opted_out, opt_in, opt_out
@@ -52,6 +53,7 @@ def _read_with_default(lst: List, session: Session, user_id: str) -> ListRead:
     return ListRead(
         **lst.model_dump(),
         is_default=bool(membership and membership.is_default),
+        archived_at=list_archive.archived_at(session, user_id, lst.id),
     )
 
 
@@ -64,6 +66,8 @@ def get_lists(current_user: CurrentUser, session: CurrentSession):
 
     if not list_ids:
         return []
+
+    archived = list_archive.archived_at_by_list(session, current_user.id)
 
     lists = session.exec(
         select(List).where(col(List.id).in_(list_ids)).order_by(col(List.updated_at).desc())
@@ -112,6 +116,7 @@ def get_lists(current_user: CurrentUser, session: CurrentSession):
             cart_count=counts.get(lst.id, (0, 0, 0))[2],
             members=members_by_list.get(lst.id, []),
             is_default=lst.id in default_list_ids,
+            archived_at=archived.get(lst.id),
         )
         for lst in lists
     ]
@@ -201,11 +206,47 @@ def set_default_list(
     session: CurrentSession,
 ):
     lst, current_user = list_and_user
+    list_archive.lock_membership(session, current_user.id, lst.id)
+    if list_archive.archived_at(session, current_user.id, lst.id) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="List is archived")
     set_default(session, current_user.id, lst.id)
     session.commit()
 
 
 router.put("/{list_id}/default", status_code=status.HTTP_204_NO_CONTENT)(set_default_list)
+
+
+def archive_list(list_and_user: MemberDep, session: CurrentSession):
+    lst, current_user = list_and_user
+    list_archive.archive(session, current_user.id, lst.id)
+    session.commit()
+
+
+router.put(
+    "/{list_id}/archive",
+    status_code=status.HTTP_204_NO_CONTENT,
+    description=(
+        "Archives the list for the caller only: no other member sees a change. "
+        "If it was the caller's default list, it stops being it and no other list takes its place. "
+        "Safe to repeat: a second call keeps the first date."
+    ),
+)(archive_list)
+
+
+def unarchive_list(list_and_user: MemberDep, session: CurrentSession):
+    lst, current_user = list_and_user
+    list_archive.unarchive(session, current_user.id, lst.id)
+    session.commit()
+
+
+router.delete(
+    "/{list_id}/archive",
+    status_code=status.HTTP_204_NO_CONTENT,
+    description=(
+        "Brings the list back for the caller. It does not become the default again. "
+        "Safe to repeat, and on a list that is not archived."
+    ),
+)(unarchive_list)
 
 
 def get_report_pref(list_and_user: OwnerDep, session: CurrentSession):
@@ -253,6 +294,8 @@ def delete_list(
         session.delete(scan)
     for run in session.exec(select(ReportRun).where(ReportRun.list_id == lst.id)).all():
         session.delete(run)
+    for row in session.exec(select(ListArchive).where(ListArchive.list_id == lst.id)).all():
+        session.delete(row)
     for row in session.exec(select(ReportOptOut).where(ReportOptOut.list_id == lst.id)).all():
         session.delete(row)
     articles = select(ChainArticleMapping).where(ChainArticleMapping.list_id == lst.id)

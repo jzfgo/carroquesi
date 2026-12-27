@@ -31,6 +31,7 @@ import { isDismissed, writeDismissal } from '../lib/dismissedSuggestions'
 import { FLAGS } from '../lib/featureFlags'
 import { isTripOpen } from '../lib/isTripOpen'
 import { computeCostSummary, tripDateInput } from '../lib/itemCost'
+import { archive, ARCHIVE_COPY, unarchive } from '../lib/listArchive'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { countPdfPages } from '../lib/pdfPages'
@@ -86,8 +87,11 @@ interface Props {
   listEmoji?: string | null
   listOwnerId: string
   isDefault?: boolean
+  isArchived?: boolean
   onRename?: (newName: string) => void
   onSetDefault?: (isDefault: boolean) => void
+  onArchived?: (wasDefault: boolean) => void
+  onUnarchived?: () => void
   onBack?: () => void
   onListGone?: (reason: 'not_found' | 'forbidden') => void
 }
@@ -112,8 +116,11 @@ export function ListScreen({
   listEmoji = null,
   listOwnerId,
   isDefault = false,
+  isArchived = false,
   onRename,
   onSetDefault,
+  onArchived,
+  onUnarchived,
   onBack,
   onListGone,
 }: Props) {
@@ -255,6 +262,33 @@ export function ListScreen({
     },
     [getToken, onBack, isOffline, confirmListGone, setToast],
   )
+
+  const writeArchive = async (send: typeof archive, failure: string) => {
+    if (isOffline) {
+      setToast('No disponible sin conexión')
+      return false
+    }
+    try {
+      await send(getToken, user!.id, listId)
+    } catch {
+      if (!(await confirmListGone())) setToast(failure)
+      return false
+    }
+    setMenuOpen(false)
+    return true
+  }
+
+  const handleArchive = async () => {
+    if (await writeArchive(archive, ARCHIVE_COPY.archiveFailed))
+      onArchived?.(localIsDefault)
+  }
+
+  const handleUnarchive = async () => {
+    if (await writeArchive(unarchive, ARCHIVE_COPY.unarchiveFailed)) {
+      onUnarchived?.()
+      setToast(ARCHIVE_COPY.unarchived)
+    }
+  }
 
   const [eanLookup, setEanLookup] = useState<EanLookupState>({
     status: 'idle',
@@ -1118,6 +1152,9 @@ export function ListScreen({
           currentUserId={currentUserId}
           ownerId={listOwnerId}
           isDefault={localIsDefault}
+          isArchived={isArchived}
+          onArchive={() => void handleArchive()}
+          onUnarchive={() => void handleUnarchive()}
           memberCount={members.size}
           onRename={(newName) => void handleRename(listId, newName)}
           onEmojiChange={(emoji) => void handleEmojiChange(emoji)}

@@ -10,7 +10,7 @@ from firebase_admin import messaging
 from sqlalchemy import and_, func, or_
 from sqlmodel import Session, col, select
 
-from app.db.models import List, ListItem, ListMember, PushToken, User
+from app.db.models import List, ListArchive, ListItem, ListMember, PushToken, User
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,13 @@ def recipients_for(session: Session, list_id: str, actor_id: str) -> dict[str, R
     rows = session.exec(
         select(ListMember, PushToken)
         .join(PushToken, col(PushToken.user_id) == ListMember.user_id)
-        .where(ListMember.list_id == list_id, ListMember.user_id != actor_id)
+        .where(
+            ListMember.list_id == list_id,
+            ListMember.user_id != actor_id,
+            col(ListMember.user_id).not_in(
+                select(ListArchive.user_id).where(ListArchive.list_id == list_id)
+            ),
+        )
     ).all()
 
     recipients: dict[str, Recipient] = {}
