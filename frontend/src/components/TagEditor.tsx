@@ -1,5 +1,6 @@
 import { Hash, Tag } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { BRAND_MAX_LENGTH } from '../lib/fieldLimits'
 import { clientSideSuggestions } from '../lib/suggestions'
 import type { ListItem, TagField } from '../types'
 import { ClearField } from './ClearField'
@@ -65,6 +66,7 @@ export function TagEditor({ item, field, items, onSave }: Props) {
             className="tag-editor__input"
             type="text"
             value={input}
+            maxLength={field === 'brand' ? BRAND_MAX_LENGTH : undefined}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             autoFocus
