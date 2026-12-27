@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { NameMapping } from '../types'
-import { fittingStore, mappingFits, NAME_MAX_LENGTH } from './fieldLimits'
+import {
+  BRAND_MAX_LENGTH,
+  fittingStore,
+  mappingFits,
+  NAME_MAX_LENGTH,
+} from './fieldLimits'
 
 type Limit = { maxLength: number }
+
+type Branded = { properties: { brand: { anyOf: [Limit, unknown] } } }
 
 type OpenApi = {
   components: {
@@ -10,7 +17,11 @@ type OpenApi = {
       ReceiptPriceBatch: {
         properties: { store: { anyOf: [Limit, unknown] } }
       }
-      NewPurchasedItem: { properties: { name: Limit } }
+      ItemCreate: Branded
+      ItemUpdate: Branded
+      PurchaseLine: Branded
+      PurchaseNewItem: Branded
+      NewPurchasedItem: Branded & { properties: { name: Limit } }
       NameMappingCreate: {
         properties: {
           store: Limit
@@ -69,6 +80,20 @@ describe('the receipt save limits', () => {
   it('names a new product within the API limit', () => {
     expect(NAME_MAX_LENGTH).toBe(
       schemas.NewPurchasedItem.properties.name.maxLength,
+    )
+  })
+})
+
+describe('the brand limit of the editors', () => {
+  it.each([
+    'ItemCreate',
+    'ItemUpdate',
+    'PurchaseLine',
+    'PurchaseNewItem',
+    'NewPurchasedItem',
+  ] as const)('is the API limit of %s', (schema) => {
+    expect(BRAND_MAX_LENGTH).toBe(
+      schemas[schema].properties.brand.anyOf[0].maxLength,
     )
   })
 })
