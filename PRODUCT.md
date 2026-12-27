@@ -51,7 +51,7 @@ Confirmed and shipped:
 - Multiple shared lists per user; membership by explicit, opt-in invitation — access is granted only after the invite is accepted.
 - Items with quantity, brand, store, tags, and barcode; a purchased state that records *when*, *how much* was actually bought, and at what price.
 - Purchased items are largely read-only. Price deletion is allowed only while the item's shopping trip is still open, enforced on both the client and the server.
-- A recorded purchase can be deleted by any member, after a confirmation. Its lines and their prices go with it, for good. Its receipt scans stay.
+- A recorded purchase can be deleted by any member, after a confirmation. Its lines and their prices go with it, for good. Its receipt scans stay as records, but the app no longer shows them and they cannot be applied again: redoing the purchase means scanning the ticket again.
 - Smart Input bar with a sigil syntax (`+qty`, `#brand`, `@store`, `|EAN`) for fast entry, alongside plain typing.
 - Suggestions from purchase history, and due-again prompts.
 - Barcode lookup with caching.

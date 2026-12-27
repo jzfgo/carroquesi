@@ -2266,3 +2266,25 @@ def test_deleting_bumps_the_lists_updated_at_and_sends_no_push(
     session.refresh(row)
     assert row.updated_at > before
     notify.assert_not_called()
+
+
+def test_the_scan_of_a_deleted_purchase_cannot_be_linked_again(
+    client: TestClient, session: Session, user
+):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    scan = ReceiptScan(
+        list_id=lst["id"],
+        scanned_by=user.id,
+        purchase_id=made["id"],
+        applied_at=datetime.now(UTC),
+    )
+    session.add(scan)
+    session.commit()
+    scan_id = scan.id
+    assert _delete(client, lst["id"], made["id"]).status_code == 204
+
+    response = _manual(client, lst["id"], date=_today_in_madrid(), scan_id=scan_id)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "scan_already_linked"

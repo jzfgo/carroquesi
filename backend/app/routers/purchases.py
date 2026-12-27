@@ -525,7 +525,7 @@ def create_manual_purchase(
         scan = session.get(ReceiptScan, body.scan_id)
         if scan is None or scan.list_id != lst.id:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
-        if scan.purchase_id is not None:
+        if scan.purchase_id is not None or scan.applied_at is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="scan_already_linked",
