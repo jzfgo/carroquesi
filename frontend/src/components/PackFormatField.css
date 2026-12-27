@@ -196,13 +196,13 @@
   width: 100%;
 }
 
-.pack-field__suggestions {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 4px);
-  left: 0;
-  z-index: 1;
-  margin-bottom: 0;
+.smart-input__suggestions.pack-field__suggestions {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: var(--shadow-md);
 }
 

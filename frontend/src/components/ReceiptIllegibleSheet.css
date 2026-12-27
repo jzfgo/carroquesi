@@ -1,13 +1,8 @@
-.rill {
-  max-height: 92dvh;
-}
-
 .rill-head {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 8px var(--gutter) 0;
-  flex-shrink: 0;
 }
 
 .rill-head__thumb {

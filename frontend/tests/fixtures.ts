@@ -65,6 +65,8 @@ export const SEED_RECEIPT_RESULT: ReceiptScanResult = {
 
 async function installApiMocks(page: Page): Promise<void> {
   const createdItems: Record<string, ListItem[]> = {}
+  const listState: Record<string, Partial<ApiList>> = {}
+  const withState = (list: ApiList) => ({ ...list, ...listState[list.id] })
 
   await page.route(`${BACKEND}/**`, async (route) => {
     const req = route.request()
@@ -96,11 +98,8 @@ async function installApiMocks(page: Page): Promise<void> {
       return json({ ...ALICE, receipt_consent: body.consent ?? null })
     }
 
-    if (method === 'POST' && path === '/account/api-key')
-      return json({ key: null, created: false })
-
     if (path === '/lists') {
-      if (method === 'GET') return json(SEED_LISTS)
+      if (method === 'GET') return json(SEED_LISTS.map(withState))
       if (method === 'POST') {
         const body = (req.postDataJSON() ?? {}) as Record<string, unknown>
         const now = new Date().toISOString()
@@ -124,7 +123,9 @@ async function installApiMocks(page: Page): Promise<void> {
 
       if (sub === '') {
         if (method === 'GET')
-          return list ? json(list) : json({ detail: 'Not found' }, 404)
+          return list
+            ? json(withState(list))
+            : json({ detail: 'Not found' }, 404)
         if (method === 'PATCH') {
           const patch = (req.postDataJSON() ?? {}) as Partial<ApiList>
           return list
@@ -136,6 +137,20 @@ async function installApiMocks(page: Page): Promise<void> {
             : json({ detail: 'Not found' }, 404)
         }
         if (method === 'DELETE') return route.fulfill({ status: 204 })
+      }
+
+      if (sub === '/archive') {
+        listState[listId] = {
+          is_default: false,
+          archived_at: method === 'PUT' ? new Date().toISOString() : null,
+        }
+        return route.fulfill({ status: 204 })
+      }
+
+      if (sub === '/default' && method === 'PUT') {
+        for (const { id } of SEED_LISTS)
+          listState[id] = { ...listState[id], is_default: id === listId }
+        return route.fulfill({ status: 204 })
       }
 
       if (sub === '/updated-at' && method === 'GET') {
@@ -275,6 +290,7 @@ async function installApiMocks(page: Page): Promise<void> {
             item.price != null
               ? [
                   {
+                    item_id: item.id,
                     is_sin_precio: false,
                     reduced: false,
                     price_before: item.price_before ?? null,

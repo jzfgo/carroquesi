@@ -1,8 +1,11 @@
 .tag-editor {
+  padding-inline: var(--gutter);
+}
+
+.tag-editor__body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-inline: var(--gutter);
 }
 
 .tag-editor__header {
@@ -33,7 +36,7 @@
 .tag-editor__save {
   width: 100%;
   min-height: var(--hit-tap);
-  margin-top: 8px;
+  margin-top: 16px;
   padding: 0 16px;
   background: var(--accent);
   color: var(--accent-fg);

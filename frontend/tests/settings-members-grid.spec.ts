@@ -22,12 +22,6 @@ const bottom = (b: { y: number; height: number }) => b.y + b.height
 const centerY = (b: { y: number; height: number }) => b.y + b.height / 2
 
 async function openSettings(page: Page, width: number) {
-  await page.route('**/account/api-key', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ key: 'cqs_test_key_1234', created: false }),
-    }),
-  )
   await page.setViewportSize({ width, height: 1400 })
   await page.goto('/')
   await page.getByRole('button', { name: 'Ajustes' }).click()
@@ -43,9 +37,7 @@ async function openSettingsAsIphone(page: Page, width: number) {
       configurable: true,
     })
   })
-  const sheet = await openSettings(page, width)
-  await expect(sheet.getByRole('button', { name: 'Copiar' })).toBeVisible()
-  return sheet
+  return openSettings(page, width)
 }
 
 async function openSettingsWithNotificationsDenied(page: Page, width: number) {
@@ -109,15 +101,6 @@ for (const width of [360, 412]) {
       expect(right(await boxOf(ch))).toBeCloseTo(edge, 0)
     }
 
-    const copyBtn = await boxOf(sheet.getByRole('button', { name: 'Copiar' }))
-    const regenBtn = await boxOf(
-      sheet.getByRole('button', { name: 'Regenerar' }),
-    )
-    expect(copyBtn.height).toBeGreaterThanOrEqual(HIT_MIN)
-    expect(regenBtn.height).toBeGreaterThanOrEqual(HIT_MIN)
-    expect(regenBtn.x).toBeGreaterThanOrEqual(right(copyBtn))
-    expect(right(regenBtn) - INLINE_PAD).toBeCloseTo(edge, 0)
-
     const signout = await boxOf(sheet.locator('.settings-sheet__signout'))
     expect(signout.x + INLINE_PAD).toBeCloseTo(GUTTER, 0)
     expect(signout.height).toBeGreaterThanOrEqual(HIT_MIN)
@@ -145,22 +128,6 @@ for (const width of [360, 412]) {
       )
       expect(nextEyebrow.y - bottom(prevRow)).toBeCloseTo(GROUP_GAP, 0)
     }
-
-    await sheet.getByRole('button', { name: 'Regenerar' }).click()
-    await expect(sheet.locator('.settings-sheet__confirm')).toBeVisible()
-    const cTitle = await boxOf(sheet.locator('.settings-sheet__confirm-title'))
-    const cWarn = await boxOf(sheet.locator('.settings-sheet__confirm-warning'))
-    const cConfirm = await boxOf(sheet.locator('.settings-sheet__confirm-btn'))
-    const cCancel = await boxOf(sheet.locator('.settings-sheet__cancel-btn'))
-    for (const b of [cTitle, cWarn, cConfirm, cCancel]) {
-      expect(b.x).toBeCloseTo(GUTTER, 0)
-      expect(right(b)).toBeCloseTo(edge, 0)
-    }
-    expect(cWarn.y - bottom(cTitle)).toBeCloseTo(BUTTON_GAP, 0)
-    expect(cConfirm.y - bottom(cWarn)).toBeCloseTo(GROUP_GAP, 0)
-    expect(cConfirm.height).toBeCloseTo(HIT_TAP, 0)
-    expect(cCancel.y - bottom(cConfirm)).toBeCloseTo(BUTTON_GAP, 0)
-    expect(cCancel.height).toBeCloseTo(HIT_MIN, 0)
   })
 
   test(`members sits on the grid at ${width}px`, async ({ page }) => {

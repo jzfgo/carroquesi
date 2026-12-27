@@ -6,6 +6,7 @@ import {
   type PackFormat,
   parseQuantityFactor,
   tripDateLabel,
+  tripDayLabel,
   unitPrice,
 } from './itemCost'
 import vectors from './quantityVectors.json'
@@ -103,6 +104,17 @@ describe('lineAmount', () => {
   it('multiplies the price by the quantity', () => {
     expect(lineAmount(2.5, null, '2')).toBe(5)
     expect(lineAmount(9, 'KILOGRAM', '500 g')).toBe(4.5)
+  })
+})
+
+describe('tripDayLabel', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('prints weekday, day and month, and the year only when it is another one', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-27T12:00:00Z'))
+    expect(tripDayLabel('2026-12-19T10:00:00')).toBe('sáb 19 dic')
+    expect(tripDayLabel('2025-12-19T10:00:00')).toBe('vie 19 dic 2025')
   })
 })
 

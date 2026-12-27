@@ -38,6 +38,7 @@ function member(displayName: string): Member {
 
 function entry(over: Partial<PriceHistoryEntry> = {}): PriceHistoryEntry {
   return {
+    item_id: 'i1',
     name: 'Leche entera',
     brand: null,
     own: true,

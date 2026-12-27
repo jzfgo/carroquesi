@@ -76,7 +76,6 @@ def _make_client(session: Session, user: User) -> TestClient:
         prices,
         purchases,
         receipt,
-        shortcuts,
         stores,
         suggestions,
         waitlist,
@@ -109,7 +108,6 @@ def _make_client(session: Session, user: User) -> TestClient:
     test_app.include_router(stores.router)
     test_app.include_router(feedback.router)
     test_app.include_router(waitlist.router)
-    test_app.include_router(shortcuts.router)
     test_app.include_router(notifications.router)
     test_app.include_router(notifications.list_seen_router)
 

@@ -42,6 +42,7 @@ const history: PriceHistoryResponse = {
   store_order: ['mercadona'],
   entries: [
     {
+      item_id: 'i1',
       name: 'Leche entera',
       brand: 'Puleva',
       own: true,
@@ -122,8 +123,8 @@ function renderSheet(
       getToken={getToken}
       listId="l1"
       listItems={[]}
-      purchased={line.purchased}
       {...handlers}
+      onSave={(_id, patch) => handlers.onSave(patch)}
       {...props}
     />
   )
@@ -171,6 +172,7 @@ test('a reduced last price with a known old price shows it and the saving', asyn
     ...history,
     entries: [
       {
+        item_id: 'i1',
         name: 'Leche entera',
         brand: 'Puleva',
         own: true,
@@ -472,6 +474,7 @@ test('does not render «Volver a comprar» or «Eliminar producto» inside the f
 })
 
 const water = {
+  item_id: 'i1',
   name: 'Leche entera',
   brand: 'Puleva',
   own: true,
@@ -1735,6 +1738,7 @@ test('picking the typed category it already has is no change', async () => {
 
 const pascual = {
   ...history.entries[0],
+  item_id: 'i2',
   name: 'Leche',
   brand: 'Pascual',
   own: false,

@@ -520,7 +520,7 @@ export function CloseTripSheet({
           onConfirm={confirmNewStore}
         />
       ) : (
-        <div className="close-sheet__view">
+        <div className="close-sheet__view modal-sheet__view">
           <PurchaseSheetHead title="Cerrar compra">
             <StorePill
               options={stores}
@@ -531,7 +531,7 @@ export function CloseTripSheet({
             <DatePill value={date} onChange={(day) => day && setDate(day)} />
           </PurchaseSheetHead>
 
-          <PurchaseTable className="close-sheet__table">
+          <PurchaseTable className="close-sheet__table modal-sheet__body">
             <PurchaseTableHead count={included.length} />
 
             {withSuggestions.map((line, index) => {
@@ -621,7 +621,7 @@ export function CloseTripSheet({
             </PurchaseHelp>
           </PurchaseTable>
 
-          <div className="psheet-foot">
+          <div className="psheet-foot modal-sheet__foot">
             <MissingToSaveNotice
               store={selectedStore === ''}
               date={false}

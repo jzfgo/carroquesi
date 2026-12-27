@@ -1,5 +1,6 @@
 import React from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { ArchivedScreen } from './components/ArchivedScreen'
 import { DashboardScreen } from './components/DashboardScreen'
 import { EnvironmentBand } from './components/EnvironmentBand'
 import { InviteScreen } from './components/InviteScreen'
@@ -64,6 +65,10 @@ export default function App() {
               <Route
                 path="/lists/:id"
                 element={<AuthRoute element={<ListRoute />} />}
+              />
+              <Route
+                path="/archived"
+                element={<AuthRoute element={<ArchivedScreen />} />}
               />
               <Route path="*" element={<AppContent />} />
             </Routes>

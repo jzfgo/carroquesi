@@ -43,50 +43,51 @@ export function TagEditor({ item, field, items, onSave }: Props) {
   }
 
   return (
-    <div className="tag-editor">
-      <div className="tag-editor__header">
-        <span>
-          {icon} {label}
-        </span>
-        <span className="tag-editor__item-name"> · {item.name}</span>
-      </div>
-
-      <ClearField
-        label={label.toLowerCase()}
-        hasValue={input.length > 0}
-        onClear={() => {
-          setInput('')
-          inputRef.current?.focus()
-        }}
-      >
-        <input
-          ref={inputRef}
-          className="tag-editor__input"
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          autoFocus
-          aria-label={label}
-        />
-      </ClearField>
-
-      {suggestions.length > 0 && (
-        <div className="tag-editor__suggestions">
-          {suggestions.map((s) => (
-            <button
-              key={s}
-              className="tag-editor__suggestion"
-              onClick={() => setInput(s)}
-            >
-              {s}
-            </button>
-          ))}
+    <div className="tag-editor modal-sheet__view">
+      <div className="tag-editor__body modal-sheet__body">
+        <div className="tag-editor__header">
+          <span>
+            {icon} {label}
+          </span>
+          <span className="tag-editor__item-name"> · {item.name}</span>
         </div>
-      )}
 
+        <ClearField
+          label={label.toLowerCase()}
+          hasValue={input.length > 0}
+          onClear={() => {
+            setInput('')
+            inputRef.current?.focus()
+          }}
+        >
+          <input
+            ref={inputRef}
+            className="tag-editor__input"
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            autoFocus
+            aria-label={label}
+          />
+        </ClearField>
+
+        {suggestions.length > 0 && (
+          <div className="tag-editor__suggestions">
+            {suggestions.map((s) => (
+              <button
+                key={s}
+                className="tag-editor__suggestion"
+                onClick={() => setInput(s)}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <button
-        className="tag-editor__save"
+        className="tag-editor__save modal-sheet__foot"
         onClick={handleSave}
         aria-label="Hecho"
       >

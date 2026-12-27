@@ -1,11 +1,8 @@
-.feedback-sheet {
-  padding-inline: var(--gutter);
-}
-
-.feedback-sheet__form {
+.feedback-sheet__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  padding-inline: var(--gutter);
 }
 
 .feedback-sheet__title {
@@ -50,7 +47,7 @@
 
 .feedback-sheet__actions {
   display: flex;
-  margin-top: var(--space-2);
+  padding: calc(var(--space-4) + var(--space-2)) var(--gutter) 0;
 }
 
 .feedback-sheet__primary {

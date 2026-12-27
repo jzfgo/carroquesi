@@ -6,7 +6,14 @@ from zoneinfo import ZoneInfo
 from fastapi.testclient import TestClient
 from sqlmodel import Session, col, select
 
-from app.db.models import ChainArticleMapping, List, ListItem, ListStore, Purchase
+from app.db.models import (
+    ChainArticleMapping,
+    List,
+    ListItem,
+    ListStore,
+    Purchase,
+    ReceiptScan,
+)
 
 _MADRID = ZoneInfo("Europe/Madrid")
 
@@ -2120,3 +2127,164 @@ def test_an_empty_body_changes_nothing(client: TestClient):
     body = response.json()
     for key in ("store", "total", "opened_at", "tears_off_at", "closed_at"):
         assert body[key] == made[key]
+
+
+def _delete(client: TestClient, list_id: str, purchase_id: str):
+    return client.delete(f"/lists/{list_id}/purchases/{purchase_id}")
+
+
+def _trip_ids(client: TestClient, list_id: str) -> list[str]:
+    return [p["id"] for p in _page(client, list_id).json()["purchases"]]
+
+
+def test_deleting_a_purchase_takes_its_lines_and_leaves_the_rest(
+    client: TestClient, session: Session, foreign_keys_enforced
+):
+    lst = _create_list(client)
+    kept_line = _tap(client, lst["id"], "Pan")
+    kept = _close(client, lst["id"], store="Dia", total=1.0, lines=_lines(kept_line)).json()
+    milk = _tap(client, lst["id"], "Leche")
+    eggs = _tap(client, lst["id"], "Huevos")
+    gone = _close(client, lst["id"], store="Lidl", total=5.0, lines=_lines(milk, eggs)).json()
+    pending = _add(client, lst["id"], "Arroz")
+    in_cart = _tap(client, lst["id"], "Café")
+
+    response = _delete(client, lst["id"], gone["id"])
+
+    assert response.status_code == 204
+    assert response.content == b""
+    session.expire_all()
+    assert session.get(Purchase, gone["id"]) is None
+    assert session.get(ListItem, milk["id"]) is None
+    assert session.get(ListItem, eggs["id"]) is None
+    assert _trip_ids(client, lst["id"]) == [kept["id"]]
+    assert session.get_one(ListItem, kept_line["id"]).purchase_id == kept["id"]
+    assert session.get_one(ListItem, pending["id"]).purchased_at is None
+    assert session.get_one(ListItem, in_cart["id"]).purchase_id is not None
+
+
+def test_a_deleted_purchases_prices_leave_the_price_history(client: TestClient):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    made = _close(
+        client, lst["id"], store="Lidl", total=0.9, lines=[{"item_id": milk["id"], "price": 0.9}]
+    ).json()
+    pending = _add(client, lst["id"], "Leche")
+    prices = f"/lists/{lst['id']}/items/{pending['id']}/prices"
+    assert [e["amount"] for e in client.get(prices).json()["entries"]] == [0.9]
+
+    assert _delete(client, lst["id"], made["id"]).status_code == 204
+
+    assert client.get(prices).json()["entries"] == []
+
+
+def test_deleting_a_purchase_keeps_its_scan_and_file_unlinked(
+    client: TestClient, session: Session, user, foreign_keys_enforced
+):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    other = _manual(client, lst["id"], date=_today_in_madrid(), total=2.0).json()
+    applied_at = datetime.now(UTC)
+    scan = ReceiptScan(
+        list_id=lst["id"],
+        scanned_by=user.id,
+        purchase_id=made["id"],
+        file_path="receipts/x/y.jpg",
+        applied_at=applied_at,
+    )
+    other_scan = ReceiptScan(list_id=lst["id"], scanned_by=user.id, purchase_id=other["id"])
+    session.add_all([scan, other_scan])
+    session.commit()
+    scan_id, other_scan_id = scan.id, other_scan.id
+
+    assert _delete(client, lst["id"], made["id"]).status_code == 204
+
+    session.expire_all()
+    row = session.get_one(ReceiptScan, scan_id)
+    assert row.purchase_id is None
+    assert row.file_path == "receipts/x/y.jpg"
+    assert _aware(row.applied_at) == applied_at
+    assert session.get_one(ReceiptScan, other_scan_id).purchase_id == other["id"]
+
+
+def test_an_empty_purchase_of_today_without_a_store_can_be_deleted(client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid()).json()
+    assert _aware(datetime.fromisoformat(made["closed_at"])) > datetime.now(UTC)
+
+    assert _delete(client, lst["id"], made["id"]).status_code == 204
+
+    assert _trip_ids(client, lst["id"]) == []
+    assert _delete(client, lst["id"], made["id"]).status_code == 404
+
+
+def test_an_open_trip_cannot_be_deleted(client: TestClient, session: Session):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    cart = _pid(session, milk)
+    assert cart is not None
+
+    response = _delete(client, lst["id"], cart)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Purchase is still open"
+    assert _pid(session, milk) == cart
+
+
+def test_a_purchase_of_another_list_cannot_be_deleted(client: TestClient):
+    mine = _create_list(client)
+    other = _create_list(client)
+    made = _manual(client, mine["id"], date=_today_in_madrid()).json()
+
+    response = _delete(client, other["id"], made["id"])
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Purchase not found"
+    assert _trip_ids(client, mine["id"]) == [made["id"]]
+
+
+def test_a_non_member_cannot_delete(client: TestClient, other_client: TestClient):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid()).json()
+
+    assert _delete(other_client, lst["id"], made["id"]).status_code == 403
+    assert _trip_ids(client, lst["id"]) == [made["id"]]
+
+
+def test_deleting_bumps_the_lists_updated_at_and_sends_no_push(
+    client: TestClient, session: Session
+):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    row = session.get_one(List, lst["id"])
+    session.refresh(row)
+    before = row.updated_at
+
+    with patch("app.routers.purchases.notify_list_change") as notify:
+        assert _delete(client, lst["id"], made["id"]).status_code == 204
+
+    session.refresh(row)
+    assert row.updated_at > before
+    notify.assert_not_called()
+
+
+def test_the_scan_of_a_deleted_purchase_cannot_be_linked_again(
+    client: TestClient, session: Session, user
+):
+    lst = _create_list(client)
+    made = _manual(client, lst["id"], date=_today_in_madrid(), total=10.0).json()
+    scan = ReceiptScan(
+        list_id=lst["id"],
+        scanned_by=user.id,
+        purchase_id=made["id"],
+        applied_at=datetime.now(UTC),
+    )
+    session.add(scan)
+    session.commit()
+    scan_id = scan.id
+    assert _delete(client, lst["id"], made["id"]).status_code == 204
+
+    response = _manual(client, lst["id"], date=_today_in_madrid(), scan_id=scan_id)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "scan_already_linked"

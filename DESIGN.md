@@ -442,8 +442,8 @@ settings. Spacing, margins, icons, borders, radii and touch areas stay in
 `px`: the implicit grid depends on them. An emoji in a fixed tile and a
 fixed-column field glyph in the item ficha are icons and keep their size in
 `px`. A box that holds text takes `min-height`, never
-`height`, so the text is not cut when it grows. A sheet's height is a share
-of `dvh`, the visible screen, not of `vh`. Stylelint refuses any other
+`height`, so the text is not cut when it grows. A sheet's height is measured in
+`dvh`, the visible screen, not in `vh`. Stylelint refuses any other
 `font-size`. The px values on this page are the size at the default 16px.
 
 **The Provisional Face Rule.** The written face is not settled and an
@@ -461,6 +461,15 @@ supermarket aisle, not a desktop. `#root` caps at 1126px and is centred, so a
 wide window reads as a phone on a page rather than a stretched app.
 
 Spacing follows the 4px base scale (`--space-1`…`--space-9`).
+
+**A bottom sheet is a body and a foot.** A bottom sheet fits its content and
+grows up to 28px below the top of the screen, so half of the title bar stays in
+sight. The top safe area and the environment band add to those 28px. When the
+content does not fit, only the body scrolls. The buttons that finish the step
+sit in the foot, always whole and in sight, with `--space-5` above them and no
+line. An action that is one more row of the content («Salir de la cuenta»,
+«Eliminar lista») scrolls with it. The unreadable ticket (18c) follows the same
+rule: its tips are content, so they sit above the buttons.
 
 **Sheets bleed.** The «Por comprar» sheet and the tickets span the full width
 of the screen (of `#root`, on a wide window), with no side margin. Stacked
@@ -527,7 +536,9 @@ Measured geometry:
 - **A home list row** shows the emoji, the name and, at the right edge, the
   date of the list's last activity in `--ink-2`, with an accent star before
   it on the default list. Nothing else: no counts, no members, no menu. The
-  whole row opens the list; the list's options live inside it.
+  whole row opens the list; the list's options live inside it. The
+  «Archivadas» row follows the lists after 24px, in `--ink-1`, with its count
+  and a chevron, only when there is one.
 - **Status circle** 24px, stroked with `--border-strong`; on non-today
   bought rows it yields its slot to the bare re-buy glyph (`--ink-2`,
   optically matched at 22px outer diameter and 1.75px stroke, overriding

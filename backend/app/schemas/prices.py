@@ -8,6 +8,7 @@ from app.schemas.items import PackFormat
 
 
 class PriceHistoryEntry(BaseModel):
+    item_id: str
     name: str
     brand: str | None
     own: bool

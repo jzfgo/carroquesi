@@ -180,12 +180,18 @@
 }
 
 .list-members-sheet__confirm-title {
-  margin: 0 0 var(--space-5);
+  margin: 0;
   font-family: var(--font-display);
   font-size: var(--fs-20);
   font-weight: 400;
   line-height: 1.25;
   color: var(--ink-0);
+}
+
+.list-members-sheet__confirm-actions {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-5);
 }
 
 .list-members-sheet__transfer .list-members-sheet__confirm-title {

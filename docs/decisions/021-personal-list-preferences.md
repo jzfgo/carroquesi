@@ -1,9 +1,9 @@
 # ADR-021: A list's identity is shared, its orientation is personal
 
-**Status:** Superseded  
+**Status:** Accepted, boards retired 2026-12-14  
 **Date:** 2026-11-30
 
-> **Superseded on 2026-12-14 (JAV-332).** The 2026-12 polish replaced the
+> **Boards retired on 2026-12-14 (JAV-332).** The 2026-12 polish replaced the
 > per-list boards with one ground for every list (DESIGN.md, _The ground_).
 > The board was the only personal preference, so
 > `PUT /lists/{id}/prefs/board` and `ListRead.board` were removed. The
@@ -11,6 +11,13 @@
 > revision could still run during rollout or rollback, and was dropped in
 > JAV-339. The split below still holds: if a personal preference returns, it
 > gets its own table again, and its writes never bump `lists.updated_at`.
+
+> **Amended on 2026-12-27 (JAV-488).** A personal preference is back:
+> archiving a list. It lives in `list_archives`, one row per (user, list), and
+> follows the split below: its own table, never sent to the other members, no
+> bump of `lists.updated_at`, and gone with the membership. An archived list
+> sends its member no push and, if they own it, no monthly report. The report
+> opt-out is a separate choice and is not touched.
 
 ## Context
 

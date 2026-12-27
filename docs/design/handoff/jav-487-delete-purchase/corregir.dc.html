@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Corregir la compra, con Eliminar compra</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&amp;family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1a3fa0}a:hover{color:#2c56c1}
+button{all:unset;box-sizing:border-box;cursor:pointer}
+button:focus-visible{outline:2px solid #1a3fa0;outline-offset:2px}
+.h{margin:0;font:400 22px/1.2 'Bree Serif',Georgia,serif;color:#15161b}
+.sub{margin:2px 0 0;font-size:13px;line-height:1.4;color:#666976}
+.lb{font-size:11px;line-height:1.5;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#666976}
+.fb{display:flex;flex-direction:column;gap:8px;min-width:0}
+.box{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:1px solid #b9b9ba;border-radius:10px;background:#e6e6e7;font-size:15px;font-weight:500;color:#15161b}
+.box input{all:unset;flex:1;width:100%;min-width:0}
+.i{flex:none;display:block;fill:none;stroke:#666976;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.del{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;font-size:14px;line-height:1;font-weight:500;color:#c0392b}
+.cta{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;font-size:15px;line-height:1;font-weight:600}
+.what{font-size:15px;line-height:1.4;font-weight:600;color:#15161b}
+.meta{font-size:13px;line-height:1.4;color:#666976}
+.warn{margin:0;font-size:14px;line-height:1.45;color:#353742}
+</style>
+</helmet>
+<div style="width:402px;height:414px;box-sizing:border-box;background:#efeff0;padding-top:24px;font-family:'Geist',system-ui,sans-serif">
+<div style="height:390px;box-sizing:border-box;background:#ffffff;border-radius:16px 16px 0 0;box-shadow:0 -1px 3px rgb(21 22 27 / 8%);overflow:hidden">
+<div style="display:flex;justify-content:center;align-items:center;height:28px"><span style="width:36px;height:4px;border-radius:2px;background:#b9b9ba"></span></div>
+<div style="padding:0 16px"><h1 class="h">Corregir la compra</h1><p class="sub">Cambia la tienda, la fecha o el total</p></div>
+<div style="display:flex;flex-direction:column;gap:14px;padding:24px 16px 0">
+<div class="fb"><span class="lb">Tienda · opcional</span><button class="box" aria-label="Tienda: Mercadona"><svg class="i" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></svg><span style="flex:1">Mercadona</span><svg class="i" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+<div style="display:flex;gap:12px">
+<label class="fb" style="flex:1"><span class="lb">Fecha</span><span class="box"><svg class="i" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><input value="19/12/2026"></span></label>
+<label class="fb" style="flex:1"><span class="lb">Total</span><span class="box"><input inputmode="decimal" value="47,83"><span style="font-family:'JetBrains Mono',monospace;font-weight:400;color:#666976">€</span></span></label>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;padding:24px 16px 0"><button class="cta" disabled style="width:100%;background:#1a3fa0;color:#efeff0;opacity:.5">Guardar cambios</button><button class="del">Eliminar compra</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":402,"height":414}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

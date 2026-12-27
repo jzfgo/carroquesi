@@ -4,6 +4,7 @@
 
 .phv__title {
   margin: 0;
+  outline: none;
   font-weight: 400;
 }
 
@@ -329,12 +330,31 @@
   list-style: none;
 }
 
-.phv__record {
+.phv__record-row {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 10px;
+  grid-template-columns: 1fr auto 14px;
+  gap: 16px;
   align-items: center;
+  width: 100%;
   min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+button.phv__record-row {
+  cursor: pointer;
+}
+
+button.phv__record-row:active {
+  transform: scale(0.99);
+}
+
+.phv__record-chevron {
+  color: var(--ink-3);
 }
 
 .phv__fold--open .phv__record {

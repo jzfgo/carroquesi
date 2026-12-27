@@ -1,27 +1,20 @@
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from firebase_admin import auth as firebase_auth
-from sqlmodel import Session, select
+from sqlmodel import Session
 
-from app.db.models import ListMember, User
+from app.db.models import User
 from app.db.session import get_session
 
 
-def _clear_default(session: Session, list_id: str) -> None:
-    member = session.exec(select(ListMember).where(ListMember.list_id == list_id)).one()
-    member.is_default = False
-    session.add(member)
-    session.commit()
+def _default_ids(client: TestClient) -> list[str]:
+    return [lst["id"] for lst in client.get("/lists").json() if lst["is_default"]]
 
 
 def test_first_list_is_auto_assigned_as_default(client: TestClient):
     created = client.post("/lists", json={"name": "First"}).json()
     assert created["is_default"] is True
-
-    response = client.get("/lists/default/items")
-    assert response.status_code == 200
-    added = client.post("/lists/default/items", json={"name": "milk"}).json()
-    assert added["list_id"] == created["id"]
+    assert _default_ids(client) == [created["id"]]
 
 
 def test_default_ignores_most_recently_updated(client: TestClient):
@@ -29,36 +22,17 @@ def test_default_ignores_most_recently_updated(client: TestClient):
     second = client.post("/lists", json={"name": "Second"}).json()
     client.patch(f"/lists/{second['id']}", json={"name": "Second!"})
 
-    added = client.post("/lists/default/items", json={"name": "milk"}).json()
-    assert added["list_id"] == first["id"]
+    assert _default_ids(client) == [first["id"]]
 
 
 def test_set_default_switches_and_clears_prior(client: TestClient):
-    first = client.post("/lists", json={"name": "First"}).json()
+    client.post("/lists", json={"name": "First"})
     second = client.post("/lists", json={"name": "Second"}).json()
 
     resp = client.put(f"/lists/{second['id']}/default")
     assert resp.status_code == 204
 
-    added = client.post("/lists/default/items", json={"name": "milk"}).json()
-    assert added["list_id"] == second["id"]
-
-    lists = {lst["id"]: lst["is_default"] for lst in client.get("/lists").json()}
-    assert lists[second["id"]] is True
-    assert lists[first["id"]] is False
-
-
-def test_default_404s_when_user_has_no_lists(client: TestClient):
-    response = client.get("/lists/default/items")
-    assert response.status_code == 404
-
-
-def test_default_404s_when_lists_exist_but_none_flagged(client: TestClient, session: Session):
-    created = client.post("/lists", json={"name": "Only"}).json()
-    _clear_default(session, created["id"])
-
-    response = client.get("/lists/default/items")
-    assert response.status_code == 404
+    assert _default_ids(client) == [second["id"]]
 
 
 def test_deleting_default_leaves_no_default_no_promotion(client: TestClient):
@@ -67,9 +41,8 @@ def test_deleting_default_leaves_no_default_no_promotion(client: TestClient):
 
     assert client.delete(f"/lists/{first['id']}").status_code == 204
 
-    assert client.get("/lists/default/items").status_code == 404
-    remaining = client.get("/lists").json()
-    assert all(lst["is_default"] is False for lst in remaining)
+    assert len(client.get("/lists").json()) == 1
+    assert _default_ids(client) == []
 
 
 def test_joining_a_list_auto_assigns_default_for_a_new_user(
@@ -80,8 +53,7 @@ def test_joining_a_list_auto_assigns_default_for_a_new_user(
 
     other_client.post(f"/invites/{invite_id}/accept")
 
-    added = other_client.post("/lists/default/items", json={"name": "milk"}).json()
-    assert added["list_id"] == shared["id"]
+    assert _default_ids(other_client) == [shared["id"]]
 
 
 def test_default_is_per_membership_not_per_list(
@@ -93,7 +65,7 @@ def test_default_is_per_membership_not_per_list(
 ):
     bob_list = other_client.post("/lists", json={"name": "Bob's"}).json()
     other_client.post("/lists", json={"name": "Bob's extra"})
-    alice_own = client.post("/lists", json={"name": "Alice's"}).json()
+    client.post("/lists", json={"name": "Alice's"})
     shared = client.post("/lists", json={"name": "Shared"}).json()
 
     invite_id = client.post(f"/lists/{shared['id']}/invites").json()["id"]
@@ -101,19 +73,8 @@ def test_default_is_per_membership_not_per_list(
 
     assert client.put(f"/lists/{shared['id']}/default").status_code == 204
 
-    assert client.post("/lists/default/items", json={"name": "a"}).json()["list_id"] == shared["id"]
-    assert (
-        other_client.post("/lists/default/items", json={"name": "b"}).json()["list_id"]
-        == bob_list["id"]
-    )
-
-    alice_lists = {lst["id"]: lst["is_default"] for lst in client.get("/lists").json()}
-    assert alice_lists[shared["id"]] is True
-    assert alice_lists[alice_own["id"]] is False
-
-    bob_lists = {lst["id"]: lst["is_default"] for lst in other_client.get("/lists").json()}
-    assert bob_lists[shared["id"]] is False
-    assert bob_lists[bob_list["id"]] is True
+    assert _default_ids(client) == [shared["id"]]
+    assert _default_ids(other_client) == [bob_list["id"]]
 
 
 def _make_auth_app(session: Session) -> FastAPI:
@@ -160,3 +121,11 @@ def test_invalid_token_still_returns_401(session: Session, monkeypatch):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid token"
+
+
+def test_no_credentials_returns_401(session: Session):
+    with TestClient(_make_auth_app(session), raise_server_exceptions=False) as auth_client:
+        response = auth_client.get("/whoami")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Not authenticated"

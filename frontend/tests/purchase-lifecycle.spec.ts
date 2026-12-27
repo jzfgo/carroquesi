@@ -84,6 +84,7 @@ async function installClosedTrip(page: Page) {
           store_order: ['mercadona'],
           entries: [
             {
+              item_id: ITEM_MANTEQUILLA.id,
               name: ITEM_MANTEQUILLA.name,
               brand: ITEM_MANTEQUILLA.brand,
               own: true,
@@ -270,6 +271,60 @@ for (const { name: themeName, colorScheme } of THEMES) {
       await sheet.getByRole('button', { name: 'Guardar cambios' }).click()
       await expect(sheet).toBeHidden()
       expect(patched).toEqual({ total: 30 })
+    })
+
+    test('deleting a purchase asks first, then takes it off the stack', async ({
+      page,
+    }) => {
+      await installClosedTrip(page)
+      let deleted = false
+      await page.route(/\/purchases\/trip-compra-0710$/, (route) => {
+        if (route.request().method() !== 'DELETE') return route.fallback()
+        deleted = true
+        return route.fulfill({ status: 204 })
+      })
+      await page.route(/\/purchases(\?|$)/, (route) =>
+        deleted
+          ? route.fulfill({
+              contentType: 'application/json',
+              body: JSON.stringify({ purchases: [], total: 0 }),
+            })
+          : route.fallback(),
+      )
+      await page.clock.setFixedTime(new Date('2026-07-15T10:00:00Z'))
+      await gotoList(page)
+
+      await page.getByRole('button', { name: 'Corregir la compra' }).click()
+      const form = page.getByRole('dialog', { name: 'Corregir la compra' })
+      await form.getByPlaceholder('0,00').fill('30')
+      await form.getByRole('button', { name: 'Eliminar compra' }).click()
+
+      const confirm = page.getByRole('dialog', {
+        name: '¿Eliminar esta compra?',
+      })
+      const cancel = confirm.getByRole('button', { name: 'Cancelar' })
+      const remove = confirm.getByRole('button', { name: 'Eliminar' })
+      await expect(cancel).toBeFocused()
+      const [cancelBox, removeBox] = [
+        await cancel.boundingBox(),
+        await remove.boundingBox(),
+      ]
+      expect(cancelBox!.y).toBe(removeBox!.y)
+      expect(cancelBox!.x).toBeLessThan(removeBox!.x)
+      await expectScreenshot(page, `delete-purchase-${themeName}.png`)
+
+      await cancel.click()
+      await expect(form.getByPlaceholder('0,00')).toHaveValue('30')
+      expect(deleted).toBe(false)
+
+      await form.getByRole('button', { name: 'Eliminar compra' }).click()
+      await remove.click()
+      await expect(confirm).toBeHidden()
+      await expect(stackRecord(page, ITEM_MANTEQUILLA.name)).toHaveCount(0)
+      await expect(
+        page.getByRole('button', { name: 'Corregir la compra' }),
+      ).toHaveCount(0)
+      await expect(page.locator('.list-header__title')).toBeFocused()
     })
   })
 }

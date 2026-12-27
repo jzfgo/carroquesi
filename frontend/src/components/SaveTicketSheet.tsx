@@ -1,9 +1,14 @@
 import { Calendar, ChevronLeft, Receipt } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { manualPurchase, patchPurchase } from '../lib/api'
+import {
+  ApiError,
+  deletePurchase,
+  manualPurchase,
+  patchPurchase,
+} from '../lib/api'
 import { isOnline } from '../lib/connectivity'
-import { formatFigure, parseAmount } from '../lib/formatPrice'
-import { tripDateInput } from '../lib/itemCost'
+import { formatAmount, formatFigure, parseAmount } from '../lib/formatPrice'
+import { tripDateInput, tripDayLabel } from '../lib/itemCost'
 import { storeKey } from '../lib/storeKey'
 import type {
   PurchaseManualBody,
@@ -21,10 +26,19 @@ interface Props {
   displayStore: (raw: string) => string
   onClose: () => void
   onDone: () => void
+  onDeleted?: () => void
+  onListSuspect?: () => void
   showToast: (msg: string) => void
   onScanReceipt?: () => void
   trip?: PurchaseSummary
 }
+
+const DELETE_TITLE = '¿Eliminar esta compra?'
+
+const lineCountLabel = (count: number) =>
+  count === 0
+    ? 'sin productos'
+    : `${count} ${count === 1 ? 'producto' : 'productos'}`
 
 const today = () => {
   const d = new Date()
@@ -40,6 +54,8 @@ export function SaveTicketSheet({
   displayStore,
   onClose,
   onDone,
+  onDeleted,
+  onListSuspect,
   showToast,
   onScanReceipt,
   trip,
@@ -61,6 +77,9 @@ export function SaveTicketSheet({
   )
   const [startTotal] = useState(() => parseAmount(totalText))
   const [saving, setSaving] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [keptPurchase, setKeptPurchase] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const { stores, rawByShown } = useMemo(() => {
     const seen = new Set<string>()
@@ -136,10 +155,51 @@ export function SaveTicketSheet({
     }
   }
 
-  const step: 'store' | 'form' = storeSubsheet ? 'store' : 'form'
+  const keepPurchase = () => {
+    if (deleting) return
+    setConfirmingDelete(false)
+    setKeptPurchase(true)
+  }
+
+  const removePurchase = async () => {
+    if (!trip) return
+    if (!isOnline()) {
+      showToast('Sin conexión')
+      return
+    }
+    setDeleting(true)
+    try {
+      await deletePurchase(getToken, listId, trip.id)
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : null
+      if (status !== 404) {
+        showToast('No se pudo eliminar la compra')
+        if (status === 403) onListSuspect?.()
+        setDeleting(false)
+        return
+      }
+    }
+    onDeleted?.()
+  }
+
+  const step = storeSubsheet
+    ? 'store'
+    : confirmingDelete
+      ? 'confirm-delete'
+      : 'form'
+  const labels = {
+    store: 'Nueva tienda',
+    'confirm-delete': DELETE_TITLE,
+    form: title,
+  }
+  const dismissals = {
+    store: () => setStoreSubsheet(false),
+    'confirm-delete': keepPurchase,
+    form: undefined,
+  }
   return (
     <Sheet
-      className={`save-sheet${step !== 'form' ? ' save-sheet--editing' : ''}`}
+      className={`save-sheet${step === 'store' ? ' save-sheet--editing' : ''}`}
       step={step}
       onClose={onClose}
       guard={
@@ -150,11 +210,11 @@ export function SaveTicketSheet({
             totalText !== '' ||
             date !== startDate
       }
-      onDismiss={step === 'store' ? () => setStoreSubsheet(false) : undefined}
-      label={step === 'store' ? 'Nueva tienda' : title}
+      onDismiss={dismissals[step]}
+      label={labels[step]}
     >
       {step === 'store' ? (
-        <div>
+        <div key="store" className="modal-sheet__view">
           <button
             type="button"
             className="save-sheet__back"
@@ -163,7 +223,7 @@ export function SaveTicketSheet({
             <ChevronLeft size={22} strokeWidth={1.8} aria-hidden />
             {title}
           </button>
-          <div className="save-sheet__body">
+          <div className="save-sheet__body modal-sheet__body">
             <label className="save-field">
               <span className="save-field__label">Tienda</span>
               <input
@@ -178,7 +238,7 @@ export function SaveTicketSheet({
               />
             </label>
           </div>
-          <div className="save-sheet__footer">
+          <div className="save-sheet__footer modal-sheet__foot">
             <button
               type="button"
               className="save-sheet__save"
@@ -189,74 +249,126 @@ export function SaveTicketSheet({
             </button>
           </div>
         </div>
-      ) : (
-        <div>
-          <div className="save-sheet__head">
-            <h2 className="save-sheet__title">{title}</h2>
-            <p className="save-sheet__subtitle">
-              {trip
-                ? 'Cambia la tienda, la fecha o el total'
-                : 'De una compra que no apuntaste aquí'}
-            </p>
+      ) : step === 'confirm-delete' && trip ? (
+        <div
+          key="confirm-delete"
+          className="modal-sheet__view"
+          role="group"
+          aria-labelledby="delete-purchase-title"
+          aria-describedby="delete-purchase-details"
+        >
+          <div className="save-sheet__confirm modal-sheet__body">
+            <h2 id="delete-purchase-title" className="save-sheet__title">
+              {DELETE_TITLE}
+            </h2>
+            <div id="delete-purchase-details">
+              <p className="save-sheet__confirm-store">
+                {trip.store ? displayStore(trip.store) : 'Sin tienda'}
+              </p>
+              <p className="save-sheet__confirm-meta">
+                {[
+                  tripDayLabel(trip.opened_at),
+                  lineCountLabel(trip.line_count),
+                  ...(trip.total != null ? [formatAmount(trip.total)] : []),
+                ].join(' · ')}
+              </p>
+              <p className="save-sheet__confirm-warning">
+                {trip.line_count > 0 &&
+                  'Se borrarán también sus productos y sus precios. '}
+                Esta acción no se puede deshacer.
+              </p>
+            </div>
           </div>
-
-          {onScanReceipt && !trip && (
+          <div className="save-sheet__confirm-actions modal-sheet__foot">
             <button
               type="button"
-              className="save-sheet__scan"
-              onClick={onScanReceipt}
+              className="save-sheet__cancel"
+              onClick={keepPurchase}
+              aria-disabled={deleting || undefined}
+              autoFocus
             >
-              <Receipt size={16} aria-hidden /> Escanear el ticket
+              Cancelar
             </button>
-          )}
-
-          <div className="save-sheet__field-block">
-            <span className="save-field__label">Tienda · opcional</span>
-            <StoreSelect
-              className="save-sheet__store"
-              options={stores}
-              value={store}
-              onSelect={setStore}
-              onAddNew={() => {
-                setNewStoreText('')
-                setStoreSubsheet(true)
-              }}
-              emptyLabel="Sin tienda"
-            />
+            <button
+              type="button"
+              className="save-sheet__confirm-delete"
+              onClick={removePurchase}
+              disabled={deleting}
+            >
+              {deleting ? 'Eliminando…' : 'Eliminar'}
+            </button>
           </div>
+        </div>
+      ) : (
+        <div key="form" className="modal-sheet__view">
+          <div className="modal-sheet__body">
+            <div className="save-sheet__head">
+              <h2 className="save-sheet__title">{title}</h2>
+              <p className="save-sheet__subtitle">
+                {trip
+                  ? 'Cambia la tienda, la fecha o el total'
+                  : 'De una compra que no apuntaste aquí'}
+              </p>
+            </div>
 
-          <div className="save-sheet__row">
-            <label className="save-sheet__field-block">
-              <span className="save-field__label">Fecha</span>
-              <span className="save-date">
-                <Calendar size={14} aria-hidden />
-                <input
-                  type="date"
-                  className="save-date__input"
-                  value={date}
-                  max={today()}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </span>
-            </label>
-            <label className="save-sheet__field-block">
-              <span className="save-field__label">
-                {trip?.total != null ? 'Total' : 'Total · opcional'}
-              </span>
-              <span className="save-total">
-                <input
-                  className="save-total__input"
-                  value={totalText}
-                  onChange={(e) => setTotalText(e.target.value)}
-                  placeholder="0,00"
-                  inputMode="decimal"
-                />
-                <span className="save-total__euro">€</span>
-              </span>
-            </label>
+            {onScanReceipt && !trip && (
+              <button
+                type="button"
+                className="save-sheet__scan"
+                onClick={onScanReceipt}
+              >
+                <Receipt size={16} aria-hidden /> Escanear el ticket
+              </button>
+            )}
+
+            <div className="save-sheet__field-block">
+              <span className="save-field__label">Tienda · opcional</span>
+              <StoreSelect
+                className="save-sheet__store"
+                options={stores}
+                value={store}
+                onSelect={setStore}
+                onAddNew={() => {
+                  setNewStoreText('')
+                  setKeptPurchase(false)
+                  setStoreSubsheet(true)
+                }}
+                emptyLabel="Sin tienda"
+              />
+            </div>
+
+            <div className="save-sheet__row">
+              <label className="save-sheet__field-block">
+                <span className="save-field__label">Fecha</span>
+                <span className="save-date">
+                  <Calendar size={14} aria-hidden />
+                  <input
+                    type="date"
+                    className="save-date__input"
+                    value={date}
+                    max={today()}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </span>
+              </label>
+              <label className="save-sheet__field-block">
+                <span className="save-field__label">
+                  {trip?.total != null ? 'Total' : 'Total · opcional'}
+                </span>
+                <span className="save-total">
+                  <input
+                    className="save-total__input"
+                    value={totalText}
+                    onChange={(e) => setTotalText(e.target.value)}
+                    placeholder="0,00"
+                    inputMode="decimal"
+                  />
+                  <span className="save-total__euro">€</span>
+                </span>
+              </label>
+            </div>
           </div>
-
-          <div className="save-sheet__footer">
+          <div className="save-sheet__footer modal-sheet__foot">
             <button
               type="button"
               className="save-sheet__save"
@@ -269,6 +381,17 @@ export function SaveTicketSheet({
                   ? 'Guardar cambios'
                   : 'Guardar compra'}
             </button>
+            {trip && onDeleted && (
+              <button
+                type="button"
+                className="save-sheet__delete"
+                onClick={() => setConfirmingDelete(true)}
+                disabled={saving}
+                autoFocus={keptPurchase}
+              >
+                Eliminar compra
+              </button>
+            )}
           </div>
         </div>
       )}

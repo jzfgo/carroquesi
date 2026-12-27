@@ -12,7 +12,7 @@ Primary users are **people who share a grocery list** — often a couple or a fa
 
 The maintainer's own lists are the reference use. Access is currently gated by an early-access waitlist plus per-list invitations, so every user today arrived either through the waitlist or because an existing member invited them.
 
-Secondary audience: **readers of the maintainer's writeups.** The project doubles as public material about how it was built (see Product Purpose), so the developer-facing artifacts — ADRs, changelog, README, the Siri Shortcuts integration — have an audience of their own.
+Secondary audience: **readers of the maintainer's writeups.** The project doubles as public material about how it was built (see Product Purpose), so the developer-facing artifacts — ADRs, changelog, README — have an audience of their own.
 
 There is one privileged role, `is_admin`, carried as a Firebase custom claim rather than stored in the database. It gates administrative endpoints; it is not a user tier.
 
@@ -20,9 +20,9 @@ There is one privileged role, `is_admin`, carried as a Firebase custom claim rat
 
 CarroQueSí is a collaborative grocery list. A list is shared by its members; anyone can add items, anyone can mark them purchased, and everyone sees the change within seconds. On top of that base it remembers: what the list's members rebuy and when it is due again, what each item cost, and where.
 
-**The honest statement of what this project is:** its primary deliverable is *craft and the writing that comes out of it* — shipping quality, the engineering decisions, and the public writeups (Siri Shortcuts, receipt AI, the sync model). Real users exist and are served properly, but user growth is not the success metric.
+**The honest statement of what this project is:** its primary deliverable is *craft and the writing that comes out of it* — shipping quality, the engineering decisions, and the public writeups (receipt AI, the sync model). Real users exist and are served properly, but user growth is not the success metric.
 
-That does not soften the design bar; it sets it. The measure of the craft is whether a non-technical family member succeeds with the app **unaided**. A feature only the maintainer would use is feature creep, not a feature — this test was applied explicitly in 2026-07 to keep Siri Shortcuts and to drop MCP integration from tracked goals. Design work is judged against that bar, not against a demo.
+That does not soften the design bar; it sets it. The measure of the craft is whether a non-technical family member succeeds with the app **unaided**. A feature only the maintainer would use is feature creep, not a feature — this test was applied explicitly in 2026-07 to drop MCP integration from tracked goals. Design work is judged against that bar, not against a demo.
 
 ## Positioning
 
@@ -51,13 +51,14 @@ Confirmed and shipped:
 - Multiple shared lists per user; membership by explicit, opt-in invitation — access is granted only after the invite is accepted.
 - Items with quantity, brand, store, tags, and barcode; a purchased state that records *when*, *how much* was actually bought, and at what price.
 - Purchased items are largely read-only. Price deletion is allowed only while the item's shopping trip is still open, enforced on both the client and the server.
+- A recorded purchase can be deleted by any member, after a confirmation. Its lines and their prices go with it, for good. Its receipt scans stay as records, but the app no longer shows them and they cannot be applied again: redoing the purchase means scanning the ticket again.
 - Smart Input bar with a sigil syntax (`+qty`, `#brand`, `@store`, `|EAN`) for fast entry, alongside plain typing.
 - Suggestions from purchase history, and due-again prompts.
 - Barcode lookup with caching.
 - Receipt scanning: the backend reads the file with Gemini and fuzzy-matches its lines → user review → apply. Behind a feature flag, default off.
 - Web Push via FCM, on item add and on first purchase only. Un-purchasing is a correction and stays silent. Enabled by default; token presence *is* the on/off state.
-- Each member has at most one default list, set explicitly, never inferred — the target of the Siri Shortcuts `"default"` resolver ([ADR-007](docs/decisions/007-per-user-default-list.md)).
-- Non-browser access (Siri Shortcuts) via a static per-user API key, stored hashed ([ADR-006](docs/decisions/006-api-key-auth-for-non-browser-clients.md)).
+- Each member has at most one default list, set explicitly, never inferred ([ADR-007](docs/decisions/007-per-user-default-list.md)).
+- Any member can archive a list for themselves: it leaves their home and sends them no notifications, nothing is deleted, and the other members see no change ([ADR-021](docs/decisions/021-personal-list-preferences.md)).
 - In-app feedback submission; early-access waitlist with per-email approval.
 - Per-user feature flags from a server-side registry.
 

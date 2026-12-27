@@ -1,0 +1,74 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-26T23:55:00Z"
+  },
+  "title": "Archivar y desarchivar listas · JAV-488",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "inicio.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 620,
+      "title": "1 · Inicio, con la entrada «Archivadas»"
+    },
+    "opciones.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "2 · Opciones de la lista, con «Archivar lista»"
+    },
+    "aviso.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 620,
+      "title": "3 · Tras archivar: de vuelta al inicio, con «Deshacer»"
+    },
+    "archivadas.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 620,
+      "title": "4 · Pantalla «Archivadas»"
+    },
+    "opciones-archivada.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "5 · Opciones de una lista archivada"
+    },
+    "todas-archivadas.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 620,
+      "title": "6 · Todas las listas archivadas"
+    }
+  },
+  "order": [
+    "inicio.dc.html",
+    "opciones.dc.html",
+    "aviso.dc.html",
+    "archivadas.dc.html",
+    "opciones-archivada.dc.html",
+    "todas-archivadas.dc.html"
+  ],
+  "notes": {
+    "n488a": {
+      "x": 2820,
+      "y": 0,
+      "w": 360,
+      "fill": "orange",
+      "text": "Aprobado (27 dic 2026). Archivar es personal: los demás miembros no ven ningún cambio.\n\n(1) «Archivadas» solo sale si hay alguna.\n\n(4) La última archivada, arriba. Tocar la fila abre la lista. El icono desarchiva, con el aviso «Lista desarchivada» y «Deshacer». Al desarchivar la última, se vuelve al inicio.\n\n(5) Sin «Lista predeterminada» ni «Informe mensual». Al desarchivar aquí, se sigue en la lista, con el aviso «Lista desarchivada»."
+    }
+  },
+  "designSystems": []
+}

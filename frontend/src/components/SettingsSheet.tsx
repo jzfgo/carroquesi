@@ -1,12 +1,9 @@
 import { ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFeatureFlags } from '../contexts/FeatureFlagsContext'
-import { useApplePlatform } from '../hooks/useApplePlatform'
 import { usePWAInstall } from '../hooks/usePWAInstall'
-import { issueApiKey, openShortcutImport, regenerateApiKey } from '../lib/api'
 import type { Consent } from '../lib/cachedUser'
-import { copyToClipboard } from '../lib/clipboard'
 import { FLAGS } from '../lib/featureFlags'
 import {
   canReceivePush,
@@ -27,13 +24,10 @@ import './SettingsSheet.css'
 import { Sheet, type SheetHandle } from './Sheet'
 
 interface Props {
-  defaultListName: string | null
   onFeedback: () => void
   onToast: (message: string) => void
   onClose: () => void
 }
-
-const MASK = '••••••••••••••••'
 
 type ConsentKind = 'receipt' | 'classify'
 
@@ -48,12 +42,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Sistema' },
 ]
 
-export function SettingsSheet({
-  defaultListName,
-  onFeedback,
-  onToast,
-  onClose,
-}: Props) {
+export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
   const {
     user,
     getToken,
@@ -62,7 +51,6 @@ export function SettingsSheet({
     recordClassifyConsent,
   } = useAuth()
   const { isEnabled } = useFeatureFlags()
-  const isApplePlatform = useApplePlatform()
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall()
   const sheetRef = useRef<SheetHandle>(null)
 
@@ -96,12 +84,6 @@ export function SettingsSheet({
     installRowRef.current = el
   }
 
-  const hasSiriTarget = defaultListName !== null
-  const [shownKey, setShownKey] = useState<string | null>(null)
-  const [keyLoading, setKeyLoading] = useState(isApplePlatform && hasSiriTarget)
-  const [confirming, setConfirming] = useState(false)
-  const [regenerating, setRegenerating] = useState(false)
-
   const [aboutOpen, setAboutOpen] = useState(false)
   const [consentPrompt, setConsentPrompt] = useState<ConsentKind | null>(null)
   const consents: Record<ConsentKind, Consent> = {
@@ -129,47 +111,6 @@ export function SettingsSheet({
     setConsentPrompt(null)
   }
 
-  useEffect(() => {
-    if (!isApplePlatform || !hasSiriTarget) return
-    let cancelled = false
-    issueApiKey(getToken)
-      .then(({ key }) => {
-        if (!cancelled) setShownKey(key)
-      })
-      .catch(() => {
-        if (!cancelled)
-          onToast('No se pudo preparar el atajo de Siri. Inténtalo de nuevo.')
-      })
-      .finally(() => {
-        if (!cancelled) setKeyLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [isApplePlatform, hasSiriTarget, getToken, onToast])
-
-  const cancelConfirm = () => {
-    if (!regenerating) setConfirming(false)
-  }
-
-  async function handleConfirmRegenerate() {
-    setRegenerating(true)
-    try {
-      const { key } = await regenerateApiKey(getToken)
-      setShownKey(key)
-    } catch {
-      onToast('No se pudo regenerar la clave. Inténtalo de nuevo.')
-    }
-    setRegenerating(false)
-    setConfirming(false)
-  }
-
-  async function handleCopyKey() {
-    if (!shownKey) return
-    const ok = await copyToClipboard(shownKey)
-    onToast(ok ? 'Clave copiada' : 'No se pudo copiar la clave')
-  }
-
   const showAvisos =
     isEnabled(FLAGS.PUSH_NOTIFICATIONS) &&
     (canReceivePush({ isIOS, isInstalled }) || (isIOS && !isInstalled))
@@ -181,67 +122,31 @@ export function SettingsSheet({
     <Sheet
       ref={sheetRef}
       className="settings-sheet"
-      step={
-        confirming
-          ? 'confirm'
-          : consentPrompt
-            ? 'consent'
-            : aboutOpen
-              ? 'about'
-              : 'main'
-      }
+      step={consentPrompt ? 'consent' : aboutOpen ? 'about' : 'main'}
       label={
-        confirming
-          ? 'Regenerar clave'
-          : consentPrompt
-            ? CONSENT_LABELS[consentPrompt]
-            : aboutOpen
-              ? 'Acerca de'
-              : 'Ajustes'
+        consentPrompt
+          ? CONSENT_LABELS[consentPrompt]
+          : aboutOpen
+            ? 'Acerca de'
+            : 'Ajustes'
       }
       onClose={onClose}
       onDismiss={
-        confirming
-          ? cancelConfirm
-          : consentPrompt
-            ? () => setConsentPrompt(null)
-            : aboutOpen
-              ? () => setAboutOpen(false)
-              : undefined
+        consentPrompt
+          ? () => setConsentPrompt(null)
+          : aboutOpen
+            ? () => setAboutOpen(false)
+            : undefined
       }
     >
-      {confirming ? (
-        <div className="settings-sheet__confirm">
-          <h2 className="settings-sheet__confirm-title">Regenerar clave</h2>
-          <p className="settings-sheet__confirm-warning">
-            Se invalidará tu clave actual y tendrás que pegar la nueva en el
-            atajo.
-          </p>
-          <button
-            type="button"
-            className="settings-sheet__confirm-btn"
-            disabled={regenerating}
-            onClick={() => void handleConfirmRegenerate()}
-          >
-            {regenerating ? 'Regenerando…' : 'Sí, regenerar'}
-          </button>
-          <button
-            type="button"
-            className="settings-sheet__cancel-btn"
-            disabled={regenerating}
-            onClick={cancelConfirm}
-          >
-            Cancelar
-          </button>
-        </div>
-      ) : consentPrompt === 'receipt' ? (
+      {consentPrompt === 'receipt' ? (
         <ReceiptConsentBody onDecision={handleConsentDecision} />
       ) : consentPrompt === 'classify' ? (
         <ClassifyConsentBody onDecision={handleConsentDecision} />
       ) : aboutOpen ? (
         <AboutBody onBack={() => setAboutOpen(false)} />
       ) : (
-        <>
+        <div className="modal-sheet__body">
           <header className="settings-sheet__identity">
             <span className="settings-sheet__avatar" aria-hidden="true">
               {user?.photoUrl ? (
@@ -369,90 +274,6 @@ export function SettingsSheet({
                     <span className="settings-sheet__knob" />
                   </span>
                 </button>
-              )}
-            </section>
-          )}
-
-          {isApplePlatform && (
-            <section className="settings-sheet__block">
-              <h3 className="settings-sheet__eyebrow">Atajo de Siri</h3>
-              {hasSiriTarget ? (
-                <>
-                  <div className="settings-sheet__row">
-                    <span className="settings-sheet__row-text">
-                      <span className="settings-sheet__row-title">
-                        Añade a «{defaultListName}»
-                      </span>
-                      <span className="settings-sheet__row-subtitle">
-                        La lista predeterminada
-                      </span>
-                    </span>
-                  </div>
-                  <div className="settings-sheet__row">
-                    <span className="settings-sheet__row-text">
-                      <span className="settings-sheet__row-title">
-                        Tu clave
-                      </span>
-                      {keyLoading ? (
-                        <span className="settings-sheet__row-subtitle">
-                          Cargando…
-                        </span>
-                      ) : (
-                        <span className="settings-sheet__row-subtitle settings-sheet__row-subtitle--mono">
-                          {MASK}
-                        </span>
-                      )}
-                    </span>
-                    {!keyLoading && (
-                      <span className="settings-sheet__row-actions">
-                        {shownKey && (
-                          <button
-                            type="button"
-                            className="settings-sheet__inline-action"
-                            onClick={() => void handleCopyKey()}
-                          >
-                            Copiar
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="settings-sheet__inline-action settings-sheet__inline-action--neutral"
-                          onClick={() => setConfirming(true)}
-                        >
-                          Regenerar
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className="settings-sheet__row settings-sheet__row--action"
-                    onClick={() => openShortcutImport()}
-                  >
-                    <span className="settings-sheet__row-text">
-                      <span className="settings-sheet__row-title">
-                        Añadir el atajo a Shortcuts
-                      </span>
-                    </span>
-                    <ChevronRight
-                      size={14}
-                      className="settings-sheet__chevron"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </>
-              ) : (
-                <div className="settings-sheet__row">
-                  <span className="settings-sheet__row-text">
-                    <span className="settings-sheet__row-title">
-                      Añade a tu lista predeterminada
-                    </span>
-                    <span className="settings-sheet__row-subtitle">
-                      Marca una lista como predeterminada para usar el atajo de
-                      Siri
-                    </span>
-                  </span>
-                </div>
               )}
             </section>
           )}
@@ -589,7 +410,7 @@ export function SettingsSheet({
               Salir de la cuenta
             </button>
           </footer>
-        </>
+        </div>
       )}
     </Sheet>
   )

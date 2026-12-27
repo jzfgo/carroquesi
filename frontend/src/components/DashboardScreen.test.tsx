@@ -10,7 +10,6 @@ import * as reactRouter from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
 import * as FeatureFlagsContext from '../contexts/FeatureFlagsContext'
-import * as useApplePlatformModule from '../hooks/useApplePlatform'
 import * as usePWAInstallModule from '../hooks/usePWAInstall'
 import * as api from '../lib/api'
 import { reportRequestOutcome } from '../lib/connectivity'
@@ -30,14 +29,24 @@ vi.mock('react-router-dom', async (importOriginal) => {
   return {
     ...actual,
     useNavigate: vi.fn(),
+    useLocation: vi.fn(),
   }
 })
 vi.mock('../hooks/usePWAInstall')
-vi.mock('../hooks/useApplePlatform')
 
 const mockGetToken = vi.fn(async () => 'token')
 const mockSignOut = vi.fn(async () => undefined)
 let mockNavigate: ReturnType<typeof vi.fn>
+
+function arriveWith(state: unknown) {
+  vi.mocked(reactRouter.useLocation).mockReturnValue({
+    pathname: '/',
+    search: '',
+    hash: '',
+    key: 'k',
+    state,
+  } as never)
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -50,6 +59,7 @@ beforeEach(() => {
   })
   mockNavigate = vi.fn()
   vi.mocked(reactRouter.useNavigate).mockReturnValue(mockNavigate as never)
+  arriveWith(null)
   vi.mocked(AuthContext.useAuth).mockReturnValue({
     user: {
       id: 'u1',
@@ -88,16 +98,6 @@ beforeEach(() => {
     isIOS: false,
     promptInstall: vi.fn(async () => undefined),
   })
-  vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(false)
-  vi.mocked(api.openShortcutImport).mockImplementation(() => {})
-  vi.mocked(api.issueApiKey).mockResolvedValue({
-    key: null,
-    created: false,
-  } as never)
-  vi.mocked(api.regenerateApiKey).mockResolvedValue({
-    key: 'cqs_test-key',
-    regenerated_at: '',
-  } as never)
 })
 
 const twoLists = [
@@ -256,16 +256,6 @@ describe('DashboardScreen — settings sheet wiring', () => {
     vi.unstubAllGlobals()
   })
 
-  it('the settings sheet names the default list as the Siri destination', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
-    render(<DashboardScreen />)
-    await waitFor(() => screen.getByText('Mercado'))
-    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }))
-    expect(screen.getByText('Añade a «Mercado»')).toBeInTheDocument()
-    await waitFor(() => expect(api.issueApiKey).toHaveBeenCalledOnce())
-  })
-
   it('"Contar algo al equipo" swaps to the feedback sheet with the email prefilled', async () => {
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
@@ -341,20 +331,28 @@ describe('DashboardScreen — settings sheet wiring', () => {
     ).toBeInTheDocument()
   })
 
-  it('sheet toasts (e.g. a failed key issuance) surface through the dashboard toast', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    vi.mocked(api.issueApiKey).mockRejectedValue(new Error('boom'))
+  it('sheet toasts (e.g. a consent that fails to save) surface through the dashboard toast', async () => {
+    vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
+      isEnabled: (flag: string) => flag === 'ai_receipt_scanning',
+    })
+    const auth = AuthContext.useAuth()
+    vi.mocked(AuthContext.useAuth).mockReturnValue({
+      ...auth,
+      user: auth.user && { ...auth.user, receiptConsent: 'granted' },
+      recordReceiptConsent: vi.fn(() => Promise.reject(new Error('boom'))),
+    })
     vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
     render(<DashboardScreen />)
     await waitFor(() => screen.getByText('Mercado'))
     fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }))
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'No se pudo preparar el atajo de Siri. Inténtalo de nuevo.',
-        ),
-      ).toBeInTheDocument(),
+    fireEvent.click(
+      screen.getByRole('switch', { name: /leer tickets con ia/i }),
     )
+    expect(
+      await screen.findByText(
+        'No se pudo guardar tu preferencia. Inténtalo de nuevo.',
+      ),
+    ).toBeInTheDocument()
   })
 })
 
@@ -655,5 +653,100 @@ describe('DashboardScreen — drag to reorder', () => {
     }
 
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('archived lists', () => {
+  const archived = {
+    ...twoLists[1],
+    id: 'l3',
+    name: 'Sierra',
+    archived_at: '2026-12-01T10:00:00Z',
+  }
+
+  it('leaves archived lists out and links to them with their count', async () => {
+    vi.mocked(api.getLists).mockResolvedValue([...twoLists, archived] as never)
+    render(<DashboardScreen />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Archivadas, 1' }),
+    )
+    expect(screen.queryByText('Sierra')).not.toBeInTheDocument()
+    expect(mockNavigate).toHaveBeenCalledWith('/archived')
+  })
+
+  it('offers no link when nothing is archived', async () => {
+    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
+    render(<DashboardScreen />)
+    await screen.findByText('Mercado')
+    expect(screen.queryByText('Archivadas')).not.toBeInTheDocument()
+  })
+
+  it('says there are no active lists when all are archived', async () => {
+    vi.mocked(api.getLists).mockResolvedValue([archived] as never)
+    render(<DashboardScreen />)
+    expect(
+      await screen.findByText('No tienes listas activas'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Aún no tienes listas')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Nueva lista' }),
+    ).toBeInTheDocument()
+  })
+
+  it('undoes an archive, gives the default back and forgets the notice', async () => {
+    arriveWith({ notice: { kind: 'archived', listId: 'l3', wasDefault: true } })
+    vi.mocked(api.getLists).mockResolvedValue([...twoLists, archived] as never)
+    render(<DashboardScreen />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Lista archivada',
+    )
+    expect(mockNavigate).toHaveBeenCalledWith('/', {
+      replace: true,
+      state: null,
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await waitFor(() =>
+      expect(api.setDefaultList).toHaveBeenCalledWith(mockGetToken, 'l3'),
+    )
+    expect(api.unarchiveList).toHaveBeenCalledWith(mockGetToken, 'l3')
+    await waitFor(() => expect(api.getLists).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('undoing the archive of a list that was not the default marks nothing', async () => {
+    arriveWith({
+      notice: { kind: 'archived', listId: 'l3', wasDefault: false },
+    })
+    vi.mocked(api.getLists).mockResolvedValue([...twoLists, archived] as never)
+    render(<DashboardScreen />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Deshacer' }))
+    await waitFor(() => expect(api.getLists).toHaveBeenCalledTimes(2))
+    expect(api.setDefaultList).not.toHaveBeenCalled()
+  })
+
+  it('undoes an unarchive by archiving again', async () => {
+    arriveWith({ notice: { kind: 'unarchived', listId: 'l2' } })
+    vi.mocked(api.getLists).mockResolvedValue(twoLists as never)
+    render(<DashboardScreen />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Lista desarchivada',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await waitFor(() =>
+      expect(api.archiveList).toHaveBeenCalledWith(mockGetToken, 'l2'),
+    )
+    expect(api.unarchiveList).not.toHaveBeenCalled()
+  })
+
+  it('says so when the undo fails', async () => {
+    arriveWith({ notice: { kind: 'archived', listId: 'l3', wasDefault: true } })
+    vi.mocked(api.getLists).mockResolvedValue([...twoLists, archived] as never)
+    vi.mocked(api.unarchiveList).mockRejectedValue(new Error('boom'))
+    render(<DashboardScreen />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Deshacer' }))
+    expect(
+      await screen.findByText('No se pudo desarchivar la lista'),
+    ).toBeInTheDocument()
+    expect(api.setDefaultList).not.toHaveBeenCalled()
   })
 })

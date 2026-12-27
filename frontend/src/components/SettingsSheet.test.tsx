@@ -2,9 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
 import * as FeatureFlagsContext from '../contexts/FeatureFlagsContext'
-import * as useApplePlatformModule from '../hooks/useApplePlatform'
 import * as usePWAInstallModule from '../hooks/usePWAInstall'
-import * as api from '../lib/api'
 import { SettingsSheet } from './SettingsSheet'
 import { ThemeManager } from './ThemeManager'
 
@@ -18,7 +16,6 @@ vi.mock('../lib/firebase', () => ({
 }))
 vi.mock('../lib/api')
 vi.mock('../hooks/usePWAInstall')
-vi.mock('../hooks/useApplePlatform')
 
 const mockGetToken = vi.fn(async () => 'token')
 const mockSignOut = vi.fn(async () => undefined)
@@ -56,16 +53,6 @@ beforeEach(() => {
     isIOS: false,
     promptInstall: vi.fn(async () => undefined),
   })
-  vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(false)
-  vi.mocked(api.openShortcutImport).mockImplementation(() => {})
-  vi.mocked(api.issueApiKey).mockResolvedValue({
-    key: null,
-    created: false,
-  } as never)
-  vi.mocked(api.regenerateApiKey).mockResolvedValue({
-    key: 'cqs_new-key',
-    regenerated_at: '',
-  } as never)
 })
 
 function renderSheet(
@@ -76,9 +63,7 @@ function renderSheet(
     onToast: vi.fn(),
     onClose: vi.fn(),
   }
-  render(
-    <SettingsSheet defaultListName="Mercado" {...handlers} {...overrides} />,
-  )
+  render(<SettingsSheet {...handlers} {...overrides} />)
   return handlers
 }
 
@@ -151,7 +136,6 @@ describe('SettingsSheet — Aspecto', () => {
     render(
       <ThemeManager>
         <SettingsSheet
-          defaultListName="Mercado"
           onFeedback={vi.fn()}
           onToast={vi.fn()}
           onClose={vi.fn()}
@@ -408,183 +392,6 @@ describe('SettingsSheet — Avisos', () => {
     expect(
       (scrollIntoView.mock.contexts[0] as HTMLElement).textContent,
     ).toContain('Instalar en la pantalla de inicio')
-  })
-})
-
-describe('SettingsSheet — Atajo de Siri', () => {
-  it('hides the block on non-Apple platforms and never issues a key', () => {
-    renderSheet()
-    expect(screen.queryByText('Atajo de Siri')).toBeNull()
-    expect(api.issueApiKey).not.toHaveBeenCalled()
-  })
-
-  it('names the default list on the informational row', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    renderSheet()
-    expect(screen.getByText('Añade a «Mercado»')).toBeInTheDocument()
-    expect(screen.getByText('La lista predeterminada')).toBeInTheDocument()
-    await waitFor(() => expect(api.issueApiKey).toHaveBeenCalledOnce())
-  })
-
-  it('nudges to mark a default list instead of issuing a key without one', () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    renderSheet({ defaultListName: null })
-    expect(
-      screen.getByText(/marca una lista como predeterminada/i),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('Tu clave')).toBeNull()
-    expect(api.issueApiKey).not.toHaveBeenCalled()
-  })
-
-  it('shows a loading state on the key row until issuance resolves', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    let resolveIssue!: (v: { key: string | null; created: boolean }) => void
-    vi.mocked(api.issueApiKey).mockReturnValue(
-      new Promise((resolve) => {
-        resolveIssue = resolve
-      }) as never,
-    )
-    renderSheet()
-    expect(screen.getByText('Cargando…')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Regenerar' })).toBeNull()
-    resolveIssue({ key: null, created: false })
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Regenerar' }),
-      ).toBeInTheDocument(),
-    )
-    expect(screen.queryByText('Cargando…')).toBeNull()
-  })
-
-  it('first issuance: the key can be copied, and is never shown in plaintext', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    vi.mocked(api.issueApiKey).mockResolvedValue({
-      key: 'cqs_test-key',
-      created: true,
-    } as never)
-    const writeText = vi.fn(async () => undefined)
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      writable: true,
-      configurable: true,
-    })
-    const { onToast } = renderSheet()
-    fireEvent.click(await screen.findByRole('button', { name: 'Copiar' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('cqs_test-key'))
-    expect(onToast).toHaveBeenCalledWith('Clave copiada')
-    expect(screen.queryByText('cqs_test-key')).toBeNull()
-  })
-
-  it('returning user: no plaintext is held, so there is nothing to copy', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    renderSheet()
-    expect(
-      await screen.findByRole('button', { name: 'Regenerar' }),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copiar' })).toBeNull()
-  })
-
-  it('toasts when issuing the key fails', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    vi.mocked(api.issueApiKey).mockRejectedValue(new Error('boom'))
-    const { onToast } = renderSheet()
-    await waitFor(() =>
-      expect(onToast).toHaveBeenCalledWith(
-        'No se pudo preparar el atajo de Siri. Inténtalo de nuevo.',
-      ),
-    )
-  })
-
-  it('"Añadir el atajo a Shortcuts" launches the import', async () => {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    renderSheet()
-    fireEvent.click(
-      await screen.findByRole('button', { name: /añadir el atajo/i }),
-    )
-    expect(api.openShortcutImport).toHaveBeenCalledOnce()
-  })
-})
-
-describe('SettingsSheet — regenerate confirm flow', () => {
-  async function openConfirm() {
-    vi.mocked(useApplePlatformModule.useApplePlatform).mockReturnValue(true)
-    const handlers = renderSheet()
-    fireEvent.click(await screen.findByRole('button', { name: 'Regenerar' }))
-    expect(
-      screen.getByRole('dialog', { name: 'Regenerar clave' }),
-    ).toBeInTheDocument()
-    return handlers
-  }
-
-  it('confirming rotates the key and returns to the settings view', async () => {
-    await openConfirm()
-    expect(api.regenerateApiKey).not.toHaveBeenCalled()
-    expect(
-      screen.getByText(/se invalidará tu clave actual/i),
-    ).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /sí, regenerar/i }))
-    await waitFor(() => expect(api.regenerateApiKey).toHaveBeenCalledOnce())
-    expect(
-      await screen.findByRole('dialog', { name: 'Ajustes' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copiar' })).toBeInTheDocument()
-  })
-
-  it('cancelling does not rotate the key', async () => {
-    await openConfirm()
-    fireEvent.click(screen.getByRole('button', { name: /cancelar/i }))
-    expect(api.regenerateApiKey).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
-  })
-
-  it('toasts on failure and returns to the settings view, sheet still open', async () => {
-    vi.mocked(api.regenerateApiKey).mockRejectedValue(new Error('boom'))
-    const { onToast, onClose } = await openConfirm()
-    fireEvent.click(screen.getByRole('button', { name: /sí, regenerar/i }))
-    await waitFor(() =>
-      expect(onToast).toHaveBeenCalledWith(
-        'No se pudo regenerar la clave. Inténtalo de nuevo.',
-      ),
-    )
-    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  it('Escape in the confirm sub-state returns to the settings view instead of closing', async () => {
-    const { onClose } = await openConfirm()
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  it('scrim click in the confirm sub-state returns to the settings view instead of closing', async () => {
-    const { onClose } = await openConfirm()
-    fireEvent.click(document.querySelector('.modal-sheet-scrim')!)
-    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  it('dismissal is inert while a regeneration is in flight', async () => {
-    let resolveRegenerate!: (v: { key: string; regenerated_at: string }) => void
-    vi.mocked(api.regenerateApiKey).mockReturnValue(
-      new Promise((resolve) => {
-        resolveRegenerate = resolve
-      }) as never,
-    )
-    const { onClose } = await openConfirm()
-    fireEvent.click(screen.getByRole('button', { name: /sí, regenerar/i }))
-
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(
-      screen.getByRole('dialog', { name: 'Regenerar clave' }),
-    ).toBeInTheDocument()
-    expect(onClose).not.toHaveBeenCalled()
-
-    resolveRegenerate({ key: 'cqs_new-key', regenerated_at: '' })
-    expect(
-      await screen.findByRole('dialog', { name: 'Ajustes' }),
-    ).toBeInTheDocument()
   })
 })
 
