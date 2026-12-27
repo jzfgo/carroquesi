@@ -167,3 +167,25 @@ test('does not show suggestions for quantity field', () => {
     screen.queryByRole('button', { name: /Danone/i }),
   ).not.toBeInTheDocument()
 })
+
+test('limits the length of a brand and not of a quantity', () => {
+  const { rerender } = render(
+    <TagEditor
+      item={BASE_ITEM}
+      field="brand"
+      items={[BASE_ITEM]}
+      onSave={() => {}}
+    />,
+  )
+  expect(screen.getByRole('textbox')).toHaveAttribute('maxlength', '200')
+
+  rerender(
+    <TagEditor
+      item={BASE_ITEM}
+      field="quantity"
+      items={[BASE_ITEM]}
+      onSave={() => {}}
+    />,
+  )
+  expect(screen.getByRole('textbox')).not.toHaveAttribute('maxlength')
+})

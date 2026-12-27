@@ -68,6 +68,20 @@ def test_returns_product_from_openfoodfacts(client: TestClient, httpx_mock: HTTP
     assert data["stores"] == ["Mercadona", "Alcampo"]
 
 
+@pytest.mark.parametrize("brand,served", [("a" * 200, "a" * 200), ("a" * 201, None)])
+def test_a_brand_too_long_for_a_line_is_left_out(
+    client: TestClient, httpx_mock: HTTPXMock, brand: str, served: str | None
+):
+    product = {"product_name_es": "Cerveza especial", "brands": brand}
+    httpx_mock.add_response(url=_OFF_URL_EAN13, json={"status": "success", "product": product})
+
+    fetched = client.get(f"/barcode/{_EAN13}").json()
+    cached = client.get(f"/barcode/{_EAN13}").json()
+
+    assert fetched["name"] == cached["name"] == "Cerveza especial"
+    assert (fetched["brand"], cached["brand"]) == (served, served)
+
+
 def test_falls_back_to_product_name_when_no_es_name(client: TestClient, httpx_mock: HTTPXMock):
     httpx_mock.add_response(url=_OFF_URL_EAN13, json=OFF_NO_ES_NAME)
     data = client.get("/barcode/8411327122016").json()

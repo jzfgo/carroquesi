@@ -1,5 +1,6 @@
 import { Check, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { BRAND_MAX_LENGTH } from '../lib/fieldLimits'
 import { formatAmount, formatFigure, parseAmount } from '../lib/formatPrice'
 import {
   deriveUnit,
@@ -274,6 +275,7 @@ export function AdjustProductSheet({
               aria-labelledby={brandLabelId}
               className="adjust-field__box"
               value={brand}
+              maxLength={BRAND_MAX_LENGTH}
               onChange={(e) => setBrand(e.target.value)}
               placeholder="—"
             />

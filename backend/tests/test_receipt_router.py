@@ -670,6 +670,13 @@ def test_a_new_item_name_over_the_limit_is_refused():
         ReceiptPriceBatch.model_validate({"patches": [], "new_items": [item], "mappings": []})
 
 
+def test_a_new_item_brand_over_the_limit_is_refused():
+    item = {"name": "Leche", "brand": "a" * 201, "price": 1.0, "store": "Mercadona"}
+
+    with pytest.raises(ValidationError):
+        ReceiptPriceBatch.model_validate({"patches": [], "new_items": [item], "mappings": []})
+
+
 def test_receipt_price_batch_defaults_new_fields():
     batch = ReceiptPriceBatch.model_validate({"scan_id": None})
     assert batch.receipt_date is None

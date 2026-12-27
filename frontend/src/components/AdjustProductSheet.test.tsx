@@ -375,3 +375,11 @@ test('a format from the name with no typed name to go back to has no undo', () =
   expect(screen.getByText(/Sacado del nombre del producto/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Deshacer/ })).toBeNull()
 })
+
+test('limits the length of the brand', () => {
+  renderSheet({ brand: 'Hacendado' })
+  expect(screen.getByDisplayValue('Hacendado')).toHaveAttribute(
+    'maxlength',
+    '200',
+  )
+})

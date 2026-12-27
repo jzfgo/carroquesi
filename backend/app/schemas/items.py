@@ -15,6 +15,7 @@ from app.schemas.categories import CategoryRead, CategorySource, openfoodfacts_f
 ContentUnit = Literal["g", "kg", "ml", "cl", "dl", "l"]
 
 ITEM_NAME_MAX_LENGTH = 200
+ITEM_BRAND_MAX_LENGTH = 200
 CONTAINER_MAX_LENGTH = 40
 
 PackSource = Annotated[
@@ -48,7 +49,7 @@ class PackFormat(BaseModel):
 class ItemCreate(BaseModel):
     name: str = Field(min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     quantity: str | None = None
-    brand: str | None = None
+    brand: str | None = Field(default=None, max_length=ITEM_BRAND_MAX_LENGTH)
     stores: list[str] = Field(default_factory=list)
     ean: str | None = None
     price: float | None = Field(default=None, description="0 or more.")
@@ -66,7 +67,7 @@ class ItemCreate(BaseModel):
 class ItemUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=ITEM_NAME_MAX_LENGTH)
     quantity: str | None = None
-    brand: str | None = None
+    brand: str | None = Field(default=None, max_length=ITEM_BRAND_MAX_LENGTH)
     stores: list[str] | None = None
     purchased: bool | None = None
     price: float | None = Field(
