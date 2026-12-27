@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NameMapping } from '../types'
-import { mappingFits } from './fieldLimits'
+import { fittingStore, mappingFits, NAME_MAX_LENGTH } from './fieldLimits'
 
 type Limit = { maxLength: number }
 
@@ -8,6 +8,10 @@ const [openapi] = Object.values(
   import.meta.glob<{
     components: {
       schemas: {
+        ReceiptPriceBatch: {
+          properties: { store: { anyOf: [Limit, unknown] } }
+        }
+        NewPurchasedItem: { properties: { name: Limit } }
         NameMappingCreate: {
           properties: {
             store: Limit
@@ -20,7 +24,8 @@ const [openapi] = Object.values(
     }
   }>('../../../backend/openapi.json', { eager: true, import: 'default' }),
 )
-const api = openapi.components.schemas.NameMappingCreate.properties
+const { schemas } = openapi.components
+const api = schemas.NameMappingCreate.properties
 
 const mapping: NameMapping = {
   store: 'Mercadona',
@@ -44,5 +49,20 @@ describe('mappingFits', () => {
 
   it('accepts a mapping with no brand', () => {
     expect(mappingFits(mapping)).toBe(true)
+  })
+})
+
+describe('the receipt save limits', () => {
+  it('takes a store up to the API limit', () => {
+    const limit = schemas.ReceiptPriceBatch.properties.store.anyOf[0].maxLength
+    expect(fittingStore('a'.repeat(limit))).toBe('a'.repeat(limit))
+    expect(fittingStore('a'.repeat(limit + 1))).toBeNull()
+    expect(fittingStore(null)).toBeNull()
+  })
+
+  it('names a new product within the API limit', () => {
+    expect(NAME_MAX_LENGTH).toBe(
+      schemas.NewPurchasedItem.properties.name.maxLength,
+    )
   })
 })

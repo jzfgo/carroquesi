@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isOnline } from '../lib/connectivity'
-import { mappingFits } from '../lib/fieldLimits'
+import { fittingStore, mappingFits } from '../lib/fieldLimits'
 import { formatUnitPrice } from '../lib/formatPrice'
 import { formatQuantity } from '../lib/formatQuantity'
 import { parseQuantityFactor, type PackFormat } from '../lib/itemCost'
@@ -180,6 +180,7 @@ export default function ReceiptScanSheet({
 }: Props) {
   const allLines: ReceiptLine[] = [...result.matched, ...result.unmatched]
   const targeted = target != null
+  const targetStore = fittingStore(target?.store)
 
   const [lineStates, setLineStates] = useState<LineState[]>(() =>
     initStates(result, target, candidateItems),
@@ -189,7 +190,7 @@ export default function ReceiptScanSheet({
     target?.date ?? result.receipt_date ?? null,
   )
   const [store, setStore] = useState<string | null>(
-    target?.store ?? initialStore ?? null,
+    targetStore ?? fittingStore(initialStore),
   )
 
   const [extraStores, setExtraStores] = useState<string[]>([])
@@ -709,7 +710,7 @@ export default function ReceiptScanSheet({
           receiptDate={receiptDate}
           targeted={targeted}
           dateLocked={targeted}
-          storeLocked={target?.store != null}
+          storeLocked={targetStore != null}
           changeNotes={changeNotes}
           priorTotal={target?.total ?? null}
           imageUrl={imageUrl}

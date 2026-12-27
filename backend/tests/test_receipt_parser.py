@@ -76,6 +76,20 @@ def test_a_negative_total_is_no_total(total, kept):
     assert _parse(_Model({**ANSWER, "receipt_total": total})).receipt_total == kept
 
 
+@pytest.mark.parametrize(("store", "kept"), [("a" * 100, "a" * 100), ("a" * 101, None)])
+def test_a_store_too_long_to_save_is_no_store(store, kept):
+    assert _parse(_Model({**ANSWER, "store": store})).store == kept
+
+
+def test_a_line_name_too_long_to_save_is_cut_and_the_line_stays():
+    lines = [{**LINE, "name": "a" * 200}, {**LINE, "name": "b" * 201}]
+
+    parsed = _parse(_Model({**ANSWER, "lines": lines}))
+
+    assert [line.name for line in parsed.lines] == ["a" * 200, "b" * 200]
+    assert [line.line_total for line in parsed.lines] == [1.2, 1.2]
+
+
 @pytest.mark.parametrize(
     "failure", [ai.Unavailable(), ai.BadAnswer(), ai.CutOff(), {"lines": [{"name": "Pan"}]}, []]
 )

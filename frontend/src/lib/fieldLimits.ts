@@ -1,9 +1,13 @@
 import type { NameMapping } from '../types'
 
 export const BRAND_MAX_LENGTH = 200
-const NAME_MAX_LENGTH = 200
+export const NAME_MAX_LENGTH = 200
 const RECEIPT_NAME_MAX_LENGTH = 200
-const STORE_NAME_MAX_LENGTH = 100
+export const STORE_NAME_MAX_LENGTH = 100
+
+export function fittingStore(store: string | null | undefined): string | null {
+  return store && store.length <= STORE_NAME_MAX_LENGTH ? store : null
+}
 
 export function mappingFits(mapping: NameMapping): boolean {
   return (

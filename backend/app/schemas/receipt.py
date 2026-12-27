@@ -68,7 +68,7 @@ class PricePatch(BaseModel):
     item_id: str
     price: float
     price_per: Literal["KILOGRAM"] | None = None
-    store: str | None = None
+    store: str | None = Field(default=None, max_length=STORE_NAME_MAX_LENGTH)
     quantity: str | None = None
     article: ArticleCode | None = None
     reduced: bool | None = None
@@ -90,7 +90,7 @@ class NewPurchasedItem(BaseModel):
     ean: str | None = None
     price: float
     price_per: Literal["KILOGRAM"] | None = None
-    store: str | None = None
+    store: str | None = Field(default=None, max_length=STORE_NAME_MAX_LENGTH)
     quantity: str | None = None
     article: ArticleCode | None = None
     reduced: bool = False
@@ -102,7 +102,7 @@ class NewPurchasedItem(BaseModel):
 class ReceiptPriceBatch(BaseModel):
     scan_id: str | None = None
     receipt_date: str | None = None
-    store: str | None = None
+    store: str | None = Field(default=None, max_length=STORE_NAME_MAX_LENGTH)
     receipt_total: float | None = None
     patches: list[PricePatch] = []
     new_items: list[NewPurchasedItem] = []
