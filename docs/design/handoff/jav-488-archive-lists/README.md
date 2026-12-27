@@ -22,9 +22,10 @@ The data is made up.
 The frames load `./support.js`, but the viewer script sits one folder up
 (`../support.js`), so the canvas runtime does not load here. Open them as plain
 HTML or read the source.
-`canvas.json` keeps the layout and the canvas note. It is restated below.
+`canvas.json` keeps the layout and the canvas note. The rules below
+restate it and add the ones JAV-488 defines.
 
-## Home
+## Archiving
 
 - Archiving is personal: the other members see no change.
 - An archived list sends no push notifications to the member who archived it.
@@ -32,6 +33,9 @@ HTML or read the source.
   to how they were on unarchiving.
 - Archiving the default list clears the default, and no other list takes it.
   «Deshacer» gives it back; unarchiving later does not.
+
+## Home
+
 - «Archivadas» goes below the lists, with its count, only if there is any.
 - With every list archived: «No tienes listas activas», no mascot, and the
   usual «Nueva lista» button.
