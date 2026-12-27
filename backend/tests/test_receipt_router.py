@@ -689,6 +689,21 @@ def test_a_mapping_field_over_the_limit_is_refused(field, limit):
         ReceiptPriceBatch.model_validate({"mappings": [{**mapping, field: "a" * (limit + 1)}]})
 
 
+@pytest.mark.parametrize(
+    "batch_with",
+    [
+        lambda store: {"store": store},
+        lambda store: {"patches": [{"item_id": "milk", "price": 1.0, "store": store}]},
+        lambda store: {"new_items": [{"name": "Leche", "price": 1.0, "store": store}]},
+    ],
+    ids=["batch", "patch", "new_item"],
+)
+def test_a_store_over_the_limit_is_refused(batch_with):
+    ReceiptPriceBatch.model_validate(batch_with("a" * 100))
+    with pytest.raises(ValidationError):
+        ReceiptPriceBatch.model_validate(batch_with("a" * 101))
+
+
 def test_receipt_price_batch_defaults_new_fields():
     batch = ReceiptPriceBatch.model_validate({"scan_id": None})
     assert batch.receipt_date is None

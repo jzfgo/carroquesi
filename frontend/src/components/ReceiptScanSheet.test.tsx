@@ -420,6 +420,41 @@ describe('ReceiptScanSheet — save gating', () => {
     )
   })
 
+  it('never offers a store too long to save', () => {
+    const tooLong = 'A'.repeat(101)
+    renderSheet({
+      store: tooLong,
+      storeOptions: [tooLong, 'Lidl'],
+    })
+    const pill = screen.getByRole('combobox', { name: 'Tienda' })
+    expect(screen.getByText('Poner tienda')).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled()
+    expect(
+      Array.from((pill as HTMLSelectElement).options, (o) => o.value),
+    ).toEqual(expect.arrayContaining(['Lidl', 'Mercadona']))
+    expect(screen.queryByText(tooLong)).not.toBeInTheDocument()
+  })
+
+  it('stops a new store at the longest name the API takes', () => {
+    renderSheet()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tienda' }), {
+      target: { value: ADD_STORE },
+    })
+    expect(screen.getByPlaceholderText('Nombre de la tienda')).toHaveAttribute(
+      'maxlength',
+      '100',
+    )
+  })
+
+  it('stops a new product at the longest name the API takes', () => {
+    renderSheet()
+    fireEvent.click(openRow('MANI DULCE'))
+    expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveAttribute(
+      'maxlength',
+      '200',
+    )
+  })
+
   it('the date pill sets the receipt date', () => {
     renderSheet({ result: makeResult({ receipt_date: null }) })
     fireEvent.change(screen.getByLabelText('Fecha'), {
@@ -589,6 +624,12 @@ describe('ReceiptScanSheet — targeted attach (25b)', () => {
     expect(
       screen.getByRole('heading', { name: 'Añadir ticket a esta compra' }),
     ).toBeInTheDocument()
+  })
+
+  it('asks for a store when the one on record is too long to save', () => {
+    renderTargeted({ target: { ...target, store: 'A'.repeat(101) } })
+    expect(screen.getByRole('combobox', { name: 'Tienda' })).toBeEnabled()
+    expect(document.querySelectorAll('.psheet-pill--locked')).toHaveLength(1)
   })
 
   it('locks the store and date pills to the record', () => {

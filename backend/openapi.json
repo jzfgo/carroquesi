@@ -1525,6 +1525,7 @@
           "store": {
             "anyOf": [
               {
+                "maxLength": 100,
                 "type": "string"
               },
               {
@@ -1862,6 +1863,7 @@
           "store": {
             "anyOf": [
               {
+                "maxLength": 100,
                 "type": "string"
               },
               {
@@ -2641,6 +2643,7 @@
           "store": {
             "anyOf": [
               {
+                "maxLength": 100,
                 "type": "string"
               },
               {

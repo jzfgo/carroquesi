@@ -7,7 +7,8 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import get_settings
-from app.schemas.receipt import ParsedLine
+from app.schemas.receipt import RECEIPT_NAME_MAX_LENGTH, ParsedLine
+from app.schemas.stores import STORE_NAME_MAX_LENGTH
 from app.services import ai
 from app.services.receipt_storage import ALLOWED_CONTENT_TYPES
 
@@ -142,13 +143,21 @@ def _usable_total(total: float | None) -> float | None:
     return None if total is None or total < 0 else total
 
 
+def _usable_store(store: str | None) -> str | None:
+    return None if store is None or len(store) > STORE_NAME_MAX_LENGTH else store
+
+
+def _with_short_name(line: ParsedLine) -> ParsedLine:
+    return line.model_copy(update={"name": line.name[:RECEIPT_NAME_MAX_LENGTH]})
+
+
 def parse_receipt(model: ai.Model, file: ai.Attachment, tz: tzinfo) -> ReadReceipt:
     answer = _ask(model, file)
     return ReadReceipt(
-        store=answer.store,
+        store=_usable_store(answer.store),
         receipt_at=receipt_instant(answer.receipt_date, answer.receipt_time, tz),
         receipt_total=_usable_total(answer.receipt_total),
-        lines=answer.lines,
+        lines=[_with_short_name(line) for line in answer.lines],
     )
 
 

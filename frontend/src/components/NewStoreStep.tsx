@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { STORE_NAME_MAX_LENGTH } from '../lib/fieldLimits'
 import './AdjustProductSheet.css'
 import { PrimaryButton, SheetBackButton } from './PurchaseSheetParts'
 
@@ -25,6 +26,7 @@ export function NewStoreStep({
           <input
             className="adjust-field__box"
             value={text}
+            maxLength={STORE_NAME_MAX_LENGTH}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') confirm()

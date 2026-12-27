@@ -1,6 +1,7 @@
 import { ScanBarcode, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { recentContainers } from '../lib/containers'
+import { NAME_MAX_LENGTH } from '../lib/fieldLimits'
 import { foldText } from '../lib/foldText'
 import {
   formatAmount,
@@ -306,6 +307,7 @@ export function ReceiptLineResolveBody({
                   className="rss-create__input"
                   type="text"
                   value={createText}
+                  maxLength={NAME_MAX_LENGTH}
                   placeholder="Nombre del producto  #marca"
                   aria-label="Nombre del producto"
                   onChange={(e) => onChangeCreateText(e.target.value)}
