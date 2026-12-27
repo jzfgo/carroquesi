@@ -1,5 +1,5 @@
 import { ArrowLeft, Menu, Search } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type Ref } from 'react'
 import './ListHeader.css'
 
 const ICON_SIZE = 20
@@ -11,6 +11,7 @@ interface Props {
   onBack?: () => void
   onSearch?: () => void
   searchSlot?: ReactNode
+  titleRef?: Ref<HTMLHeadingElement>
 }
 
 export function ListHeader({
@@ -20,6 +21,7 @@ export function ListHeader({
   onBack,
   onSearch,
   searchSlot,
+  titleRef,
 }: Props) {
   const searchButtonRef = useRef<HTMLButtonElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -49,7 +51,7 @@ export function ListHeader({
           ) : (
             <div className="list-header__back" aria-hidden />
           )}
-          <h1 className="list-header__title">
+          <h1 className="list-header__title" ref={titleRef} tabIndex={-1}>
             {emoji && (
               <span className="list-header__emoji" aria-hidden>
                 {emoji}

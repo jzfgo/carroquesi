@@ -873,6 +873,11 @@ export function ListScreen({
   const [correctingTrip, setCorrectingTrip] = useState<PurchaseSummary | null>(
     null,
   )
+  const [deletedTripId, setDeletedTripId] = useState<string | null>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (deletedTripId) titleRef.current?.focus()
+  }, [deletedTripId])
 
   const stores = useMemo(() => {
     const seen = new Set<string>()
@@ -960,6 +965,7 @@ export function ListScreen({
       }
     >
       <ListHeader
+        titleRef={titleRef}
         title={localListName}
         emoji={localEmoji}
         onMenuOpen={handleMenuToggle}
@@ -1239,6 +1245,12 @@ export function ListScreen({
           showToast={setToast}
           onDone={() => {
             setCorrectingTrip(null)
+            void refresh()
+          }}
+          onListSuspect={() => void confirmListGone()}
+          onDeleted={() => {
+            setCorrectingTrip(null)
+            setDeletedTripId(correctingTrip.id)
             void refresh()
           }}
         />

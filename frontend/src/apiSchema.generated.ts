@@ -518,7 +518,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Purchase
+         * @description Deletes a recorded purchase and every line on it. This cannot be undone. Its receipt scans and their files are kept, linked to no purchase. The open cart answers 409.
+         */
+        delete: operations["delete_purchase_lists__list_id__purchases__purchase_id__delete"];
         options?: never;
         head?: never;
         /** Correct Purchase */
@@ -3090,6 +3094,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseSearchResults"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_purchase_lists__list_id__purchases__purchase_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+            };
+            path: {
+                purchase_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

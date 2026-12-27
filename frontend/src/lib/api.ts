@@ -459,6 +459,16 @@ export function patchPurchase(
   }) as Promise<PurchaseRead>
 }
 
+export async function deletePurchase(
+  getToken: () => Promise<string>,
+  listId: string,
+  purchaseId: string,
+): Promise<void> {
+  await apiFetch(getToken, `/lists/${listId}/purchases/${purchaseId}`, {
+    method: 'DELETE',
+  })
+}
+
 export function rebuyPurchaseItem(
   getToken: () => Promise<string>,
   listId: string,
