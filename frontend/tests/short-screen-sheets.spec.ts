@@ -197,6 +197,20 @@ for (const height of [640, 400]) {
   })
 }
 
+test('a sheet rests on the keyboard and keeps its top on screen', async ({
+  page,
+}) => {
+  await openList(page, 640)
+  const sheet = await openFicha(page)
+  await sheet.evaluate((el) =>
+    el.style.setProperty('--keyboard-inset', '300px'),
+  )
+  await expect(sheet).toHaveCSS('bottom', '300px')
+  const box = await sheet.boundingBox()
+  expect(box!.y).toBeGreaterThanOrEqual(PEEK - 1)
+  expect(box!.y + box!.height).toBeCloseTo(340, 0)
+})
+
 test('the suggestions fit in the receipt line, and Escape closes only them', async ({
   page,
 }) => {
