@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.40.0] — 2026-12-27
+
+### Added
+- Delete a recorded purchase (JAV-487) (#787)
+
+- Archive and unarchive lists (JAV-488) (#788)
+
+- Open a purchase's sheet from the price history (JAV-486) (#789)
+
+
+### Changed
+- Retire the Siri shortcut and its API keys (#783)
+
+
+### Fixed
+- **frontend:** Keep sheet buttons in sight and show every container suggestion (JAV-482, JAV-483) (#784)
+
+
+---
 ## [0.39.3] — 2026-12-26
 
 ### Fixed
