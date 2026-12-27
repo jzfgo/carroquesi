@@ -4,26 +4,32 @@ import { fittingStore, mappingFits, NAME_MAX_LENGTH } from './fieldLimits'
 
 type Limit = { maxLength: number }
 
-const [openapi] = Object.values(
-  import.meta.glob<{
-    components: {
-      schemas: {
-        ReceiptPriceBatch: {
-          properties: { store: { anyOf: [Limit, unknown] } }
-        }
-        NewPurchasedItem: { properties: { name: Limit } }
-        NameMappingCreate: {
-          properties: {
-            store: Limit
-            receipt_name: Limit
-            item_name: Limit
-            item_brand: { anyOf: [Limit, unknown] }
-          }
+type OpenApi = {
+  components: {
+    schemas: {
+      ReceiptPriceBatch: {
+        properties: { store: { anyOf: [Limit, unknown] } }
+      }
+      NewPurchasedItem: { properties: { name: Limit } }
+      NameMappingCreate: {
+        properties: {
+          store: Limit
+          receipt_name: Limit
+          item_name: Limit
+          item_brand: { anyOf: [Limit, unknown] }
         }
       }
     }
-  }>('../../../backend/openapi.json', { eager: true, import: 'default' }),
+  }
+}
+
+const snapshots = import.meta.glob<OpenApi>(
+  ['../../../backend/openapi.json', '../../../../../backend/openapi.json'],
+  { eager: true, import: 'default' },
 )
+const openapi =
+  snapshots['../../../backend/openapi.json'] ??
+  snapshots['../../../../../backend/openapi.json']
 const { schemas } = openapi.components
 const api = schemas.NameMappingCreate.properties
 
