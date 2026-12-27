@@ -83,6 +83,25 @@ def test_closing_the_whole_cart_closes_the_trip_in_place(client: TestClient, ses
     assert body["closed_at"] is not None
 
 
+def test_a_close_refuses_a_brand_over_the_limit(client: TestClient):
+    lst = _create_list(client)
+    milk = _tap(client, lst["id"], "Leche")
+    too_long = "a" * 201
+
+    corrected = _close(
+        client, lst["id"], store="Lidl", lines=[{"item_id": milk["id"], "brand": too_long}]
+    )
+    added = _close(
+        client,
+        lst["id"],
+        store="Lidl",
+        lines=_lines(milk),
+        new_items=[{"name": "Pan", "brand": too_long}],
+    )
+
+    assert (corrected.status_code, added.status_code) == (422, 422)
+
+
 def test_a_close_line_corrects_the_products_name_and_brand(client: TestClient, session: Session):
     lst = _create_list(client)
     milk = _tap(client, lst["id"], "Lehce")

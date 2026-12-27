@@ -499,6 +499,7 @@
           "brand": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "type": "string"
               },
               {
@@ -891,6 +892,7 @@
           "brand": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "type": "string"
               },
               {
@@ -1427,6 +1429,7 @@
           "brand": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "type": "string"
               },
               {
@@ -1955,6 +1958,7 @@
           "brand": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "type": "string"
               },
               {
@@ -2117,6 +2121,7 @@
           "brand": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "type": "string"
               },
               {
