@@ -13,7 +13,7 @@ export function useKeyboardInset(panelRef: ElementRef, scrimRef: ElementRef) {
     let pageTop = window.scrollY
     const update = () => {
       const zoomed = viewport.scale > 1 + ZOOM_TOLERANCE
-      if (viewport.offsetTop === 0) pageTop = window.scrollY
+      if (viewport.offsetTop < 1) pageTop = window.scrollY
       else if (!zoomed) window.scrollTo(window.scrollX, pageTop)
       const covered = zoomed
         ? 0

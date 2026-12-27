@@ -513,6 +513,18 @@ describe('on-screen keyboard', () => {
     expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 134)
   })
 
+  it('does not take a sub-pixel offset for a pan', () => {
+    const viewport = stubViewport(754, 0.33)
+    vi.stubGlobal('scrollY', 100)
+    renderSheet()
+    vi.stubGlobal('scrollY', 134)
+    window.dispatchEvent(new Event('scroll'))
+    expect(window.scrollTo).not.toHaveBeenCalled()
+    viewport.offsetTop = 349
+    viewport.dispatchEvent(new Event('resize'))
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 134)
+  })
+
   it('does not trust innerHeight, which shrinks for a moment on iOS', () => {
     const viewport = stubViewport(754)
     renderSheet()
