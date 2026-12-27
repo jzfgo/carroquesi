@@ -22,7 +22,10 @@ const [openapi] = Object.values(
         }
       }
     }
-  }>('../../../backend/openapi.json', { eager: true, import: 'default' }),
+  }>(['../../../backend/openapi.json', '../../../../../backend/openapi.json'], {
+    eager: true,
+    import: 'default',
+  }),
 )
 const { schemas } = openapi.components
 const api = schemas.NameMappingCreate.properties
