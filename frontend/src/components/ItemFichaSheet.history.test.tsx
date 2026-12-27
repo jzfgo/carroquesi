@@ -9,6 +9,7 @@ import { ItemFichaSheet } from './ItemFichaSheet'
 vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   getPriceHistory: vi.fn(),
+  getBarcode: vi.fn(() => Promise.reject(new Error('offline'))),
 }))
 
 vi.mock('../lib/categories', async (importOriginal) => ({
@@ -16,7 +17,11 @@ vi.mock('../lib/categories', async (importOriginal) => ({
   loadCategories: vi.fn(() => Promise.resolve([])),
 }))
 
-vi.mock('./CameraScanner', () => ({ CameraScanner: () => null }))
+vi.mock('./CameraScanner', () => ({
+  CameraScanner: ({ onDetect }: { onDetect: (raw: string) => void }) => (
+    <button onClick={() => onDetect('8480000118325')}>Leer</button>
+  ),
+}))
 
 function line(id: string, over: Partial<ListItem> = {}): ListItem {
   return {
@@ -105,6 +110,7 @@ function Screen({
       <button onClick={() => set(server.filter((l) => l.id !== 'p5'))}>
         Otra persona borra p5
       </button>
+      <button onClick={() => set(server)}>Vuelve p5</button>
       <ItemFichaSheet
         item={lines.find((l) => l.id === 'rio')!}
         members={new Map()}
@@ -312,4 +318,31 @@ test('a line deleted while open gives way to the history', async () => {
   click('Otra persona borra p5')
   await historyShown()
   expect(purchase('p5')).toBeNull()
+})
+
+test('a scanned code and a purchase that leaves share one toast', async () => {
+  const { onToast } = await openHistory()
+  visit('p5')
+  click('Escanear el código de barras')
+  click('Leer')
+  rename('Zumo')
+  await waitFor(() => expect(button('Guardar')).toBeEnabled())
+  click('Guardar')
+  await historyShown()
+  expect(onToast).toHaveBeenCalledTimes(1)
+  expect(onToast).toHaveBeenCalledWith({
+    lead: 'Código guardado.',
+    message: 'Ya no está en Leches.',
+  })
+})
+
+test('a deleted line that comes back does not reopen its ficha', async () => {
+  await openHistory()
+  visit('p5')
+  click('Otra persona borra p5')
+  await historyShown()
+  click('Vuelve p5')
+  expect(
+    screen.getByRole('dialog', { name: 'Historial de precios' }),
+  ).toBeInTheDocument()
 })

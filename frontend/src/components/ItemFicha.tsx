@@ -85,8 +85,7 @@ interface Props {
   onScanning: (scanning: boolean) => void
   onOpenHistory?: () => void
   onSave: (patch: ItemDraft) => Promise<ListItem | null>
-  onSaved: () => void | Promise<void>
-  onToast: (toast: FichaToast) => void
+  onSaved: (toast: FichaToast | null) => void | Promise<void>
 }
 
 const EAN = /^(\d{8}|\d{13})$/
@@ -359,7 +358,6 @@ export function ItemFicha({
   onOpenHistory,
   onSave,
   onSaved,
-  onToast,
 }: Props) {
   const purchased = item.purchased
   const shown = useMemo(() => shownLine(item, draft), [item, draft])
@@ -483,6 +481,7 @@ export function ItemFicha({
       setSaving(false)
       return
     }
+    let toast: FichaToast | null = null
     if (scan && patch.ean === scan.ean) {
       const brand = !!scan.brand && patch.brand === scan.brand
       const pack: FilledPack =
@@ -490,9 +489,9 @@ export function ItemFicha({
         (scan.pack && patch.pack && samePack(patch.pack, scan.pack.value))
           ? filledPack(item, saved)
           : null
-      onToast(codeToast(scan.known, brand, pack))
+      toast = codeToast(scan.known, brand, pack)
     }
-    await onSaved()
+    await onSaved(toast)
     setSaving(false)
   }
 

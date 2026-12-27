@@ -80,6 +80,9 @@ export function ItemFichaSheet({
   const visited = revisitsOwn
     ? item
     : (listItems.find((line) => line.id === visit?.itemId) ?? null)
+  if (visit && !visited) {
+    setPlace({ ...place, visit: null, step: 'main', scanning: false })
+  }
   const visitedDraft = revisitsOwn ? draft : (visit?.draft ?? {})
   const showsHistory = inHistory && !visited
   const showsOwn = !inHistory || revisitsOwn
@@ -122,23 +125,24 @@ export function ItemFichaSheet({
     )
   }
 
-  async function finishSave() {
+  async function finishSave(toast: FichaToast | null) {
     if (!visit) {
+      if (toast) onToast(toast)
       sheetRef.current?.close()
       return
     }
     if (revisitsOwn) setDraft({})
     const history = await own.reload()
     leave(visit.key)
-    if (!history) {
-      onToast({
-        message: 'Guardado, pero no se pudo actualizar el historial',
-      })
-    } else if (!history.entries.some((e) => e.item_id === visit.itemId)) {
-      onToast({
-        message: `Ya no está en ${history.category?.name ?? item.name}`,
-      })
-    }
+    const notice = !history
+      ? 'Guardado, pero no se pudo actualizar el historial'
+      : history.entries.some((e) => e.item_id === visit.itemId)
+        ? null
+        : `Ya no está en ${history.category?.name ?? item.name}`
+    if (toast && notice) {
+      onToast({ ...toast, message: `${toast.message} ${notice}.`.trim() })
+    } else if (toast) onToast(toast)
+    else if (notice) onToast({ message: notice })
   }
 
   function dismissal(): (() => void) | undefined {
@@ -169,7 +173,6 @@ export function ItemFichaSheet({
     onStep: setStep,
     onScanning: setScanning,
     onSaved: finishSave,
-    onToast,
   }
 
   return (
