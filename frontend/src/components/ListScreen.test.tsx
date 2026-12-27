@@ -2047,6 +2047,56 @@ describe('the list stops being the reader’s after mount', () => {
     expect(onListGone).not.toHaveBeenCalled()
   })
 
+  const openMenu = (props: Partial<Parameters<typeof ListScreen>[0]>) => {
+    render(
+      <ListScreen listId="l1" listName="Test" listOwnerId="u1" {...props} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+  }
+
+  it('archiving tells the route whether the list was the default', async () => {
+    const onArchived = vi.fn()
+    openMenu({ isDefault: true, onArchived })
+    fireEvent.click(screen.getByRole('button', { name: /^archivar lista/i }))
+    await waitFor(() => expect(onArchived).toHaveBeenCalledWith(true))
+    expect(api.archiveList).toHaveBeenCalledWith(expect.anything(), 'l1')
+  })
+
+  it('unarchiving stays on the list and says so', async () => {
+    const onUnarchived = vi.fn()
+    openMenu({ isArchived: true, onUnarchived })
+    fireEvent.click(screen.getByRole('button', { name: /^desarchivar lista/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Lista desarchivada',
+    )
+    expect(onUnarchived).toHaveBeenCalled()
+    expect(api.unarchiveList).toHaveBeenCalledWith(expect.anything(), 'l1')
+  })
+
+  it('a failed archive stays on the list with a toast', async () => {
+    vi.mocked(api.archiveList).mockRejectedValue(apiError(500))
+    const onArchived = vi.fn()
+    openMenu({ onArchived })
+    fireEvent.click(screen.getByRole('button', { name: /^archivar lista/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo archivar la lista',
+    )
+    expect(onArchived).not.toHaveBeenCalled()
+  })
+
+  it('a default refused because the list is archived elsewhere is undone with a toast', async () => {
+    vi.mocked(api.setDefaultList).mockRejectedValue(apiError(409))
+    const onSetDefault = vi.fn()
+    openMenu({ onSetDefault })
+    const mark = screen.getByRole('switch', { name: 'Lista predeterminada' })
+    fireEvent.click(mark)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo marcar como predeterminada',
+    )
+    expect(mark).toHaveAttribute('aria-checked', 'false')
+    expect(onSetDefault).not.toHaveBeenCalled()
+  })
+
   it('a delete answered 404 completes the tap instead of blaming it', async () => {
     vi.mocked(api.deleteList).mockRejectedValue(apiError(404))
     const onBack = vi.fn()

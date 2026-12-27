@@ -140,6 +140,14 @@ export function setDefaultList(
   return apiFetch(getToken, `/lists/${listId}/default`, { method: 'PUT' })
 }
 
+export function archiveList(getToken: () => Promise<string>, listId: string) {
+  return apiFetch(getToken, `/lists/${listId}/archive`, { method: 'PUT' })
+}
+
+export function unarchiveList(getToken: () => Promise<string>, listId: string) {
+  return apiFetch(getToken, `/lists/${listId}/archive`, { method: 'DELETE' })
+}
+
 export function getReportPref(
   getToken: () => Promise<string>,
   listId: string,

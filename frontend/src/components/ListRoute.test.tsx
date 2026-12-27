@@ -10,9 +10,26 @@ vi.mock('../lib/api', async (importOriginal) => {
   return { ...actual, getList: vi.fn() }
 })
 vi.mock('./ListScreen', () => ({
-  ListScreen: ({ listId, listName }: { listId: string; listName: string }) => (
+  ListScreen: ({
+    listId,
+    listName,
+    onBack,
+    onArchived,
+    onUnarchived,
+  }: {
+    listId: string
+    listName: string
+    onBack: () => void
+    onArchived: (wasDefault: boolean) => void
+    onUnarchived: () => void
+  }) => (
     <div>
-      ListScreen:{listId}:{listName}
+      <p>
+        ListScreen:{listId}:{listName}
+      </p>
+      <button onClick={onBack}>back</button>
+      <button onClick={() => onArchived(true)}>archive</button>
+      <button onClick={onUnarchived}>unarchive</button>
     </div>
   ),
 }))
@@ -82,6 +99,29 @@ describe('ListRoute', () => {
     await waitFor(() =>
       expect(screen.getByText('ListScreen:l1:Mercado')).toBeInTheDocument(),
     )
+  })
+
+  it('archiving goes home and carries the notice there', async () => {
+    vi.mocked(api.getList).mockResolvedValue(listData)
+    render(<ListRoute />)
+    fireEvent.click(await screen.findByRole('button', { name: 'archive' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/', {
+      replace: true,
+      state: { notice: { kind: 'archived', listId: 'l1', wasDefault: true } },
+    })
+  })
+
+  it('goes back to «Archivadas» from an archived list, and home once unarchived', async () => {
+    vi.mocked(api.getList).mockResolvedValue({
+      ...listData,
+      archived_at: '2026-12-01T10:00:00Z',
+    })
+    render(<ListRoute />)
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }))
+    expect(mockNavigate).toHaveBeenLastCalledWith('/archived')
+    fireEvent.click(screen.getByRole('button', { name: 'unarchive' }))
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(mockNavigate).toHaveBeenLastCalledWith('/')
   })
 
   it('shows not-found error on 404', async () => {

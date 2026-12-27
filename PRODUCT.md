@@ -58,6 +58,7 @@ Confirmed and shipped:
 - Receipt scanning: the backend reads the file with Gemini and fuzzy-matches its lines → user review → apply. Behind a feature flag, default off.
 - Web Push via FCM, on item add and on first purchase only. Un-purchasing is a correction and stays silent. Enabled by default; token presence *is* the on/off state.
 - Each member has at most one default list, set explicitly, never inferred ([ADR-007](docs/decisions/007-per-user-default-list.md)).
+- Any member can archive a list for themselves: it leaves their home and sends them no notifications, nothing is deleted, and the other members see no change ([ADR-021](docs/decisions/021-personal-list-preferences.md)).
 - In-app feedback submission; early-access waitlist with per-email approval.
 - Per-user feature flags from a server-side registry.
 

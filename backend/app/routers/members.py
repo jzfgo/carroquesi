@@ -12,6 +12,7 @@ from app.schemas.members import (
     MemberRead,
     TransferOwnershipRequest,
 )
+from app.services.list_archive import unarchive
 from app.services.public_name import public_name
 from app.services.push import notify_ownership_change
 
@@ -152,6 +153,8 @@ def remove_member(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
 
     session.delete(member)
+    session.flush()
+    unarchive(session, user_id, list_id)
     _bump(lst, session)
     session.commit()
 

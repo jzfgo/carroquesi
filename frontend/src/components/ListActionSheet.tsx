@@ -1,4 +1,13 @@
-import { ChevronRight, Pencil, Receipt, Star, Store, Users } from 'lucide-react'
+import {
+  Archive,
+  ArchiveRestore,
+  ChevronRight,
+  Pencil,
+  Receipt,
+  Star,
+  Store,
+  Users,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useFeatureFlags } from '../contexts/FeatureFlagsContext'
 import { CURATED_EMOJIS } from '../lib/curatedEmojis'
@@ -27,12 +36,15 @@ interface Props {
   currentUserId: string
   ownerId: string
   isDefault: boolean
+  isArchived: boolean
   memberCount?: number
   onRename: (newName: string) => void
   onEmojiChange: (emoji: string | null) => void
   onDelete: () => void
   onSetDefault: () => void
   onDefaultLocked: () => void
+  onArchive: () => void
+  onUnarchive: () => void
   onReceiptScan?: () => void
   onClose: () => void
   onLeftList?: () => void
@@ -48,12 +60,15 @@ export function ListActionSheet({
   currentUserId,
   ownerId,
   isDefault,
+  isArchived,
   memberCount,
   onRename,
   onEmojiChange,
   onDelete,
   onSetDefault,
   onDefaultLocked,
+  onArchive,
+  onUnarchive,
   onReceiptScan,
   onClose,
   onLeftList,
@@ -88,6 +103,7 @@ export function ListActionSheet({
     const trimmed = nameValue.trim()
     if (trimmed && trimmed !== listName) onRename(trimmed)
   }
+  const ArchiveIcon = isArchived ? ArchiveRestore : Archive
   const trimmedStore = storeNameValue.trim()
 
   return (
@@ -156,25 +172,27 @@ export function ListActionSheet({
             ))}
           </div>
 
-          <div className="list-options__row">
-            <Star size={18} className="list-options__row-icon" aria-hidden />
-            <span className="list-options__row-label">
-              Lista predeterminada
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isDefault}
-              aria-disabled={isDefault || undefined}
-              className={`list-options__switch${isDefault ? ' list-options__switch--on list-options__switch--locked' : ''}`}
-              onClick={isDefault ? onDefaultLocked : onSetDefault}
-              aria-label="Lista predeterminada"
-            >
-              <span className="list-options__switch-knob" aria-hidden />
-            </button>
-          </div>
+          {!isArchived && (
+            <div className="list-options__row">
+              <Star size={18} className="list-options__row-icon" aria-hidden />
+              <span className="list-options__row-label">
+                Lista predeterminada
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isDefault}
+                aria-disabled={isDefault || undefined}
+                className={`list-options__switch${isDefault ? ' list-options__switch--on list-options__switch--locked' : ''}`}
+                onClick={isDefault ? onDefaultLocked : onSetDefault}
+                aria-label="Lista predeterminada"
+              >
+                <span className="list-options__switch-knob" aria-hidden />
+              </button>
+            </div>
+          )}
 
-          {isOwner && isEnabled(FLAGS.MONTHLY_REPORT) && (
+          {!isArchived && isOwner && isEnabled(FLAGS.MONTHLY_REPORT) && (
             <ReportSwitchRow listId={listId} onListSuspect={onListSuspect} />
           )}
 
@@ -230,6 +248,28 @@ export function ListActionSheet({
               <span />
             </button>
           )}
+
+          <button
+            type="button"
+            className="list-options__row list-options__row--link list-options__row--tall"
+            onClick={isArchived ? onUnarchive : onArchive}
+          >
+            <ArchiveIcon
+              size={18}
+              className="list-options__row-icon"
+              aria-hidden
+            />
+            <span className="list-options__row-text">
+              <span className="list-options__row-label">
+                {isArchived ? 'Desarchivar lista' : 'Archivar lista'}
+              </span>
+              <span className="list-options__row-sub">
+                {isArchived
+                  ? 'Vuelve a tu inicio y a tus avisos'
+                  : 'Solo para ti. No se borra nada'}
+              </span>
+            </span>
+          </button>
 
           {isOwner && (
             <button

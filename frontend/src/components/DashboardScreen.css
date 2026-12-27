@@ -106,3 +106,41 @@
   cursor: pointer;
   font-size: var(--fs-16);
 }
+
+.dashboard-screen__none-active {
+  padding: 104px var(--gutter) 80px;
+  text-align: center;
+}
+
+.dashboard-screen__none-active-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--ink-0);
+}
+
+.dashboard-screen__none-active-lead {
+  margin: 4px 0 0;
+  font-size: var(--fs-15);
+  line-height: 1.5;
+  color: var(--ink-1);
+}
+
+.list-card.dashboard-screen__archived {
+  margin-top: var(--space-5);
+  color: var(--ink-1);
+}
+
+.dashboard-screen__archived-count {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-2);
+}

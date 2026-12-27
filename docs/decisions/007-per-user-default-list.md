@@ -14,6 +14,15 @@ per user, assigned on the first list, never promoted, and moved with
 `PUT /lists/{list_id}/default`. The app only shows it. A client that needs the
 default reads `is_default` from `GET /lists` and uses the real id.
 
+## Amendment (2026-12-27): archiving clears the default
+
+Archiving a list ([ADR-021](021-personal-list-preferences.md)) takes the flag off that membership, and no
+other list gets it. This is the same rule as deleting the default. Unarchiving
+does not give it back; only the «Deshacer» of the toast does, with a normal
+`PUT /lists/{list_id}/default`. That endpoint answers 409 on an archived list.
+With no default left, the next list the user creates or joins takes the flag,
+even if they have archived ones.
+
 ## Context
 
 The Siri Shortcut (JAV-7) calls list-scoped endpoints with the literal path

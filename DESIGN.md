@@ -536,7 +536,9 @@ Measured geometry:
 - **A home list row** shows the emoji, the name and, at the right edge, the
   date of the list's last activity in `--ink-2`, with an accent star before
   it on the default list. Nothing else: no counts, no members, no menu. The
-  whole row opens the list; the list's options live inside it.
+  whole row opens the list; the list's options live inside it. The
+  «Archivadas» row follows the lists after 24px, in `--ink-1`, with its count
+  and a chevron, only when there is one.
 - **Status circle** 24px, stroked with `--border-strong`; on non-today
   bought rows it yields its slot to the bare re-buy glyph (`--ink-2`,
   optically matched at 22px outer diameter and 1.75px stroke, overriding
