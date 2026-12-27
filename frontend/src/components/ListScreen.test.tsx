@@ -2084,6 +2084,19 @@ describe('the list stops being the reader’s after mount', () => {
     expect(onArchived).not.toHaveBeenCalled()
   })
 
+  it('a default refused because the list is archived elsewhere is undone with a toast', async () => {
+    vi.mocked(api.setDefaultList).mockRejectedValue(apiError(409))
+    const onSetDefault = vi.fn()
+    openMenu({ onSetDefault })
+    const mark = screen.getByRole('switch', { name: 'Lista predeterminada' })
+    fireEvent.click(mark)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo marcar como predeterminada',
+    )
+    expect(mark).toHaveAttribute('aria-checked', 'false')
+    expect(onSetDefault).not.toHaveBeenCalled()
+  })
+
   it('a delete answered 404 completes the tap instead of blaming it', async () => {
     vi.mocked(api.deleteList).mockRejectedValue(apiError(404))
     const onBack = vi.fn()

@@ -53,6 +53,7 @@ export function ArchivedScreen() {
       await send(getToken, user!.id, listId)
     } catch {
       setError(failure)
+      void refetch()
       return false
     }
     return true

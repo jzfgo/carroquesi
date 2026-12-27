@@ -6,12 +6,13 @@ from sqlmodel import Session, col, delete, select
 from app.db.models import ListArchive, ListMember
 
 
-def lock_membership(session: Session, user_id: str, list_id: str) -> None:
-    session.exec(
+def lock_membership(session: Session, user_id: str, list_id: str) -> bool:
+    row = session.exec(
         select(ListMember.id)
         .where(ListMember.user_id == user_id, ListMember.list_id == list_id)
         .with_for_update()
-    ).all()
+    ).first()
+    return row is not None
 
 
 def archived_at_by_list(session: Session, user_id: str) -> dict[str, datetime]:
@@ -28,7 +29,6 @@ def archived_at(session: Session, user_id: str, list_id: str) -> datetime | None
 
 
 def archive(session: Session, user_id: str, list_id: str) -> None:
-    lock_membership(session, user_id, list_id)
     if archived_at(session, user_id, list_id) is None:
         session.add(ListArchive(user_id=user_id, list_id=list_id))
     session.exec(

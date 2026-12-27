@@ -148,6 +148,24 @@ describe('ArchivedScreen', () => {
     expect(screen.getByText('Sierra')).toBeInTheDocument()
   })
 
+  it('drops a list that is gone when unarchiving it fails', async () => {
+    serve(sierra, cumple)
+    vi.mocked(api.unarchiveList).mockRejectedValue(new Error('gone'))
+    renderScreen()
+    const restore = await screen.findByRole('button', {
+      name: 'Desarchivar Sierra',
+    })
+    serve(cumple)
+    fireEvent.click(restore)
+    await waitFor(() =>
+      expect(screen.queryByText('Sierra')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No se pudo desarchivar la lista',
+    )
+    expect(screen.getByText('Cumple')).toBeInTheDocument()
+  })
+
   it('sends nothing offline', async () => {
     serve(sierra)
     renderScreen()

@@ -201,12 +201,17 @@ def update_list(
 router.patch("/{list_id}", response_model=ListRead)(update_list)
 
 
+def _lock_membership(session: Session, user_id: str, list_id: str) -> None:
+    if not list_archive.lock_membership(session, user_id, list_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member")
+
+
 def set_default_list(
     list_and_user: MemberDep,
     session: CurrentSession,
 ):
     lst, current_user = list_and_user
-    list_archive.lock_membership(session, current_user.id, lst.id)
+    _lock_membership(session, current_user.id, lst.id)
     if list_archive.archived_at(session, current_user.id, lst.id) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="List is archived")
     set_default(session, current_user.id, lst.id)
@@ -218,6 +223,7 @@ router.put("/{list_id}/default", status_code=status.HTTP_204_NO_CONTENT)(set_def
 
 def archive_list(list_and_user: MemberDep, session: CurrentSession):
     lst, current_user = list_and_user
+    _lock_membership(session, current_user.id, lst.id)
     list_archive.archive(session, current_user.id, lst.id)
     session.commit()
 

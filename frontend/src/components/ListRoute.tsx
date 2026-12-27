@@ -122,7 +122,7 @@ export function ListRoute() {
           listId: list.id,
           wasDefault,
         }
-        navigate('/', { state: { notice } })
+        navigate('/', { replace: true, state: { notice } })
       }}
       onUnarchived={() =>
         setList((prev) => (prev ? { ...prev, archived_at: null } : null))

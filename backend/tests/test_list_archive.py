@@ -1,6 +1,9 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
+from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from app.db.models import (
@@ -10,8 +13,10 @@ from app.db.models import (
     PushToken,
     ReportOptOut,
     ReportRun,
+    User,
     UserFeature,
 )
+from app.routers.lists import archive_list, set_default_list
 from app.services import monthly_report
 from app.services.monthly_report import run_monthly_reports
 from app.services.push import recipients_for
@@ -136,6 +141,42 @@ def test_a_non_member_cannot_archive(client, other_client):
     list_id = client.post("/lists", json={"name": "Privada"}).json()["id"]
     assert other_client.put(f"/lists/{list_id}/archive").status_code == 403
     assert other_client.delete(f"/lists/{list_id}/archive").status_code == 403
+
+
+@pytest.mark.parametrize("write", [archive_list, set_default_list])
+def test_a_membership_lost_after_the_check_writes_nothing(
+    client, other_client, session, other_user, shared, write
+):
+    own = other_client.post("/lists", json={"name": "Suya"}).json()["id"]
+    client.delete(f"/lists/{shared}/members/{other_user.id}")
+
+    with pytest.raises(HTTPException) as refused:
+        write((session.get_one(List, shared), other_user), session)
+    session.commit()
+
+    assert refused.value.status_code == 403
+    assert session.exec(select(ListArchive)).all() == []
+    assert _by_id(other_client)[own]["is_default"] is True
+
+
+def test_the_new_owner_who_archived_gets_no_transfer_push(
+    client, other_client, session, other_user, shared
+):
+    third = User(firebase_uid="uid-carol", display_name="Carol", email="c@example.com")
+    session.add(third)
+    session.commit()
+    session.add(ListMember(list_id=shared, user_id=third.id))
+    session.add(PushToken(user_id=other_user.id, token="bob"))
+    session.add(PushToken(user_id=third.id, token="carol"))
+    session.commit()
+    _archive(other_client, shared)
+
+    with patch("app.services.push.messaging.send_each_for_multicast") as send:
+        send.return_value = SimpleNamespace(responses=[SimpleNamespace(success=True)])
+        response = client.put(f"/lists/{shared}/owner", json={"user_id": other_user.id})
+
+    assert response.status_code == 204
+    assert [call.args[0].tokens for call in send.call_args_list] == [["carol"]]
 
 
 def test_push_skips_only_the_member_who_archived(

@@ -106,6 +106,7 @@ describe('ListRoute', () => {
     render(<ListRoute />)
     fireEvent.click(await screen.findByRole('button', { name: 'archive' }))
     expect(mockNavigate).toHaveBeenCalledWith('/', {
+      replace: true,
       state: { notice: { kind: 'archived', listId: 'l1', wasDefault: true } },
     })
   })
