@@ -336,6 +336,22 @@ test('a scanned code and a purchase that leaves share one toast', async () => {
   })
 })
 
+test('a scanned code and a history that fails to reload say «guardado» once', async () => {
+  const { onToast } = await openHistory()
+  visit('p5')
+  click('Escanear el código de barras')
+  click('Leer')
+  await waitFor(() => expect(button('Guardar')).toBeEnabled())
+  vi.mocked(getPriceHistory).mockRejectedValue(new Error('offline'))
+  click('Guardar')
+  await historyShown()
+  expect(onToast).toHaveBeenCalledTimes(1)
+  expect(onToast).toHaveBeenCalledWith({
+    lead: 'Código guardado.',
+    message: 'No se pudo actualizar el historial.',
+  })
+})
+
 test('a deleted line that comes back does not reopen its ficha', async () => {
   await openHistory()
   visit('p5')

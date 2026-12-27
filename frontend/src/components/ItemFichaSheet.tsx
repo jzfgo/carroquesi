@@ -135,7 +135,9 @@ export function ItemFichaSheet({
     const history = await own.reload()
     leave(visit.key)
     const notice = !history
-      ? 'Guardado, pero no se pudo actualizar el historial'
+      ? toast
+        ? 'No se pudo actualizar el historial'
+        : 'Guardado, pero no se pudo actualizar el historial'
       : history.entries.some((e) => e.item_id === visit.itemId)
         ? null
         : `Ya no está en ${history.category?.name ?? item.name}`
