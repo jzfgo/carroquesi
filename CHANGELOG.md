@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.40.1] — 2026-12-27
+
+### Changed
+- **backend:** Cache folded product names (#792)
+
+
+### Fixed
+- **backend:** Limit the length of a brand (JAV-495) (#793)
+
+- Limit the Open Food Facts name and the learned receipt names (JAV-496) (#794)
+
+- Limit the store and the product name in the receipt save (JAV-497) (#795)
+
+- **frontend:** Find the API snapshot from the mutation sandbox (JAV-498) (#796)
+
+
+---
 ## [0.40.0] — 2026-12-27
 
 ### Added
