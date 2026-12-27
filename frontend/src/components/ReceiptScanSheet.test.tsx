@@ -1055,6 +1055,9 @@ describe('ReceiptScanSheet — resolve sheet (13b)', () => {
     )
     expect(screen.getByText('8410000000456')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Asignar' })).toBeDisabled()
+    expect(screen.getByPlaceholderText(/Nombre del producto/)).toHaveValue(
+      ' #Frit',
+    )
 
     fireEvent.change(screen.getByPlaceholderText(/Nombre del producto/), {
       target: { value: 'Cacahuetes #Frit' },
