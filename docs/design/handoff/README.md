@@ -72,6 +72,9 @@ disagree, the frames here win.
   from «Corregir la compra»: the button under «Guardar cambios», and the
   confirmation, also for an empty purchase (2026-12-27). Its README restates
   the rules the frames encode.
+- `jav-488-archive-lists/` — approved frames for archiving and unarchiving a
+  list: home, list options, «Archivadas» and the toast (2026-12-27). Its README
+  restates the rules the frames encode.
 - `jav-234-close-and-review/` — one set of shared parts for closing a trip
   (10b/10d) and reviewing a receipt (13a/13b) (2026-11-11). It replaces those
   frames' header, table head, rows, total, help text, save button and
