@@ -33,6 +33,16 @@ def alembic_config(file_db_url: str, monkeypatch: pytest.MonkeyPatch) -> Config:
     return Config(str(ALEMBIC_INI))
 
 
+def test_a_percent_sign_in_the_database_url_reaches_alembic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "database_url", f"sqlite:///{tmp_path}/p%40ss.db")
+
+    command.current(Config(str(ALEMBIC_INI)))
+
+    assert (tmp_path / "p@ss.db").exists()
+
+
 def _engine(file_db_url: str) -> sa.Engine:
     return sa.create_engine(file_db_url)
 
