@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.40.3] — 2026-12-28
+
+### Fixed
+- **frontend:** Read a barcode typed with spaces in the smart bar (JAV-529) (#809)
+
+- **backend:** Suggest products by any part of the name (JAV-533) (#808)
+
+
+---
 ## [0.40.2] — 2026-12-28
 
 ### Changed

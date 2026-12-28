@@ -65,7 +65,7 @@ wheels = [
 
 [[package]]
 name = "carroquesi-backend"
-version = "0.40.2"
+version = "0.40.3"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },

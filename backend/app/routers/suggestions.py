@@ -28,6 +28,14 @@ def _parse_quantity_numeric(q: str | None) -> float | None:
     return float(m.group(1).replace(",", "."))
 
 
+def _match_rank(name: str, text: str) -> int:
+    if name.startswith(text):
+        return 0
+    if re.search(rf"(?<!\w){re.escape(text)}", name):
+        return 1
+    return 2
+
+
 def get_suggestions(
     q: Annotated[str, Query(min_length=1)],
     current_user: CurrentUser,
@@ -41,15 +49,15 @@ def get_suggestions(
     if not list_ids:
         return []
 
-    prefix = fold_name(q)
-    if not prefix:
+    text = fold_name(q)
+    if not text:
         return []
 
     items = session.exec(
         select(ListItem.name, ListItem.name_folded, ListItem.brand, ListItem.stores)
         .where(
             col(ListItem.list_id).in_(list_ids),
-            col(ListItem.name_folded).startswith(prefix, autoescape=True),
+            col(ListItem.name_folded).contains(text, autoescape=True),
         )
         .order_by(col(ListItem.created_at).desc())
     ).all()
@@ -61,7 +69,8 @@ def get_suggestions(
                 brand=brand,
                 stores=stores if stores is not None else [],
             )
-    return [latest[key] for key in sorted(latest)][:10]
+    ranked = sorted(latest, key=lambda key: (_match_rank(key, text), key))
+    return [latest[key] for key in ranked[:10]]
 
 
 router.get("/suggestions", response_model=list[SuggestionRead])(get_suggestions)
