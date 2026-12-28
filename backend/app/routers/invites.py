@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.db.models import List, ListInvite, ListMember, User
 from app.dependencies import CurrentSession, CurrentUser, MemberDep
@@ -45,7 +45,7 @@ def create_open_invite(
     session.flush()
 
     open_invite_count = session.exec(
-        select(func.count(ListInvite.id)).where(ListInvite.list_id == list_id)
+        select(func.count(col(ListInvite.id))).where(ListInvite.list_id == list_id)
     ).one()
     if open_invite_count >= MAX_OPEN_INVITES:
         raise HTTPException(
@@ -112,7 +112,7 @@ def accept_invite(
         )
 
     member_count = session.exec(
-        select(func.count(ListMember.id)).where(ListMember.list_id == invite.list_id)
+        select(func.count(col(ListMember.id))).where(ListMember.list_id == invite.list_id)
     ).one()
     if member_count >= MAX_MEMBERS:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="List is full")

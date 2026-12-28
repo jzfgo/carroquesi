@@ -80,9 +80,9 @@ def get_lists(current_user: CurrentUser, session: CurrentSession):
     count_stmt = (
         select(
             ListItem.list_id,
-            func.count(ListItem.id).filter(in_scope).label("item_count"),
-            func.count(ListItem.id).filter(in_cart).label("purchased_count"),
-            func.count(ListItem.id).filter(in_cart).label("cart_count"),
+            func.count(col(ListItem.id)).filter(in_scope).label("item_count"),
+            func.count(col(ListItem.id)).filter(in_cart).label("purchased_count"),
+            func.count(col(ListItem.id)).filter(in_cart).label("cart_count"),
         )
         .outerjoin(Purchase, col(ListItem.purchase_id) == Purchase.id)
         .where(col(ListItem.list_id).in_(list_ids))
