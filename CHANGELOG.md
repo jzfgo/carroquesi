@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.40.2] — 2026-12-28
+
+### Changed
+- **backend:** Build each item read in one pass (#805)
+
+
+### Fixed
+- **frontend:** Keep sheets above the iOS keyboard (JAV-523) (#800)
+
+- **backend:** Name the psycopg2 driver in the Postgres URL (#804)
+
+
+---
 ## [0.40.1] — 2026-12-27
 
 ### Changed
