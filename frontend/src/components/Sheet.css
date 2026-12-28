@@ -23,7 +23,7 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--keyboard-inset, 0);
   z-index: 101;
   display: flex;
   flex-direction: column;
@@ -39,22 +39,25 @@
     var(--sheet-cast);
   max-height: calc(
     100dvh - var(--environment-band-height, env(safe-area-inset-top, 0px)) -
-      28px
+      28px - var(--keyboard-inset, 0px)
   );
-  padding-bottom: max(env(safe-area-inset-bottom), 16px);
+  padding-bottom: max(
+    env(safe-area-inset-bottom) - var(--keyboard-inset, 0px),
+    16px
+  );
   outline: none;
   animation: modal-sheet-enter var(--dur-slow) var(--ease-spring);
 }
 
 @keyframes modal-sheet-enter {
   from {
-    transform: translateY(100%);
+    transform: translateY(calc(100% + var(--keyboard-inset, 0px)));
   }
 }
 
 .modal-sheet--closing {
   animation: none;
-  transform: translateY(100%);
+  transform: translateY(calc(100% + var(--keyboard-inset, 0px)));
   transition: transform var(--dur-slow) var(--ease-spring);
   pointer-events: none;
 }
@@ -99,6 +102,12 @@
 
 .modal-sheet__foot {
   flex-shrink: 0;
+}
+
+@supports (-webkit-touch-callout: none) {
+  .modal-sheet[aria-modal='true'] :is(input, textarea) {
+    font-size: var(--fs-16);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

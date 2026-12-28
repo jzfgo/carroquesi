@@ -452,6 +452,126 @@ describe('focus management', () => {
   })
 })
 
+describe('on-screen keyboard', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  function stubViewport(height: number, offsetTop = 0, scale = 1) {
+    const viewport = Object.assign(new EventTarget(), {
+      height,
+      offsetTop,
+      scale,
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(754)
+    vi.stubGlobal('visualViewport', viewport)
+    vi.stubGlobal('scrollTo', vi.fn())
+    return viewport
+  }
+
+  function renderSheet() {
+    return render(
+      <Sheet label="x" onClose={vi.fn()}>
+        <input />
+      </Sheet>,
+    )
+  }
+
+  function inset() {
+    return panel().style.getPropertyValue('--keyboard-inset')
+  }
+
+  it('rests on the keyboard while it covers the page, and comes back down', () => {
+    const viewport = stubViewport(754)
+    renderSheet()
+    expect(inset()).toBe('0px')
+    viewport.height = 384
+    viewport.dispatchEvent(new Event('resize'))
+    expect(inset()).toBe('370px')
+    viewport.height = 754
+    viewport.dispatchEvent(new Event('resize'))
+    expect(inset()).toBe('0px')
+  })
+
+  it('counts only what stays covered when the browser pans the page', () => {
+    const viewport = stubViewport(384)
+    renderSheet()
+    viewport.offsetTop = 100
+    viewport.dispatchEvent(new Event('scroll'))
+    expect(inset()).toBe('270px')
+  })
+
+  it('puts the page back when the browser pans it to reveal a field', () => {
+    const viewport = stubViewport(754)
+    vi.stubGlobal('scrollY', 100)
+    renderSheet()
+    vi.stubGlobal('scrollY', 134)
+    window.dispatchEvent(new Event('scroll'))
+    expect(window.scrollTo).not.toHaveBeenCalled()
+    vi.stubGlobal('scrollY', 483)
+    viewport.height = 384
+    viewport.offsetTop = 349
+    viewport.dispatchEvent(new Event('resize'))
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 134)
+  })
+
+  it('does not take a sub-pixel offset for a pan', () => {
+    const viewport = stubViewport(754, 0.33)
+    vi.stubGlobal('scrollY', 100)
+    renderSheet()
+    vi.stubGlobal('scrollY', 134)
+    window.dispatchEvent(new Event('scroll'))
+    expect(window.scrollTo).not.toHaveBeenCalled()
+    viewport.offsetTop = 349
+    viewport.dispatchEvent(new Event('resize'))
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 134)
+  })
+
+  it('does not trust innerHeight, which shrinks for a moment on iOS', () => {
+    const viewport = stubViewport(754)
+    renderSheet()
+    vi.stubGlobal('innerHeight', 384)
+    viewport.height = 384
+    viewport.dispatchEvent(new Event('resize'))
+    expect(inset()).toBe('370px')
+  })
+
+  it('ignores a rounding error in the zoom level', () => {
+    stubViewport(384, 0, 1.0000001)
+    renderSheet()
+    expect(inset()).toBe('370px')
+  })
+
+  it('leaves the page alone while it is pinch-zoomed', () => {
+    const viewport = stubViewport(377, 0, 2)
+    renderSheet()
+    viewport.offsetTop = 80
+    viewport.dispatchEvent(new Event('scroll'))
+    expect(window.scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('opens above a keyboard that is already up', () => {
+    stubViewport(384)
+    renderSheet()
+    expect(inset()).toBe('370px')
+  })
+
+  it('stays down when the page is pinch-zoomed', () => {
+    stubViewport(377, 0, 2)
+    renderSheet()
+    expect(inset()).toBe('0px')
+  })
+
+  it('stops following the viewport once unmounted', () => {
+    const viewport = stubViewport(754)
+    const { unmount } = renderSheet()
+    const el = panel()
+    unmount()
+    viewport.height = 384
+    viewport.dispatchEvent(new Event('resize'))
+    viewport.dispatchEvent(new Event('scroll'))
+    expect(el.style.getPropertyValue('--keyboard-inset')).toBe('0px')
+  })
+})
+
 describe('body scroll lock', () => {
   it('locks body scroll while mounted and restores the previous value', () => {
     document.body.style.overflow = 'scroll'

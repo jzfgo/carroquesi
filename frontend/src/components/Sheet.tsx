@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '../hooks/useFocusTrap'
+import { useKeyboardInset } from '../hooks/useKeyboardInset'
 import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss'
 import './Sheet.css'
 
@@ -196,6 +197,7 @@ export function Sheet({
 
   const swipe = useSwipeToDismiss(panelRef, dismiss)
   useFocusTrap(panelRef)
+  useKeyboardInset(panelRef, scrimRef)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

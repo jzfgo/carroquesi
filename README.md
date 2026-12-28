@@ -16,6 +16,8 @@
 
 A collaborative grocery shopping list. Multiple users share lists, mark items as purchased, and get smart product suggestions based on purchase history. Includes price logging with a price history per product category, barcode lookup, AI-powered receipt scanning, and running cost totals per shopping session. Each member can archive the lists they no longer use, without deleting them or changing them for the others.
 
+Read about the project on [javi.io](https://javi.io/en/projects/carroquesi/).
+
 ## Architecture
 
 ```
