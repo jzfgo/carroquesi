@@ -14,6 +14,8 @@ ORPHAN_PURCHASE_ENDS_AT = datetime(1970, 1, 1, tzinfo=UTC)
 
 _CATEGORY_SOURCE: TypeAdapter[CategorySource] = TypeAdapter(CategorySource)
 
+_LINE_FIELDS = tuple(name for name in ItemRead.model_fields if hasattr(ListItem, name))
+
 
 def _categories(
     session: Session, items: Sequence[ListItem]
@@ -82,7 +84,8 @@ def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
             facts["purchase_store"] = trip.store
         elif item.purchased_at is not None:
             facts["purchase_ends_at"] = ORPHAN_PURCHASE_ENDS_AT
-        reads.append(ItemRead.model_validate(item, from_attributes=True).model_copy(update=facts))
+        line = {name: getattr(item, name) for name in _LINE_FIELDS}
+        reads.append(ItemRead.model_validate(line | facts))
     return reads
 
 
