@@ -179,3 +179,48 @@ def test_suggestions_prefer_most_recent_created_at_over_insertion_order(
 
     [hit] = client.get("/suggestions?q=pim").json()
     assert (hit["name"], hit["brand"]) == ("Pimentón", "Nueva")
+
+
+def _suggested(client: TestClient, q: str) -> list[str]:
+    return [s["name"] for s in client.get("/suggestions", params={"q": q}).json()]
+
+
+def _list_with(client: TestClient, *names: str) -> None:
+    lst = client.post("/lists", json={"name": "List"}).json()
+    for name in names:
+        client.post(f"/lists/{lst['id']}/items", json={"name": name})
+
+
+def test_suggestions_match_any_part_of_the_name(client: TestClient):
+    _list_with(client, "Leche desnatada", "Jamón ibérico")
+
+    assert _suggested(client, "desna") == ["Leche desnatada"]
+    assert _suggested(client, "natada") == ["Leche desnatada"]
+    assert _suggested(client, "IBERI") == ["Jamón ibérico"]
+
+
+def test_suggestions_rank_name_start_then_word_start_then_the_rest(client: TestClient):
+    _list_with(client, "Empanada", "Barra de pan", "Pan", "Pan de molde", "Bio-pan")
+
+    assert _suggested(client, "pan") == [
+        "Pan",
+        "Pan de molde",
+        "Barra de pan",
+        "Bio-pan",
+        "Empanada",
+    ]
+
+
+def test_suggestions_keep_a_name_start_within_the_limit(client: TestClient):
+    _list_with(client, *(f"Empanada {n:02}" for n in range(10)), "Pan")
+
+    names = _suggested(client, "pan")
+    assert len(names) == 10
+    assert names[0] == "Pan"
+
+
+def test_suggestions_escape_like_wildcards_inside_the_name(client: TestClient):
+    _list_with(client, "Zumo 100% naranja", "Zumo 1000 naranjas", "Pack A_B", "Pack AXB")
+
+    assert _suggested(client, "0%") == ["Zumo 100% naranja"]
+    assert _suggested(client, "a_") == ["Pack A_B"]
