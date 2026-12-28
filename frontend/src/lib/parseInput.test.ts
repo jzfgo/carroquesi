@@ -159,6 +159,38 @@ describe('parseInput', () => {
       expect(result.brand).toBe('bezoya')
       expect(result.name).toBe('agua mineral')
     })
+
+    test.each([
+      ['|8 410188 011128', '8410188011128', ''],
+      ['| 8410188011128', '8410188011128', ''],
+      ['|1234 5678', '12345678', ''],
+      ['|84101880 11128', '8410188011128', ''],
+      ['|4011200296908 2 bricks', '4011200296908', '2 bricks'],
+      ['|12345678 2 bricks', '12345678', '2 bricks'],
+      ['|4011200296908 |1234 5678', '4011200296908', ''],
+    ])('joins the digit groups of %s', (raw, ean, name) => {
+      const result = parseInput(raw)
+      expect(result.ean).toBe(ean)
+      expect(result.name).toBe(name)
+    })
+
+    test('a spaced EAN composes with name, brand and store', () => {
+      const result = parseInput('Leche |8 410188 011128 #Danone @Mercadona')
+      expect(result.name).toBe('Leche')
+      expect(result.ean).toBe('8410188011128')
+      expect(result.brand).toBe('Danone')
+      expect(result.stores).toEqual(['Mercadona'])
+    })
+
+    test.each([
+      ['|123 456', '456'],
+      ['|1234 leche 5678', 'leche 5678'],
+      ['|abc 12345678', '12345678'],
+    ])('%s has no EAN and keeps the words after it', (raw, name) => {
+      const result = parseInput(raw)
+      expect(result.ean).toBeUndefined()
+      expect(result.name).toBe(name)
+    })
   })
 
   describe('* pack format sigil', () => {

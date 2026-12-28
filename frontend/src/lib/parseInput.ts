@@ -31,6 +31,17 @@ function opensPack(value: string, next: string | undefined): boolean {
 }
 const MAX_PACK_WORDS = 5
 
+function readEan(groups: string[]): { ean: string; taken: number } | null {
+  let digits = ''
+  let short: { ean: string; taken: number } | null = null
+  for (let k = 0; k < groups.length && /^\d*$/.test(groups[k]); k++) {
+    digits += groups[k]
+    if (digits.length === 13) return { ean: digits, taken: k }
+    if (digits.length === 8) short = { ean: digits, taken: k }
+  }
+  return short
+}
+
 export function parseInput(raw: string): ParsedInput {
   const placeholders: string[] = []
   const withPlaceholders = raw.replace(
@@ -65,9 +76,10 @@ export function parseInput(raw: string): ParsedInput {
 
     if (sigil === FIELD_SIGILS.ean) {
       currentField = null
-      const digits = word.slice(1)
-      if (/^\d{8}$|^\d{13}$/.test(digits) && result.ean === undefined) {
-        result.ean = digits
+      const read = readEan([word.slice(1), ...words.slice(i + 1)])
+      if (read) {
+        result.ean ??= read.ean
+        i += read.taken
       }
     } else if (
       sigil === FIELD_SIGILS.pack &&
