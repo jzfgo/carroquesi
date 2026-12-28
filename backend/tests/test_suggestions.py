@@ -200,13 +200,14 @@ def test_suggestions_match_any_part_of_the_name(client: TestClient):
 
 
 def test_suggestions_rank_name_start_then_word_start_then_the_rest(client: TestClient):
-    _list_with(client, "Empanada", "Barra de pan", "Pan", "Pan de molde", "Bio-pan")
+    _list_with(client, "Empanada", "Acompañante", "Barra de pan", "Pan", "Pan de molde", "Bio-pan")
 
     assert _suggested(client, "pan") == [
         "Pan",
         "Pan de molde",
         "Barra de pan",
         "Bio-pan",
+        "Acompañante",
         "Empanada",
     ]
 
