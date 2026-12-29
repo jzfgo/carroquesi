@@ -259,7 +259,7 @@ jobs:
       # El agente corre sin `GH_TOKEN`, en modo restringido (sin añadir el
       # workspace a `trustedWorkspaces`, para bloquear hooks/MCP/scripts del
       # repo) y con denegación explícita de shell, escritura, web y MCP.
-      - name: Run Gemini 4 Neon (High) review
+      - name: Run Gemini 4 Hydrogen (High) review
         id: gemini
         if: steps.pr.outputs.should_run == 'true'
         env:
@@ -304,7 +304,7 @@ jobs:
 
           agy \
             --no-server \
-            --model gemini-4-neon-high \
+            --model gemini-4-hydrogen-high \
             --settings "$RUNNER_TEMP/agy-settings.json" \
             --output-format json \
             --print-timeout 20m \
@@ -336,7 +336,7 @@ jobs:
 
           short_sha="${HEAD_SHA:0:7}"
           {
-            printf '## Revisión de respaldo — Gemini 4 Neon (High)\n\n'
+            printf '## Revisión de respaldo — Gemini 4 Hydrogen (High)\n\n'
             printf '> La revisión de [Claude Code](%s) falló (evento: `%s`). Esta revisión automática se ejecutó como respaldo sobre `HEAD %s`.\n\n' \
               "$FAILED_CLAUDE_URL" "$WORKFLOW_EVENT" "$short_sha"
             printf '%s\n' "$review_body"
