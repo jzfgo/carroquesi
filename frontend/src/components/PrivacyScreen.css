@@ -1,0 +1,39 @@
+.privacy {
+  max-width: 640px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 32px var(--gutter) 64px;
+  color: var(--ink-1);
+  font-size: var(--fs-15);
+  line-height: var(--lh-base);
+}
+
+.privacy h1 {
+  margin: 24px 0 8px;
+  color: var(--ink-0);
+  font-size: var(--fs-24);
+  letter-spacing: normal;
+}
+
+.privacy h2 {
+  margin: 32px 0 8px;
+  color: var(--ink-0);
+  font-size: var(--fs-16);
+}
+
+.privacy p {
+  margin: 0 0 12px;
+}
+
+.privacy ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.privacy li {
+  margin-bottom: 8px;
+}
+
+.privacy a {
+  color: var(--accent);
+}

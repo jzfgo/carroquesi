@@ -1,3 +1,4 @@
+import { getPrivacyContact, PRIVACY_PATH } from '../lib/privacyContact'
 import './AboutBody.css'
 import { SheetBackButton } from './PurchaseSheetParts'
 
@@ -26,6 +27,13 @@ export function AboutBody({ onBack }: Props) {
         <h2 className="about__title">CarroQueSí</h2>
         <p className="about__text">La lista de la compra que se comparte.</p>
         <p className="about__version">v{__APP_VERSION__}</p>
+        {getPrivacyContact() && (
+          <p className="about__text">
+            <ExternalLink href={PRIVACY_PATH}>
+              Política de privacidad
+            </ExternalLink>
+          </p>
+        )}
         <h3 className="settings-sheet__eyebrow">Datos de productos</h3>
         <p className="about__text">
           Datos de productos de{' '}

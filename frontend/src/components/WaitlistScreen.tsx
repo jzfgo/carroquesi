@@ -1,8 +1,11 @@
 import React, { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { useScreenAnalytics } from '../hooks/useScreenAnalytics'
 import { submitWaitlistSignup } from '../lib/api'
 import { getFirebaseAuth } from '../lib/firebase'
+import { getPrivacyContact, PRIVACY_PATH } from '../lib/privacyContact'
+import { AnalyticsNotice } from './AnalyticsNotice'
 import './WaitlistScreen.css'
 import { Wordmark } from './Wordmark'
 
@@ -18,6 +21,7 @@ export function WaitlistScreen({
   listName,
 }: WaitlistScreenProps = {}) {
   usePageTitle('Acceso anticipado')
+  const analytics = useScreenAnalytics('waitlist_view')
   const { signIn, signOut, isWaitlisted } = useAuth()
   const googleUser = getFirebaseAuth().currentUser
   const [email, setEmail] = useState(() => googleUser?.email ?? '')
@@ -250,6 +254,19 @@ export function WaitlistScreen({
           Salir
         </button>
       )}
+
+      {getPrivacyContact() && (
+        <a
+          className="waitlist__privacy"
+          href={PRIVACY_PATH}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Política de privacidad
+        </a>
+      )}
+
+      {analytics && <AnalyticsNotice {...analytics} />}
     </div>
   )
 }

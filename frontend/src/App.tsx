@@ -7,6 +7,7 @@ import { InviteScreen } from './components/InviteScreen'
 import { ListRoute } from './components/ListRoute'
 import { Loading } from './components/Loading'
 import { OfflineBand } from './components/OfflineBand'
+import { PrivacyScreen } from './components/PrivacyScreen'
 import { SignInScreen } from './components/SignInScreen'
 import { ThemeManager } from './components/ThemeManager'
 import { WaitlistScreen } from './components/WaitlistScreen'
@@ -14,6 +15,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { FeatureFlagsProvider } from './contexts/FeatureFlagsContext'
 import { usePushNavigation } from './hooks/usePushNavigation'
 import { IS_WAITLIST_ENABLED } from './lib/environment'
+import { getPrivacyContact, PRIVACY_PATH } from './lib/privacyContact'
 
 function PushNavigation() {
   usePushNavigation()
@@ -52,6 +54,7 @@ function AppContent() {
 }
 
 export default function App() {
+  const privacyContact = getPrivacyContact()
   return (
     <BrowserRouter>
       <AuthProvider>
@@ -70,6 +73,12 @@ export default function App() {
                 path="/archived"
                 element={<AuthRoute element={<ArchivedScreen />} />}
               />
+              {privacyContact && (
+                <Route
+                  path={PRIVACY_PATH}
+                  element={<PrivacyScreen contact={privacyContact} />}
+                />
+              )}
               <Route path="*" element={<AppContent />} />
             </Routes>
           </ThemeManager>
