@@ -27,6 +27,7 @@ export function useScreenAnalytics(event: string) {
       .then((loaded) => {
         if (!isActive) {
           loaded.stop()
+          if (loadConsent(provider.id) === 'declined') provider.forget()
           return
         }
         client = loaded

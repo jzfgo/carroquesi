@@ -23,6 +23,9 @@ describe('PrivacyScreen', () => {
     render(<PrivacyScreen contact={contact} />)
 
     expect(screen.queryByText(/Analytics|medición/)).toBeNull()
+    expect(
+      screen.getByText(/los avisos y el acceso anticipado dependen/),
+    ).toBeInTheDocument()
   })
 
   it('explains the analytics in use and how to withdraw', () => {
@@ -32,5 +35,11 @@ describe('PrivacyScreen', () => {
     expect(screen.getByText(/Cambiar cookies/)).toHaveTextContent(
       'Google Analytics',
     )
+    expect(
+      screen.getByText(
+        /los avisos, el acceso anticipado y la medición de visitas dependen/,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/IA y medición de visitas/)).toBeInTheDocument()
   })
 })

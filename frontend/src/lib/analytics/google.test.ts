@@ -33,6 +33,7 @@ describe('googleAnalytics', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
     window.history.pushState({}, '', '/')
   })
@@ -101,6 +102,18 @@ describe('googleAnalytics', () => {
     expect(initializeAnalytics).not.toHaveBeenCalled()
   })
 
+  it('retries loading after an earlier failure', async () => {
+    vi.mocked(isSupported)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+    const provider = await freshProvider()
+
+    await expect(provider.load()).rejects.toThrow()
+    await provider.load()
+
+    expect(initializeAnalytics).toHaveBeenCalledOnce()
+  })
+
   it('forgets its own cookies and no others', async () => {
     document.cookie = '_ga=1; path=/'
     document.cookie = '_ga_ABC=1; path=/'
@@ -118,10 +131,12 @@ describe('googleAnalytics', () => {
     const write = vi.spyOn(document, 'cookie', 'set')
 
     ;(await freshProvider()).forget()
-    vi.unstubAllGlobals()
 
     expect(write).toHaveBeenCalledWith(
       '_ga=; path=/; domain=example.es; max-age=0',
+    )
+    expect(write).not.toHaveBeenCalledWith(
+      expect.stringContaining('domain=es;'),
     )
   })
 })

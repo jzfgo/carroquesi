@@ -125,6 +125,29 @@ describe('AnalyticsNotice', () => {
 
     expect(client.track).not.toHaveBeenCalled()
     expect(client.stop).toHaveBeenCalledOnce()
+    expect(provider.forget).not.toHaveBeenCalled()
+  })
+
+  it('stops and forgets a provider that loads after permission is withdrawn', async () => {
+    let finishLoading: (loaded: AnalyticsClient) => void = () => {}
+    useProvider({
+      load: vi.fn(
+        () =>
+          new Promise<AnalyticsClient>((resolve) => {
+            finishLoading = resolve
+          }),
+      ),
+    })
+    await renderScreen()
+    await press('Aceptar')
+    await press('Cambiar cookies')
+    await press('Rechazar')
+    vi.mocked(provider.forget).mockClear()
+    await act(async () => finishLoading(client))
+
+    expect(client.track).not.toHaveBeenCalled()
+    expect(client.stop).toHaveBeenCalledOnce()
+    expect(provider.forget).toHaveBeenCalledOnce()
   })
 
   it('asks when the stored answer is not one it knows', async () => {

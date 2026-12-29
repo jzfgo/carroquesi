@@ -12,6 +12,7 @@
   margin: 24px 0 8px;
   color: var(--ink-0);
   font-size: var(--fs-24);
+  letter-spacing: normal;
 }
 
 .privacy h2 {

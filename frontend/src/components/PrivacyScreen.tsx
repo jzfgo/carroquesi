@@ -67,11 +67,13 @@ export function PrivacyScreen({ contact }: Props) {
       <p>
         Tratamos los datos de tu cuenta, tus listas y tus compras para darte el
         servicio que pides. El escaneo de tickets, la clasificación de
-        productos, los avisos, el acceso anticipado
-        {analytics?.needsConsent && ' y la medición de visitas'} dependen de tu
-        permiso, que puedes retirar cuando quieras. El resto se basa en nuestro
-        interés en mantener y mejorar la app. No vendemos tus datos ni los
-        usamos para publicidad.
+        productos, los avisos
+        {analytics?.needsConsent
+          ? ', el acceso anticipado y la medición de visitas'
+          : ' y el acceso anticipado'}{' '}
+        dependen de tu permiso, que puedes retirar cuando quieras. El resto se
+        basa en nuestro interés en mantener y mejorar la app. No vendemos tus
+        datos ni los usamos para publicidad.
       </p>
 
       <h2>Inteligencia artificial</h2>
@@ -108,7 +110,8 @@ export function PrivacyScreen({ contact }: Props) {
       <ul>
         <li>
           <strong>Google</strong>: inicio de sesión, alojamiento de la app y de
-          los tickets, avisos e IA.
+          los tickets, avisos
+          {analytics?.id === 'google' ? ', IA y medición de visitas' : ' e IA'}.
         </li>
         <li>
           <strong>Neon</strong>: base de datos.
