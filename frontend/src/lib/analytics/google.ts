@@ -50,7 +50,7 @@ function externalReferrer(): string {
 
 function deleteCookies(): void {
   const labels = window.location.hostname.split('.')
-  const domains = labels.map((_, i) => labels.slice(i).join('.'))
+  const domains = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'))
   const names = document.cookie
     .split('; ')
     .map((cookie) => cookie.split('=')[0])

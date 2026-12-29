@@ -111,6 +111,7 @@ describe('googleAnalytics', () => {
     expect(document.cookie).toBe('other=1')
     document.cookie = 'other=; path=/; max-age=0'
   })
+
   it('also forgets a cookie set on a parent domain', async () => {
     vi.stubGlobal('location', { hostname: 'app.example.es' })
     vi.spyOn(document, 'cookie', 'get').mockReturnValue('_ga=1')

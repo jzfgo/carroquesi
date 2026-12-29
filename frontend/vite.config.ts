@@ -5,10 +5,14 @@ import { defineConfig } from 'vitest/config'
 import pkg from './package.json' with { type: 'json' }
 
 const environmentLabel = process.env.VITE_ENVIRONMENT_LABEL
-const canonicalUrl = process.env.VITE_CANONICAL_URL
+
+let canonicalUrl: string | undefined
 
 const canonicalLink: Plugin = {
   name: 'canonical-link',
+  configResolved: ({ env }) => {
+    canonicalUrl = env.VITE_CANONICAL_URL
+  },
   transformIndexHtml: () =>
     canonicalUrl
       ? [
