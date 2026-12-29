@@ -14,7 +14,8 @@ service, or none.
 
 **One screen is measured.** Only `WaitlistScreen` sends an event,
 `waitlist_view`. Leaving the screen stops the provider, so nothing is measured
-after a login.
+anywhere else. A signed-in user who is still on the waitlist sees this screen,
+and is counted too.
 
 **A small interface, one file per provider.** `frontend/src/lib/analytics/provider.ts`
 is the contract, and `VITE_ANALYTICS_PROVIDER` picks the provider at build
@@ -32,6 +33,11 @@ deletes the provider's cookies. A provider with no cookies can set
 **No invite token leaves the app.** The waitlist screen also opens on invite
 links, and the URL holds the share token. The Google provider sends a fixed
 page URL and title, and drops a referrer from our own site.
+
+**Enhanced measurement stays off in GA4.** Its «page changes based on browser
+history events» option may read the real URL, which our fixed one does not
+cover. Turn enhanced measurement off in the web data stream before setting
+`VITE_ANALYTICS_PROVIDER`.
 
 ## Adding a provider
 
@@ -56,3 +62,6 @@ page URL and title, and drops a referrer from our own site.
   a minimum. Search Console shows the clicks from Google without consent.
 - Campaign parameters (`utm_*`) are dropped with the rest of the URL.
 - Staging leaves the variable unset.
+- The deploy workflow passes no measurement ID. The Firebase SDK reads it from the
+  project, at the cost of one request after the visitor accepts.
+- The privacy policy (`/privacy`) names the provider in use.

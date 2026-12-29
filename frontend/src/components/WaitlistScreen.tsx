@@ -4,6 +4,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import { useScreenAnalytics } from '../hooks/useScreenAnalytics'
 import { submitWaitlistSignup } from '../lib/api'
 import { getFirebaseAuth } from '../lib/firebase'
+import { getPrivacyContact, PRIVACY_PATH } from '../lib/privacyContact'
 import { AnalyticsNotice } from './AnalyticsNotice'
 import './WaitlistScreen.css'
 import { Wordmark } from './Wordmark'
@@ -252,6 +253,17 @@ export function WaitlistScreen({
         <button className="waitlist__cancel" onClick={() => void signOut()}>
           Salir
         </button>
+      )}
+
+      {getPrivacyContact() && (
+        <a
+          className="waitlist__privacy"
+          href={PRIVACY_PATH}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Política de privacidad
+        </a>
       )}
 
       {analytics && <AnalyticsNotice {...analytics} />}

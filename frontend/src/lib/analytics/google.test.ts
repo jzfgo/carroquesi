@@ -71,6 +71,12 @@ describe('googleAnalytics', () => {
     })
   })
 
+  it('sends no page view on its own when it starts', async () => {
+    await (await freshProvider()).load()
+
+    expect(sentConfig()?.send_page_view).toBe(false)
+  })
+
   it('tracks, stops and resumes through one Firebase client', async () => {
     const provider = await freshProvider()
     const client = await provider.load()

@@ -23,3 +23,6 @@ export const IS_WAITLIST_ENABLED =
 export const ENVIRONMENT_LABEL = import.meta.env.VITE_ENVIRONMENT_LABEL
 
 export const ANALYTICS_PROVIDER = import.meta.env.VITE_ANALYTICS_PROVIDER
+
+export const PRIVACY_CONTROLLER = import.meta.env.VITE_PRIVACY_CONTROLLER
+export const PRIVACY_EMAIL = import.meta.env.VITE_PRIVACY_EMAIL

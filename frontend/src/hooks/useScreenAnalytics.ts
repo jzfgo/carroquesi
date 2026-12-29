@@ -25,7 +25,10 @@ export function useScreenAnalytics(event: string) {
     provider
       .load()
       .then((loaded) => {
-        if (!isActive) return
+        if (!isActive) {
+          loaded.stop()
+          return
+        }
         client = loaded
         client.resume()
         client.track(event)

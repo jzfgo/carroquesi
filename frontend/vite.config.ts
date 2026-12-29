@@ -1,9 +1,25 @@
 import react from '@vitejs/plugin-react'
+import type { Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 import pkg from './package.json' with { type: 'json' }
 
 const environmentLabel = process.env.VITE_ENVIRONMENT_LABEL
+const canonicalUrl = process.env.VITE_CANONICAL_URL
+
+const canonicalLink: Plugin = {
+  name: 'canonical-link',
+  transformIndexHtml: () =>
+    canonicalUrl
+      ? [
+          {
+            tag: 'link',
+            attrs: { rel: 'canonical', href: canonicalUrl },
+            injectTo: 'head',
+          },
+        ]
+      : [],
+}
 
 export default defineConfig({
   define: {
@@ -11,6 +27,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    canonicalLink,
     VitePWA({
       registerType: 'autoUpdate',
       strategies: 'injectManifest',

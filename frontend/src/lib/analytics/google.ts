@@ -27,6 +27,7 @@ async function createClient(): Promise<AnalyticsClient> {
 
   const analytics = initializeAnalytics(getFirebaseApp(), {
     config: {
+      send_page_view: false,
       page_location: `${window.location.origin}/`,
       page_title: 'CarroQueSí',
       page_referrer: externalReferrer(),

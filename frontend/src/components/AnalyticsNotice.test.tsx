@@ -108,7 +108,7 @@ describe('AnalyticsNotice', () => {
     expect(client.stop).toHaveBeenCalledOnce()
   })
 
-  it('tracks nothing when the screen goes away before the provider loads', async () => {
+  it('stops a provider that loads after the screen went away', async () => {
     let finishLoading: (loaded: AnalyticsClient) => void = () => {}
     useProvider({
       load: vi.fn(
@@ -124,6 +124,7 @@ describe('AnalyticsNotice', () => {
     await act(async () => finishLoading(client))
 
     expect(client.track).not.toHaveBeenCalled()
+    expect(client.stop).toHaveBeenCalledOnce()
   })
 
   it('asks when the stored answer is not one it knows', async () => {

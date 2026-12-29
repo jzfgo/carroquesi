@@ -58,6 +58,11 @@ jobs:
           VITE_ENVIRONMENT_LABEL: ${{ vars.VITE_ENVIRONMENT_LABEL }}
           # Set in the Production environment only; empty turns analytics off.
           VITE_ANALYTICS_PROVIDER: ${{ vars.VITE_ANALYTICS_PROVIDER }}
+          # Both are public: the privacy policy page shows them.
+          VITE_PRIVACY_CONTROLLER: ${{ vars.VITE_PRIVACY_CONTROLLER }}
+          VITE_PRIVACY_EMAIL: ${{ vars.VITE_PRIVACY_EMAIL }}
+          # Production only: a canonical link on staging would point at production.
+          VITE_CANONICAL_URL: ${{ vars.VITE_CANONICAL_URL }}
 
       - uses: google-github-actions/auth@v3
         with:

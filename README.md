@@ -32,6 +32,7 @@ Those two artifacts are the deployable output; where they run is a separate choi
 - **Data:** All CRUD goes through the FastAPI backend. No Firestore.
 - **Receipt files:** The photo (at most 1600 px wide) or PDF that was scanned lives in a private GCS bucket; the backend stores it and mints short-lived signed URLs after checking list membership in Postgres ([ADR-015](docs/decisions/015-gcs-receipt-storage-signed-urls.md)). Optional — leave `RECEIPT_STORAGE_BUCKET` unset to disable.
 - **Analytics:** Optional visit analytics on the waitlist screen, with a cookie notice. Set `VITE_ANALYTICS_PROVIDER=google` to turn it on. Other services, such as Plausible or PostHog, plug in as one file each ([ADR-028](docs/decisions/028-pluggable-analytics-on-the-waitlist.md)).
+- **Privacy policy:** Set `VITE_PRIVACY_CONTROLLER` and `VITE_PRIVACY_EMAIL` to publish the page at `/privacy`. Its text describes the canonical deployment, so edit `frontend/src/components/PrivacyScreen.tsx` if yours uses other services.
 - **Real-time sync:** Short-polling — the frontend hits `GET /lists/{id}/updated-at` every 5s and re-fetches items when the timestamp changes.
 
 ## Architecture Decisions
