@@ -56,7 +56,8 @@ module.exports = {
         'Firebase clients must be constructed lazily via lib/firebase.ts; SDK imports are confined to this allowlist.',
       severity: 'error',
       from: {
-        pathNot: '^src/(lib/(firebase|push)\\.ts|contexts/AuthContext\\.tsx)$',
+        pathNot:
+          '^src/(lib/(firebase|push|analytics/google)\\.ts|contexts/AuthContext\\.tsx)$',
       },
       to: { path: 'node_modules/(firebase|@firebase)' },
     },

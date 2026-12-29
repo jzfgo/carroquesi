@@ -68,6 +68,7 @@ export default defineConfig({
       VITE_FIREBASE_VAPID_KEY: '',
       VITE_WAITLIST_ENABLED: '',
       VITE_ENVIRONMENT_LABEL: '',
+      VITE_ANALYTICS_PROVIDER: '',
     },
   },
 })

@@ -56,6 +56,8 @@ jobs:
           VITE_WAITLIST_ENABLED: ${{ vars.VITE_WAITLIST_ENABLED }}
           # Names the deployment ("staging"). Production leaves it unset.
           VITE_ENVIRONMENT_LABEL: ${{ vars.VITE_ENVIRONMENT_LABEL }}
+          # Set in the Production environment only; empty turns analytics off.
+          VITE_ANALYTICS_PROVIDER: ${{ vars.VITE_ANALYTICS_PROVIDER }}
 
       - uses: google-github-actions/auth@v3
         with:

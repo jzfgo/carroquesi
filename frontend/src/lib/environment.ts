@@ -21,3 +21,5 @@ export const IS_WAITLIST_ENABLED =
   import.meta.env.VITE_WAITLIST_ENABLED === 'true'
 
 export const ENVIRONMENT_LABEL = import.meta.env.VITE_ENVIRONMENT_LABEL
+
+export const ANALYTICS_PROVIDER = import.meta.env.VITE_ANALYTICS_PROVIDER
