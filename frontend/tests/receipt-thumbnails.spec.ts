@@ -53,7 +53,7 @@ for (const { name: themeName, colorScheme } of THEMES) {
 
       const img = withFile.locator('.trip-thumb__img')
       await expect(img).toBeVisible()
-      await expect(img).toHaveAttribute('src', /__gcs__/)
+      await expect(img).toHaveAttribute('src', /^blob:/)
       await expect(withFile.getByText('Ticket guardado')).toBeVisible()
 
       await expect(without.locator('.trip-thumb--empty')).toBeVisible()
@@ -106,6 +106,48 @@ for (const { name: themeName, colorScheme } of THEMES) {
     })
   })
 }
+
+const miniature = (page: Page) =>
+  tripCard(page, TRIP_WITH_FILE.store ?? '').locator('.trip-thumb__img')
+
+const expectDrawn = async (page: Page) => {
+  await expect(miniature(page)).toBeVisible()
+  await expect(miniature(page)).not.toHaveJSProperty('naturalWidth', 0)
+}
+
+test('a miniature seen once shows again with no request', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => {
+    if (/thumb-url|__gcs__/.test(request.url())) asked.push(request.url())
+  })
+  await expect(async () => {
+    asked.length = 0
+    await page.reload()
+    await expectDrawn(page)
+    expect(asked).toEqual([])
+  }).toPass()
+})
+
+test('a miniature whose bytes cannot be read shows from its URL', async ({
+  page,
+}) => {
+  await page.route(/__gcs__/, (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': 'https://other.example' },
+      path: 'tests/receipt-file.png',
+    }),
+  )
+  const neverSeen = {
+    ...TRIP_WITH_FILE,
+    receipt: { ...TRIP_WITH_FILE.receipt!, scan_id: 'scan-no-cors' },
+  }
+  installTrips(page, [neverSeen, TRIP_WITHOUT])
+  await page.reload()
+
+  await expect(miniature(page)).toHaveAttribute('src', /__gcs__/)
+  await expectDrawn(page)
+})
 
 test('a consent-declined member sees stored paper but no dashed hole', async ({
   page,

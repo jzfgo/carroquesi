@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { tripDateLabel } from '../lib/itemCost'
 import type { ListItem, PurchaseReceipt, PurchaseSummary } from '../types'
 import { TripCard } from './TripCard'
@@ -196,7 +196,7 @@ beforeEach(() => {
 
 const scrollToCard = () => act(async () => reach.forEach((enter) => enter()))
 
-const thumbUrl = () => ({ url: 'https://storage.example/signed-thumb' })
+const thumbUrl = () => 'https://storage.example/signed-thumb'
 
 test('stored paper shows to a member without the scan capability', () => {
   const { container } = render(<TripCard trip={withPaper()} />)
@@ -273,7 +273,7 @@ test('a stored image renders the server-made miniature, never the original', asy
   const { container } = render(
     <TripCard
       trip={withPaper()}
-      loadReceiptThumbUrl={loadThumbUrl}
+      loadReceiptThumb={loadThumbUrl}
       loadReceiptFileUrl={loadFileUrl}
     />,
   )
@@ -286,9 +286,57 @@ test('a stored image renders the server-made miniature, never the original', asy
   expect(loadFileUrl).not.toHaveBeenCalled()
 })
 
+describe('a miniature kept on the device', () => {
+  const createObjectURL = vi.fn(() => 'blob:miniature')
+  const revokeObjectURL = vi.fn()
+
+  beforeEach(() => {
+    Object.assign(URL, { createObjectURL, revokeObjectURL })
+  })
+  afterEach(() => {
+    for (const name of ['createObjectURL', 'revokeObjectURL'])
+      Reflect.deleteProperty(URL, name)
+  })
+
+  test('shows its bytes, and frees them when the card goes', async () => {
+    const thumb = new Blob(['jpeg'])
+    const { container, unmount } = render(
+      <TripCard
+        trip={withPaper()}
+        loadReceiptThumb={vi.fn(async () => thumb)}
+      />,
+    )
+    await scrollToCard()
+    expect(createObjectURL).toHaveBeenCalledWith(thumb)
+    expect(container.querySelector('.trip-thumb__img')).toHaveAttribute(
+      'src',
+      'blob:miniature',
+    )
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+    unmount()
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:miniature')
+  })
+
+  test('makes no object URL for a card that is gone', async () => {
+    let arrive!: (thumb: Blob) => void
+    const { unmount } = render(
+      <TripCard
+        trip={withPaper()}
+        loadReceiptThumb={vi.fn(
+          () => new Promise<Blob>((resolve) => (arrive = resolve)),
+        )}
+      />,
+    )
+    await scrollToCard()
+    unmount()
+    await act(async () => arrive(new Blob(['jpeg'])))
+    expect(createObjectURL).not.toHaveBeenCalled()
+  })
+})
+
 test('a card away from the screen asks for no miniature', () => {
   const loadThumbUrl = vi.fn(async () => thumbUrl())
-  render(<TripCard trip={withPaper()} loadReceiptThumbUrl={loadThumbUrl} />)
+  render(<TripCard trip={withPaper()} loadReceiptThumb={loadThumbUrl} />)
   expect(reach).toHaveLength(1)
   expect(loadThumbUrl).not.toHaveBeenCalled()
 })
@@ -296,7 +344,7 @@ test('a card away from the screen asks for no miniature', () => {
 test('a refreshed trip with the same receipt keeps its miniature', async () => {
   const loadThumbUrl = vi.fn(async () => thumbUrl())
   const card = () => (
-    <TripCard trip={withPaper()} loadReceiptThumbUrl={loadThumbUrl} />
+    <TripCard trip={withPaper()} loadReceiptThumb={loadThumbUrl} />
   )
   const { container, rerender } = render(card())
   await scrollToCard()
@@ -310,7 +358,7 @@ test('a miniature that cannot load still says the receipt is stored', async () =
     <TripCard
       trip={withPaper()}
       receiptScan
-      loadReceiptThumbUrl={vi.fn(async () => {
+      loadReceiptThumb={vi.fn(async () => {
         throw new Error('500')
       })}
     />,
@@ -339,7 +387,7 @@ test('a PDF renders the icon box with its page count, no URL fetch', () => {
   const { container } = render(
     <TripCard
       trip={withPaper({ content_type: 'application/pdf', pages: 3 })}
-      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+      loadReceiptThumb={vi.fn(async () => thumbUrl())}
     />,
   )
   expect(container.querySelector('.trip-thumb__pages')).toHaveTextContent('3')
@@ -350,7 +398,7 @@ test('a PDF whose page count was never read is still a PDF', () => {
   const { container } = render(
     <TripCard
       trip={withPaper({ content_type: 'application/pdf' })}
-      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+      loadReceiptThumb={vi.fn(async () => thumbUrl())}
     />,
   )
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
@@ -369,7 +417,7 @@ test('a broken miniature falls back to the icon box', async () => {
   const { container } = render(
     <TripCard
       trip={withPaper()}
-      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+      loadReceiptThumb={vi.fn(async () => thumbUrl())}
     />,
   )
   await scrollToCard()

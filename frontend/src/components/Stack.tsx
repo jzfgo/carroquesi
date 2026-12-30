@@ -53,7 +53,7 @@ export function Stack({
     searchQuery,
     searchResults,
     loadReceiptFileUrl,
-    loadReceiptThumbUrl,
+    loadReceiptThumb,
   } = stack
   const total = trips.length
   const [archive, setArchive] = useState<{
@@ -122,7 +122,7 @@ export function Stack({
     onReceiptError,
     onCorrect,
     loadReceiptFileUrl,
-    loadReceiptThumbUrl,
+    loadReceiptThumb,
   }
 
   const saveDoor = (

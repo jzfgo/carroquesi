@@ -1,10 +1,10 @@
 import { Camera, Receipt } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { PurchaseReceipt, ReceiptThumbUrlResult } from '../types'
+import type { PurchaseReceipt } from '../types'
 
 interface Props {
   receipt: PurchaseReceipt | null
-  loadThumbUrl?: (scanId: string) => Promise<ReceiptThumbUrlResult>
+  loadThumb?: (scanId: string) => Promise<Blob | string>
   onView: () => void
   onScan: () => void
 }
@@ -13,7 +13,7 @@ const NEAR_SCREEN = '200px'
 
 export function TripReceiptThumb({
   receipt,
-  loadThumbUrl,
+  loadThumb,
   onView,
   onScan,
 }: Props) {
@@ -24,15 +24,22 @@ export function TripReceiptThumb({
 
   useEffect(() => {
     const box = boxRef.current
-    if (!box || imageScanId === null || !loadThumbUrl) return
+    if (!box || imageScanId === null || !loadThumb) return
     let cancelled = false
+    let objectUrl: string | null = null
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return
         io.disconnect()
-        loadThumbUrl(imageScanId)
-          .then((r) => {
-            if (!cancelled) setThumbUrl(r.url)
+        loadThumb(imageScanId)
+          .then((thumb) => {
+            if (cancelled) return
+            if (typeof thumb === 'string') {
+              setThumbUrl(thumb)
+              return
+            }
+            objectUrl = URL.createObjectURL(thumb)
+            setThumbUrl(objectUrl)
           })
           .catch(() => undefined)
       },
@@ -42,8 +49,9 @@ export function TripReceiptThumb({
     return () => {
       cancelled = true
       io.disconnect()
+      if (objectUrl !== null) URL.revokeObjectURL(objectUrl)
     }
-  }, [imageScanId, loadThumbUrl])
+  }, [imageScanId, loadThumb])
 
   if (!receipt) {
     return (

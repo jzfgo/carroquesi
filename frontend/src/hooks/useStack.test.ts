@@ -1,10 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import {
-  getReceiptFileUrl,
-  getReceiptThumbUrl,
-  searchPurchases,
-} from '../lib/api'
+import { getReceiptFileUrl, searchPurchases } from '../lib/api'
+import { loadReceiptThumb } from '../lib/receiptThumb'
 import type {
   ListItem,
   PurchaseHeader,
@@ -14,6 +11,7 @@ import type {
 import { useStack } from './useStack'
 
 vi.mock('../lib/api')
+vi.mock('../lib/receiptThumb')
 
 const getToken = () => Promise.resolve('t')
 
@@ -259,7 +257,7 @@ test('receipt files are asked for by list and scan', () => {
   const { result, rerender } = renderStack({})
   rerender({ listId: 'l2' })
   void result.current.loadReceiptFileUrl('s1')
-  void result.current.loadReceiptThumbUrl('s2')
+  void result.current.loadReceiptThumb('s2')
   expect(getReceiptFileUrl).toHaveBeenCalledWith(getToken, 'l2', 's1')
-  expect(getReceiptThumbUrl).toHaveBeenCalledWith(getToken, 'l2', 's2')
+  expect(loadReceiptThumb).toHaveBeenCalledWith(getToken, 'l2', 's2')
 })

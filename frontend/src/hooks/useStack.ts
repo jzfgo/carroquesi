@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
-import {
-  getReceiptFileUrl,
-  getReceiptThumbUrl,
-  searchPurchases,
-} from '../lib/api'
+import { getReceiptFileUrl, searchPurchases } from '../lib/api'
+import { loadReceiptThumb } from '../lib/receiptThumb'
 import { parseServerInstant } from '../lib/serverInstant'
 import { isSettled, tripsOf } from '../lib/tripStack'
 import type {
@@ -12,7 +9,6 @@ import type {
   PurchaseSearchTrip,
   PurchaseSummary,
   ReceiptFileUrlResult,
-  ReceiptThumbUrlResult,
 } from '../types'
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -31,7 +27,7 @@ export interface TripStack {
   searchResults: PurchaseSearchTrip[]
   searchHits: number | null
   loadReceiptFileUrl: (scanId: string) => Promise<ReceiptFileUrlResult>
-  loadReceiptThumbUrl: (scanId: string) => Promise<ReceiptThumbUrlResult>
+  loadReceiptThumb: (scanId: string) => Promise<Blob | string>
 }
 
 function useSettledTrips(
@@ -115,8 +111,8 @@ export function useStack(
     [getToken, listId],
   )
 
-  const loadReceiptThumbUrl = useCallback(
-    (scanId: string) => getReceiptThumbUrl(getToken, listId, scanId),
+  const loadThumb = useCallback(
+    (scanId: string) => loadReceiptThumb(getToken, listId, scanId),
     [getToken, listId],
   )
 
@@ -126,6 +122,6 @@ export function useStack(
     searchResults,
     searchHits: search?.key === searchKey ? searchResults.length : null,
     loadReceiptFileUrl,
-    loadReceiptThumbUrl,
+    loadReceiptThumb: loadThumb,
   }
 }

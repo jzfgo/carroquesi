@@ -1,6 +1,6 @@
 # ADR-015: Receipt images in Google Cloud Storage, stored by the backend and read via signed URLs
 
-**Status:** Accepted, allowed types amended 2026-08-02, thumbnails amended 2026-10-12, uploads moved to the backend 2026-12-24  
+**Status:** Accepted, allowed types amended 2026-08-02, thumbnails amended 2026-10-12, uploads moved to the backend 2026-12-24, thumbnails kept on the device 2026-12-30  
 **Date:** 2026-08-02
 
 ## Context
@@ -73,6 +73,15 @@ membership before minting any URL, and consent too before it stores a file.
   stored before the change without a miniature. The app asks for a miniature
   only when its card gets near the screen, and the backend releases its
   database connection before it contacts the bucket.
+- **The app keeps the thumbnails it has shown.** *(Amended 2026-12-30.)* They
+  go in IndexedDB with the copy of the list, so they show at once and offline.
+  The key is the list and the scan, because the signed URL changes each time.
+  All lists together have a cap of 10 MB, and the ones used longest ago go
+  first. The cap comes from a measure: 8 real thumbnails were 9 to 19 KB
+  (median 10 KB), and noise in the largest box gives 20 KB. So 10 MB holds
+  about 500 of the largest or 900 typical ones. They are deleted with
+  the list copy, and when their purchase no longer has that receipt. Full-size
+  receipts are never kept: they are downloaded when opened.
 - **Retention: list-lifetime, no age cap.** Receipts live as long as their
   list. Deleting a list deletes its `receipts/{list_id}/` prefix, best
   effort. **Recorded obligation:** when an account-deletion endpoint exists,
@@ -181,14 +190,14 @@ gcloud storage buckets describe gs://carroquesi.firebasestorage.app \
   --format="value(uniform_bucket_level_access,public_access_prevention)"
 ```
 
-### CORS (required by the PDF viewer)
+### CORS (required by the PDF viewer and the kept thumbnails)
 
-The PDF viewer fetches the signed **GET** URL with `fetch` (pdf.js), which needs
-a CORS response header to read the bytes.
+The PDF viewer fetches the signed **GET** URL with `fetch` (pdf.js), and so does
+the app to keep a thumbnail. Both need a CORS response header to read the bytes.
 
-Plain `<img>` thumbnails need nothing — image elements are CORS-exempt —
-which is exactly why a missing policy is easy to miss: thumbnails work while
-PDF viewing fails. Apply the policy once:
+A plain `<img>` needs nothing — image elements are CORS-exempt — which is
+exactly why a missing policy is easy to miss: thumbnails still show, from their
+URL, while PDF viewing fails and no thumbnail is kept. Apply the policy once:
 
 ```bash
 # cors.json:
