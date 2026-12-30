@@ -1,8 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
 import * as api from '../lib/api'
+import * as listStore from '../lib/listStore'
 import { ListRoute } from './ListRoute'
+
+vi.mock('../lib/listStore')
+
+type ListGone = (listId: string, reason: 'forbidden') => void
+const listGoneCallbacks: ListGone[] = []
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('../lib/api', async (importOriginal) => {
@@ -16,22 +22,28 @@ vi.mock('./ListScreen', () => ({
     onBack,
     onArchived,
     onUnarchived,
+    onListGone,
   }: {
     listId: string
     listName: string
     onBack: () => void
     onArchived: (wasDefault: boolean) => void
     onUnarchived: () => void
-  }) => (
-    <div>
-      <p>
-        ListScreen:{listId}:{listName}
-      </p>
-      <button onClick={onBack}>back</button>
-      <button onClick={() => onArchived(true)}>archive</button>
-      <button onClick={onUnarchived}>unarchive</button>
-    </div>
-  ),
+    onListGone: ListGone
+  }) => {
+    listGoneCallbacks.push(onListGone)
+    return (
+      <div>
+        <p>
+          ListScreen:{listId}:{listName}
+        </p>
+        <button onClick={onBack}>back</button>
+        <button onClick={() => onArchived(true)}>archive</button>
+        <button onClick={onUnarchived}>unarchive</button>
+        <button onClick={() => onListGone(listId, 'forbidden')}>gone</button>
+      </div>
+    )
+  },
 }))
 
 import * as reactRouter from 'react-router-dom'
@@ -124,12 +136,47 @@ describe('ListRoute', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith('/')
   })
 
+  it('deletes the copy of a list lost while it was open', async () => {
+    vi.mocked(api.getList).mockResolvedValue(listData)
+    render(<ListRoute />)
+    const gone = await screen.findByRole('button', { name: 'gone' })
+    expect(listStore.deleteListCopy).not.toHaveBeenCalled()
+    fireEvent.click(gone)
+    expect(
+      screen.getByText('No tienes acceso a esta lista.'),
+    ).toBeInTheDocument()
+    expect(listStore.deleteListCopy).toHaveBeenCalledWith('l1')
+  })
+
+  it('keeps list A open, and loses A only, while a push tap loads list B', async () => {
+    vi.mocked(api.getList).mockResolvedValueOnce(listData)
+    const { rerender } = render(<ListRoute />)
+    await screen.findByText('ListScreen:l1:Mercado')
+    listGoneCallbacks.length = 0
+
+    let landB!: (list: typeof listData) => void
+    vi.mocked(api.getList).mockReturnValueOnce(
+      new Promise((resolve) => (landB = resolve)),
+    )
+    rerender(<ListRoute />)
+    vi.mocked(reactRouter.useParams).mockReturnValue({ id: 'l2' })
+    rerender(<ListRoute />)
+    expect(new Set(listGoneCallbacks).size).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'gone' }))
+    expect(vi.mocked(listStore.deleteListCopy).mock.calls).toEqual([['l1']])
+
+    await act(async () => landB({ ...listData, id: 'l2', name: 'Fiesta' }))
+    expect(screen.getByText('ListScreen:l2:Fiesta')).toBeInTheDocument()
+  })
+
   it('shows not-found error on 404', async () => {
     vi.mocked(api.getList).mockRejectedValue(new api.ApiError(404, 'Not found'))
     render(<ListRoute />)
     await waitFor(() =>
       expect(screen.getByText('Lista no encontrada.')).toBeInTheDocument(),
     )
+    expect(listStore.deleteListCopy).toHaveBeenCalledWith('l1')
   })
 
   it('shows forbidden error on 403', async () => {

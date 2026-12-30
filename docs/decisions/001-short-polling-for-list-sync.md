@@ -18,7 +18,7 @@ The main candidates were:
 
 ## Decision
 
-Use short-polling: the frontend calls `GET /lists/{list_id}/updated-at` every 5 seconds. If the timestamp has changed since the last fetch, it re-fetches the full item list.
+Use short-polling: the list screen calls `GET /lists/{list_id}/changes?since=<cursor>` every 5 seconds. The answer brings only what changed since the cursor ([ADR-029](029-per-list-change-log.md)), and the app applies it to the copy of the list it keeps in IndexedDB.
 
 ## Rationale
 
@@ -30,7 +30,7 @@ Use short-polling: the frontend calls `GET /lists/{list_id}/updated-at` every 5 
 
 **Firestore was already rejected** for all data storage (see the project architecture): keeping all CRUD in FastAPI + PostgreSQL avoids a split data model and keeps auth as the only Firebase dependency. Adding Firestore just for sync would reintroduce the complexity we chose to avoid.
 
-**The polling endpoint is cheap.** `updated-at` returns a single timestamp; the full item re-fetch only fires on a cache miss. Under typical usage (one list open, 5s interval) this is ~720 requests/hour per active client — negligible.
+**The polling endpoint is cheap.** With nothing new, `changes` returns the same cursor and empty lists. The whole list comes only on a first download, or when the server does not know the cursor. Under typical usage (one list open, 5s interval) this is ~720 requests/hour per active client — negligible.
 
 ## Consequences
 
@@ -40,4 +40,10 @@ Use short-polling: the frontend calls `GET /lists/{list_id}/updated-at` every 5 
 - **Gained:** No persistent connection management, no WebSocket infra, no Firestore dependency.
 - **Watch:** If the app moves toward higher-frequency collaboration (e.g. live cursor positions, typing indicators), revisit WebSockets or SSE.
 - **Related:** [ADR-010](010-web-push-via-fcm.md) adds web push for out-of-app notifications. It complements this decision rather than replacing it — polling keeps an *open* app fresh, push reaches a *closed* one. Push is best-effort and unavailable to iOS users without an installed PWA, so it can never be relied on as a sync mechanism.
-- **Related:** [ADR-029](029-per-list-change-log.md) adds a change log, so a poll can bring only what changed.
+- **Accepted:** The copy on the device is a second place where a list can be wrong. Four rules keep it right:
+  - The rows and the cursor are saved in one transaction.
+  - A read that a local write raced does not move the cursor. The next poll asks again from the old one.
+  - A tab saves an answer only if the stored cursor is the one it asked from. If not, it goes on from the stored copy.
+  - Only what the server confirmed is stored.
+- **Accepted:** The copy has a version number (`COPY_VERSION` in `frontend/src/lib/listStore.ts`). A release that changes the shape of a stored row raises it, and every device reads its lists whole once.
+- **Related:** [ADR-029](029-per-list-change-log.md) defines the change log and its cursor.

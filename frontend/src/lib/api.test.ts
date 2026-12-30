@@ -9,8 +9,8 @@ import {
   getElsewhereMatch,
   getInvitePreview,
   getLabel,
+  getListChanges,
   getLists,
-  getListUpdatedAt,
   getPriceHistory,
   scanReceipt,
   setClassifyConsent,
@@ -140,19 +140,18 @@ describe('updateItem', () => {
   })
 })
 
-describe('getListUpdatedAt', () => {
-  it('GET /lists/{id}/updated-at', async () => {
-    mockFetch.mockReturnValue(
-      mockResponse({ updated_at: '2026-01-01T00:00:00' }),
-    )
-    const result = (await getListUpdatedAt(mockGetToken, 'list-1')) as {
-      updated_at: string
-    }
+describe('getListChanges', () => {
+  it.each([
+    [null, ''],
+    ['a cursor', '?since=a+cursor'],
+  ])('GET /lists/{id}/changes since %s', async (since, query) => {
+    mockFetch.mockReturnValue(mockResponse({ cursor: 'c2' }))
+    const result = await getListChanges(mockGetToken, 'list-1', since)
     expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('/lists/list-1/updated-at'),
+      `${BACKEND_URL}/lists/list-1/changes${query}`,
       expect.any(Object),
     )
-    expect(result.updated_at).toBe('2026-01-01T00:00:00')
+    expect(result.cursor).toBe('c2')
   })
 })
 

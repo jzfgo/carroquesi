@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ApiError, getList } from '../lib/api'
 import type { ArchiveNotice } from '../lib/listArchive'
+import { deleteListCopy } from '../lib/listStore'
 import { isNetworkError } from '../lib/networkError'
 import type { ApiList } from '../types'
 import { ListScreen } from './ListScreen'
@@ -13,10 +14,20 @@ export function ListRoute() {
   const navigate = useNavigate()
   const { getToken } = useAuth()
   const [list, setList] = useState<ApiList | null>(null)
-  const [error, setError] = useState<
-    'not_found' | 'forbidden' | 'offline' | 'unknown' | null
-  >(null)
+  const [failure, setFailure] = useState<{
+    listId: string
+    reason: 'not_found' | 'forbidden' | 'offline' | 'unknown'
+  } | null>(null)
+  const error = failure?.listId === id ? failure?.reason : undefined
   usePageTitle(list?.name ?? undefined)
+
+  const loseList = useCallback(
+    (listId: string, reason: 'not_found' | 'forbidden') => {
+      void deleteListCopy(listId)
+      setFailure({ listId, reason })
+    },
+    [],
+  )
 
   useEffect(() => {
     if (!id) return
@@ -27,16 +38,20 @@ export function ListRoute() {
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        if (err instanceof ApiError && err.status === 404) setError('not_found')
+        if (err instanceof ApiError && err.status === 404)
+          loseList(id, 'not_found')
         else if (err instanceof ApiError && err.status === 403)
-          setError('forbidden')
-        else if (isNetworkError(err)) setError('offline')
-        else setError('unknown')
+          loseList(id, 'forbidden')
+        else
+          setFailure({
+            listId: id,
+            reason: isNetworkError(err) ? 'offline' : 'unknown',
+          })
       })
     return () => {
       cancelled = true
     }
-  }, [id, getToken])
+  }, [id, getToken, loseList])
 
   if (error) {
     return (
@@ -128,7 +143,7 @@ export function ListRoute() {
         setList((prev) => (prev ? { ...prev, archived_at: null } : null))
       }
       onBack={() => navigate(list.archived_at ? '/archived' : '/')}
-      onListGone={setError}
+      onListGone={loseList}
     />
   )
 }

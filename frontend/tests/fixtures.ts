@@ -6,9 +6,9 @@ import type {
   ApiList,
   BackendMember,
   ChainRead,
+  ListChanges,
   ListItem,
   ListStoreEntry,
-  ListUpdatedAt,
   NewPurchasedItem,
   PriceHistoryResponse,
   PriceType,
@@ -41,7 +41,6 @@ const SEED_IMPULSE_ITEM: ListItem = data.SEED_IMPULSE_ITEM
 const SEED_PRICE_HISTORY: PriceHistoryResponse = data.SEED_PRICE_HISTORY
 const SEED_RECEIPT_APPLY_RESULT: ReceiptPriceApplyResult =
   data.SEED_RECEIPT_APPLY_RESULT
-const SEED_UPDATED_AT: ListUpdatedAt = data.SEED_UPDATED_AT
 
 export const SEED_TRIPS: PurchasePage = data.SEED_TRIPS
 const SEED_FILE_URL_RESULT: ReceiptFileUrlResult = data.SEED_FILE_URL_RESULT
@@ -61,8 +60,55 @@ export const SEED_RECEIPT_RESULT: ReceiptScanResult = {
   unmatched: data.SEED_RECEIPT_RESULT.unmatched.map(narrowPriceType),
 }
 
+function wholeList(
+  listId: string,
+  items: ListItem[],
+  cursor: string,
+): ListChanges {
+  const list = SEED_LISTS.find((l) => l.id === listId)
+  return {
+    cursor,
+    full: true,
+    header: list
+      ? {
+          id: list.id,
+          name: list.name,
+          emoji: list.emoji,
+          owner_id: list.owner_id,
+        }
+      : null,
+    items,
+    purchases: [],
+    stores: SEED_STORES[listId] ?? [],
+    members: SEED_MEMBERS[listId] ?? [],
+    deleted: { items: [], purchases: [], members: [] },
+  }
+}
+
+const nothingNew = (cursor: string): ListChanges => ({
+  ...wholeList('', [], cursor),
+  full: false,
+})
+
+export async function serveItems(
+  page: Page,
+  listId: string,
+  items: () => ListItem[],
+): Promise<void> {
+  await page.route(new RegExp(`/lists/${listId}/changes(\\?|$)`), (route) =>
+    route.fulfill({ json: wholeList(listId, items(), 'served-items') }),
+  )
+}
+
 async function installApiMocks(page: Page): Promise<void> {
-  const createdItems: Record<string, ListItem[]> = {}
+  const savedItems: Record<string, ListItem[]> = {}
+  let writes = 0
+  const itemsOf = (listId: string) =>
+    savedItems[listId] ?? SEED_ITEMS[listId] ?? []
+  const saveItems = (listId: string, items: ListItem[]) => {
+    savedItems[listId] = items
+    writes += 1
+  }
   const listState: Record<string, Partial<ApiList>> = {}
   const withState = (list: ApiList) => ({ ...list, ...listState[list.id] })
 
@@ -151,32 +197,29 @@ async function installApiMocks(page: Page): Promise<void> {
         return route.fulfill({ status: 204 })
       }
 
-      if (sub === '/updated-at' && method === 'GET') {
-        return json({
-          ...SEED_UPDATED_AT,
-          updated_at: list?.updated_at ?? new Date().toISOString(),
-        })
+      if (sub === '/changes' && method === 'GET') {
+        const cursor = `cursor-${writes}`
+        return json(
+          url.searchParams.get('since') === cursor
+            ? nothingNew(cursor)
+            : wholeList(listId, itemsOf(listId), cursor),
+        )
       }
 
-      if (sub === '/items') {
-        if (method === 'GET')
-          return json([
-            ...(SEED_ITEMS[listId] ?? []),
-            ...(createdItems[listId] ?? []),
-          ])
-        if (method === 'POST') {
-          const body = (req.postDataJSON() ?? {}) as Partial<ListItem>
-          const now = new Date().toISOString()
-          return json({
-            ...SEED_CREATED_ITEM,
-            id: `new-item-${Date.now()}`,
-            list_id: listId,
-            created_at: now,
-            updated_at: now,
-            ...body,
-            stores: body.stores ?? [],
-          })
+      if (sub === '/items' && method === 'POST') {
+        const body = (req.postDataJSON() ?? {}) as Partial<ListItem>
+        const now = new Date().toISOString()
+        const created: ListItem = {
+          ...SEED_CREATED_ITEM,
+          id: `new-item-${Date.now()}`,
+          list_id: listId,
+          created_at: now,
+          updated_at: now,
+          ...body,
+          stores: body.stores ?? [],
         }
+        saveItems(listId, [...itemsOf(listId), created])
+        return json(created)
       }
 
       if (sub === '/members') {
@@ -210,10 +253,6 @@ async function installApiMocks(page: Page): Promise<void> {
       if (/^\/receipts\/[^/]+\/thumb-url$/.test(sub) && method === 'GET')
         return json({ url: SEED_FILE_URL_RESULT.url })
 
-      if (sub === '/stores') {
-        if (method === 'GET') return json(SEED_STORES[listId] ?? [])
-      }
-
       if (sub === '/due-suggestions') return json([])
 
       if (sub === '/seen' && method === 'POST')
@@ -244,7 +283,7 @@ async function installApiMocks(page: Page): Promise<void> {
           created_at: now,
           updated_at: now,
         }))
-        createdItems[listId] = [...(createdItems[listId] ?? []), ...created]
+        saveItems(listId, [...itemsOf(listId), ...created])
         return json({
           ...SEED_RECEIPT_APPLY_RESULT,
           items_updated: body.patches?.length ?? 0,
@@ -255,26 +294,35 @@ async function installApiMocks(page: Page): Promise<void> {
       const itemMatch = sub.match(/^\/items\/([^/]+)$/)
       if (itemMatch) {
         const itemId = itemMatch[1]
-        const items = SEED_ITEMS[listId] ?? []
+        const items = itemsOf(listId)
         const item = items.find((i) => i.id === itemId)
         if (method === 'PATCH') {
+          if (!item) return json({ detail: 'Not found' }, 404)
           const patch = (req.postDataJSON() ?? {}) as Partial<ListItem>
-          return item
-            ? json({
-                ...item,
-                ...patch,
-                updated_at: new Date().toISOString(),
-              })
-            : json({ detail: 'Not found' }, 404)
+          const saved = {
+            ...item,
+            ...patch,
+            updated_at: new Date().toISOString(),
+          }
+          saveItems(
+            listId,
+            items.map((i) => (i.id === itemId ? saved : i)),
+          )
+          return json(saved)
         }
-        if (method === 'DELETE') return route.fulfill({ status: 204 })
+        if (method === 'DELETE') {
+          saveItems(
+            listId,
+            items.filter((i) => i.id !== itemId),
+          )
+          return route.fulfill({ status: 204 })
+        }
       }
 
       const priceMatch = sub.match(/^\/items\/([^/]+)\/prices$/)
       if (priceMatch) {
         const itemId = priceMatch[1]
-        const items = SEED_ITEMS[listId] ?? []
-        const item = items.find((i) => i.id === itemId)
+        const item = itemsOf(listId).find((i) => i.id === itemId)
         if (!item) return json({ detail: 'Not found' }, 404)
 
         if (method === 'GET') {

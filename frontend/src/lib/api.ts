@@ -5,8 +5,8 @@ import type {
   DueSuggestion,
   ElsewhereMatch,
   LabelRead,
+  ListChanges,
   ListItem,
-  ListUpdatedAt,
   PackSource,
   PriceHistoryResponse,
   PurchaseCloseBody,
@@ -168,10 +168,6 @@ export function setReportPref(
   })
 }
 
-export function getListItems(getToken: () => Promise<string>, listId: string) {
-  return apiFetch(getToken, `/lists/${listId}/items`)
-}
-
 export function getListMembers(
   getToken: () => Promise<string>,
   listId: string,
@@ -179,18 +175,16 @@ export function getListMembers(
   return apiFetch(getToken, `/lists/${listId}/members`)
 }
 
-export function getListUpdatedAt(
+export function getListChanges(
   getToken: () => Promise<string>,
   listId: string,
-): Promise<ListUpdatedAt> {
+  since: string | null,
+): Promise<ListChanges> {
+  const query = since ? `?${new URLSearchParams({ since }).toString()}` : ''
   return apiFetch(
     getToken,
-    `/lists/${listId}/updated-at`,
-  ) as Promise<ListUpdatedAt>
-}
-
-export function getListStores(getToken: () => Promise<string>, listId: string) {
-  return apiFetch(getToken, `/lists/${listId}/stores`)
+    `/lists/${listId}/changes${query}`,
+  ) as Promise<ListChanges>
 }
 
 export function renameStore(

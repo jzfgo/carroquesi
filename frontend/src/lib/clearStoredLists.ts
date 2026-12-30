@@ -1,9 +1,9 @@
 import { clearDashboardCaches } from './dashboardCache'
 import { clearDismissals } from './dismissedSuggestions'
-import { clearListCaches } from './listCache'
+import { clearListCopies } from './listStore'
 
 export function clearStoredLists(): void {
-  clearListCaches()
+  void clearListCopies()
   clearDashboardCaches()
   clearDismissals()
 }

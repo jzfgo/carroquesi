@@ -6,6 +6,7 @@ import {
   isVisualProject,
   SEED_ITEMS,
   SEED_LISTS,
+  serveItems,
   serveReceiptConsent,
   test,
 } from './fixtures'
@@ -374,15 +375,34 @@ test('list header buttons meet the touch floor without overlapping', async ({
   await expect(page).toHaveURL(/\/$/)
 })
 
+test('opening a list again paints the stored copy and asks only for the changes', async ({
+  page,
+}) => {
+  const list = SEED_LISTS[0]
+  const sinces: (string | null)[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === `/lists/${list.id}/changes`)
+      sinces.push(url.searchParams.get('since'))
+  })
+  await assertListScreenLoaded(page)
+  expect(sinces).toEqual([null])
+
+  await page.route(/\/changes(\?|$)/, (route) => route.abort())
+  await expect
+    .poll(async () => {
+      sinces.length = 0
+      await assertListScreenLoaded(page)
+      return sinces[0]
+    })
+    .toBe('cursor-0')
+})
+
 test('an empty list centres the lone menu button on its touch area', async ({
   page,
 }) => {
   const list = SEED_LISTS[0]
-  await page.route(new RegExp(`/lists/${list.id}/items(\\?|$)`), (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({ json: [] })
-      : route.fallback(),
-  )
+  await serveItems(page, list.id, () => [])
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto(`/lists/${list.id}`)
   await expect(page.getByText('la hoja está en blanco')).toBeVisible()

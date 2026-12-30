@@ -17,6 +17,7 @@ import {
   isDismissed,
   _resetCacheForTesting as resetDismissals,
 } from '../lib/dismissedSuggestions'
+import { deleteListCopy } from '../lib/listStore'
 import { countPdfPages } from '../lib/pdfPages'
 import * as push from '../lib/push'
 import { shrinkReceipt } from '../lib/receiptImage'
@@ -77,6 +78,7 @@ vi.mock('../lib/push', async (importOriginal) => ({
   permissionState: vi.fn(),
 }))
 vi.mock('../lib/api')
+vi.mock('../lib/listStore')
 vi.mock('../lib/receiptImage', () => ({
   shrinkReceipt: vi.fn(async (file: File) => file),
 }))
@@ -2008,7 +2010,9 @@ describe('the list stops being the reader’s after mount', () => {
     })
 
     expect(api.getList).toHaveBeenCalledWith(mockGetToken, 'l1')
-    await waitFor(() => expect(onListGone).toHaveBeenCalledWith('not_found'))
+    await waitFor(() =>
+      expect(onListGone).toHaveBeenCalledWith('l1', 'not_found'),
+    )
   })
 
   it('reports forbidden when the re-read answers 403', async () => {
@@ -2027,7 +2031,9 @@ describe('the list stops being the reader’s after mount', () => {
       suspectFromHook()()
     })
 
-    await waitFor(() => expect(onListGone).toHaveBeenCalledWith('forbidden'))
+    await waitFor(() =>
+      expect(onListGone).toHaveBeenCalledWith('l1', 'forbidden'),
+    )
   })
 
   it('one odd answer does not evict when the re-read lands clean', async () => {
@@ -2100,6 +2106,25 @@ describe('the list stops being the reader’s after mount', () => {
     expect(onSetDefault).not.toHaveBeenCalled()
   })
 
+  it('a deleted list leaves no copy on the device', async () => {
+    vi.mocked(api.deleteList).mockResolvedValue(null)
+    const onBack = vi.fn()
+    render(
+      <ListScreen
+        listId="l1"
+        listName="Test"
+        listOwnerId="u1"
+        onBack={onBack}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    fireEvent.click(screen.getByRole('button', { name: /eliminar lista/i }))
+    fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
+
+    await waitFor(() => expect(onBack).toHaveBeenCalled())
+    expect(deleteListCopy).toHaveBeenCalledWith('l1')
+  })
+
   it('a delete answered 404 completes the tap instead of blaming it', async () => {
     vi.mocked(api.deleteList).mockRejectedValue(apiError(404))
     const onBack = vi.fn()
@@ -2116,6 +2141,7 @@ describe('the list stops being the reader’s after mount', () => {
     fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
 
     await waitFor(() => expect(onBack).toHaveBeenCalled())
+    expect(deleteListCopy).toHaveBeenCalledWith('l1')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -2135,7 +2161,9 @@ describe('the list stops being the reader’s after mount', () => {
     fireEvent.click(screen.getByRole('button', { name: /eliminar lista/i }))
     fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
 
-    await waitFor(() => expect(onListGone).toHaveBeenCalledWith('forbidden'))
+    await waitFor(() =>
+      expect(onListGone).toHaveBeenCalledWith('l1', 'forbidden'),
+    )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -2176,6 +2204,7 @@ describe('the list stops being the reader’s after mount', () => {
     fireEvent.click(screen.getByText('Salir (mock)'))
 
     expect(onBack).toHaveBeenCalled()
+    expect(deleteListCopy).toHaveBeenCalledWith('l1')
   })
 
   it('a suspicion from the members sheet reaches the confirming re-read', async () => {
@@ -2193,7 +2222,9 @@ describe('the list stops being the reader’s after mount', () => {
     fireEvent.click(screen.getByRole('button', { name: /miembros/i }))
     fireEvent.click(screen.getByText('Sospechar (mock)'))
 
-    await waitFor(() => expect(onListGone).toHaveBeenCalledWith('not_found'))
+    await waitFor(() =>
+      expect(onListGone).toHaveBeenCalledWith('l1', 'not_found'),
+    )
   })
 })
 

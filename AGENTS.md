@@ -18,7 +18,7 @@ For the redesign's visuals, the **approved Claude Design handoff in [docs/design
 - Auth: Google Sign-In via Firebase Auth. The frontend sends `Authorization: Bearer <token>` and `get_current_user` validates it with the Firebase Admin SDK. There is no other way in: API keys were retired with the Siri shortcut ([ADR-006](docs/decisions/006-api-key-auth-for-non-browser-clients.md))
 
 - Data path: all CRUD goes through FastAPI + PostgreSQL (no Firestore)
-- Sync: frontend polls `GET /lists/{list_id}/updated-at` every 5s and re-fetches when timestamp changes. `GET /lists/{list_id}/changes?since=` answers only what changed since a cursor; the app does not use it yet. See [ADR-029](docs/decisions/029-per-list-change-log.md)
+- Sync: the list screen polls `GET /lists/{list_id}/changes?since=` every 5s. The answer brings only what changed since the cursor, and the app keeps each list whole in IndexedDB. See [ADR-001](docs/decisions/001-short-polling-for-list-sync.md) and [ADR-029](docs/decisions/029-per-list-change-log.md)
 - Notifications: Web Push via FCM, sent synchronously on item add and first purchase. This **complements** polling rather than replacing it — polling keeps an _open_ app fresh, push reaches a _closed_ one. Push is best-effort and unavailable on iOS without a home-screen install, so it can never be relied on as a sync mechanism. See [ADR-010](docs/decisions/010-web-push-via-fcm.md)
 
 ## Core Data Model

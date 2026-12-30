@@ -1,10 +1,21 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import 'fake-indexeddb/auto'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import * as api from '../lib/api'
 import { ApiError } from '../lib/api'
 import { loadCategories } from '../lib/categories'
 import { reportRequestOutcome } from '../lib/connectivity'
-import type { ListItem } from '../types'
+import { applyChanges } from '../lib/listCopy'
+import { clearListCopies, listCopyWriter, loadListCopy } from '../lib/listStore'
+import type { ListChanges, ListItem, ListStoreEntry } from '../types'
 import { useListItems } from './useListItems'
 
 vi.mock('../lib/api')
@@ -45,15 +56,89 @@ const mockRawMembers = [
   },
 ]
 
-beforeEach(() => {
+const fakeClock = () =>
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'Date',
+    ],
+  })
+
+const waitForStorage = async () => {
+  for (let i = 0; i < 3; i++) await loadListCopy('none')
+}
+
+const nextPoll = () =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(5000)
+    await waitForStorage()
+  })
+
+let server: { cursor: number; items: ListItem[]; stores: ListStoreEntry[] }
+
+function wholeList(items: ListItem[], cursor: string | null): ListChanges {
+  return {
+    cursor,
+    full: true,
+    header: { id: 'list-1', name: 'Compra', emoji: null, owner_id: 'user-1' },
+    items,
+    purchases: [],
+    stores: server.stores,
+    members: mockRawMembers,
+    deleted: { items: [], purchases: [], members: [] },
+  }
+}
+
+function nothingNew(cursor: string | null): ListChanges {
+  return {
+    ...wholeList([], cursor),
+    full: false,
+    header: null,
+    stores: [],
+    members: [],
+  }
+}
+
+function serve(change: Partial<Omit<typeof server, 'cursor'>> = {}) {
+  server = { ...server, ...change, cursor: server.cursor + 1 }
+  vi.mocked(api.getListChanges).mockImplementation(
+    async (_token, _list, since) =>
+      since === `c${server.cursor}`
+        ? nothingNew(since)
+        : wholeList(server.items, `c${server.cursor}`),
+  )
+}
+
+function holdNextRead() {
+  let resolve!: (answer: ListChanges) => void
+  vi.mocked(api.getListChanges).mockImplementationOnce(
+    () => new Promise((r) => (resolve = r)),
+  )
+  return (items: ListItem[]) => {
+    server = { ...server, cursor: server.cursor + 1 }
+    resolve(wholeList(items, `c${server.cursor}`))
+  }
+}
+
+async function seedCopy(listId = 'list-1', items = [item1], cursor = 'old') {
+  const answer = wholeList(items, cursor)
+  await listCopyWriter(listId)(null, answer, applyChanges(null, answer))
+}
+
+async function storedItems(listId = 'list-1') {
+  const copy = await loadListCopy(listId)
+  return copy && [...copy.items.values()]
+}
+
+beforeEach(async () => {
   vi.clearAllMocks()
-  localStorage.removeItem('cqs_list_cache_list-1')
-  vi.mocked(api.getListItems).mockResolvedValue([item1] as never)
-  vi.mocked(api.getListMembers).mockResolvedValue(mockRawMembers as never)
-  vi.mocked(api.getListStores).mockResolvedValue([] as never)
-  vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-    updated_at: '2026-01-01T00:00:00',
-  } as never)
+  await clearListCopies()
+  server = { cursor: 0, items: [], stores: [] }
+  serve({ items: [item1] })
 })
 
 describe('useListItems — initial fetch', () => {
@@ -76,7 +161,7 @@ describe('useListItems — initial fetch', () => {
   })
 
   it('sets status to error when fetch fails', async () => {
-    vi.mocked(api.getListItems).mockRejectedValue(new Error('Network'))
+    vi.mocked(api.getListChanges).mockRejectedValue(new Error('Network'))
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
@@ -127,7 +212,7 @@ describe('useListItems — togglePurchased', () => {
       purchase_ends_at: utcAgo(TWO_DAYS - 60 * 60 * 1000),
       updated_at: utcAgo(TWO_DAYS),
     }
-    vi.mocked(api.getListItems).mockResolvedValue([stale] as never)
+    serve({ items: [stale] })
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
@@ -154,7 +239,7 @@ describe('useListItems — togglePurchased', () => {
       purchase_ends_at: awareUtc(TWO_DAYS - 60 * 60 * 1000),
       updated_at: awareUtc(60 * 1000),
     }
-    vi.mocked(api.getListItems).mockResolvedValue([backdated] as never)
+    serve({ items: [backdated] })
     vi.mocked(api.updateItem).mockResolvedValue({} as never)
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
@@ -178,7 +263,7 @@ describe('useListItems — togglePurchased', () => {
       purchase_ends_at: utcAgo(TWO_DAYS - 60 * 60 * 1000),
       updated_at: utcAgo(60 * 1000),
     }
-    vi.mocked(api.getListItems).mockResolvedValue([backdated] as never)
+    serve({ items: [backdated] })
     vi.mocked(api.updateItem).mockResolvedValue({} as never)
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
@@ -298,9 +383,7 @@ describe('useListItems — addItem', () => {
   })
 
   it('blocks a duplicate name that differs only in inner spaces', async () => {
-    vi.mocked(api.getListItems).mockResolvedValue([
-      { ...item1, name: 'Pan integral' },
-    ] as never)
+    serve({ items: [{ ...item1, name: 'Pan integral' }] })
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
@@ -321,7 +404,7 @@ describe('useListItems — addItem', () => {
 
   it('blocks duplicate EAN and shows toast without calling API', async () => {
     const itemWithEan: ListItem = { ...item1, ean: '1234567890123' }
-    vi.mocked(api.getListItems).mockResolvedValue([itemWithEan] as never)
+    serve({ items: [itemWithEan] })
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
@@ -347,7 +430,7 @@ describe('useListItems — addItem', () => {
       purchased: true,
       purchased_at: '2026-01-01T10:00:00',
     }
-    vi.mocked(api.getListItems).mockResolvedValue([purchasedItem] as never)
+    serve({ items: [purchasedItem] })
     const realItem: ListItem = { ...item1, id: 'item-new' }
     vi.mocked(api.createItem).mockResolvedValue(realItem as never)
     const { result } = renderHook(() =>
@@ -393,7 +476,7 @@ describe('useListItems — addItem', () => {
 })
 
 describe('useListItems — polling', () => {
-  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  beforeEach(() => fakeClock())
   afterEach(() => {
     vi.useRealTimers()
     Object.defineProperty(document, 'visibilityState', {
@@ -402,28 +485,20 @@ describe('useListItems — polling', () => {
     })
   })
 
-  it('re-fetches items when updated_at timestamp changes', async () => {
+  it('paints what the poll brings, members included', async () => {
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
-    })
+    await nextPoll()
 
     const updatedItem: ListItem = { ...item1, name: 'Leche Updated' }
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    vi.mocked(api.getListItems).mockResolvedValue([updatedItem] as never)
+    serve({ items: [updatedItem] })
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
-    })
+    await nextPoll()
 
     expect(result.current.items[0].name).toBe('Leche Updated')
-    expect(vi.mocked(api.getListMembers)).toHaveBeenCalledTimes(1)
   })
 
   it('skips the poll tick when the tab is hidden', async () => {
@@ -432,18 +507,16 @@ describe('useListItems — polling', () => {
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
 
-    const callsBefore = vi.mocked(api.getListUpdatedAt).mock.calls.length
+    const callsBefore = vi.mocked(api.getListChanges).mock.calls.length
 
     Object.defineProperty(document, 'visibilityState', {
       get: () => 'hidden',
       configurable: true,
     })
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
-    })
+    await nextPoll()
 
-    expect(vi.mocked(api.getListUpdatedAt).mock.calls.length).toBe(callsBefore)
+    expect(vi.mocked(api.getListChanges).mock.calls.length).toBe(callsBefore)
   })
 
   it('immediately polls when the tab becomes visible again', async () => {
@@ -456,15 +529,10 @@ describe('useListItems — polling', () => {
       get: () => 'hidden',
       configurable: true,
     })
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
-    })
+    await nextPoll()
 
     const updatedItem: ListItem = { ...item1, name: 'Leche Catch-Up' }
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    vi.mocked(api.getListItems).mockResolvedValue([updatedItem] as never)
+    serve({ items: [updatedItem] })
 
     Object.defineProperty(document, 'visibilityState', {
       get: () => 'visible',
@@ -481,79 +549,376 @@ describe('useListItems — polling', () => {
   })
 })
 
-describe('useListItems — stale-while-revalidate cache', () => {
-  it('renders cached items immediately before fetch resolves', async () => {
-    const cached = {
-      items: [{ ...item1, name: 'Cached Leche' }],
-      members: mockRawMembers,
-    }
-    localStorage.setItem('cqs_list_cache_list-1', JSON.stringify(cached))
+describe('useListItems — the stored copy', () => {
+  it('paints the copy, then asks only for what changed since', async () => {
+    await seedCopy('list-1', [item1, item2])
+    let land!: (answer: ListChanges) => void
+    vi.mocked(api.getListChanges).mockImplementationOnce(
+      () => new Promise((r) => (land = r)),
+    )
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(result.current.items.map((i) => i.name)).toEqual(['Leche', 'Pan'])
+    expect(result.current.members.get('user-1')?.displayName).toBe('Alice')
+    expect(api.getListChanges).toHaveBeenCalledWith(
+      mockGetToken,
+      'list-1',
+      'old',
+    )
 
-    let resolveItems!: (v: unknown) => void
-    vi.mocked(api.getListItems).mockReturnValue(
-      new Promise((r) => {
-        resolveItems = r
+    await act(async () =>
+      land({
+        ...nothingNew('new'),
+        items: [{ ...item1, name: 'Leche entera' }],
+        deleted: { items: ['item-2'] },
       }),
     )
 
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
+    expect(result.current.items.map((i) => i.name)).toEqual(['Leche entera'])
+    await waitFor(async () =>
+      expect(await loadListCopy('list-1')).toMatchObject({ cursor: 'new' }),
     )
-
-    await waitFor(() => expect(result.current.status).toBe('success'))
-    expect(result.current.items[0].name).toBe('Cached Leche')
-
-    resolveItems([item1] as never)
-    await waitFor(() => expect(result.current.items[0].name).toBe('Leche'))
-
-    localStorage.removeItem('cqs_list_cache_list-1')
+    expect((await storedItems())?.map((i) => i.name)).toEqual(['Leche entera'])
   })
 
-  it('saves fresh data to cache after successful fetch', async () => {
-    localStorage.removeItem('cqs_list_cache_list-1')
+  it('with no copy, downloads the whole list and stores it', async () => {
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
-    const raw = localStorage.getItem('cqs_list_cache_list-1')
-    expect(raw).not.toBeNull()
-    const parsed = JSON.parse(raw!) as { items: ListItem[] }
-    expect(parsed.items[0].name).toBe('Leche')
-    localStorage.removeItem('cqs_list_cache_list-1')
+    expect(api.getListChanges).toHaveBeenCalledWith(
+      mockGetToken,
+      'list-1',
+      null,
+    )
+    await waitFor(async () => expect(await storedItems()).toEqual([item1]))
   })
 
-  it('shows cached data on network error instead of error state', async () => {
-    const cached = {
-      items: [{ ...item1, name: 'Cached Leche' }],
-      members: mockRawMembers,
+  it('keeps the copy on screen when the network fails', async () => {
+    await seedCopy()
+    vi.mocked(api.getListChanges).mockRejectedValue(
+      new TypeError('Failed to fetch'),
+    )
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(result.current.status).toBe('success')
+    expect(result.current.items).toEqual([item1])
+  })
+
+  it('works the same when IndexedDB fails', async () => {
+    const spy = vi
+      .spyOn(IDBDatabase.prototype, 'transaction')
+      .mockImplementation(() => {
+        throw new Error('no storage')
+      })
+    try {
+      const { result } = renderHook(() =>
+        useListItems('list-1', mockGetToken, mockShowToast),
+      )
+      await waitFor(() => expect(result.current.items).toEqual([item1]))
+      await act(() => result.current.refresh())
+      expect(api.getListChanges).toHaveBeenLastCalledWith(
+        mockGetToken,
+        'list-1',
+        `c${server.cursor}`,
+      )
+    } finally {
+      spy.mockRestore()
     }
-    localStorage.setItem('cqs_list_cache_list-1', JSON.stringify(cached))
+  })
 
-    vi.mocked(api.getListItems).mockRejectedValue(
-      new TypeError('Failed to fetch'),
+  it('stores the server answer to a write, never the optimistic line', async () => {
+    let ackUpdate!: (saved: ListItem) => void
+    vi.mocked(api.updateItem).mockReturnValue(
+      new Promise((r) => (ackUpdate = r)),
     )
-    vi.mocked(api.getListMembers).mockRejectedValue(
-      new TypeError('Failed to fetch'),
-    )
-    vi.mocked(api.getListUpdatedAt).mockRejectedValue(
-      new TypeError('Failed to fetch'),
-    )
-
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-    expect(result.current.items[0].name).toBe('Cached Leche')
+    await waitFor(async () => expect(await storedItems()).toEqual([item1]))
 
-    localStorage.removeItem('cqs_list_cache_list-1')
+    let toggle!: Promise<void>
+    act(() => {
+      toggle = result.current.togglePurchased('item-1')
+    })
+    expect(result.current.items[0].purchased).toBe(true)
+    expect(await storedItems()).toEqual([item1])
+
+    const saved = { ...item1, purchased: true, purchase_id: 'trip-1' }
+    await act(async () => {
+      ackUpdate(saved)
+      await toggle
+    })
+    await waitFor(async () => expect(await storedItems()).toEqual([saved]))
+  })
+
+  it('stores what an add, a correction and a re-buy answer, and drops a deleted line', async () => {
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(async () => expect(await storedItems()).toEqual([item1]))
+
+    vi.mocked(api.createItem).mockResolvedValue(item2)
+    await act(async () => {
+      await result.current.addItem({
+        name: 'Pan',
+        quantity: null,
+        brand: null,
+        stores: [],
+      })
+    })
+    await waitFor(async () =>
+      expect(await storedItems()).toEqual([item1, item2]),
+    )
+
+    const corrected = { ...item2, quantity: '3' }
+    vi.mocked(api.updateItem).mockResolvedValue(corrected)
+    await act(async () => {
+      await result.current.correctItem('item-2', { quantity: '3' })
+    })
+    await waitFor(async () =>
+      expect(await storedItems()).toEqual([item1, corrected]),
+    )
+
+    const bought = { ...item1, id: 'item-3' }
+    vi.mocked(api.rebuyPurchaseItem).mockResolvedValue(bought)
+    await act(() => result.current.rebuyItem('p1', 'x'))
+    await waitFor(async () =>
+      expect(await storedItems()).toEqual([item1, corrected, bought]),
+    )
+
+    vi.mocked(api.deleteItem).mockResolvedValue(null)
+    await act(() => result.current.removeItem('item-1'))
+    await waitFor(async () =>
+      expect(await storedItems()).toEqual([corrected, bought]),
+    )
+  })
+
+  it('asks again from the old cursor when a write raced the read', async () => {
+    await seedCopy()
+    const landRead = holdNextRead()
+    const saved = { ...item1, purchased: true }
+    vi.mocked(api.updateItem).mockResolvedValue(saved)
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.items).toHaveLength(1))
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
+    await act(() => result.current.togglePurchased('item-1'))
+    await act(async () => landRead([{ ...item1, name: 'Vieja' }]))
+
+    expect(result.current.items).toMatchObject([
+      { name: 'Leche', purchased: true },
+    ])
+    await waitFor(async () => expect(await storedItems()).toEqual([saved]))
+    expect(await loadListCopy('list-1')).toMatchObject({ cursor: 'old' })
+
+    const fresh = { ...saved, name: 'Leche entera' }
+    serve({ items: [fresh] })
+    await act(() => result.current.refresh())
+    expect(api.getListChanges).toHaveBeenLastCalledWith(
+      mockGetToken,
+      'list-1',
+      'old',
+    )
+    expect(result.current.items).toEqual([fresh])
+  })
+
+  it('keeps a write still on its way when a read that started after it lands', async () => {
+    let ackUpdate!: (saved: ListItem) => void
+    vi.mocked(api.updateItem).mockReturnValue(
+      new Promise((r) => (ackUpdate = r)),
+    )
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.items).toHaveLength(1))
+    let toggle!: Promise<void>
+    act(() => {
+      toggle = result.current.togglePurchased('item-1')
+    })
+    serve({ items: [item1, item2] })
+    await act(() => result.current.refresh())
+    expect(result.current.items).toHaveLength(2)
+    expect(result.current.items[0].purchased).toBe(true)
+    await act(async () => {
+      ackUpdate({ ...item1, purchased: true })
+      await toggle
+    })
+  })
+
+  it('heals a line whose write answered later than a newer change', async () => {
+    let ackUpdate!: (saved: ListItem) => void
+    vi.mocked(api.updateItem).mockReturnValue(
+      new Promise((r) => (ackUpdate = r)),
+    )
+    const newer = { ...item1, brand: 'Pascual', quantity: '9' }
+    serve({ items: [newer] })
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.items).toEqual([newer]))
+    let correction!: Promise<unknown>
+    act(() => {
+      correction = result.current.correctItem('item-1', { quantity: '2' })
+    })
+    await act(async () => {
+      ackUpdate({ ...item1, quantity: '2' })
+      await correction
+    })
+    expect(result.current.items[0].quantity).toBe('2')
+
+    await act(() => result.current.refresh())
+    expect(result.current.items).toEqual([newer])
+  })
+
+  it('takes the copy another tab left, and asks from its cursor', async () => {
+    const refreshStack = vi.fn(async () => {})
+    fakeClock()
+    onTestFinished(() => void vi.useRealTimers())
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
+        refresh: refreshStack,
+        needsRefresh: () => false,
+      }),
+    )
+    await waitFor(async () => expect(await storedItems()).toEqual([item1]))
+    const mine = `c${server.cursor}`
+    const theirs = wholeList([item1, item2], 'from-other-tab')
+    await listCopyWriter('list-1')(mine, theirs, applyChanges(null, theirs))
+
+    vi.mocked(api.getListChanges).mockResolvedValueOnce(
+      wholeList([item1], mine),
+    )
+    await nextPoll()
+    expect(result.current.items).toEqual([item1])
+    expect(refreshStack).toHaveBeenCalledTimes(1)
+    expect(await loadListCopy('list-1')).toMatchObject({
+      cursor: 'from-other-tab',
+    })
+
+    vi.mocked(api.getListChanges).mockImplementation(
+      async (_token, _list, since) => nothingNew(since),
+    )
+    await nextPoll()
+    expect(api.getListChanges).toHaveBeenLastCalledWith(
+      mockGetToken,
+      'list-1',
+      'from-other-tab',
+    )
+    expect(result.current.items).toEqual([item1, item2])
+    await nextPoll()
+    expect(refreshStack).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves the cursor on again once every write has settled', async () => {
+    vi.mocked(api.updateItem).mockResolvedValue(item1)
+    vi.mocked(api.createItem).mockResolvedValue(item2)
+    vi.mocked(api.rebuyPurchaseItem).mockResolvedValue(item2)
+    vi.mocked(api.deleteItem).mockResolvedValue(null)
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.items).toEqual([item1]))
+    const pan = { name: 'Pan', quantity: null, brand: null, stores: [] }
+    const writeAll = async () => {
+      await result.current.togglePurchased('item-1')
+      await result.current.correctItem('item-1', { quantity: '1' })
+      await result.current.addItem(pan)
+      await result.current.rebuyItem('p1', 'x')
+      await result.current.removeItem('item-2')
+    }
+    await act(writeAll)
+    for (const write of [
+      api.updateItem,
+      api.createItem,
+      api.rebuyPurchaseItem,
+      api.deleteItem,
+    ]) {
+      vi.mocked(write).mockRejectedValue(new Error('Network'))
+    }
+    await act(writeAll)
+
+    serve()
+    await act(() => result.current.refresh())
+    await act(() => result.current.refresh())
+    expect(api.getListChanges).toHaveBeenLastCalledWith(
+      mockGetToken,
+      'list-1',
+      `c${server.cursor}`,
+    )
+    expect(result.current.items).toEqual([item1])
+  })
+
+  it('a poll with nothing new repaints nothing', async () => {
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(async () => expect(await storedItems()).toEqual([item1]))
+    const painted = result.current.items
+    await act(() => result.current.refresh())
+    expect(result.current.items).toBe(painted)
+  })
+
+  it('a rename this tab painted gives way to what the server says', async () => {
+    const lidl = { store_key: 'lidl', display_name: 'Lidl' }
+    serve({ stores: [lidl] })
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(result.current.storeEntries).toEqual([lidl]))
+    await waitFor(async () => expect(await storedItems()).toEqual([item1]))
+    act(() => result.current.applyStoreRename('lidl', 'LIDL'))
+    await act(() => result.current.refresh())
+    expect(result.current.storeEntries).toEqual([lidl])
+  })
+
+  it('never paints the last list in the next one, copy or read', async () => {
+    await seedCopy()
+    const { result, rerender } = renderHook(
+      ({ id }) => useListItems(id, mockGetToken, mockShowToast),
+      { initialProps: { id: 'list-1' } },
+    )
+    const landOld = holdNextRead()
+    rerender({ id: 'list-9' })
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
+    await act(waitForStorage)
+    expect(result.current.items).toEqual([])
+    rerender({ id: 'list-1' })
+    holdNextRead()
+    await act(async () => {
+      landOld([{ ...item1, id: 'item-9', list_id: 'list-9' }])
+      await waitForStorage()
+    })
+    expect(result.current.items).toEqual([item1])
+    expect(await loadListCopy('list-9')).toBeNull()
+  })
+
+  it('does not store a read that ends after the cleanup', async () => {
+    const landRead = holdNextRead()
+    renderHook(() => useListItems('list-1', mockGetToken, mockShowToast))
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
+    await clearListCopies()
+    await act(async () => {
+      landRead([item1])
+    })
+    await act(async () => {
+      await waitForStorage()
+    })
+    expect(await loadListCopy('list-1')).toBeNull()
   })
 })
 
 describe('useListItems — store registry', () => {
   it('resolves any spelling variant to the canonical display name', async () => {
-    vi.mocked(api.getListStores).mockResolvedValue([
-      { store_key: 'ahorramas', display_name: 'Ahorramas' },
-    ] as never)
+    serve({ stores: [{ store_key: 'ahorramas', display_name: 'Ahorramas' }] })
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
@@ -567,9 +932,7 @@ describe('useListItems — store registry', () => {
   })
 
   it('applyStoreRename echoes the new label without a refetch', async () => {
-    vi.mocked(api.getListStores).mockResolvedValue([
-      { store_key: 'ahorramas', display_name: 'Ahorra Más' },
-    ] as never)
+    serve({ stores: [{ store_key: 'ahorramas', display_name: 'Ahorra Más' }] })
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
@@ -585,36 +948,28 @@ describe('useListItems — store registry', () => {
     ])
   })
 
-  it('caches store entries and paints them before the network answers', async () => {
-    vi.mocked(api.getListStores).mockResolvedValue([
-      { store_key: 'lidl', display_name: 'Lidl' },
-    ] as never)
-    const first = renderHook(() =>
+  it('shows a member and a store that the poll brings', async () => {
+    const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
-    await waitFor(() => expect(first.result.current.status).toBe('success'))
-    first.unmount()
-
-    const raw = localStorage.getItem('cqs_list_cache_list-1')
-    expect(JSON.parse(raw!).stores).toEqual([
-      { store_key: 'lidl', display_name: 'Lidl' },
-    ])
-
-    vi.mocked(api.getListStores).mockReturnValue(new Promise(() => {}) as never)
-    vi.mocked(api.getListItems).mockReturnValue(new Promise(() => {}) as never)
-    const second = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(second.result.current.status).toBe('success'))
-    expect(second.result.current.displayStore('LIDL')).toBe('Lidl')
-
-    localStorage.removeItem('cqs_list_cache_list-1')
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    vi.mocked(api.getListChanges).mockResolvedValue({
+      ...nothingNew('next'),
+      stores: [{ store_key: 'lidl', display_name: 'Lidl' }],
+      members: [
+        { ...mockRawMembers[0], id: 'm2', user_id: 'user-2', display_name: '' },
+      ],
+    })
+    await act(() => result.current.refresh())
+    expect(result.current.displayStore('LIDL')).toBe('Lidl')
+    expect([...result.current.members.keys()]).toEqual(['user-1', 'user-2'])
+    expect(result.current.members.get('user-2')?.initial).toBe('?')
   })
 })
 
 describe('useListItems — errors roll back the optimistic write', () => {
   it('addItem: removes temp item on network error', async () => {
-    vi.mocked(api.getListItems).mockResolvedValue([item1] as never)
+    serve({ items: [item1] })
     vi.mocked(api.createItem).mockRejectedValue(
       new TypeError('Failed to fetch'),
     )
@@ -639,7 +994,7 @@ describe('useListItems — errors roll back the optimistic write', () => {
   })
 
   it('addItem: removes temp item on server error (ApiError)', async () => {
-    vi.mocked(api.getListItems).mockResolvedValue([item1] as never)
+    serve({ items: [item1] })
     vi.mocked(api.createItem).mockRejectedValue(
       new ApiError(500, 'Server Error'),
     )
@@ -662,7 +1017,7 @@ describe('useListItems — errors roll back the optimistic write', () => {
   })
 
   it('togglePurchased: rolls back on network error', async () => {
-    vi.mocked(api.getListItems).mockResolvedValue([item1] as never)
+    serve({ items: [item1] })
     vi.mocked(api.updateItem).mockRejectedValue(
       new TypeError('Failed to fetch'),
     )
@@ -683,7 +1038,7 @@ describe('useListItems — errors roll back the optimistic write', () => {
   })
 
   it('togglePurchased: rolls back on server error', async () => {
-    vi.mocked(api.getListItems).mockResolvedValue([item1] as never)
+    serve({ items: [item1] })
     vi.mocked(api.updateItem).mockRejectedValue(
       new ApiError(422, 'Unprocessable'),
     )
@@ -709,31 +1064,19 @@ describe('useListItems — a read that lands after a write', () => {
     vi.mocked(api.deleteItem).mockResolvedValue(undefined as never)
   })
 
-  function pendingItemsRead() {
-    let resolve!: (items: ListItem[]) => void
-    vi.mocked(api.getListItems).mockReturnValue(
-      new Promise<ListItem[]>((r) => {
-        resolve = r
-      }) as never,
-    )
-    return (first: ListItem = item1) => resolve([first, item2])
-  }
-
-  function seedCache() {
-    localStorage.setItem(
-      'cqs_list_cache_list-1',
-      JSON.stringify({ items: [item1], members: mockRawMembers }),
-    )
-  }
-
-  it('keeps a purchase made while the initial read was in flight', async () => {
-    seedCache()
-    const landRead = pendingItemsRead()
-
+  async function openWithReadInFlight() {
+    await seedCopy()
+    const landRead = holdNextRead()
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
     await waitFor(() => expect(result.current.items).toHaveLength(1))
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
+    return { result, landRead: () => landRead([item1, item2]) }
+  }
+
+  it('keeps a purchase made while the initial read was in flight', async () => {
+    const { result, landRead } = await openWithReadInFlight()
 
     await act(async () => {
       await result.current.togglePurchased('item-1')
@@ -749,18 +1092,12 @@ describe('useListItems — a read that lands after a write', () => {
   })
 
   it('keeps an item added while the initial read was in flight', async () => {
-    seedCache()
-    const landRead = pendingItemsRead()
+    const { result, landRead } = await openWithReadInFlight()
     vi.mocked(api.createItem).mockResolvedValue({
       ...item1,
       id: 'item-3',
       name: 'Huevos',
     } as never)
-
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.items).toHaveLength(1))
 
     await act(async () => {
       await result.current.addItem({
@@ -779,13 +1116,7 @@ describe('useListItems — a read that lands after a write', () => {
   })
 
   it('keeps a removal made while the initial read was in flight', async () => {
-    seedCache()
-    const landRead = pendingItemsRead()
-
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.items).toHaveLength(1))
+    const { result, landRead } = await openWithReadInFlight()
 
     await act(async () => {
       await result.current.removeItem('item-1')
@@ -799,17 +1130,11 @@ describe('useListItems — a read that lands after a write', () => {
   })
 
   it('keeps a price saved while the initial read was in flight', async () => {
-    seedCache()
-    const landRead = pendingItemsRead()
+    const { result, landRead } = await openWithReadInFlight()
     vi.mocked(api.updateItem).mockImplementation(
       async (_token, _list, _id, patch) =>
         ({ ...result.current.items[0], ...patch }) as ListItem,
     )
-
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.items).toHaveLength(1))
 
     await act(async () => {
       await result.current.correctItem('item-1', {
@@ -825,48 +1150,7 @@ describe('useListItems — a read that lands after a write', () => {
     expect(result.current.items.find((i) => i.id === 'item-1')?.price).toBe(1.5)
   })
 
-  it('caches what is on screen, not the read the write raced', async () => {
-    seedCache()
-    const landRead = pendingItemsRead()
-
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.items).toHaveLength(1))
-
-    await act(async () => {
-      await result.current.togglePurchased('item-1')
-    })
-
-    act(() => landRead())
-    await waitFor(() => expect(result.current.items).toHaveLength(2))
-
-    const cached = JSON.parse(
-      localStorage.getItem('cqs_list_cache_list-1') as string,
-    ) as { items: ListItem[]; members: unknown[] }
-    expect(cached.items.find((i) => i.id === 'item-1')?.purchased).toBe(true)
-    expect(cached.members).toHaveLength(1)
-  })
-
-  it('does not cache one list under the key of the next one', async () => {
-    localStorage.removeItem('cqs_list_cache_list-2')
-
-    const { result, rerender } = renderHook(
-      ({ id }) => useListItems(id, mockGetToken, mockShowToast),
-      { initialProps: { id: 'list-1' } },
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    pendingItemsRead()
-    rerender({ id: 'list-2' })
-    await waitFor(() => expect(api.getListItems).toHaveBeenCalledTimes(2))
-
-    expect(localStorage.getItem('cqs_list_cache_list-2')).toBeNull()
-  })
-
   it('does not carry a written item into the list opened next', async () => {
-    localStorage.removeItem('cqs_list_cache_list-2')
-
     const { result, rerender } = renderHook(
       ({ id }) => useListItems(id, mockGetToken, mockShowToast),
       { initialProps: { id: 'list-1' } },
@@ -885,14 +1169,9 @@ describe('useListItems — a read that lands after a write', () => {
       await Promise.resolve()
     })
 
-    let landRead!: (items: ListItem[]) => void
-    vi.mocked(api.getListItems).mockReturnValue(
-      new Promise<ListItem[]>((r) => {
-        landRead = r
-      }) as never,
-    )
+    const landRead = holdNextRead()
     rerender({ id: 'list-2' })
-    await waitFor(() => expect(api.getListItems).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalledTimes(2))
 
     await act(async () => {
       ackUpdate()
@@ -909,27 +1188,19 @@ describe('useListItems — a read that lands after a write', () => {
     await waitFor(() => expect(result.current.items).toHaveLength(1))
 
     expect(result.current.items[0].id).toBe('item-9')
-    const cached = JSON.parse(
-      localStorage.getItem('cqs_list_cache_list-2') as string,
-    ) as { items: ListItem[] }
-    expect(cached.items.map((i) => i.id)).toEqual(['item-9'])
   })
 
   it('reads again when a write raced the read, to pick up what it dropped', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fakeClock()
     try {
-      seedCache()
-      let landRead!: (items: ListItem[]) => void
-      vi.mocked(api.getListItems).mockReturnValue(
-        new Promise<ListItem[]>((r) => {
-          landRead = r
-        }) as never,
-      )
+      await seedCopy()
+      const landRead = holdNextRead()
 
       const { result } = renderHook(() =>
         useListItems('list-1', mockGetToken, mockShowToast),
       )
       await waitFor(() => expect(result.current.items).toHaveLength(1))
+      await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
 
       await act(async () => {
         await result.current.togglePurchased('item-1')
@@ -939,12 +1210,8 @@ describe('useListItems — a read that lands after a write', () => {
       await waitFor(() => expect(result.current.items[0].purchased).toBe(true))
       expect(result.current.items[0].name).toBe('Leche')
 
-      vi.mocked(api.getListItems).mockResolvedValue([
-        { ...item1, name: 'Leche entera', purchased: true },
-      ] as never)
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5000)
-      })
+      serve({ items: [{ ...item1, name: 'Leche entera', purchased: true }] })
+      await nextPoll()
 
       await waitFor(() =>
         expect(result.current.items[0].name).toBe('Leche entera'),
@@ -956,20 +1223,16 @@ describe('useListItems — a read that lands after a write', () => {
   })
 
   it('keeps asking for the re-read when the poll that owed it failed', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fakeClock()
     try {
-      seedCache()
-      let landRead!: (items: ListItem[]) => void
-      vi.mocked(api.getListItems).mockReturnValue(
-        new Promise<ListItem[]>((r) => {
-          landRead = r
-        }) as never,
-      )
+      await seedCopy()
+      const landRead = holdNextRead()
 
       const { result } = renderHook(() =>
         useListItems('list-1', mockGetToken, mockShowToast),
       )
       await waitFor(() => expect(result.current.items).toHaveLength(1))
+      await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
 
       await act(async () => {
         await result.current.togglePurchased('item-1')
@@ -977,18 +1240,12 @@ describe('useListItems — a read that lands after a write', () => {
       await act(async () => landRead([{ ...item1, name: 'Leche entera' }]))
       await waitFor(() => expect(result.current.items[0].purchased).toBe(true))
 
-      vi.mocked(api.getListItems).mockRejectedValue(new Error('Network'))
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5000)
-      })
+      vi.mocked(api.getListChanges).mockRejectedValue(new Error('Network'))
+      await nextPoll()
       expect(result.current.items[0].name).toBe('Leche')
 
-      vi.mocked(api.getListItems).mockResolvedValue([
-        { ...item1, name: 'Leche entera', purchased: true },
-      ] as never)
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5000)
-      })
+      serve({ items: [{ ...item1, name: 'Leche entera', purchased: true }] })
+      await nextPoll()
 
       await waitFor(() =>
         expect(result.current.items[0].name).toBe('Leche entera'),
@@ -999,7 +1256,7 @@ describe('useListItems — a read that lands after a write', () => {
   })
 
   it('reads again when a write settled inside the poll read', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fakeClock()
     try {
       const { result } = renderHook(() =>
         useListItems('list-1', mockGetToken, mockShowToast),
@@ -1018,20 +1275,10 @@ describe('useListItems — a read that lands after a write', () => {
         await Promise.resolve()
       })
 
-      let landPoll!: (items: ListItem[]) => void
-      vi.mocked(api.getListItems).mockReturnValue(
-        new Promise<ListItem[]>((r) => {
-          landPoll = r
-        }) as never,
-      )
-      vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-        updated_at: '2026-01-02T00:00:00',
-      } as never)
+      const landPoll = holdNextRead()
 
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5000)
-      })
-      await waitFor(() => expect(api.getListItems).toHaveBeenCalledTimes(2))
+      await nextPoll()
+      await waitFor(() => expect(api.getListChanges).toHaveBeenCalledTimes(2))
 
       await act(async () => {
         ackUpdate()
@@ -1043,12 +1290,8 @@ describe('useListItems — a read that lands after a write', () => {
       await waitFor(() => expect(result.current.items[0].purchased).toBe(true))
       expect(result.current.items[0].name).toBe('Leche')
 
-      vi.mocked(api.getListItems).mockResolvedValue([
-        { ...item1, name: 'Leche entera', purchased: true },
-      ] as never)
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5000)
-      })
+      serve({ items: [{ ...item1, name: 'Leche entera', purchased: true }] })
+      await nextPoll()
 
       await waitFor(() =>
         expect(result.current.items[0].name).toBe('Leche entera'),
@@ -1059,64 +1302,34 @@ describe('useListItems — a read that lands after a write', () => {
   })
 
   it('a read no write raced asks no second read', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fakeClock()
     try {
       const { result } = renderHook(() =>
         useListItems('list-1', mockGetToken, mockShowToast),
       )
       await waitFor(() => expect(result.current.status).toBe('success'))
 
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5000)
-      })
+      await nextPoll()
 
-      expect(api.getListUpdatedAt).toHaveBeenCalledTimes(2)
-      expect(api.getListItems).toHaveBeenCalledTimes(1)
+      expect(api.getListChanges).toHaveBeenCalledTimes(2)
+      expect(api.getListChanges).toHaveBeenLastCalledWith(
+        mockGetToken,
+        'list-1',
+        `c${server.cursor}`,
+      )
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('does not cache a list whose items belong to another one', async () => {
-    localStorage.setItem(
-      'cqs_list_cache_list-2',
-      JSON.stringify({
-        items: [{ ...item1, id: 'item-8', list_id: 'list-2', name: 'Arroz' }],
-        members: mockRawMembers,
-      }),
-    )
-
-    const { result, rerender } = renderHook(
-      ({ id }) => useListItems(id, mockGetToken, mockShowToast),
-      { initialProps: { id: 'list-1' } },
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-
-    vi.mocked(api.getListItems).mockRejectedValue(new Error('Network'))
-    rerender({ id: 'list-2' })
-    await waitFor(() => expect(result.current.items[0].id).toBe('item-8'))
-
-    localStorage.removeItem('cqs_list_cache_list-1')
-    rerender({ id: 'list-1' })
-    await waitFor(() => expect(api.getListItems).toHaveBeenCalledTimes(3))
-
-    expect(localStorage.getItem('cqs_list_cache_list-1')).toBeNull()
-  })
-
   it('does not duplicate an added item the read already carried', async () => {
-    seedCache()
-    const landRead = pendingItemsRead()
+    const { result, landRead } = await openWithReadInFlight()
     let ackCreate!: (created: ListItem) => void
     vi.mocked(api.createItem).mockReturnValue(
       new Promise<ListItem>((r) => {
         ackCreate = r
       }) as never,
     )
-
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.items).toHaveLength(1))
 
     let add!: Promise<ListItem | null>
     await act(async () => {
@@ -1144,13 +1357,7 @@ describe('useListItems — a read that lands after a write', () => {
   })
 
   it('applies the read when no write raced it', async () => {
-    seedCache()
-    const landRead = pendingItemsRead()
-
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
-    )
-    await waitFor(() => expect(result.current.items).toHaveLength(1))
+    const { result, landRead } = await openWithReadInFlight()
 
     act(() => landRead())
     await waitFor(() => expect(result.current.items).toHaveLength(2))
@@ -1162,7 +1369,7 @@ describe('useListItems — a read that lands after a write', () => {
 })
 
 describe('useListItems — a poll that lands after a write settles', () => {
-  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  beforeEach(() => fakeClock())
   afterEach(() => vi.useRealTimers())
 
   it('keeps a purchase acknowledged while the poll was in flight', async () => {
@@ -1185,20 +1392,10 @@ describe('useListItems — a poll that lands after a write settles', () => {
     })
     expect(result.current.items[0].purchased).toBe(true)
 
-    let landPoll!: (items: ListItem[]) => void
-    vi.mocked(api.getListItems).mockReturnValue(
-      new Promise<ListItem[]>((r) => {
-        landPoll = r
-      }) as never,
-    )
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
+    const landPoll = holdNextRead()
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
-    })
-    await waitFor(() => expect(api.getListItems).toHaveBeenCalledTimes(2))
+    await nextPoll()
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalledTimes(2))
 
     await act(async () => {
       ackUpdate()
@@ -1217,7 +1414,7 @@ describe('useListItems — a poll that lands after a write settles', () => {
 describe('useListItems — offline guard', () => {
   beforeEach(() => {
     reportRequestOutcome(true)
-    vi.mocked(api.getListItems).mockResolvedValue([item1] as never)
+    serve({ items: [item1] })
     vi.mocked(api.createItem).mockClear()
     vi.mocked(api.updateItem).mockClear()
   })
@@ -1309,15 +1506,17 @@ describe('useListItems — list-gone suspicion', () => {
   })
 
   it('a new price drops «Antes» at once, and a cleared one its store too', async () => {
-    vi.mocked(api.getListItems).mockResolvedValue([
-      {
-        ...item1,
-        price: 8.82,
-        price_per: 'KILOGRAM',
-        price_before: 12.6,
-        price_store: 'Lidl',
-      },
-    ])
+    serve({
+      items: [
+        {
+          ...item1,
+          price: 8.82,
+          price_per: 'KILOGRAM',
+          price_before: 12.6,
+          price_store: 'Lidl',
+        },
+      ],
+    })
     vi.mocked(api.updateItem).mockImplementation(() => new Promise(() => {}))
     const { result } = renderWithSuspect()
     await waitFor(() => expect(result.current.status).toBe('success'))
@@ -1366,23 +1565,38 @@ describe('useListItems — list-gone suspicion', () => {
     expect(onListSuspect).not.toHaveBeenCalled()
   })
 
+  it.each([403, 404])('reports a %i when the list opens', async (status) => {
+    vi.mocked(api.getListChanges).mockRejectedValue(apiError(status))
+    const { result } = renderWithSuspect()
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    expect(onListSuspect).toHaveBeenCalledTimes(1)
+  })
+
+  it('a failed delete puts the line back, says so and reports a 404', async () => {
+    vi.mocked(api.deleteItem).mockRejectedValue(apiError(404))
+    const { result } = renderWithSuspect()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await act(() => result.current.removeItem('item-1'))
+    expect(result.current.items).toEqual([item1])
+    expect(mockShowToast).toHaveBeenCalledWith(
+      'No se pudo eliminar el producto',
+    )
+    expect(onListSuspect).toHaveBeenCalledTimes(1)
+  })
+
   it('reports a typed 404 from the poll, not a poll blip', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fakeClock()
     const { result } = renderWithSuspect()
     await waitFor(() => expect(result.current.status).toBe('success'))
 
-    vi.mocked(api.getListUpdatedAt).mockRejectedValueOnce(
+    vi.mocked(api.getListChanges).mockRejectedValueOnce(
       new TypeError('Failed to fetch'),
     )
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
-    })
+    await nextPoll()
     expect(onListSuspect).not.toHaveBeenCalled()
 
-    vi.mocked(api.getListUpdatedAt).mockRejectedValueOnce(apiError(404))
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
-    })
+    vi.mocked(api.getListChanges).mockRejectedValueOnce(apiError(404))
+    await nextPoll()
     expect(onListSuspect).toHaveBeenCalledTimes(1)
     vi.useRealTimers()
   })
@@ -1393,7 +1607,7 @@ describe('useListItems — correctItem', () => {
 
   beforeEach(() => {
     reportRequestOutcome(true)
-    vi.mocked(api.getListItems).mockResolvedValue([item1] as never)
+    serve({ items: [item1] })
   })
 
   it('paints the patch, then the server answer that may fill more', async () => {
@@ -1429,13 +1643,15 @@ describe('useListItems — correctItem', () => {
   })
 
   it('paints a picked category as a typed one until the server answers', async () => {
-    vi.mocked(api.getListItems).mockResolvedValue([
-      {
-        ...item1,
-        category: { id: 'en:milks', name: 'Leches' },
-        category_source: 'ai',
-      },
-    ] as never)
+    serve({
+      items: [
+        {
+          ...item1,
+          category: { id: 'en:milks', name: 'Leches' },
+          category_source: 'ai',
+        },
+      ],
+    })
     vi.mocked(api.updateItem).mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
@@ -1457,13 +1673,15 @@ describe('useListItems — correctItem', () => {
       { id: 'en:waters', name: 'Aguas' },
     ])
     await loadCategories(mockGetToken)
-    vi.mocked(api.getListItems).mockResolvedValue([
-      {
-        ...item1,
-        category: { id: 'en:milks', name: 'Leches' },
-        category_source: 'ai',
-      },
-    ] as never)
+    serve({
+      items: [
+        {
+          ...item1,
+          category: { id: 'en:milks', name: 'Leches' },
+          category_source: 'ai',
+        },
+      ],
+    })
     vi.mocked(api.updateItem).mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
@@ -1584,7 +1802,7 @@ describe('useListItems — correctItem', () => {
 
 describe('useListItems — shared refresh', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fakeClock()
     reportRequestOutcome(true)
   })
 
@@ -1609,23 +1827,23 @@ describe('useListItems — shared refresh', () => {
     return { result, statuses }
   }
 
-  const tick = () =>
-    act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
-    })
-
   it('refreshes the stack when the poll sees a change, and only then', async () => {
     const refreshStack = vi.fn(async () => {})
     await renderWithStack(refreshStack)
-    await tick()
+    await nextPoll()
     expect(refreshStack).not.toHaveBeenCalled()
 
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    await tick()
+    serve()
+    await nextPoll()
     expect(refreshStack).toHaveBeenCalledTimes(1)
-    await tick()
+    await nextPoll()
+    expect(refreshStack).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refresh reads the stack even when the list did not change', async () => {
+    const refreshStack = vi.fn(async () => {})
+    const { result } = await renderWithStack(refreshStack)
+    await act(() => result.current.refresh())
     expect(refreshStack).toHaveBeenCalledTimes(1)
   })
 
@@ -1634,12 +1852,10 @@ describe('useListItems — shared refresh', () => {
     refreshStack.mockRejectedValueOnce(new Error('Network'))
     refreshStack.mockResolvedValue(undefined)
     await renderWithStack(refreshStack)
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    await tick()
-    await tick()
-    await tick()
+    serve()
+    await nextPoll()
+    await nextPoll()
+    await nextPoll()
     expect(refreshStack).toHaveBeenCalledTimes(2)
   })
 
@@ -1651,56 +1867,31 @@ describe('useListItems — shared refresh', () => {
     )
     refreshStack.mockResolvedValue(undefined)
     await renderWithStack(refreshStack)
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    await tick()
-    await tick()
+    serve()
+    await nextPoll()
+    await nextPoll()
     expect(refreshStack).toHaveBeenCalledTimes(1)
 
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-03T00:00:00',
-    } as never)
+    serve()
     await act(async () => land())
-    await tick()
+    await nextPoll()
     expect(refreshStack).toHaveBeenCalledTimes(2)
   })
 
-  it('a tick waits for the items when the stack read failed first', async () => {
-    const refreshStack = vi.fn<() => Promise<void>>()
-    refreshStack.mockRejectedValueOnce(new Error('Network'))
-    refreshStack.mockResolvedValue(undefined)
-    await renderWithStack(refreshStack)
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    let land: () => void = () => {}
-    vi.mocked(api.getListItems).mockClear()
-    vi.mocked(api.getListItems).mockImplementationOnce(
-      () => new Promise((resolve) => (land = () => resolve([] as never))),
-    )
-    await tick()
-    await tick()
-    expect(api.getListItems).toHaveBeenCalledTimes(1)
-
-    await act(async () => land())
-    await tick()
-    expect(api.getListItems).toHaveBeenCalledTimes(2)
-  })
-
-  it('a tick waits for the items when the stores read failed first', async () => {
+  it('a tick waits for a slow read of the changes', async () => {
     await renderWithStack(vi.fn(async () => {}))
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    vi.mocked(api.getListStores).mockRejectedValueOnce(new Error('Network'))
-    vi.mocked(api.getListItems).mockClear()
-    vi.mocked(api.getListItems).mockImplementationOnce(
-      () => new Promise(() => {}),
-    )
-    await tick()
-    await tick()
-    expect(api.getListItems).toHaveBeenCalledTimes(1)
+    const landRead = holdNextRead()
+    vi.mocked(api.getListChanges).mockClear()
+    await nextPoll()
+    await nextPoll()
+    expect(api.getListChanges).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      landRead([])
+      await waitForStorage()
+    })
+    await nextPoll()
+    expect(api.getListChanges).toHaveBeenCalledTimes(2)
   })
 
   it('a tick still waits for a slow poll after a forced refresh lands', async () => {
@@ -1708,17 +1899,13 @@ describe('useListItems — shared refresh', () => {
     refreshStack.mockImplementationOnce(() => new Promise(() => {}))
     refreshStack.mockResolvedValue(undefined)
     const { result } = await renderWithStack(refreshStack)
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    await tick()
+    serve()
+    await nextPoll()
     await act(async () => result.current.refresh())
     expect(refreshStack).toHaveBeenCalledTimes(2)
 
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-03T00:00:00',
-    } as never)
-    await tick()
+    serve()
+    await nextPoll()
     expect(refreshStack).toHaveBeenCalledTimes(2)
   })
 
@@ -1727,10 +1914,8 @@ describe('useListItems — shared refresh', () => {
     refreshStack.mockImplementationOnce(() => new Promise(() => {}))
     refreshStack.mockResolvedValue(undefined)
     await renderWithStack(refreshStack)
-    vi.mocked(api.getListUpdatedAt).mockResolvedValue({
-      updated_at: '2026-01-02T00:00:00',
-    } as never)
-    for (let i = 0; i < 8; i++) await tick()
+    serve()
+    for (let i = 0; i < 8; i++) await nextPoll()
     expect(refreshStack).toHaveBeenCalledTimes(2)
   })
 
@@ -1746,29 +1931,77 @@ describe('useListItems — shared refresh', () => {
       }),
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
-    await tick()
-    await tick()
+    await nextPoll()
+    await nextPoll()
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
-  it('the poll reads nothing behind the error screen', async () => {
-    vi.mocked(api.getListItems).mockRejectedValue(new Error('Network'))
+  it('the poll opens the list by itself once the server answers', async () => {
+    vi.mocked(api.getListChanges).mockRejectedValue(new Error('Network'))
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast),
     )
     await waitFor(() => expect(result.current.status).toBe('error'))
-    vi.mocked(api.getListItems).mockClear()
-    await tick()
-    expect(api.getListItems).not.toHaveBeenCalled()
+    await nextPoll()
+    expect(result.current.status).toBe('error')
+    serve()
+    await nextPoll()
+    expect(result.current.status).toBe('success')
+    expect(result.current.items).toEqual([item1])
+  })
+
+  it('a first read that fails late does not hide what a refresh brought', async () => {
+    let failFirst!: (err: Error) => void
+    vi.mocked(api.getListChanges).mockImplementationOnce(
+      () => new Promise((_, reject) => (failFirst = reject)),
+    )
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
+    await act(() => result.current.refresh())
+    expect(result.current.status).toBe('success')
+    await act(async () => failFirst(new Error('Network')))
+    expect(result.current.status).toBe('success')
+    expect(result.current.items).toEqual([item1])
+  })
+
+  it('opens and polls when the database never answers', async () => {
+    fakeClock()
+    const get = vi
+      .spyOn(IDBObjectStore.prototype, 'get')
+      .mockImplementation(() => ({}) as IDBRequest)
+    onTestFinished(() => {
+      get.mockRestore()
+      vi.useRealTimers()
+    })
+    const refreshStack = vi.fn(async () => {})
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
+        refresh: refreshStack,
+        needsRefresh: () => false,
+      }),
+    )
+    const wait = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms)
+      })
+    await wait(4000)
+    expect(result.current.status).toBe('success')
+    expect(result.current.items).toEqual([item1])
+
+    serve({ items: [item1, item2] })
+    await wait(10_000)
+    expect(result.current.items).toEqual([item1, item2])
+    const reads = refreshStack.mock.calls.length
+    await wait(20_000)
+    expect(refreshStack).toHaveBeenCalledTimes(reads)
   })
 
   it('never goes back to loading on a refresh, even with no local cache', async () => {
     const { result, statuses } = await renderWithStack(vi.fn(async () => {}))
-    localStorage.removeItem('cqs_list_cache_list-1')
     statuses.length = 0
-    vi.mocked(api.getListItems).mockResolvedValue([
-      { ...item1, name: 'Leche entera' },
-    ] as never)
+    serve({ items: [{ ...item1, name: 'Leche entera' }] })
 
     await act(() => result.current.refresh())
 
@@ -1777,7 +2010,7 @@ describe('useListItems — shared refresh', () => {
   })
 
   it('retry reads the list and the stack again after a failed open', async () => {
-    vi.mocked(api.getListItems).mockRejectedValueOnce(new Error('Network'))
+    vi.mocked(api.getListChanges).mockRejectedValueOnce(new Error('Network'))
     const refreshStack = vi.fn(async () => {})
     const { result } = renderHook(() =>
       useListItems('list-1', mockGetToken, mockShowToast, undefined, {
@@ -1798,16 +2031,13 @@ describe('useListItems — shared refresh', () => {
       { initialProps: { id: 'list-1' } },
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
-    let landOld: (items: ListItem[]) => void = () => {}
-    vi.mocked(api.getListItems).mockImplementationOnce(
-      () => new Promise((resolve) => (landOld = resolve)) as never,
-    )
+    const landOld = holdNextRead()
     let old: Promise<void> = Promise.resolve()
     await act(async () => {
       old = result.current.refresh()
     })
     const other = { ...item1, id: 'item-9', list_id: 'list-9' }
-    vi.mocked(api.getListItems).mockResolvedValue([other] as never)
+    serve({ items: [other] })
     rerender({ id: 'list-9' })
     await waitFor(() => expect(result.current.items).toEqual([other]))
     await act(async () => {
@@ -1815,22 +2045,16 @@ describe('useListItems — shared refresh', () => {
       await old
     })
     expect(result.current.items).toEqual([other])
-    localStorage.removeItem('cqs_list_cache_list-9')
   })
 
   it('an older read that lands last does not undo a newer one', async () => {
     const { result } = await renderWithStack(vi.fn(async () => {}))
-    let landOld: (items: ListItem[]) => void = () => {}
-    vi.mocked(api.getListItems).mockImplementationOnce(
-      () => new Promise((resolve) => (landOld = resolve)) as never,
-    )
+    const landOld = holdNextRead()
     let old: Promise<void> = Promise.resolve()
     await act(async () => {
       old = result.current.refresh()
     })
-    vi.mocked(api.getListItems).mockResolvedValue([
-      { ...item1, name: 'Nueva' },
-    ] as never)
+    serve({ items: [{ ...item1, name: 'Nueva' }] })
     await act(() => result.current.refresh())
     await act(async () => {
       landOld([item1])
@@ -1852,7 +2076,7 @@ describe('useListItems — rebuyItem', () => {
 
   beforeEach(() => {
     reportRequestOutcome(true)
-    vi.mocked(api.getListItems).mockResolvedValue([item1, bought] as never)
+    serve({ items: [item1, bought] })
   })
 
   afterEach(() => {
@@ -1900,10 +2124,7 @@ describe('useListItems — rebuyItem', () => {
   it('keeps the line when a read from before the re-buy lands after it', async () => {
     vi.mocked(api.rebuyPurchaseItem).mockResolvedValue(line)
     const { result } = await renderReady()
-    let landRead: (items: ListItem[]) => void = () => {}
-    vi.mocked(api.getListItems).mockImplementationOnce(
-      () => new Promise((resolve) => (landRead = resolve)) as never,
-    )
+    const landRead = holdNextRead()
     let read: Promise<void> = Promise.resolve()
     await act(async () => {
       read = result.current.refresh()

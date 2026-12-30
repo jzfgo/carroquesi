@@ -25,8 +25,8 @@ real coverage had narrowed to item-level writes.
 ## Decision
 
 While the backend is unreachable the app is read-only. A fixed band
-overlays the top of every screen; the cached list stays visible; every
-mutation is refused up front with a toast. No write is queued or replayed.
+overlays the top of every screen; the copy of the list on the device stays
+visible; every mutation is refused up front with a toast. No write is queued or replayed.
 
 Connectivity is judged from evidence, last signal wins: browser
 online/offline events, plus the outcome of every request through
@@ -43,9 +43,13 @@ disconnects still arrive through the browser event. The store is module state
 
 - Ticking items off in a supermarket with no signal no longer works. This
   was the queue's strongest scenario and is knowingly given up.
-- One write outcome pair (applied / rolled back). `markWritten` and
+- One write outcome pair (applied / rolled back). `startWrite`, `settleWrite` and
   `reconcileItems` stay — they guard online read-write races, which exist
   regardless of the queue.
+- The list on screen offline is the copy in IndexedDB (`lib/listStore.ts`). It
+  holds the full history, and only what the server confirmed. The browser may
+  delete it, although the app asks for persistent storage. A missing copy is a
+  first download, which needs the network.
 - Reconnect needs no special handling: polling re-syncs within one tick.
 - An offline cold start cannot ask the backend who the user is, though
   Firebase still knows they are signed in. `lib/cachedUser.ts` keeps the

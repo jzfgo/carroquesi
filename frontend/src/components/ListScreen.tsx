@@ -33,6 +33,7 @@ import { isTripOpen } from '../lib/isTripOpen'
 import { computeCostSummary, tripDateInput } from '../lib/itemCost'
 import type { ItemDraft } from '../lib/itemDraft'
 import { archive, ARCHIVE_COPY, unarchive } from '../lib/listArchive'
+import { deleteListCopy } from '../lib/listStore'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { countPdfPages } from '../lib/pdfPages'
@@ -94,7 +95,7 @@ interface Props {
   onArchived?: (wasDefault: boolean) => void
   onUnarchived?: () => void
   onBack?: () => void
-  onListGone?: (reason: 'not_found' | 'forbidden') => void
+  onListGone?: (listId: string, reason: 'not_found' | 'forbidden') => void
 }
 
 type EanLookupState =
@@ -176,11 +177,11 @@ export function ListScreen({
       return false
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
-        onListGone('not_found')
+        onListGone(listId, 'not_found')
         return true
       }
       if (err instanceof ApiError && err.status === 403) {
-        onListGone('forbidden')
+        onListGone(listId, 'forbidden')
         return true
       }
       return false
@@ -247,10 +248,12 @@ export function ListScreen({
       }
       try {
         await deleteList(getToken, listId)
+        void deleteListCopy(listId)
         setMenuOpen(false)
         onBack?.()
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
+          void deleteListCopy(listId)
           setMenuOpen(false)
           onBack?.()
           return
@@ -1166,7 +1169,10 @@ export function ListScreen({
           onDefaultLocked={() =>
             setToast('Para cambiarla, marca otra lista como predeterminada')
           }
-          onLeftList={() => onBack?.()}
+          onLeftList={() => {
+            void deleteListCopy(listId)
+            onBack?.()
+          }}
           onListSuspect={() => void confirmListGone()}
           onReceiptScan={
             isEnabled(FLAGS.AI_RECEIPT_SCANNING)

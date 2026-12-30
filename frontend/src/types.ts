@@ -20,7 +20,7 @@ export type PriceHistoryResponse = Omit<
   S['PriceHistoryResponse'],
   'entries'
 > & { entries: PriceHistoryEntry[] }
-export type ListUpdatedAt = S['ListUpdatedAtRead']
+export type ListChanges = S['ListChangesRead']
 export type PurchaseRead = Required<S['PurchaseRead']>
 export type PurchaseReceipt = S['PurchaseReceipt']
 export type PurchaseSummary = Required<
