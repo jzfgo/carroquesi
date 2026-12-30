@@ -95,7 +95,7 @@ interface Props {
   onArchived?: (wasDefault: boolean) => void
   onUnarchived?: () => void
   onBack?: () => void
-  onListGone?: (reason: 'not_found' | 'forbidden') => void
+  onListGone?: (listId: string, reason: 'not_found' | 'forbidden') => void
 }
 
 type EanLookupState =
@@ -177,11 +177,11 @@ export function ListScreen({
       return false
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
-        onListGone('not_found')
+        onListGone(listId, 'not_found')
         return true
       }
       if (err instanceof ApiError && err.status === 403) {
-        onListGone('forbidden')
+        onListGone(listId, 'forbidden')
         return true
       }
       return false

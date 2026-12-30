@@ -1,6 +1,14 @@
 import { IDBFactory } from 'fake-indexeddb'
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import type { ListChanges, ListItem } from '../types'
 import type * as ListCopyModule from './listCopy'
 import type * as ListStoreModule from './listStore'
@@ -340,6 +348,110 @@ describe('with no storage', () => {
     vi.stubGlobal('indexedDB', working)
     await save(tab, null, whole('c1'))
     expect(names(await tab.loadListCopy('l1'))).toEqual(['leche', 'pan'])
+  })
+})
+
+describe('a database that does not answer', () => {
+  function holdNextOpen() {
+    const real = indexedDB.open.bind(indexedDB)
+    let release!: () => void
+    const held = { result: undefined } as unknown as IDBOpenDBRequest
+    vi.spyOn(indexedDB, 'open').mockImplementationOnce((name, version) => {
+      release = () => {
+        const request = real(name, version)
+        const pass = (event: 'onupgradeneeded' | 'onsuccess') => () => {
+          Object.assign(held, { result: request.result })
+          held[event]?.({} as IDBVersionChangeEvent)
+        }
+        request.onupgradeneeded = pass('onupgradeneeded')
+        request.onsuccess = pass('onsuccess')
+      }
+      return held
+    })
+    return () => release()
+  }
+
+  const fakeClock = () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+  }
+
+  it('stops waiting, and a save nobody waits for never lands', async () => {
+    fakeClock()
+    const release = holdNextOpen()
+    const tab = await openTab()
+    const loading = tab.loadListCopy('l1')
+    const saving = save(tab, null, whole('c1'))
+    const storing = tab.storeConfirmedLine('l1', 'c1', 'pan', null)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(await loading).toBeNull()
+    const { next, kept } = await saving
+    expect(kept).toBe(next)
+    await storing
+
+    release()
+    expect(await tab.loadListCopy('l1')).toBeNull()
+    expect(await storedKeys()).toEqual([])
+    await save(tab, null, whole('c2'))
+    expect((await tab.loadListCopy('l1'))?.cursor).toBe('c2')
+  })
+
+  it('still cleans up when it answers late', async () => {
+    await save(await openTab(), null, whole('c1'))
+    fakeClock()
+    const release = holdNextOpen()
+    const tab = await openTab()
+    const cleaning = tab.clearListCopies()
+    await vi.advanceTimersByTimeAsync(60_000)
+    release()
+    await cleaning
+    expect(await storedKeys()).toEqual([])
+  })
+
+  it('gives up on a transaction that hangs, and undoes what it wrote', async () => {
+    fakeClock()
+    const tab = await openTab()
+    const { next: base } = await save(tab, null, whole('c1'))
+    const get = vi
+      .spyOn(IDBObjectStore.prototype, 'get')
+      .mockImplementationOnce(() => ({}) as IDBRequest)
+    const abort = vi.spyOn(IDBTransaction.prototype, 'abort')
+    onTestFinished(() => {
+      get.mockRestore()
+      abort.mockRestore()
+    })
+    const saving = save(tab, 'c1', answer('c2'), base)
+    await vi.waitFor(() => expect(get).toHaveBeenCalled())
+    await vi.advanceTimersByTimeAsync(1500)
+    const { next, kept } = await saving
+    expect(kept).toBe(next)
+    expect(abort).toHaveBeenCalled()
+    expect((await tab.loadListCopy('l1'))?.cursor).toBe('c1')
+  })
+})
+
+describe('a connection that died with no event', () => {
+  async function tabWithDeadConnection() {
+    const tab = await openTab()
+    await save(tab, null, whole('c1'))
+    const transaction = vi
+      .spyOn(IDBDatabase.prototype, 'transaction')
+      .mockImplementationOnce(() => {
+        throw new DOMException('closing', 'InvalidStateError')
+      })
+    onTestFinished(() => transaction.mockRestore())
+    return tab
+  }
+
+  it('is opened again to read a copy', async () => {
+    const tab = await tabWithDeadConnection()
+    expect((await tab.loadListCopy('l1'))?.cursor).toBe('c1')
+  })
+
+  it('is opened again to clean up', async () => {
+    const tab = await tabWithDeadConnection()
+    await tab.clearListCopies()
+    expect(await storedKeys()).toEqual([])
   })
 })
 

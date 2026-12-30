@@ -2010,7 +2010,9 @@ describe('the list stops being the reader’s after mount', () => {
     })
 
     expect(api.getList).toHaveBeenCalledWith(mockGetToken, 'l1')
-    await waitFor(() => expect(onListGone).toHaveBeenCalledWith('not_found'))
+    await waitFor(() =>
+      expect(onListGone).toHaveBeenCalledWith('l1', 'not_found'),
+    )
   })
 
   it('reports forbidden when the re-read answers 403', async () => {
@@ -2029,7 +2031,9 @@ describe('the list stops being the reader’s after mount', () => {
       suspectFromHook()()
     })
 
-    await waitFor(() => expect(onListGone).toHaveBeenCalledWith('forbidden'))
+    await waitFor(() =>
+      expect(onListGone).toHaveBeenCalledWith('l1', 'forbidden'),
+    )
   })
 
   it('one odd answer does not evict when the re-read lands clean', async () => {
@@ -2157,7 +2161,9 @@ describe('the list stops being the reader’s after mount', () => {
     fireEvent.click(screen.getByRole('button', { name: /eliminar lista/i }))
     fireEvent.click(screen.getByRole('button', { name: /sí, eliminar/i }))
 
-    await waitFor(() => expect(onListGone).toHaveBeenCalledWith('forbidden'))
+    await waitFor(() =>
+      expect(onListGone).toHaveBeenCalledWith('l1', 'forbidden'),
+    )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -2216,7 +2222,9 @@ describe('the list stops being the reader’s after mount', () => {
     fireEvent.click(screen.getByRole('button', { name: /miembros/i }))
     fireEvent.click(screen.getByText('Sospechar (mock)'))
 
-    await waitFor(() => expect(onListGone).toHaveBeenCalledWith('not_found'))
+    await waitFor(() =>
+      expect(onListGone).toHaveBeenCalledWith('l1', 'not_found'),
+    )
   })
 })
 

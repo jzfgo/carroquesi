@@ -5,15 +5,18 @@ const DATABASE = 'cqs_lists'
 const COPY_VERSION = 1
 const LISTS = 'lists'
 const ROWS = 'rows'
+const TIME_LIMIT_MS = 1500
 
 type StoredList = Pick<ListCopy, 'cursor' | 'header'>
+type Work<T> = (tx: IDBTransaction) => Promise<T>
 type Kind = keyof ReturnType<typeof keyedRows>
 
 let connection: Promise<IDBDatabase> | null = null
 let cleanups = 0
 
 function connect(): Promise<IDBDatabase> {
-  connection ??= new Promise((resolve, reject) => {
+  if (connection) return connection
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE, COPY_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
@@ -33,9 +36,12 @@ function connect(): Promise<IDBDatabase> {
       resolve(db)
     }
     request.onerror = () => reject(request.error)
-    request.onblocked = () => reject(new Error('blocked by another tab'))
   })
-  return connection
+  connection = opening
+  opening.catch(() => {
+    connection = null
+  })
+  return opening
 }
 
 function resultOf<T>(request: IDBRequest<T>): Promise<T> {
@@ -52,25 +58,63 @@ function endOf(tx: IDBTransaction): Promise<void> {
   })
 }
 
+async function begin(mode: IDBTransactionMode): Promise<IDBTransaction> {
+  const db = await connect()
+  try {
+    return db.transaction([LISTS, ROWS], mode)
+  } catch {
+    connection = null
+    return (await connect()).transaction([LISTS, ROWS], mode)
+  }
+}
+
+async function finish<T>(tx: IDBTransaction, work: Work<T>): Promise<T> {
+  const [result] = await Promise.all([
+    work(tx).catch((err: unknown) => {
+      tx.abort()
+      throw err
+    }),
+    endOf(tx),
+  ])
+  return result
+}
+
 async function transact<T>(
   mode: IDBTransactionMode,
-  work: (tx: IDBTransaction) => Promise<T>,
+  work: Work<T>,
 ): Promise<T> {
+  return finish(await begin(mode), work)
+}
+
+function giveUp(tx: IDBTransaction): void {
+  connection = null
   try {
-    const db = await connect()
-    const tx = db.transaction([LISTS, ROWS], mode)
-    const [result] = await Promise.all([
-      work(tx).catch((err: unknown) => {
-        tx.abort()
-        throw err
-      }),
-      endOf(tx),
-    ])
-    return result
-  } catch (err) {
-    connection = null
-    throw err
+    tx.abort()
+  } catch {
+    return
   }
+}
+
+function transactInTime<T>(
+  mode: IDBTransactionMode,
+  work: Work<T>,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let started: IDBTransaction | null = null
+    let isLate = false
+    const timer = setTimeout(() => {
+      isLate = true
+      reject(new Error('the database did not answer in time'))
+      if (started) giveUp(started)
+    }, TIME_LIMIT_MS)
+    transact(mode, async (tx) => {
+      if (isLate) throw new Error('nobody waits for this any more')
+      started = tx
+      return work(tx)
+    })
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer))
+  })
 }
 
 function rowsOfList(listId: string): IDBKeyRange {
@@ -143,7 +187,7 @@ async function askToPersist(): Promise<void> {
 
 export async function loadListCopy(listId: string): Promise<ListCopy | null> {
   try {
-    return await transact('readonly', (tx) => readCopy(tx, listId))
+    return await transactInTime('readonly', (tx) => readCopy(tx, listId))
   } catch {
     return null
   }
@@ -157,7 +201,7 @@ export function listCopyWriter(listId: string) {
     next: ListCopy,
   ): Promise<ListCopy | null> => {
     try {
-      return await transact('readwrite', async (tx) => {
+      return await transactInTime('readwrite', async (tx) => {
         if (cleanups !== cleanupsBefore) return next
         const stored = await readStoredList(tx, listId)
         if ((stored?.cursor ?? null) === since) {
@@ -180,7 +224,7 @@ export async function storeConfirmedLine(
   line: ListItem | null,
 ): Promise<void> {
   try {
-    await transact('readwrite', async (tx) => {
+    await transactInTime('readwrite', async (tx) => {
       const stored = await readStoredList(tx, listId)
       if (!stored || stored.cursor !== cursor) return
       const key = [listId, 'items', itemId]

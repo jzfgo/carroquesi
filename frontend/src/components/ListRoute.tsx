@@ -14,17 +14,19 @@ export function ListRoute() {
   const navigate = useNavigate()
   const { getToken } = useAuth()
   const [list, setList] = useState<ApiList | null>(null)
-  const [error, setError] = useState<
-    'not_found' | 'forbidden' | 'offline' | 'unknown' | null
-  >(null)
+  const [failure, setFailure] = useState<{
+    listId: string
+    reason: 'not_found' | 'forbidden' | 'offline' | 'unknown'
+  } | null>(null)
+  const error = failure?.listId === id ? failure?.reason : undefined
   usePageTitle(list?.name ?? undefined)
 
   const loseList = useCallback(
-    (reason: 'not_found' | 'forbidden') => {
-      if (id) void deleteListCopy(id)
-      setError(reason)
+    (listId: string, reason: 'not_found' | 'forbidden') => {
+      void deleteListCopy(listId)
+      setFailure({ listId, reason })
     },
-    [id],
+    [],
   )
 
   useEffect(() => {
@@ -36,11 +38,15 @@ export function ListRoute() {
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        if (err instanceof ApiError && err.status === 404) loseList('not_found')
+        if (err instanceof ApiError && err.status === 404)
+          loseList(id, 'not_found')
         else if (err instanceof ApiError && err.status === 403)
-          loseList('forbidden')
-        else if (isNetworkError(err)) setError('offline')
-        else setError('unknown')
+          loseList(id, 'forbidden')
+        else
+          setFailure({
+            listId: id,
+            reason: isNetworkError(err) ? 'offline' : 'unknown',
+          })
       })
     return () => {
       cancelled = true

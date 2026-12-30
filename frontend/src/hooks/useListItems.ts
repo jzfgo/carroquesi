@@ -193,7 +193,10 @@ export function useListItems(
     const kept = await saveCopy(since, answer, next)
     if (!isStale()) {
       copy.current = kept
-      if (kept !== next) screenIsBehind.current = true
+      if (kept !== next) {
+        screenIsBehind.current = true
+        stackWanted.current += 1
+      }
     }
     return changed
   }, [listId, getToken, paint])

@@ -1,6 +1,14 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import * as api from '../lib/api'
 import { ApiError } from '../lib/api'
 import { loadCategories } from '../lib/categories'
@@ -772,24 +780,26 @@ describe('useListItems — the stored copy', () => {
   })
 
   it('takes the copy another tab left, and asks from its cursor', async () => {
+    const refreshStack = vi.fn(async () => {})
+    fakeClock()
+    onTestFinished(() => void vi.useRealTimers())
     const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast),
+      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
+        refresh: refreshStack,
+        needsRefresh: () => false,
+      }),
     )
     await waitFor(async () => expect(await storedItems()).toEqual([item1]))
     const mine = `c${server.cursor}`
     const theirs = wholeList([item1, item2], 'from-other-tab')
     await listCopyWriter('list-1')(mine, theirs, applyChanges(null, theirs))
 
-    const landRead = holdNextRead()
-    let refresh!: Promise<void>
-    act(() => {
-      refresh = result.current.refresh()
-    })
-    await act(async () => {
-      landRead([item1])
-      await refresh
-    })
+    vi.mocked(api.getListChanges).mockResolvedValueOnce(
+      wholeList([item1], mine),
+    )
+    await nextPoll()
     expect(result.current.items).toEqual([item1])
+    expect(refreshStack).toHaveBeenCalledTimes(1)
     expect(await loadListCopy('list-1')).toMatchObject({
       cursor: 'from-other-tab',
     })
@@ -797,13 +807,15 @@ describe('useListItems — the stored copy', () => {
     vi.mocked(api.getListChanges).mockImplementation(
       async (_token, _list, since) => nothingNew(since),
     )
-    await act(() => result.current.refresh())
+    await nextPoll()
     expect(api.getListChanges).toHaveBeenLastCalledWith(
       mockGetToken,
       'list-1',
       'from-other-tab',
     )
     expect(result.current.items).toEqual([item1, item2])
+    await nextPoll()
+    expect(refreshStack).toHaveBeenCalledTimes(1)
   })
 
   it('moves the cursor on again once every write has settled', async () => {
@@ -1936,6 +1948,54 @@ describe('useListItems — shared refresh', () => {
     await nextPoll()
     expect(result.current.status).toBe('success')
     expect(result.current.items).toEqual([item1])
+  })
+
+  it('a first read that fails late does not hide what a refresh brought', async () => {
+    let failFirst!: (err: Error) => void
+    vi.mocked(api.getListChanges).mockImplementationOnce(
+      () => new Promise((_, reject) => (failFirst = reject)),
+    )
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast),
+    )
+    await waitFor(() => expect(api.getListChanges).toHaveBeenCalled())
+    await act(() => result.current.refresh())
+    expect(result.current.status).toBe('success')
+    await act(async () => failFirst(new Error('Network')))
+    expect(result.current.status).toBe('success')
+    expect(result.current.items).toEqual([item1])
+  })
+
+  it('opens and polls when the database never answers', async () => {
+    fakeClock()
+    const get = vi
+      .spyOn(IDBObjectStore.prototype, 'get')
+      .mockImplementation(() => ({}) as IDBRequest)
+    onTestFinished(() => {
+      get.mockRestore()
+      vi.useRealTimers()
+    })
+    const refreshStack = vi.fn(async () => {})
+    const { result } = renderHook(() =>
+      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
+        refresh: refreshStack,
+        needsRefresh: () => false,
+      }),
+    )
+    const wait = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms)
+      })
+    await wait(4000)
+    expect(result.current.status).toBe('success')
+    expect(result.current.items).toEqual([item1])
+
+    serve({ items: [item1, item2] })
+    await wait(10_000)
+    expect(result.current.items).toEqual([item1, item2])
+    const reads = refreshStack.mock.calls.length
+    await wait(20_000)
+    expect(refreshStack).toHaveBeenCalledTimes(reads)
   })
 
   it('never goes back to loading on a refresh, even with no local cache', async () => {
