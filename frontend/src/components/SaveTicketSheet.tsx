@@ -304,11 +304,6 @@ export function SaveTicketSheet({
           <div className="modal-sheet__body">
             <div className="save-sheet__head">
               <h2 className="save-sheet__title">{title}</h2>
-              <p className="save-sheet__subtitle">
-                {trip
-                  ? 'Cambia la tienda, la fecha o el total'
-                  : 'De una compra que no apuntaste aquí'}
-              </p>
             </div>
 
             {onScanReceipt && !trip && (

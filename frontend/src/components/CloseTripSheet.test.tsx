@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   closePurchase,
@@ -138,6 +144,49 @@ test('renders each line and sums the confirmed total', () => {
   expect(
     screen.getByRole('button', { name: /Guardar compra · 5,19\s€/ }),
   ).toBeInTheDocument()
+})
+
+test('the help on missing prices shows only while a line has none', () => {
+  renderSheet([
+    item({ id: 'a', name: 'Leche', price: 1.9 }),
+    item({ id: 'b', name: 'Café', price: null }),
+  ])
+  expect(screen.getByText(/Lo que dejes sin precio/)).toBeInTheDocument()
+  cleanup()
+  renderSheet([item({ id: 'a', name: 'Leche', price: 1.9 })])
+  expect(screen.queryByText(/Lo que dejes sin precio/)).not.toBeInTheDocument()
+})
+
+test('a suggestion with no readable weight reads as a missing price', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValue({
+    category: null,
+    store_order: [],
+    entries: [
+      {
+        item_id: 'i1',
+        name: 'Ternera',
+        brand: null,
+        own: true,
+        amount: 12.5,
+        price_per: 'KILOGRAM',
+        store: 'Mercadona',
+        purchased_at: '2026-07-01T09:00:00',
+        quantity: '1 kg',
+        is_sin_precio: false,
+        reduced: false,
+        price_before: null,
+        pack: null,
+      },
+    ],
+  })
+  renderSheet([item({ id: 'a', name: 'Ternera', quantity: null })])
+  expect(
+    await screen.findByText(/Confirmar el precio sugerido/),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/Lo que dejes sin precio/)).toBeInTheDocument()
+  expect(
+    screen.queryByText(/Los importes en discontinuo/),
+  ).not.toBeInTheDocument()
 })
 
 test('the store dropdown defaults to the first offer and selects another', async () => {
@@ -287,6 +336,8 @@ test('«Confirmar los precios sugeridos» applies the inherited price, and a dis
     ).toBeInTheDocument(),
   )
   expect(screen.getByText('(precio sugerido)')).toBeInTheDocument()
+  expect(screen.getByText(/Los importes en discontinuo/)).toBeInTheDocument()
+  expect(screen.queryByText(/Lo que dejes sin precio/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByText(/Confirmar el precio sugerido/))
   await waitFor(() =>
     expect(
@@ -294,6 +345,9 @@ test('«Confirmar los precios sugeridos» applies the inherited price, and a dis
     ).toBeInTheDocument(),
   )
   expect(screen.queryByText('(precio sugerido)')).not.toBeInTheDocument()
+  expect(
+    screen.queryByText(/Los importes en discontinuo/),
+  ).not.toBeInTheDocument()
 
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(

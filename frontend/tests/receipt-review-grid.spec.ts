@@ -268,11 +268,11 @@ for (const width of [360, 412]) {
     const sheet = page.locator('.save-sheet')
     await expect(sheet).toBeVisible()
 
-    const subtitle = await boxOf(sheet.locator('.save-sheet__subtitle'))
+    const title = await boxOf(sheet.locator('.save-sheet__title'))
     const scan = await boxOf(sheet.locator('.save-sheet__scan'))
     nearPixel(scan.x, GUTTER)
     nearPixel(right(scan), width - GUTTER)
-    nearPixel(scan.y - bottom(subtitle), GROUP_GAP)
+    nearPixel(scan.y - bottom(title), GROUP_GAP)
     const store = await boxOf(sheet.locator('.save-field__label'))
     nearPixel(store.y - bottom(scan), GROUP_GAP)
     const total = await boxOf(sheet.locator('.save-total'))

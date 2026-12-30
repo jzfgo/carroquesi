@@ -114,9 +114,11 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
   const showAvisos =
     isEnabled(FLAGS.PUSH_NOTIFICATIONS) &&
     (canReceivePush({ isIOS, isInstalled }) || (isIOS && !isInstalled))
+  const pushBlocker = isInstalled ? 'tu dispositivo' : 'tu navegador'
   const showInstallRow = (isInstallable || isIOS) && !isInstalled
   const showReceiptScanning = isEnabled(FLAGS.AI_RECEIPT_SCANNING)
   const showClassify = isEnabled(FLAGS.AI_PRODUCT_CLASSIFICATION)
+  const showSwitches = showAvisos || showReceiptScanning || showClassify
 
   return (
     <Sheet
@@ -188,86 +190,135 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
             </div>
           </section>
 
-          {showAvisos && (
+          {showSwitches && (
             <section className="settings-sheet__block">
-              <h3 className="settings-sheet__eyebrow">Avisos</h3>
-              {isIOS && !isInstalled ? (
-                <button
-                  type="button"
-                  className="settings-sheet__row settings-sheet__row--action"
-                  onClick={() =>
-                    installRowRef.current?.scrollIntoView({
-                      behavior: 'smooth',
-                      block: 'center',
-                    })
-                  }
-                >
-                  <span className="settings-sheet__row-text">
-                    <span className="settings-sheet__row-title">
-                      Avisos en este dispositivo
-                    </span>
-                    <span className="settings-sheet__row-subtitle">
-                      En iPhone hay que instalar la app en la pantalla de inicio
-                    </span>
-                  </span>
-                  <ChevronRight
-                    size={14}
-                    className="settings-sheet__chevron"
-                    aria-hidden="true"
-                  />
-                </button>
-              ) : permission === 'denied' ? (
-                <>
-                  <div className="settings-sheet__row">
+              {showAvisos &&
+                (isIOS && !isInstalled ? (
+                  <button
+                    type="button"
+                    className="settings-sheet__row settings-sheet__row--action"
+                    onClick={() =>
+                      installRowRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      })
+                    }
+                  >
                     <span className="settings-sheet__row-text">
                       <span className="settings-sheet__row-title">
                         Avisos en este dispositivo
                       </span>
                       <span className="settings-sheet__row-subtitle">
-                        Bloqueados en los ajustes del sistema, no aquí
+                        En iPhone hay que instalar la app en la pantalla de
+                        inicio
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      className="settings-sheet__inline-action"
-                      aria-expanded={howOpen}
-                      onClick={() => setHowOpen((open) => !open)}
-                    >
-                      Cómo
-                    </button>
-                  </div>
-                  {howOpen && (
-                    <p className="settings-sheet__how-text">
-                      Actívalos en los ajustes de tu navegador para volver a
-                      recibirlos.
-                    </p>
-                  )}
-                </>
-              ) : (
+                    <ChevronRight
+                      size={14}
+                      className="settings-sheet__chevron"
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : permission === 'denied' ? (
+                  <>
+                    <div className="settings-sheet__row">
+                      <span className="settings-sheet__row-text">
+                        <span className="settings-sheet__row-title">
+                          Avisos en este dispositivo
+                        </span>
+                        <span className="settings-sheet__row-subtitle">
+                          Bloqueados por {pushBlocker}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        className="settings-sheet__inline-action"
+                        aria-expanded={howOpen}
+                        onClick={() => setHowOpen((open) => !open)}
+                      >
+                        Cómo
+                      </button>
+                    </div>
+                    {howOpen && (
+                      <p className="settings-sheet__how-text">
+                        Actívalos en los ajustes de {pushBlocker} para volver a
+                        recibirlos.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={pushOn}
+                    className="settings-sheet__row settings-sheet__row--action"
+                    onClick={async () => {
+                      if (pushOn)
+                        await disablePush(getToken).catch(() => undefined)
+                      else await enablePush(getToken).catch(() => undefined)
+                      setPushOn(isPushEnabled())
+
+                      setPermission(permissionState())
+                    }}
+                  >
+                    <span className="settings-sheet__row-text">
+                      <span className="settings-sheet__row-title">
+                        Avisos en este dispositivo
+                      </span>
+                      <span className="settings-sheet__row-subtitle">
+                        {pushOn
+                          ? 'Cuando alguien añada o compre en tus listas'
+                          : permission === 'granted'
+                            ? 'Se vuelven a encender sin volver a preguntar'
+                            : 'El sistema te lo preguntará una sola vez'}
+                      </span>
+                    </span>
+                    <span className="settings-sheet__switch" aria-hidden="true">
+                      <span className="settings-sheet__knob" />
+                    </span>
+                  </button>
+                ))}
+
+              {showReceiptScanning && (
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={pushOn}
+                  aria-checked={consents.receipt === 'granted'}
                   className="settings-sheet__row settings-sheet__row--action"
-                  onClick={async () => {
-                    if (pushOn)
-                      await disablePush(getToken).catch(() => undefined)
-                    else await enablePush(getToken).catch(() => undefined)
-                    setPushOn(isPushEnabled())
-
-                    setPermission(permissionState())
-                  }}
+                  onClick={() => handleConsentToggle('receipt')}
                 >
                   <span className="settings-sheet__row-text">
                     <span className="settings-sheet__row-title">
-                      Avisos en este dispositivo
+                      Leer tickets con IA
                     </span>
                     <span className="settings-sheet__row-subtitle">
-                      {pushOn
-                        ? 'Cuando alguien añada o compre en tus listas'
-                        : permission === 'granted'
-                          ? 'Se vuelven a encender sin volver a preguntar'
-                          : 'El sistema te lo preguntará una sola vez'}
+                      {consents.receipt === 'granted'
+                        ? 'Leemos tus tickets con IA y los guardamos'
+                        : 'Desde una foto o un PDF'}
+                    </span>
+                  </span>
+                  <span className="settings-sheet__switch" aria-hidden="true">
+                    <span className="settings-sheet__knob" />
+                  </span>
+                </button>
+              )}
+
+              {showClassify && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={consents.classify === 'granted'}
+                  className="settings-sheet__row settings-sheet__row--action"
+                  onClick={() => handleConsentToggle('classify')}
+                >
+                  <span className="settings-sheet__row-text">
+                    <span className="settings-sheet__row-title">
+                      Clasificar productos con IA
+                    </span>
+                    <span className="settings-sheet__row-subtitle">
+                      {consents.classify === 'granted'
+                        ? 'Cada noche la IA agrupa por tipo los productos de tus listas'
+                        : 'Agrupa por tipo los productos de tus listas'}
                     </span>
                   </span>
                   <span className="settings-sheet__switch" aria-hidden="true">
@@ -342,64 +393,6 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
               />
             </button>
           </section>
-
-          {showReceiptScanning && (
-            <section className="settings-sheet__block">
-              <h3 className="settings-sheet__eyebrow">
-                {CONSENT_LABELS.receipt}
-              </h3>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={consents.receipt === 'granted'}
-                className="settings-sheet__row settings-sheet__row--action"
-                onClick={() => handleConsentToggle('receipt')}
-              >
-                <span className="settings-sheet__row-text">
-                  <span className="settings-sheet__row-title">
-                    Leer tickets con IA
-                  </span>
-                  <span className="settings-sheet__row-subtitle">
-                    {consents.receipt === 'granted'
-                      ? 'Leemos tus tickets con IA y los guardamos'
-                      : 'Actívalo para leer un ticket desde una foto o un PDF'}
-                  </span>
-                </span>
-                <span className="settings-sheet__switch" aria-hidden="true">
-                  <span className="settings-sheet__knob" />
-                </span>
-              </button>
-            </section>
-          )}
-
-          {showClassify && (
-            <section className="settings-sheet__block">
-              <h3 className="settings-sheet__eyebrow">
-                {CONSENT_LABELS.classify}
-              </h3>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={consents.classify === 'granted'}
-                className="settings-sheet__row settings-sheet__row--action"
-                onClick={() => handleConsentToggle('classify')}
-              >
-                <span className="settings-sheet__row-text">
-                  <span className="settings-sheet__row-title">
-                    Clasificar productos con IA
-                  </span>
-                  <span className="settings-sheet__row-subtitle">
-                    {consents.classify === 'granted'
-                      ? 'Cada noche la IA agrupa por tipo los productos de tus listas'
-                      : 'Actívalo para agrupar por tipo los productos de tus listas'}
-                  </span>
-                </span>
-                <span className="settings-sheet__switch" aria-hidden="true">
-                  <span className="settings-sheet__knob" />
-                </span>
-              </button>
-            </section>
-          )}
 
           <footer className="settings-sheet__footer">
             <button

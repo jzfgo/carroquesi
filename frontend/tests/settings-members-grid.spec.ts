@@ -110,11 +110,11 @@ for (const width of [360, 412]) {
       GROUP_GAP,
       0,
     )
-    expect((await boxOf(eyebrows.nth(1))).y - bottom(segment)).toBeCloseTo(
-      GROUP_GAP,
-      0,
-    )
     const blocks = sheet.locator('.settings-sheet__block')
+    const firstSwitch = await boxOf(
+      blocks.nth(1).locator('.settings-sheet__row'),
+    )
+    expect(firstSwitch.y - bottom(segment)).toBeCloseTo(GROUP_GAP, 0)
     const blockCount = await blocks.count()
     for (let i = 2; i < blockCount; i++) {
       const prevRow = await boxOf(
