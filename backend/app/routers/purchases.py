@@ -169,7 +169,7 @@ def list_purchases(
                 col(ReceiptScan.purchase_id).in_(page_ids),
                 col(ReceiptScan.file_path).is_not(None),
             )
-            .order_by(col(ReceiptScan.created_at).asc())
+            .order_by(col(ReceiptScan.created_at).asc(), col(ReceiptScan.id).asc())
         ).all()
         receipts = {
             purchase_id: PurchaseReceipt(scan_id=scan_id, content_type=content_type, pages=pages)

@@ -139,7 +139,8 @@ export function TripCard({
 
   const closedRecord = !proto && !search
   const { receipt } = trip
-  const showThumb = closedRecord && (receipt !== null || receiptScan)
+  const showThumb =
+    closedRecord && receipt !== undefined && (receipt !== null || receiptScan)
   const ticketStatus =
     receipt !== null ? 'Ticket guardado' : 'Sin ticket · escanéalo'
   const ticketLine = showThumb ? ticketStatus : null
@@ -149,7 +150,7 @@ export function TripCard({
     pages: number | null
   } | null>(null)
   const openViewer = () => {
-    if (receipt === null) return
+    if (!receipt) return
     loadReceiptFileUrl?.(receipt.scan_id)
       .then((r) =>
         setViewer({ url: r.url, contentType: r.content_type, pages: r.pages }),

@@ -229,6 +229,19 @@ test('a trip with no stored file draws no hole without the scan capability', () 
   expect(screen.queryByText('Sin ticket · escanéalo')).not.toBeInTheDocument()
 })
 
+test('a server that does not say whether there is a receipt gets no claim about it', () => {
+  const { container } = render(
+    <TripCard
+      trip={makeTrip({ has_receipt: true, receipt: undefined })}
+      loadItems={noItems}
+      receiptScan
+    />,
+  )
+  expect(container.querySelector('.trip-thumb')).not.toBeInTheDocument()
+  expect(screen.queryByText('Ticket guardado')).not.toBeInTheDocument()
+  expect(screen.queryByText('Sin ticket · escanéalo')).not.toBeInTheDocument()
+})
+
 test('a trip with no stored file invites a scan', () => {
   const { container } = render(
     <TripCard

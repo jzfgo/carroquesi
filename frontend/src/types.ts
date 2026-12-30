@@ -23,8 +23,11 @@ export type PriceHistoryResponse = Omit<
 export type ListUpdatedAt = S['ListUpdatedAtRead']
 export type PurchaseRead = Required<S['PurchaseRead']>
 export type PurchaseReceipt = S['PurchaseReceipt']
-export type PurchaseSummary = Required<Omit<S['PurchaseSummary'], 'items'>> & {
+export type PurchaseSummary = Required<
+  Omit<S['PurchaseSummary'], 'items' | 'receipt'>
+> & {
   items: ListItem[] | null
+  receipt?: PurchaseReceipt | null
 }
 export type PurchasePage = Required<Omit<S['PurchasePage'], 'purchases'>> & {
   purchases: PurchaseSummary[]
