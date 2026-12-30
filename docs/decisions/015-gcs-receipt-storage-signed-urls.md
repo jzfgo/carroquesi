@@ -204,7 +204,7 @@ URL, while PDF viewing fails and no thumbnail is kept. Apply the policy once:
 # [
 #   {
 #     "origin": [
-#       "https://carroquesi.web.app",
+#       "https://app.carroquesi.es",
 #       "http://localhost:5173",
 #       "http://localhost:5174",
 #       "http://localhost:4173"
