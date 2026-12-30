@@ -1553,6 +1553,15 @@ export interface components {
             /** Total */
             total: number | null;
         };
+        /** PurchaseReceipt */
+        PurchaseReceipt: {
+            /** Content Type */
+            content_type: string | null;
+            /** Pages */
+            pages: number | null;
+            /** Scan Id */
+            scan_id: string;
+        };
         /** PurchaseSearchResults */
         PurchaseSearchResults: {
             /** Results */
@@ -1585,6 +1594,7 @@ export interface components {
              * Format: date-time
              */
             opened_at: string;
+            receipt?: components["schemas"]["PurchaseReceipt"] | null;
             /** Store */
             store: string | null;
             /**

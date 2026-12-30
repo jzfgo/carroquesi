@@ -143,6 +143,7 @@ const makeTrip = (over: Partial<PurchaseSummary> = {}): PurchaseSummary => ({
   total: 10,
   line_count: 2,
   has_receipt: false,
+  receipt: null,
   items_total: null,
   items: null,
   ...over,

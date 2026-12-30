@@ -56,7 +56,6 @@ export function Stack({
     searchQuery,
     searchResults,
     loadItems,
-    loadReceiptScans,
     loadReceiptFileUrl,
     loadReceiptThumbUrl,
   } = stack
@@ -116,7 +115,6 @@ export function Stack({
     onScanReceipt,
     onReceiptError,
     onCorrect,
-    loadReceiptScans,
     loadReceiptFileUrl,
     loadReceiptThumbUrl,
   }

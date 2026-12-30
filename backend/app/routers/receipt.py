@@ -623,7 +623,9 @@ def get_receipt_thumb_url(
             status_code=status.HTTP_404_NOT_FOUND, detail="Receipt thumbnail unavailable"
         )
 
-    url = receipt_storage.thumbnail_download_url(list_id, scan_id, scan.file_path)
+    file_path = scan.file_path
+    session.commit()
+    url = receipt_storage.thumbnail_download_url(list_id, scan_id, file_path)
     if url is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Receipt thumbnail unavailable"

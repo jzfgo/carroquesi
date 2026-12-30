@@ -22,6 +22,7 @@ export type PriceHistoryResponse = Omit<
 > & { entries: PriceHistoryEntry[] }
 export type ListUpdatedAt = S['ListUpdatedAtRead']
 export type PurchaseRead = Required<S['PurchaseRead']>
+export type PurchaseReceipt = S['PurchaseReceipt']
 export type PurchaseSummary = Required<Omit<S['PurchaseSummary'], 'items'>> & {
   items: ListItem[] | null
 }
@@ -41,7 +42,6 @@ export type ReceiptScanResult = Required<
   Omit<S['ReceiptScanResult'], 'matched' | 'unmatched'>
 > & { matched: MatchedLine[]; unmatched: UnmatchedLine[] }
 export type ReceiptPriceApplyResult = S['ReceiptPriceApplyResult']
-export type ReceiptScanSummary = S['ReceiptScanSummary']
 export type ReceiptFileUrlResult = S['ReceiptFileUrlResult']
 export type ReceiptThumbUrlResult = S['ReceiptThumbUrlResult']
 

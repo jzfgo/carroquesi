@@ -189,6 +189,8 @@ header.
   it, written down later. Without one it closes the open cart.
 - `PurchaseSummary.has_receipt` derives from `receipt_scans.purchase_id`.
   Scans made before that link existed have none, so their trips read False.
+  `PurchaseSummary.receipt` names the latest linked scan with a stored file,
+  so the stack draws every trip's receipt from the page it already read.
 - The stack's first page asks for its trips' lines in the same read
   (`include_items`), because it shows them expanded: one batched read, not
   one request per card. `items` is null when not asked for, and an empty

@@ -154,6 +154,20 @@ def test_thumb_url_answers_the_miniatures_signed_url(client, session, monkeypatc
     assert calls == [(LIST_ID, SCAN_ID, f"receipts/{LIST_ID}/{SCAN_ID}.jpg")]
 
 
+def test_thumb_url_releases_the_database_before_it_reaches_the_bucket(client, session, monkeypatch):
+    _stored_scan(session)
+    held = []
+
+    def fake(*_):
+        held.append(session.in_transaction())
+        return SIGNED_URL
+
+    monkeypatch.setattr(receipt_storage, "thumbnail_download_url", fake)
+
+    assert client.get(f"/lists/{LIST_ID}/receipts/{SCAN_ID}/thumb-url").status_code == 200
+    assert held == [False]
+
+
 def test_thumb_url_returns_404_when_no_miniature_can_be_made(client, session, monkeypatch):
     _stored_scan(session)
     monkeypatch.setattr(receipt_storage, "thumbnail_download_url", lambda *a: None)

@@ -16,7 +16,6 @@ import type {
   ReceiptFileUrlResult,
   ReceiptPriceApplyResult,
   ReceiptScanResult,
-  ReceiptScanSummary,
   UserMe,
 } from '../src/types'
 import data from './fixtures.json' with { type: 'json' }
@@ -45,7 +44,6 @@ const SEED_RECEIPT_APPLY_RESULT: ReceiptPriceApplyResult =
 const SEED_UPDATED_AT: ListUpdatedAt = data.SEED_UPDATED_AT
 
 export const SEED_TRIPS: PurchasePage = data.SEED_TRIPS
-const SEED_RECEIPT_SCANS: ReceiptScanSummary[] = data.SEED_RECEIPT_SCANS
 const SEED_FILE_URL_RESULT: ReceiptFileUrlResult = data.SEED_FILE_URL_RESULT
 
 const RECEIPT_FILE_BYTES = readFileSync(
@@ -205,12 +203,6 @@ async function installApiMocks(page: Page): Promise<void> {
           total: body.total ?? null,
         })
       }
-
-      const scansMatch = sub.match(/^\/purchases\/([^/]+)\/receipt-scans$/)
-      if (scansMatch && method === 'GET')
-        return json(
-          scansMatch[1] === 'trip-con-ticket' ? SEED_RECEIPT_SCANS : [],
-        )
 
       if (/^\/receipts\/[^/]+\/file-url$/.test(sub) && method === 'GET')
         return json(SEED_FILE_URL_RESULT)

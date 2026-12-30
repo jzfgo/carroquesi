@@ -22,6 +22,7 @@ const trip = (id: string): PurchaseSummary => ({
   total: 10,
   line_count: 0,
   has_receipt: false,
+  receipt: null,
   items_total: null,
   items: [],
 })

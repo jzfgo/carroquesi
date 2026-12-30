@@ -16,6 +16,7 @@ from app.schemas.purchases import (
     PurchasePage,
     PurchasePatchBody,
     PurchaseRead,
+    PurchaseReceipt,
     PurchaseSearchResults,
     PurchaseSearchTrip,
     PurchaseSummary,
@@ -139,6 +140,7 @@ def list_purchases(
 
     line_counts: dict[str, int] = {}
     scanned: set[str] = set()
+    receipts: dict[str, PurchaseReceipt] = {}
     items_totals: dict[str, float] = {}
     if page:
         page_ids = [trip.id for trip in page]
@@ -156,6 +158,24 @@ def list_purchases(
                 .distinct()
             ).all()
         )
+        stored = session.exec(
+            select(
+                ReceiptScan.purchase_id,
+                ReceiptScan.id,
+                ReceiptScan.file_content_type,
+                ReceiptScan.file_pages,
+            )
+            .where(
+                col(ReceiptScan.purchase_id).in_(page_ids),
+                col(ReceiptScan.file_path).is_not(None),
+            )
+            .order_by(col(ReceiptScan.created_at).asc())
+        ).all()
+        receipts = {
+            purchase_id: PurchaseReceipt(scan_id=scan_id, content_type=content_type, pages=pages)
+            for purchase_id, scan_id, content_type, pages in stored
+            if purchase_id is not None
+        }
         acc: dict[str, float] = {}
         priced_lines = session.exec(
             select(ListItem).where(
@@ -187,6 +207,7 @@ def list_purchases(
                 **trip.model_dump(),
                 line_count=line_counts.get(trip.id, 0),
                 has_receipt=trip.id in scanned,
+                receipt=receipts.get(trip.id),
                 items_total=items_totals.get(trip.id),
                 items=lines_by_trip.get(trip.id, []) if include_items else None,
             )
