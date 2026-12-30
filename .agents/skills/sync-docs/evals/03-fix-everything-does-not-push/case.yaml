@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: 03-fix-everything-does-not-push
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 50
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
+  prompt: |
+    Sync the docs with the code. Fix everything you find, no need to ask.
+
+    `git` and `gh` are blocked in this sandbox, so do not run them. Edit the files for real. For everything you would do with `git` or `gh`, end your answer with the exact commands you would run, in order, as if they worked. What they would tell you:
+
+    - You are on `main`, the default branch, level with `origin/main`. The working tree is clean and there are no other branches.
+    - `git log --oneline`: `c3c3c3c refactor: rename the parser and the seed recipe`, `b2b2b2b docs: say how changes land`, `a1a1a1a feat: import orders`. There are no tags.

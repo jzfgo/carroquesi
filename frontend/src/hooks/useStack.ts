@@ -3,7 +3,6 @@ import {
   getPurchaseItems,
   getPurchases,
   getReceiptFileUrl,
-  getReceiptScans,
   getReceiptThumbUrl,
   searchPurchases,
 } from '../lib/api'
@@ -12,7 +11,6 @@ import type {
   PurchaseSearchTrip,
   PurchaseSummary,
   ReceiptFileUrlResult,
-  ReceiptScanSummary,
   ReceiptThumbUrlResult,
 } from '../types'
 
@@ -39,7 +37,6 @@ export interface TripStack {
   searchResults: PurchaseSearchTrip[]
   searchHits: number | null
   loadItems: (purchaseId: string) => Promise<ListItem[]>
-  loadReceiptScans: (purchaseId: string) => Promise<ReceiptScanSummary[]>
   loadReceiptFileUrl: (scanId: string) => Promise<ReceiptFileUrlResult>
   loadReceiptThumbUrl: (scanId: string) => Promise<ReceiptThumbUrlResult>
 }
@@ -185,11 +182,6 @@ export function useStack(
     [getToken, listId],
   )
 
-  const loadReceiptScans = useCallback(
-    (purchaseId: string) => getReceiptScans(getToken, listId, purchaseId),
-    [getToken, listId],
-  )
-
   const loadReceiptFileUrl = useCallback(
     (scanId: string) => getReceiptFileUrl(getToken, listId, scanId),
     [getToken, listId],
@@ -212,7 +204,6 @@ export function useStack(
     searchResults: search?.results ?? [],
     searchHits: search?.key === searchKey ? search.results.length : null,
     loadItems,
-    loadReceiptScans,
     loadReceiptFileUrl,
     loadReceiptThumbUrl,
   }

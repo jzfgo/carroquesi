@@ -259,6 +259,7 @@ function boughtInStack(): ListItem {
         total: 1,
         line_count: 1,
         has_receipt: false,
+        receipt: null,
         items_total: null,
         items: [bought],
       },
@@ -1517,6 +1518,7 @@ describe('targeted receipt attach (25b)', () => {
     total: 8.13,
     line_count: 2,
     has_receipt: false,
+    receipt: null,
     items_total: null,
     items: null,
   }
@@ -1919,6 +1921,7 @@ describe('price logging from the ficha', () => {
     total: 3.15,
     line_count: 1,
     has_receipt: false,
+    receipt: null,
     items_total: null,
     items: [record],
   }

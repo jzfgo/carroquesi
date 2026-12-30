@@ -1,13 +1,11 @@
 import { ChevronDown, Pencil, Stamp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useTripReceipt } from '../hooks/useTripReceipt'
 import { formatAmount } from '../lib/formatPrice'
 import { tripDateInput, tripDateLabel } from '../lib/itemCost'
 import type {
   ListItem,
   PurchaseSummary,
   ReceiptFileUrlResult,
-  ReceiptScanSummary,
   ReceiptThumbUrlResult,
 } from '../types'
 import { ItemCard } from './ItemCard'
@@ -33,7 +31,6 @@ interface Props {
   onCloseTrip?: (purchaseId: string, initialDate?: string) => void
   matchingLines?: ListItem[]
   receiptScan?: boolean
-  loadReceiptScans?: (purchaseId: string) => Promise<ReceiptScanSummary[]>
   loadReceiptFileUrl?: (scanId: string) => Promise<ReceiptFileUrlResult>
   loadReceiptThumbUrl?: (scanId: string) => Promise<ReceiptThumbUrlResult>
   onScanReceipt?: (target: ReceiptScanTarget) => void
@@ -72,7 +69,6 @@ export function TripCard({
   onCloseTrip,
   matchingLines,
   receiptScan = false,
-  loadReceiptScans,
   loadReceiptFileUrl,
   loadReceiptThumbUrl,
   onScanReceipt,
@@ -142,31 +138,20 @@ export function TripCard({
   const date = tripDateLabel(trip.opened_at, proto)
 
   const closedRecord = !proto && !search
-  const receipt = useTripReceipt(
-    trip.id,
-    trip.has_receipt,
-    closedRecord,
-    loadReceiptScans,
-    loadReceiptThumbUrl,
-  )
+  const { receipt } = trip
   const showThumb =
-    receipt.status !== 'off' && (receipt.status !== 'empty' || receiptScan)
-  const ticketLine =
-    receipt.status === 'empty'
-      ? receiptScan
-        ? 'Sin ticket · escanéalo'
-        : null
-      : receipt.status === 'image' || receipt.status === 'pdf'
-        ? 'Ticket guardado'
-        : null
+    closedRecord && receipt !== undefined && (receipt !== null || receiptScan)
+  const ticketStatus =
+    receipt !== null ? 'Ticket guardado' : 'Sin ticket · escanéalo'
+  const ticketLine = showThumb ? ticketStatus : null
   const [viewer, setViewer] = useState<{
     url: string
     contentType: string
     pages: number | null
   } | null>(null)
   const openViewer = () => {
-    if (receipt.status !== 'image' && receipt.status !== 'pdf') return
-    loadReceiptFileUrl?.(receipt.scanId)
+    if (!receipt) return
+    loadReceiptFileUrl?.(receipt.scan_id)
       .then((r) =>
         setViewer({ url: r.url, contentType: r.content_type, pages: r.pages }),
       )
@@ -174,7 +159,9 @@ export function TripCard({
   }
   const thumb = showThumb && (
     <TripReceiptThumb
-      state={receipt}
+      key={receipt?.scan_id}
+      receipt={receipt}
+      loadThumbUrl={loadReceiptThumbUrl}
       onScan={() =>
         onScanReceipt?.({
           purchaseId: trip.id,

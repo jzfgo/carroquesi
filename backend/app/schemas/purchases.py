@@ -68,9 +68,16 @@ class PurchaseRead(BaseModel):
     total: float | None
 
 
+class PurchaseReceipt(BaseModel):
+    scan_id: str
+    content_type: str | None
+    pages: int | None
+
+
 class PurchaseSummary(PurchaseRead):
     line_count: int
     has_receipt: bool
+    receipt: PurchaseReceipt | None = None
     items_total: float | None = None
     items: list[ItemRead] | None = None
 

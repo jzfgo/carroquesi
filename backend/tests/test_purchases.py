@@ -770,6 +770,45 @@ def test_has_receipt_reflects_a_linked_scan(client: TestClient, session: Session
     assert by_id[unscanned["id"]]["has_receipt"] is False
 
 
+def test_each_trip_carries_its_latest_stored_receipt(client: TestClient, session: Session, user):
+    lst = _create_list(client)
+    trips = {
+        name: _close(
+            client, lst["id"], store=name, lines=_lines(_tap(client, lst["id"], name))
+        ).json()["id"]
+        for name in ("Lidl", "Dia", "Eroski")
+    }
+
+    def scan(scan_id: str, trip: str, day: int, **file):
+        session.add(
+            ReceiptScan(
+                id=scan_id,
+                list_id=lst["id"],
+                scanned_by=user.id,
+                purchase_id=trips[trip],
+                created_at=datetime(2026, 7, day, tzinfo=UTC),
+                **file,
+            )
+        )
+
+    scan("newest-file", "Lidl", 2, file_path="b", file_content_type="application/pdf", file_pages=3)
+    scan("older-file", "Lidl", 1, file_path="a", file_content_type="image/jpeg")
+    scan("no-file", "Lidl", 3)
+    scan("never-stored", "Dia", 1)
+    session.commit()
+
+    by_id = {p["id"]: p for p in _page(client, lst["id"]).json()["purchases"]}
+
+    assert by_id[trips["Lidl"]]["receipt"] == {
+        "scan_id": "newest-file",
+        "content_type": "application/pdf",
+        "pages": 3,
+    }
+    assert by_id[trips["Dia"]]["has_receipt"] is True
+    assert by_id[trips["Dia"]]["receipt"] is None
+    assert by_id[trips["Eroski"]]["receipt"] is None
+
+
 def test_a_non_member_cannot_read_the_page(client: TestClient, other_client: TestClient):
     lst = _create_list(client)
 

@@ -15,4 +15,8 @@ interface ImportMetaEnv {
   readonly VITE_DEV_USER_ID?: string
   readonly VITE_WAITLIST_ENABLED?: string
   readonly VITE_ENVIRONMENT_LABEL?: string
+  readonly VITE_ANALYTICS_PROVIDER?: string
+  readonly VITE_PRIVACY_CONTROLLER?: string
+  readonly VITE_PRIVACY_EMAIL?: string
+  readonly VITE_CANONICAL_URL?: string
 }

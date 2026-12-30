@@ -1,22 +1,22 @@
 {
   "skills": {
     "fastapi": {
-      "commit": "2d6a88492474311028f2e5d98b7995a6b3b7f114",
-      "computedHash": "c7352a891661cb363b34efb64ff6d5156dec150f3959f52d6582f054e1502cec",
+      "commit": "3756ac841fcd8c8bf3c39ef09a0519e323ab3819",
+      "computedHash": "444555d7e48d591b31a658d8eab3037ca80653973de7b21c542e8eb6e8ca7aa5",
       "skillPath": "fastapi/.agents/skills/fastapi/SKILL.md",
       "source": "fastapi/fastapi",
       "sourceType": "github"
     },
     "sync-docs": {
-      "commit": "1b3ebeeaf2a9878890fc62ef7f4f4830683c0af3",
-      "computedHash": "ae105b6fef13a843627496c3f10e668480c3e23b3297fb6835ebd440de49ea28",
+      "commit": "9a8ce83830f68f5bd8c50a33723ddd3fb3378f4f",
+      "computedHash": "030aabe13a847e9c5cee02d72f69396fd49f756be414392aaaaf9b591461cc04",
       "skillPath": "skills/sync-docs/SKILL.md",
       "source": "jzfgo/agents",
       "sourceType": "github"
     },
     "worktrunk": {
-      "commit": "d940647157a0db0b0c213f3cb0e9fac9ca5b3cb3",
-      "computedHash": "df094c3f8397f32589fc2f779167963d443a07e20a30ea7bf0033ea22ab0e388",
+      "commit": "14f42f3fbcf2b3a6c80ad7c843606a737fae9e95",
+      "computedHash": "323dfdd0725044b9634d9966b1128f00a24cb66443d5ba56e607e886444d52c8",
       "skillPath": "skills/worktrunk/SKILL.md",
       "source": "max-sixty/worktrunk",
       "sourceType": "github"

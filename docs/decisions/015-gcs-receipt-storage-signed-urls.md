@@ -70,7 +70,9 @@ membership before minting any URL, and consent too before it stores a file.
   original it was made from, and a request whose original has a newer
   generation renders it again. The list-delete purge covers it through the shared prefix. Making it on the
   client at upload time was the alternative; it would leave every receipt
-  stored before the change without a miniature.
+  stored before the change without a miniature. The app asks for a miniature
+  only when its card gets near the screen, and the backend releases its
+  database connection before it contacts the bucket.
 - **Retention: list-lifetime, no age cap.** Receipts live as long as their
   list. Deleting a list deletes its `receipts/{list_id}/` prefix, best
   effort. **Recorded obligation:** when an account-deletion endpoint exists,

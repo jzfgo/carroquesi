@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.41.0] — 2026-12-30
+
+### Added
+- **frontend:** Count waitlist visits and publish a privacy policy (#812)
+
+
+### Fixed
+- Read stored receipts with the purchases page (JAV-551) (#814)
+
+- **deps:** Bump tar to 8.1.12 to close a symlink advisory (#816)
+
+
+---
 ## [0.40.3] — 2026-12-28
 
 ### Fixed

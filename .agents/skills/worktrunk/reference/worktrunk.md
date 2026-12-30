@@ -60,7 +60,7 @@ git branch -d feat</code></pre></td>
     <tr>
       <td>List with status</td>
       <td data-label="Worktrunk"><code>wt list</code></td>
-      <td data-label="Plain git"><span class="cmd-compare-value"><code>git worktree list</code> (paths only)</span></td>
+      <td data-label="Plain git"><code>git worktree list</code> (paths only)</td>
     </tr>
   </tbody>
 </table>
@@ -163,7 +163,7 @@ When done, either:
 **PR workflow** — commit, push, open a PR, merge via GitHub/GitLab, then clean up:
 
 ```bash
-wt step commit                    # commit staged changes
+wt step commit                    # stage and commit all changes
 gh pr create                      # or glab mr create
 wt remove                         # after PR is merged
 ```

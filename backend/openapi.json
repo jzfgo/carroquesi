@@ -2349,6 +2349,43 @@
         "title": "PurchaseRead",
         "type": "object"
       },
+      "PurchaseReceipt": {
+        "properties": {
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scan_id",
+          "content_type",
+          "pages"
+        ],
+        "title": "PurchaseReceipt",
+        "type": "object"
+      },
       "PurchaseSearchResults": {
         "properties": {
           "results": {
@@ -2444,6 +2481,16 @@
             "format": "date-time",
             "title": "Opened At",
             "type": "string"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "store": {
             "anyOf": [

@@ -1,5 +1,6 @@
 {
   "name": "sync-docs",
+  "version": "1.1.1",
   "description": "Audit a repo's docs (AGENTS.md, CLAUDE.md, context skills, README, docs/) against its code, report every drifted claim with evidence, then fix it",
   "author": {
     "name": "Javier Zapata",
