@@ -31,7 +31,7 @@ The most common creation hook is `post-start` — it runs background tasks (dev 
 | `pre-remove` | Cleanup before worktree deletion: saving test artifacts, backing up state. Runs in the worktree being removed |
 | `post-remove` | Stopping dev servers, removing containers, notifying external systems. Template variables reference the removed worktree |
 
-During `wt merge`, the blocking hooks run in this order: pre-commit → pre-merge → pre-remove. The `post-*` hooks start together once the merge finishes. See [`wt merge`](https://worktrunk.dev/merge/#pipeline) for the complete pipeline.
+During `wt merge`, the blocking hooks run in this order: pre-commit → pre-merge → pre-remove. The `post-*` hooks start together once the merge finishes, except `post-commit`, which is skipped when the merge removes the worktree it would run in. See [`wt merge`](https://worktrunk.dev/merge/#pipeline) for the complete pipeline.
 
 # Security
 
@@ -161,7 +161,7 @@ All hooks share the same perspective — `{{ branch | hash_port }}` produces the
 `cwd` is the worktree root where the hook command runs. It equals `worktree_path` except in three cases:
 
 - `pre-switch`: hook runs in the source worktree; `worktree_path` is the destination, or the source when the switch creates a new worktree (use `pre-start` to work in the new worktree)
-- `post-remove`: the active worktree is gone, so the hook runs in the primary worktree
+- `post-remove`: the active worktree is gone, so the hook runs in the primary worktree (during `wt merge`, the target branch's worktree if it has one)
 - `post-merge`: the hook runs in the target branch's worktree (the primary worktree if the target has none)
 
 Undefined variables error — use conditionals or defaults for optional behavior:
@@ -177,12 +177,12 @@ A detached worktree has no branch, so `branch` — and a `base` or `target` that
 
 Run any hook-firing command with `-v` to see the resolved variables for the actual invocation — each hook prints a `template variables:` block showing every in-scope variable and its value (`(unset)` for conditional vars that didn't populate, like `target_worktree_path` during `wt switch -`). Aliases do the same under `-v`: `wt -v <alias>` prints the alias's in-scope variables before the pipeline runs.
 
-Variables use dot access and the `default` filter for missing keys. JSON object/array values are parsed automatically, so `{{ vars.config.port }}` works when the value is `{"port": 3000}`:
+Variables use dot access and the `default` filter for missing keys. JSON object/array values are parsed automatically, so `{{ vars.config.port }}` works when the value is `{"port": 3000}`. Reading a key of a variable that is itself unset is an error, so give the variable a default too:
 
 ```toml
 # .config/wt.toml
 [post-start]
-dev = "ENV={{ vars.env | default('development') }} npm start -- --port {{ vars.config.port | default('3000') }}"
+dev = "ENV={{ vars.env | default('development') }} npm start -- --port {{ (vars.config | default({})).port | default('3000') }}"
 ```
 
 The `tojson` filter renders a whole object or array as JSON, for commands that take JSON input:
@@ -256,7 +256,7 @@ Hash any string, including concatenations:
 # .config/wt.toml
 # Unique port per repo+branch combination
 [post-start]
-dev = "npm run dev --port {{ (repo ~ '-' ~ branch) | hash_port }}"
+dev = "npm run dev -- --port {{ (repo ~ '-' ~ branch) | hash_port }}"
 ```
 
 Variables are shell-escaped automatically — quotes around `{{ ... }}` are unnecessary and can cause issues with special characters.

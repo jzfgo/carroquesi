@@ -93,7 +93,7 @@ Default — sibling directory (`~/code/myproject.feature-auth`):
 worktree-path = "{{ repo_path }}/../{{ repo }}.{{ branch | sanitize }}"
 ```
 
-Inside the repository (`~/code/myproject/.worktrees/feature-auth`):
+Inside the repository (`~/code/myproject/.worktrees/feature-auth`; add `.worktrees/` to `.gitignore` or `.git/info/exclude`):
 
 ```toml
 worktree-path = "{{ repo_path }}/.worktrees/{{ branch | sanitize }}"
@@ -139,7 +139,7 @@ worktree-path = "{{ repo_path }}/../{{ branch | sanitize }}"
 project-config = "~/private/wt/{{ owner }}/{{ remote_repo }}.toml"
 ```
 
-When the file exists, it replaces the repository's `.config/wt.toml`; the two are not merged. Otherwise `.config/wt.toml` applies. A repository without a remote has no `{{ owner }}` or `{{ remote_repo }}`, so a template using them names no file there unless it supplies a default, as in `{{ owner | default('local') }}`. Its hooks need approval like any project hooks.
+When the file exists, it replaces the repository's `.config/wt.toml`; the two are not merged. Otherwise `.config/wt.toml` applies. A repository without a remote has no `{{ owner }}` or `{{ remote_repo }}`, so a template using them names no file there unless it supplies defaults, as in `{{ owner | default('local') }}/{{ remote_repo | default(repo) }}`. Its hooks need approval like any project hooks.
 
 To keep the file inside each clone, where git doesn't track it:
 
@@ -251,9 +251,13 @@ priority = 9                     # Optional drop order when the terminal narrows
                                  # lower = kept longer (default: 9, the URL band)
 ```
 
-Templates may reference `{{ branch }}`, `{{ worktree_path }}`,
-`{{ worktree_name }}` (empty for branch-only rows), and two per-branch
-namespaces:
+Templates share the same context as `[list] url`: active-branch and repository
+variables (`{{ branch }}`, `{{ worktree_path }}`, `{{ worktree_name }}`,
+`{{ commit }}`, `{{ short_commit }}`, `{{ upstream }}`, `{{ repo }}`,
+`{{ repo_path }}`, `{{ owner }}`, `{{ remote_repo }}`,
+`{{ primary_worktree_path }}`, `{{ default_branch }}`, `{{ remote }}`,
+`{{ remote_url }}`; `worktree_path` and `worktree_name` are empty for
+branch-only rows) plus two per-branch namespaces:
 
 - `{{ vars.* }}` — values stored with
   [`wt config state vars set`](https://worktrunk.dev/config/#wt-config-state-vars).
@@ -563,7 +567,9 @@ pre-merge = "npm test"
 
 ## Dev server URL
 
-URL column in `wt list` (dimmed when port not listening):
+URL column in `wt list` (dimmed when port not listening). Supports the same
+variables as [custom columns](https://worktrunk.dev/config/#custom-columns) (`branch`, `repo`,
+`worktree_name`, `vars.*`, `git.branch.*`, …):
 
 ```toml
 [list]
@@ -648,6 +654,13 @@ For nested config sections, use double underscores to separate levels:
 | `worktree-path` | `WORKTRUNK_WORKTREE_PATH` |
 | `commit.generation.command` | `WORKTRUNK_COMMIT__GENERATION__COMMAND` |
 | `commit.stage` | `WORKTRUNK_COMMIT__STAGE` |
+| `list.columns` | `WORKTRUNK_LIST__COLUMNS` |
+
+Settings that take only a list are written as a TOML array:
+
+```console
+$ WORKTRUNK_LIST__COLUMNS='["branch", "ci"]' wt list
+```
 
 ### Example: CI/testing override
 
@@ -927,7 +940,7 @@ $ wt config shell uninstall --yes
 
 ### Version tolerance
 
-Uninstall recognizes the standalone setup lines written by Worktrunk or shown in `wt config shell init --help`, including older generated forms and custom binary names. Customized initialization lines must be removed manually.
+Uninstall removes only lines written by `wt config shell install` (including older generated forms and custom binary names). Remove manually added or customized initialization lines by hand.
 
 ### Command reference
 
