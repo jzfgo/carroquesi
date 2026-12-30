@@ -282,8 +282,7 @@ export function ReceiptReviewBody({
           />
         )}
         <PurchaseHelp>
-          Toca una línea para asignarla o corregirla. Una línea desmarcada no se
-          guarda, pero sigue sumando para el cuadre.
+          Una línea desmarcada no se guarda, pero sigue sumando para el cuadre.
         </PurchaseHelp>
       </PurchaseTable>
 

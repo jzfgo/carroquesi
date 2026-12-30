@@ -588,14 +588,6 @@ button.ficha__last {
   padding: 0 var(--gutter);
 }
 
-.ficha__code-label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: var(--fs-13);
-  font-weight: 600;
-  color: var(--ink-1);
-}
-
 .ficha__input-row--flush {
   padding: 0;
 }

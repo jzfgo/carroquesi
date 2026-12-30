@@ -991,7 +991,7 @@ in frame `21a`.
   Use space, a label and the grid (_The Space-Not-Lines Rule_).
 - **Don't** add a secondary label or description that repeats what the layout
   already says. Keep the copy that prevents a mistake: destructive actions,
-  consent, units, and accessible names.
+  consent, units, and accessible names. This wins over the handoff's copy.
 - **Don't** give one screen or one list a ground of its own. The ground is
   one colour across the app and the system bars, or the choice is not
   offered.

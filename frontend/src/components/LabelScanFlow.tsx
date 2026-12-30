@@ -366,23 +366,11 @@ export function LabelScanFlow({
             </>
           )}
         </div>
-        {refused ? (
-          <p className="label-read__small label-read__small--foot">
-            Con una cifra imposible no se guarda nada hasta corregirla o
-            borrarla.
-          </p>
-        ) : warn && lineTotal != null ? (
+        {warn && lineTotal != null && !refused && (
           <p className="label-read__small label-read__small--foot">
             Usarla guarda el peso y el €/kg. El importe sigue siendo el del
             ticket.
           </p>
-        ) : (
-          label.reduced &&
-          before == null && (
-            <p className="label-read__small label-read__small--foot">
-              Sin precio anterior, la línea guarda lo que pagaste.
-            </p>
-          )
         )}
       </div>
     </div>

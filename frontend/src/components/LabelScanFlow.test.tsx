@@ -135,11 +135,6 @@ describe('LabelScanFlow', () => {
       const props = setupReduced()
       await read()
       expect(await screen.findByLabelText('Precio anterior')).toHaveValue('')
-      expect(
-        screen.getByText(
-          'Sin precio anterior, la línea guarda lo que pagaste.',
-        ),
-      ).toBeInTheDocument()
       await userEvent.click(
         screen.getByRole('button', { name: 'Usar en esta línea' }),
       )
@@ -160,11 +155,6 @@ describe('LabelScanFlow', () => {
       expect(screen.getByText(/^12,60\s€$/)).toBeInTheDocument()
       expect(screen.getByText(/^1,31\s€$/)).toBeInTheDocument()
       expect(screen.getByText(/^un 30\s%$/)).toBeInTheDocument()
-      expect(
-        screen.queryByText(
-          'Sin precio anterior, la línea guarda lo que pagaste.',
-        ),
-      ).not.toBeInTheDocument()
       await userEvent.click(
         screen.getByRole('button', { name: 'Usar en esta línea' }),
       )

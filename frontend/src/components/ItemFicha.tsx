@@ -1258,9 +1258,6 @@ export function ItemFicha({
                 <div className="ficha__subtitle">Código de barras</div>
               </div>
               <div className="ficha__code">
-                <label className="ficha__code-label" htmlFor="ficha-code">
-                  Código
-                </label>
                 <div className="ficha__input-row ficha__input-row--flush">
                   <ClearField
                     label="código"
@@ -1272,7 +1269,7 @@ export function ItemFicha({
                   >
                     <input
                       ref={codeInputRef}
-                      id="ficha-code"
+                      aria-label="Código"
                       className="ficha__input ficha__input--mono"
                       type="text"
                       inputMode="numeric"

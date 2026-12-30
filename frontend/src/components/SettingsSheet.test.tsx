@@ -164,12 +164,12 @@ describe('SettingsSheet — Aspecto', () => {
     )
   })
 
-  it('is the first block, above Avisos', () => {
+  it('is the first block, above the switches', () => {
     enablePushFlag()
     vi.stubGlobal('Notification', { permission: 'default' })
     renderSheet()
     const aspecto = screen.getByText('Aspecto', { selector: 'h3' })
-    const avisos = screen.getByText('Avisos', { selector: 'h3' })
+    const avisos = screen.getByText('Avisos en este dispositivo')
     expect(
       aspecto.compareDocumentPosition(avisos) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -328,7 +328,7 @@ describe('SettingsSheet — Avisos', () => {
     renderSheet()
     fireEvent.click(screen.getByRole('switch'))
     expect(
-      await screen.findByText('Bloqueados en los ajustes del sistema, no aquí'),
+      await screen.findByText('Bloqueados por tu navegador'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('switch')).toBeNull()
   })
@@ -337,9 +337,7 @@ describe('SettingsSheet — Avisos', () => {
     enablePushFlag()
     vi.stubGlobal('Notification', { permission: 'denied' })
     renderSheet()
-    expect(
-      screen.getByText('Bloqueados en los ajustes del sistema, no aquí'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Bloqueados por tu navegador')).toBeInTheDocument()
     expect(screen.queryByRole('switch')).toBeNull()
   })
 

@@ -36,11 +36,9 @@ export function AboutBody({ onBack }: Props) {
         )}
         <h3 className="settings-sheet__eyebrow">Datos de productos</h3>
         <p className="about__text">
-          Datos de productos de{' '}
           <ExternalLink href="https://openfoodfacts.org">
             Open Food Facts
           </ExternalLink>
-          .
         </p>
         <p className="about__text">
           La base de datos se publica bajo la licencia{' '}
