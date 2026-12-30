@@ -1,6 +1,10 @@
 import type { ApiList } from '../types'
+import { removeStoredKeys } from './removeStoredKeys'
 
-const cacheKey = (userId: string) => `cqs_dashboard_cache_${userId}`
+const PREFIX = 'cqs_dashboard_cache_'
+let clears = 0
+
+const cacheKey = (userId: string) => PREFIX + userId
 
 export function loadDashboardCache(userId: string): ApiList[] | null {
   try {
@@ -17,6 +21,18 @@ export function saveDashboardCache(userId: string, lists: ApiList[]) {
   } catch {
     return
   }
+}
+
+export function dashboardCacheWriter(userId: string) {
+  const clearsBefore = clears
+  return (lists: ApiList[]) => {
+    if (clears === clearsBefore) saveDashboardCache(userId, lists)
+  }
+}
+
+export function clearDashboardCaches(): void {
+  clears += 1
+  removeStoredKeys(PREFIX)
 }
 
 export function patchDashboardCache(

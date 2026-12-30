@@ -1,3 +1,5 @@
+import { removeStoredKeys } from './removeStoredKeys'
+
 const KEY = 'cqs_dismissed_suggestions'
 
 let cache: Record<string, string> | null = null
@@ -22,6 +24,11 @@ function write(map: Record<string, string>) {
 
 export function _resetCacheForTesting() {
   cache = null
+}
+
+export function clearDismissals(): void {
+  cache = null
+  removeStoredKeys(KEY)
 }
 
 export function isDismissed(name: string): boolean {
