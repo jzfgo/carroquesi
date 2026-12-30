@@ -243,19 +243,19 @@ describe('SettingsSheet — Aspecto', () => {
 })
 
 describe('SettingsSheet — Avisos', () => {
-  it('hides the block when the push flag is disabled', () => {
+  it('hides the row when the push flag is disabled', () => {
     vi.stubGlobal('Notification', { permission: 'default' })
     renderSheet()
     expect(screen.queryByText('Avisos en este dispositivo')).toBeNull()
   })
 
-  it('hides the block where push cannot work (non-iOS, no Notification API)', () => {
+  it('hides the row where push cannot work (non-iOS, no Notification API)', () => {
     enablePushFlag()
     renderSheet()
     expect(screen.queryByText('Avisos en este dispositivo')).toBeNull()
   })
 
-  it('shows the block on an uninstalled iPhone even though push cannot work yet', () => {
+  it('shows the row on an uninstalled iPhone even though push cannot work yet', () => {
     enablePushFlag()
     vi.mocked(usePWAInstallModule.usePWAInstall).mockReturnValue({
       isInstallable: false,
@@ -357,6 +357,24 @@ describe('SettingsSheet — Avisos', () => {
     expect(screen.queryByText(/ajustes de tu navegador/i)).toBeNull()
   })
 
+  it('points an installed app at the device settings when denied', () => {
+    enablePushFlag()
+    vi.stubGlobal('Notification', { permission: 'denied' })
+    vi.mocked(usePWAInstallModule.usePWAInstall).mockReturnValue({
+      isInstallable: false,
+      isInstalled: true,
+      isIOS: false,
+      promptInstall: vi.fn(async () => undefined),
+    })
+    renderSheet()
+    expect(
+      screen.getByText('Bloqueados por tu dispositivo'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cómo' }))
+    expect(screen.getByText(/ajustes de tu dispositivo/i)).toBeInTheDocument()
+    expect(screen.queryByText(/navegador/i)).toBeNull()
+  })
+
   it('on an uninstalled iPhone the row leads to the install row, no switch', () => {
     enablePushFlag()
     vi.mocked(usePWAInstallModule.usePWAInstall).mockReturnValue({
@@ -390,6 +408,28 @@ describe('SettingsSheet — Avisos', () => {
     expect(
       (scrollIntoView.mock.contexts[0] as HTMLElement).textContent,
     ).toContain('Instalar en la pantalla de inicio')
+  })
+})
+
+describe('SettingsSheet — switches', () => {
+  const blocks = () => document.querySelectorAll('.settings-sheet__block')
+
+  it('groups the three switches in one block', () => {
+    vi.mocked(FeatureFlagsContext.useFeatureFlags).mockReturnValue({
+      isEnabled: () => true,
+    })
+    vi.stubGlobal('Notification', { permission: 'default' })
+    renderSheet()
+    const switches = screen.getAllByRole('switch')
+    expect(switches).toHaveLength(3)
+    for (const control of switches)
+      expect(blocks()[1]).toContainElement(control)
+    expect(blocks()).toHaveLength(3)
+  })
+
+  it('leaves no empty block when every switch is off', () => {
+    renderSheet()
+    expect(blocks()).toHaveLength(2)
   })
 })
 
@@ -485,7 +525,7 @@ describe('SettingsSheet — Escaneo de tickets', () => {
     return recordReceiptConsent
   }
 
-  it('hides the block when receipt scanning is not enabled', () => {
+  it('hides the row when receipt scanning is not enabled', () => {
     renderSheet()
     expect(screen.queryByText('Leer tickets con IA')).not.toBeInTheDocument()
   })
@@ -573,7 +613,7 @@ describe('SettingsSheet — Categorías de productos', () => {
   const classifySwitch = () =>
     screen.getByRole('switch', { name: /clasificar productos con ia/i })
 
-  it('hides the block when product classification is not enabled', () => {
+  it('hides the row when product classification is not enabled', () => {
     setConsent(null)
     renderSheet()
     expect(

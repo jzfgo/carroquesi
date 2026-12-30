@@ -157,6 +157,38 @@ test('the help on missing prices shows only while a line has none', () => {
   expect(screen.queryByText(/Lo que dejes sin precio/)).not.toBeInTheDocument()
 })
 
+test('a suggestion with no readable weight reads as a missing price', async () => {
+  vi.mocked(getPriceHistory).mockResolvedValue({
+    category: null,
+    store_order: [],
+    entries: [
+      {
+        item_id: 'i1',
+        name: 'Ternera',
+        brand: null,
+        own: true,
+        amount: 12.5,
+        price_per: 'KILOGRAM',
+        store: 'Mercadona',
+        purchased_at: '2026-07-01T09:00:00',
+        quantity: '1 kg',
+        is_sin_precio: false,
+        reduced: false,
+        price_before: null,
+        pack: null,
+      },
+    ],
+  })
+  renderSheet([item({ id: 'a', name: 'Ternera', quantity: null })])
+  expect(
+    await screen.findByText(/Confirmar el precio sugerido/),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/Lo que dejes sin precio/)).toBeInTheDocument()
+  expect(
+    screen.queryByText(/Los importes en discontinuo/),
+  ).not.toBeInTheDocument()
+})
+
 test('the store dropdown defaults to the first offer and selects another', async () => {
   renderSheet([
     item({ id: 'a', stores: ['Mercadona'] }),

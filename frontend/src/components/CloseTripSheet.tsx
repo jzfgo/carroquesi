@@ -264,6 +264,7 @@ export function CloseTripSheet({
   ).length
 
   const hasUnpriced = included.some((l) => lineTotal(l) == null)
+  const hasUnconfirmed = included.some((l) => lineTotal(l)?.confirmed === false)
 
   const confirmAllSuggested = () => {
     setLines((prev) =>
@@ -621,7 +622,7 @@ export function CloseTripSheet({
                 importe.
               </PurchaseHelp>
             )}
-            {suggestedCount > 0 && (
+            {hasUnconfirmed && (
               <PurchaseHelp>
                 Los importes en discontinuo son precios de la última compra: no
                 cuentan hasta que los confirmas.

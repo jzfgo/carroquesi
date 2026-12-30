@@ -114,6 +114,7 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
   const showAvisos =
     isEnabled(FLAGS.PUSH_NOTIFICATIONS) &&
     (canReceivePush({ isIOS, isInstalled }) || (isIOS && !isInstalled))
+  const pushBlocker = isInstalled ? 'tu dispositivo' : 'tu navegador'
   const showInstallRow = (isInstallable || isIOS) && !isInstalled
   const showReceiptScanning = isEnabled(FLAGS.AI_RECEIPT_SCANNING)
   const showClassify = isEnabled(FLAGS.AI_PRODUCT_CLASSIFICATION)
@@ -226,7 +227,7 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
                           Avisos en este dispositivo
                         </span>
                         <span className="settings-sheet__row-subtitle">
-                          Bloqueados por tu navegador
+                          Bloqueados por {pushBlocker}
                         </span>
                       </span>
                       <button
@@ -240,7 +241,7 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
                     </div>
                     {howOpen && (
                       <p className="settings-sheet__how-text">
-                        Actívalos en los ajustes de tu navegador para volver a
+                        Actívalos en los ajustes de {pushBlocker} para volver a
                         recibirlos.
                       </p>
                     )}
