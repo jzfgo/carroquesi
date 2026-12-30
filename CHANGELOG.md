@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.42.0] — 2026-12-30
+
+### Added
+- **api:** Log each list's changes and serve them since a cursor (JAV-554) (#820)
+
+- **frontend:** Keep each list on the device and download only its changes (JAV-555) (#821)
+
+- **frontend:** Paint past purchases from the copy on the device (JAV-556) (#822)
+
+- **frontend:** Keep receipt thumbnails on the device (JAV-557) (#823)
+
+
+### Fixed
+- Remove stored lists when nobody is signed in (JAV-553) (#819)
+
+
+---
 ## [0.41.0] — 2026-12-30
 
 ### Added
