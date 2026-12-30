@@ -1,6 +1,8 @@
 import type { ApiList } from '../types'
+import { removeStoredKeys } from './removeStoredKeys'
 
-const cacheKey = (userId: string) => `cqs_dashboard_cache_${userId}`
+const PREFIX = 'cqs_dashboard_cache_'
+const cacheKey = (userId: string) => PREFIX + userId
 
 export function loadDashboardCache(userId: string): ApiList[] | null {
   try {
@@ -17,6 +19,10 @@ export function saveDashboardCache(userId: string, lists: ApiList[]) {
   } catch {
     return
   }
+}
+
+export function clearDashboardCaches(): void {
+  removeStoredKeys(PREFIX)
 }
 
 export function patchDashboardCache(

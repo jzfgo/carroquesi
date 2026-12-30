@@ -15,6 +15,7 @@ import { categoryName } from '../lib/categories'
 import { isOnline } from '../lib/connectivity'
 import { foldText } from '../lib/foldText'
 import { isTripOpen } from '../lib/isTripOpen'
+import { loadListCache, saveListCache } from '../lib/listCache'
 import { withOwnBrandStore } from '../lib/ownBrands'
 import { reconcileItems } from '../lib/reconcileItems'
 import { parseServerInstant } from '../lib/serverInstant'
@@ -78,29 +79,6 @@ function toMember(m: BackendMember, index: number): Member {
     initial: m.display_name ? m.display_name[0].toUpperCase() : '?',
     color: AVATAR_COLORS[index % AVATAR_COLORS.length],
     photoUrl: m.photo_url,
-  }
-}
-
-interface ListCache {
-  items: ListItem[]
-  members: BackendMember[]
-  stores?: ListStoreEntry[]
-}
-
-function loadListCache(listId: string): ListCache | null {
-  try {
-    const raw = localStorage.getItem(`cqs_list_cache_${listId}`)
-    return raw ? (JSON.parse(raw) as ListCache) : null
-  } catch {
-    return null
-  }
-}
-
-function saveListCache(listId: string, data: ListCache) {
-  try {
-    localStorage.setItem(`cqs_list_cache_${listId}`, JSON.stringify(data))
-  } catch {
-    return
   }
 }
 

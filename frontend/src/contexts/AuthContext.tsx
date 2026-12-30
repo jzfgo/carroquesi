@@ -28,6 +28,7 @@ import {
   type AuthUser,
   type Consent,
 } from '../lib/cachedUser'
+import { clearStoredLists } from '../lib/clearStoredLists'
 import { DEV_USER_ID } from '../lib/environment'
 import { getFirebaseAuth } from '../lib/firebase'
 import { disablePush, syncPushToken } from '../lib/push'
@@ -176,6 +177,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!firebaseUserRef.current) throw new Error('Not authenticated')
     return getIdToken(firebaseUserRef.current, false)
   }, [])
+
+  const signedOut = !loading && !user
+  useEffect(() => {
+    if (signedOut) clearStoredLists()
+  }, [signedOut])
 
   const userId = user?.id
   useEffect(() => {

@@ -3,6 +3,7 @@ import type { User as FirebaseUser } from 'firebase/auth'
 import * as FirebaseAuth from 'firebase/auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Api from '../lib/api'
+import { loadListCache, saveListCache } from '../lib/listCache'
 import { AuthProvider, useAuth } from './AuthContext'
 
 vi.mock('firebase/auth', () => ({
@@ -170,6 +171,49 @@ describe('AuthProvider', () => {
     act(() => emitAuth(ALICE))
     await waitFor(() => expect(Api.syncUser).toHaveBeenCalledTimes(3))
     expect(screen.getByText('loading')).toBeInTheDocument()
+  })
+})
+
+describe('lists stored on the device', () => {
+  const LIST = { items: [], members: [] }
+
+  it('are removed when the user signs out', async () => {
+    vi.mocked(Api.syncUser).mockResolvedValueOnce(SYNCED)
+    renderSignedIn()
+    await screen.findByText('user:Alice')
+    saveListCache('list-1', LIST)
+
+    act(() => emitAuth(null))
+
+    await screen.findByText('no-user')
+    expect(loadListCache('list-1')).toBeNull()
+  })
+
+  it('are removed when the app opens with nobody signed in', async () => {
+    saveListCache('list-1', LIST)
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    act(() => emitAuth(null))
+
+    await screen.findByText('no-user')
+    expect(loadListCache('list-1')).toBeNull()
+  })
+
+  it('stay when a signed-in cold start cannot reach the server', async () => {
+    vi.mocked(Api.syncUser).mockResolvedValueOnce(SYNCED)
+    const first = renderSignedIn()
+    await screen.findByText('user:Alice')
+    saveListCache('list-1', LIST)
+    first.unmount()
+
+    vi.mocked(Api.syncUser).mockRejectedValue(new TypeError('Failed to fetch'))
+    renderSignedIn()
+
+    await screen.findByText('user:Alice')
+    expect(loadListCache('list-1')).toEqual(LIST)
   })
 })
 
