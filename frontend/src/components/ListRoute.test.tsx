@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
 import * as api from '../lib/api'
+import { reportRequestOutcome } from '../lib/connectivity'
+import { saveDashboardCache } from '../lib/dashboardCache'
+import { applyChanges } from '../lib/listCopy'
 import * as listStore from '../lib/listStore'
+import type { ApiList } from '../types'
 import { ListRoute } from './ListRoute'
 
 vi.mock('../lib/listStore')
@@ -19,6 +23,7 @@ vi.mock('./ListScreen', () => ({
   ListScreen: ({
     listId,
     listName,
+    isDefault,
     onBack,
     onArchived,
     onUnarchived,
@@ -26,6 +31,7 @@ vi.mock('./ListScreen', () => ({
   }: {
     listId: string
     listName: string
+    isDefault: boolean
     onBack: () => void
     onArchived: (wasDefault: boolean) => void
     onUnarchived: () => void
@@ -36,6 +42,7 @@ vi.mock('./ListScreen', () => ({
       <div>
         <p>
           ListScreen:{listId}:{listName}
+          {isDefault && ':default'}
         </p>
         <button onClick={onBack}>back</button>
         <button onClick={() => onArchived(true)}>archive</button>
@@ -61,6 +68,9 @@ let mockNavigate: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
+  reportRequestOutcome(true)
+  vi.mocked(listStore.loadListCopy).mockResolvedValue(null)
   mockNavigate = vi.fn()
   vi.mocked(reactRouter.useNavigate).mockReturnValue(mockNavigate as never)
   vi.mocked(reactRouter.useParams).mockReturnValue({ id: 'l1' })
@@ -216,5 +226,114 @@ describe('ListRoute', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: /volver al inicio/i }))
     expect(mockNavigate).toHaveBeenCalledWith('/')
+  })
+})
+
+describe('ListRoute, with a copy of the list on the device', () => {
+  const OFFLINE = new TypeError('Failed to fetch')
+
+  const storeCopy = (name = 'Mercado') =>
+    vi.mocked(listStore.loadListCopy).mockResolvedValue(
+      applyChanges(null, {
+        cursor: 'c1',
+        full: true,
+        header: { id: 'l1', name, emoji: '🛒', owner_id: 'u1' },
+        items: [],
+        purchases: [],
+        stores: [],
+        members: [],
+        deleted: {},
+      }),
+    )
+
+  const goOffline = () =>
+    vi.mocked(api.getList).mockImplementation(async () => {
+      reportRequestOutcome(false)
+      throw OFFLINE
+    })
+
+  it('opens it with no connection', async () => {
+    storeCopy()
+    goOffline()
+    render(<ListRoute />)
+    expect(await screen.findByText('ListScreen:l1:Mercado')).toBeInTheDocument()
+    await act(async () => {})
+    expect(screen.queryByText(/Sin conexión/)).not.toBeInTheDocument()
+  })
+
+  it('knows from the dashboard what the copy does not hold', async () => {
+    storeCopy()
+    goOffline()
+    const other = { ...listData, id: 'l2', archived_at: null }
+    const mine = { ...listData, is_default: true, archived_at: '2026-12-01' }
+    saveDashboardCache('u1', [other, mine] as ApiList[])
+    render(<ListRoute />)
+    await screen.findByText('ListScreen:l1:Mercado:default')
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/archived')
+  })
+
+  it('opens it before the server answers, then takes the answer', async () => {
+    storeCopy('Nombre viejo')
+    let land!: (list: typeof listData) => void
+    vi.mocked(api.getList).mockReturnValue(
+      new Promise((resolve) => (land = resolve)),
+    )
+    render(<ListRoute />)
+    await screen.findByText('ListScreen:l1:Nombre viejo')
+    await act(async () => land(listData))
+    expect(screen.getByText('ListScreen:l1:Mercado')).toBeInTheDocument()
+  })
+
+  it('a copy that loads late never replaces the answer of the server', async () => {
+    let load!: () => void
+    storeCopy('Nombre viejo')
+    const copy = await listStore.loadListCopy('l1')
+    vi.mocked(listStore.loadListCopy).mockReturnValue(
+      new Promise((resolve) => (load = () => resolve(copy))),
+    )
+    vi.mocked(api.getList).mockResolvedValue(listData)
+    render(<ListRoute />)
+    await screen.findByText('ListScreen:l1:Mercado')
+    await act(async () => load())
+    expect(screen.getByText('ListScreen:l1:Mercado')).toBeInTheDocument()
+  })
+
+  it.each([
+    [404, 'Lista no encontrada.'],
+    [403, 'No tienes acceso a esta lista.'],
+  ])('a %i still closes it and deletes the copy', async (status, message) => {
+    storeCopy()
+    vi.mocked(api.getList).mockRejectedValue(new api.ApiError(status, 'gone'))
+    render(<ListRoute />)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(listStore.deleteListCopy).toHaveBeenCalledWith('l1')
+  })
+
+  it('asks again when the signal is back, and only until the server answers', async () => {
+    storeCopy()
+    goOffline()
+    render(<ListRoute />)
+    await screen.findByText('ListScreen:l1:Mercado')
+    await waitFor(() => expect(api.getList).toHaveBeenCalledTimes(2))
+
+    vi.mocked(api.getList).mockResolvedValue({ ...listData, is_default: true })
+    act(() => reportRequestOutcome(true))
+    await screen.findByText('ListScreen:l1:Mercado:default')
+    expect(api.getList).toHaveBeenCalledTimes(3)
+
+    act(() => reportRequestOutcome(false))
+    act(() => reportRequestOutcome(true))
+    await act(async () => {})
+    expect(api.getList).toHaveBeenCalledTimes(3)
+  })
+
+  it('with no copy, opens by itself once the signal is back', async () => {
+    goOffline()
+    render(<ListRoute />)
+    await screen.findByText(/Sin conexión/)
+    vi.mocked(api.getList).mockResolvedValue(listData)
+    act(() => reportRequestOutcome(true))
+    expect(await screen.findByText('ListScreen:l1:Mercado')).toBeInTheDocument()
   })
 })

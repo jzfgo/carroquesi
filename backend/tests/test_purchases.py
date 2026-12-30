@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -16,6 +17,11 @@ from app.db.models import (
 )
 
 _MADRID = ZoneInfo("Europe/Madrid")
+_STACK_VECTORS = json.loads(
+    (
+        Path(__file__).parent.parent.parent / "frontend" / "src" / "lib" / "tripStackVectors.json"
+    ).read_text()
+)
 
 
 def _today_in_madrid() -> date:
@@ -2346,3 +2352,37 @@ def test_the_scan_of_a_deleted_purchase_cannot_be_linked_again(
 
     assert response.status_code == 409
     assert response.json()["detail"] == "scan_already_linked"
+
+
+def _with_instants(row: dict) -> dict:
+    return {
+        key: datetime.fromisoformat(value) if key.endswith("_at") and value else value
+        for key, value in row.items()
+    }
+
+
+def test_the_stack_matches_the_vectors_the_app_builds_it_from(client: TestClient, session: Session):
+    lst = _create_list(client)
+    user_id = session.exec(select(List.owner_id).where(List.id == lst["id"])).one()
+    session.add_all(
+        Purchase(list_id=lst["id"], **_with_instants(row)) for row in _STACK_VECTORS["purchases"]
+    )
+    session.add_all(
+        ListItem(list_id=lst["id"], added_by=user_id, name=row["id"], **_with_instants(row))
+        for row in _STACK_VECTORS["lines"]
+    )
+    session.commit()
+
+    page = client.get(f"/lists/{lst['id']}/purchases?limit=100&include_items=true").json()
+
+    assert [
+        {
+            "id": trip["id"],
+            "items_total": trip["items_total"],
+            "items": [line["id"] for line in trip["items"]],
+        }
+        for trip in page["purchases"]
+    ] == _STACK_VECTORS["stack"]
+    assert [trip["line_count"] for trip in page["purchases"]] == [
+        len(trip["items"]) for trip in page["purchases"]
+    ]

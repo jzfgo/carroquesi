@@ -78,6 +78,6 @@ change costs without the log.
 - The foreign key to `lists` deletes the log with its list. The backend version
   from before the log can then still delete lists, during a deploy or after a
   rollback.
-- The app keeps a copy of each list and reads only `changes`. `GET /items` and
-  `updated-at` stay for older clients.
+- The app keeps a copy of each list and reads only `changes`. `GET /items`,
+  `GET /purchases` and `updated-at` stay for older clients.
 - ADR-001's polling stays. Only what the poll reads can change.

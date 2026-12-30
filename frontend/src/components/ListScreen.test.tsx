@@ -29,6 +29,7 @@ import type {
   NameMapping,
   NewPurchasedItem,
   PricePatch,
+  PurchaseHeader,
   ReceiptScanResult,
 } from '../types'
 import { ListScreen } from './ListScreen'
@@ -158,6 +159,8 @@ const mockGetToken = vi.fn(async () => 'token')
 const emptyHookResult = {
   status: 'success' as const,
   items: [] as ListItem[],
+  purchases: [] as PurchaseHeader[],
+  cursor: null as string | null,
   members: new Map(),
   storeEntries: [] as ListStoreEntry[],
   displayStore: (raw: string) => raw,
@@ -200,7 +203,6 @@ beforeEach(() => {
   vi.mocked(useListItemsModule.useListItems).mockReturnValue(emptyHookResult)
   vi.mocked(api.getSuggestions).mockResolvedValue([])
   vi.mocked(api.getDueSuggestions).mockResolvedValue([])
-  vi.mocked(api.getPurchases).mockResolvedValue({ purchases: [], total: 0 })
   vi.mocked(api.getPurchaseItems).mockResolvedValue([])
   vi.mocked(api.getPriceHistory).mockResolvedValue({
     entries: [],
@@ -240,36 +242,27 @@ function makeItem(overrides: Partial<ListItem>): ListItem {
   }
 }
 
-function boughtInStack(): ListItem {
-  const bought = makeItem({
-    id: 'b1',
-    name: 'Leche',
-    purchased: true,
-    purchased_at: '2026-07-21T09:00:00',
-    purchase_ends_at: '2026-07-21T20:00:00',
-    price: 1,
-  })
-  vi.mocked(api.getPurchases).mockResolvedValue({
-    purchases: [
-      {
-        id: 'p1',
-        list_id: 'list1',
-        opened_at: '2026-07-21T09:00:00',
-        tears_off_at: '2026-07-22T00:00:00',
-        closed_at: '2026-07-21T20:00:00',
-        store: 'Mercadona',
-        total: 1,
-        line_count: 1,
-        has_receipt: false,
-        receipt: null,
-        items_total: null,
-        items: [bought],
-      },
-    ],
-    total: 1,
-  })
-  return bought
+const LECHE_TRIP: PurchaseHeader = {
+  id: 'p1',
+  list_id: 'list1',
+  opened_at: '2026-07-21T09:00:00',
+  tears_off_at: '2026-07-22T00:00:00',
+  closed_at: '2026-07-21T20:00:00',
+  store: 'Mercadona',
+  total: 1,
+  has_receipt: false,
+  receipt: null,
 }
+
+const LECHE_BOUGHT = makeItem({
+  id: 'b1',
+  name: 'Leche',
+  purchased: true,
+  purchased_at: '2026-07-21T09:00:00',
+  purchase_id: 'p1',
+  purchase_ends_at: '2026-07-21T20:00:00',
+  price: 1,
+})
 
 async function renameInFicha(from: string, to: string) {
   fireEvent.click(await screen.findByText(from))
@@ -282,11 +275,12 @@ async function renameInFicha(from: string, to: string) {
 
 describe('ListScreen', () => {
   it('refreshes the screen once a ficha edit on a bought line lands', async () => {
-    const bought = boughtInStack()
+    const bought = LECHE_BOUGHT
     const correctItem = vi.fn(async () => bought)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [bought],
+      purchases: [LECHE_TRIP],
       correctItem,
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
@@ -300,11 +294,12 @@ describe('ListScreen', () => {
   })
 
   it('refreshes the screen once a bought line is deleted after the undo window', async () => {
-    const bought = boughtInStack()
+    const bought = LECHE_BOUGHT
     const removeItem = vi.fn(async () => {})
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [bought],
+      purchases: [LECHE_TRIP],
       removeItem,
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
@@ -372,10 +367,11 @@ describe('ListScreen', () => {
   })
 
   it('re-buys a stack ticket line through the action sheet via rebuyItem', async () => {
-    const bought = boughtInStack()
+    const bought = LECHE_BOUGHT
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [bought],
+      purchases: [LECHE_TRIP],
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
 
@@ -424,10 +420,11 @@ describe('ListScreen', () => {
   })
 
   it('re-buys a ticket line via its row action sheet using rebuyItem', async () => {
-    const bought = boughtInStack()
+    const bought = LECHE_BOUGHT
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [bought],
+      purchases: [LECHE_TRIP],
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
 
@@ -451,8 +448,6 @@ describe('ListScreen', () => {
       correctItem,
     })
     render(<ListScreen listId="list1" listName="Test" listOwnerId="u1" />)
-    await waitFor(() => expect(api.getPurchases).toHaveBeenCalledTimes(1))
-
     await renameInFicha('Pan', 'Pan integral')
     expect(correctItem).toHaveBeenCalledWith('i1', { name: 'Pan integral' })
     await act(async () => {})
@@ -1510,20 +1505,7 @@ describe('receipt price confirmation toast', () => {
 })
 
 describe('targeted receipt attach (25b)', () => {
-  const closedTrip = {
-    id: 'p1',
-    list_id: 'list1',
-    opened_at: '2026-07-21T09:00:00',
-    tears_off_at: '2026-07-22T00:00:00',
-    closed_at: '2026-07-21T20:00:00',
-    store: 'Mercadona',
-    total: 8.13,
-    line_count: 2,
-    has_receipt: false,
-    receipt: null,
-    items_total: null,
-    items: null,
-  }
+  const closedTrip = { ...LECHE_TRIP, total: 8.13 }
 
   beforeEach(() => {
     vi.mocked(AuthContext.useAuth).mockReturnValue({
@@ -1544,9 +1526,9 @@ describe('targeted receipt attach (25b)', () => {
       recordReceiptConsent: vi.fn(),
       recordClassifyConsent: vi.fn(),
     })
-    vi.mocked(api.getPurchases).mockResolvedValue({
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
       purchases: [closedTrip],
-      total: 1,
     })
     vi.mocked(api.scanReceipt).mockResolvedValue({
       scan_id: 'scan-t1',
@@ -1908,24 +1890,19 @@ describe('price logging from the ficha', () => {
     stores: ['Mercadona'],
     purchased: true,
     purchased_at: YESTERDAY,
+    purchase_id: 'p1',
     purchase_ends_at: YESTERDAY,
     purchase_store: 'Alcampo',
     price: 3.15,
   })
 
   const trip = {
-    id: 'p1',
-    list_id: 'l1',
+    ...LECHE_TRIP,
     opened_at: YESTERDAY,
     tears_off_at: YESTERDAY,
     closed_at: YESTERDAY,
     store: 'Alcampo',
     total: 3.15,
-    line_count: 1,
-    has_receipt: false,
-    receipt: null,
-    items_total: null,
-    items: [record],
   }
 
   async function correctThePrice(
@@ -1936,13 +1913,9 @@ describe('price logging from the ficha', () => {
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
       ...emptyHookResult,
       items: [record],
+      purchases: [trip],
       correctItem,
     })
-    vi.mocked(api.getPurchases).mockResolvedValue({
-      purchases: [trip],
-      total: 1,
-    })
-
     render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
     fireEvent.click(await screen.findByRole('button', { name: /manzanas/i }))
     fireEvent.click(await screen.findByRole('button', { name: /^precio/i }))

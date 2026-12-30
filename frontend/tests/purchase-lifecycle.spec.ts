@@ -5,6 +5,7 @@ import {
   hidePrimingCard,
   SEED_ITEMS,
   SEED_LISTS,
+  serveTrips,
   test,
 } from './fixtures'
 
@@ -48,32 +49,19 @@ async function installClosedTrip(page: Page) {
     body: JSON.stringify(value),
   })
 
-  await page.route(/\/purchases(\?|$)/, (route) =>
-    route.fulfill(
-      asJson({
-        purchases: [
-          {
-            id: 'trip-compra-0710',
-            list_id: LIST_ID,
-            opened_at: '2026-07-10T09:00:00',
-            tears_off_at: '2026-07-11T00:00:00',
-            closed_at: '2026-07-11T00:00:00',
-            store: 'Mercadona',
-            total,
-            line_count: records.length,
-            has_receipt: false,
-            receipt: null,
-            items_total: total,
-          },
-        ],
-        total: 1,
-      }),
-    ),
-  )
-
-  await page.route(/\/purchases\/[^/]+\/items(\?|$)/, (route) =>
-    route.fulfill(asJson(records)),
-  )
+  serveTrips(page, LIST_ID, [
+    {
+      id: 'trip-compra-0710',
+      list_id: LIST_ID,
+      opened_at: '2026-07-10T09:00:00Z',
+      tears_off_at: '2026-07-11T00:00:00Z',
+      closed_at: '2026-07-11T00:00:00Z',
+      store: 'Mercadona',
+      total,
+      has_receipt: false,
+      receipt: null,
+    },
+  ])
 
   await page.route(
     new RegExp(`/items/${ITEM_MANTEQUILLA.id}/prices`),
@@ -282,16 +270,9 @@ for (const { name: themeName, colorScheme } of THEMES) {
       await page.route(/\/purchases\/trip-compra-0710$/, (route) => {
         if (route.request().method() !== 'DELETE') return route.fallback()
         deleted = true
+        serveTrips(page, LIST_ID, [])
         return route.fulfill({ status: 204 })
       })
-      await page.route(/\/purchases(\?|$)/, (route) =>
-        deleted
-          ? route.fulfill({
-              contentType: 'application/json',
-              body: JSON.stringify({ purchases: [], total: 0 }),
-            })
-          : route.fallback(),
-      )
       await page.clock.setFixedTime(new Date('2026-07-15T10:00:00Z'))
       await gotoList(page)
 
@@ -329,3 +310,20 @@ for (const { name: themeName, colorScheme } of THEMES) {
     })
   })
 }
+
+test('past purchases open with no connection', async ({ page }) => {
+  await installClosedTrip(page)
+  await gotoList(page)
+  await expect(stackRecord(page, ITEM_MANTEQUILLA.name)).toBeVisible()
+
+  await page.route('http://localhost:8000/lists/**', (route) => route.abort())
+  await page.reload()
+
+  await expect(page.getByText('Sin conexión — solo lectura')).toBeVisible()
+  await expect(page.locator('.list-header__title')).toContainText(
+    SEED_LISTS[0].name,
+  )
+  await expect(page.getByText(ITEM_CAFE.name)).toBeVisible()
+  await expect(stackRecord(page, ITEM_MANTEQUILLA.name)).toBeVisible()
+  await expect(page.locator('.trip-card')).toContainText('Mercadona')
+})

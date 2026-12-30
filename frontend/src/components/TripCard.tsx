@@ -17,7 +17,6 @@ import { TripReceiptThumb } from './TripReceiptThumb'
 interface Props {
   trip: PurchaseSummary
   defaultExpanded?: boolean
-  loadItems: (purchaseId: string) => Promise<ListItem[]>
   onRebuy?: (purchaseId: string, itemId: string) => void
   onOpenLine?: (itemId: string) => void
   onOpenLineMenu?: (purchaseId: string, item: ListItem) => void
@@ -55,7 +54,6 @@ function transitionsEnd(el: HTMLElement): Promise<unknown> {
 export function TripCard({
   trip,
   defaultExpanded = false,
-  loadItems,
   onRebuy,
   onOpenLine,
   onOpenLineMenu,
@@ -79,38 +77,9 @@ export function TripCard({
   const search = matchingLines != null
   const emptyClosed = !proto && !search && trip.line_count === 0
   const [expanded, setExpanded] = useState(defaultExpanded)
-  const [lines, setLines] = useState<ListItem[] | null>(trip.items ?? null)
-  const [linesStale, setLinesStale] = useState(trip.items == null)
   const [motion, setMotion] = useState<Motion>(null)
   const cardRef = useRef<HTMLElement>(null)
 
-  const [prevTrip, setPrevTrip] = useState(trip)
-  if (trip !== prevTrip) {
-    setPrevTrip(trip)
-    if (trip.items) setLines(trip.items)
-    setLinesStale(trip.items == null)
-  }
-
-  useEffect(() => {
-    if (search || emptyClosed || !expanded || !linesStale) return
-    let cancelled = false
-    loadItems(trip.id)
-      .then((items) => {
-        if (cancelled) return
-        setLines(items)
-        setLinesStale(false)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setLines((prev) => prev ?? [])
-        setLinesStale(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [search, emptyClosed, expanded, linesStale, loadItems, trip])
-
-  const awaitingLines = motion === 'opening' && !search && lines === null
   useEffect(() => {
     const card = cardRef.current
     if (motion === null || card == null) return
@@ -119,12 +88,12 @@ export function TripCard({
       if (!cancelled) setMotion(null)
     }
     const fallback = window.setTimeout(settle, MOTION_FALLBACK_MS)
-    if (!awaitingLines) void transitionsEnd(card).then(settle)
+    void transitionsEnd(card).then(settle)
     return () => {
       cancelled = true
       window.clearTimeout(fallback)
     }
-  }, [motion, awaitingLines])
+  }, [motion])
 
   const toggle = () => {
     setMotion(expanded ? 'closing' : 'opening')
@@ -195,7 +164,7 @@ export function TripCard({
 
   const isExpanded = !emptyClosed && (search || expanded)
   const showLines = isExpanded || (!emptyClosed && motion === 'closing')
-  const rawLines = search ? matchingLines : lines
+  const rawLines = matchingLines ?? trip.items
   const cardCollapsing =
     (proto || search) &&
     rawLines != null &&

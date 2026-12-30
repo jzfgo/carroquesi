@@ -27,6 +27,7 @@ interface Props {
 }
 
 const VISIBLE = 10
+const STEP = 20
 
 export function Stack({
   stack,
@@ -49,29 +50,35 @@ export function Stack({
 }: Props) {
   const {
     trips,
-    total,
-    loading,
-    hasMore,
-    loadMore,
     searchQuery,
     searchResults,
-    loadItems,
     loadReceiptFileUrl,
     loadReceiptThumbUrl,
   } = stack
-  const [unfolded, setUnfolded] = useState(false)
+  const total = trips.length
+  const [archive, setArchive] = useState<{
+    painted: number
+    total: number
+  } | null>(null)
+  if (archive && archive.total !== total) {
+    const added = Math.max(0, total - archive.total)
+    setArchive({ painted: archive.painted + added, total })
+  }
+  const painted = archive?.painted ?? VISIBLE
+  const hasMore = painted < total
   const sentinelRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (!unfolded || !hasMore) return
+    if (!archive || !hasMore) return
     const el = sentinelRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) loadMore()
+      if (!entries.some((e) => e.isIntersecting)) return
+      setArchive({ ...archive, painted: archive.painted + STEP })
     })
     io.observe(el)
     return () => io.disconnect()
-  }, [unfolded, hasMore, loadMore])
+  }, [archive, hasMore])
 
   if (searchQuery !== '') {
     return (
@@ -81,7 +88,6 @@ export function Stack({
             key={r.trip.id}
             trip={r.trip}
             matchingLines={r.lines}
-            loadItems={loadItems}
             onRebuy={onRebuy}
             onOpenLine={onOpenLine}
             onOpenLineMenu={onOpenLineMenu}
@@ -99,7 +105,6 @@ export function Stack({
   }
 
   const cardProps = {
-    loadItems,
     onRebuy,
     onOpenLine,
     onOpenLineMenu,
@@ -140,16 +145,13 @@ export function Stack({
     </button>
   )
 
-  if (loading) return null
-  if (trips.length === 0) return <section className="stack">{saveDoor}</section>
+  if (total === 0) return <section className="stack">{saveDoor}</section>
 
-  const shown = unfolded ? trips : trips.slice(0, VISIBLE)
-  const behind = total - shown.length
-  const showArchiveDoor = !unfolded && behind > 0
+  const showArchiveDoor = !archive && hasMore
 
   return (
     <section className="stack" aria-label="Compras">
-      {shown.map((trip, index) => (
+      {trips.slice(0, painted).map((trip, index) => (
         <TripCard
           key={trip.id}
           trip={trip}
@@ -157,7 +159,7 @@ export function Stack({
           {...cardProps}
         />
       ))}
-      {unfolded && hasMore && (
+      {archive && hasMore && (
         <div ref={sentinelRef} className="stack__sentinel" aria-hidden />
       )}
 
@@ -165,13 +167,13 @@ export function Stack({
         <button
           type="button"
           className="stack__door stack__door--nav"
-          onClick={() => setUnfolded(true)}
+          onClick={() => setArchive({ painted: VISIBLE + STEP, total })}
         >
           <span className="stack__door-label stack__door-label--nav">
             Compras anteriores
           </span>
           <span className="stack__door-meta">
-            <span className="stack__door-count">{behind}</span>
+            <span className="stack__door-count">{total - painted}</span>
             <ChevronRight size={15} strokeWidth={1.8} aria-hidden />
           </span>
         </button>

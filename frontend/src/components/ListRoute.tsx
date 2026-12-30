@@ -1,19 +1,44 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { useOnline } from '../hooks/useOnline'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ApiError, getList } from '../lib/api'
+import { loadDashboardCache } from '../lib/dashboardCache'
 import type { ArchiveNotice } from '../lib/listArchive'
-import { deleteListCopy } from '../lib/listStore'
+import { deleteListCopy, loadListCopy } from '../lib/listStore'
 import { isNetworkError } from '../lib/networkError'
 import type { ApiList } from '../types'
 import { ListScreen } from './ListScreen'
 
+type OpenList = Pick<
+  ApiList,
+  'id' | 'name' | 'emoji' | 'owner_id' | 'is_default' | 'archived_at'
+>
+
+async function loadStoredList(
+  userId: string,
+  listId: string,
+): Promise<OpenList | null> {
+  const header = (await loadListCopy(listId))?.header
+  if (!header) return null
+  const onDashboard = loadDashboardCache(userId)?.find((l) => l.id === listId)
+  return {
+    ...header,
+    is_default: onDashboard?.is_default ?? false,
+    archived_at: onDashboard?.archived_at ?? null,
+  }
+}
+
 export function ListRoute() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { getToken } = useAuth()
-  const [list, setList] = useState<ApiList | null>(null)
+  const { getToken, user } = useAuth()
+  const userId = user!.id
+  const online = useOnline()
+  const [list, setList] = useState<OpenList | null>(null)
+  const [answeredId, setAnsweredId] = useState<string | null>(null)
+  const isAnswered = answeredId === id
   const [failure, setFailure] = useState<{
     listId: string
     reason: 'not_found' | 'forbidden' | 'offline' | 'unknown'
@@ -30,19 +55,27 @@ export function ListRoute() {
   )
 
   useEffect(() => {
-    if (!id) return
+    if (!id || isAnswered) return
     let cancelled = false
+    const stored = loadStoredList(userId, id)
+    void stored.then((copy) => {
+      if (copy && !cancelled) setList((prev) => (prev?.id === id ? prev : copy))
+    })
     getList(getToken, id)
       .then((data) => {
-        if (!cancelled) setList(data as ApiList)
+        if (cancelled) return
+        setList(data as ApiList)
+        setAnsweredId(id)
+        setFailure(null)
       })
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
+        const isOpen = (await stored) !== null
         if (cancelled) return
         if (err instanceof ApiError && err.status === 404)
           loseList(id, 'not_found')
         else if (err instanceof ApiError && err.status === 403)
           loseList(id, 'forbidden')
-        else
+        else if (!isOpen)
           setFailure({
             listId: id,
             reason: isNetworkError(err) ? 'offline' : 'unknown',
@@ -51,7 +84,7 @@ export function ListRoute() {
     return () => {
       cancelled = true
     }
-  }, [id, getToken, loseList])
+  }, [id, userId, getToken, loseList, online, isAnswered])
 
   if (error) {
     return (

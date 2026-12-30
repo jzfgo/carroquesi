@@ -340,10 +340,11 @@ export function ListScreen({
     storeToAdd,
     dismiss: dismissInferredStore,
   } = useOwnBrandInference(parsed.brand, parsed.stores)
-  const stack = useStack(listId, getToken, searching ? filterQuery : '')
   const {
     status,
     items,
+    purchases,
+    cursor,
     members,
     storeEntries,
     displayStore,
@@ -355,7 +356,12 @@ export function ListScreen({
     rebuyItem,
     retry,
     refresh,
-  } = useListItems(listId, getToken, setToast, confirmListGone, stack)
+  } = useListItems(listId, getToken, setToast, confirmListGone)
+  const stack = useStack(listId, getToken, searching ? filterQuery : '', {
+    cursor,
+    purchases,
+    items,
+  })
 
   const commitDelete = useCallback(
     async (item: ListItem) => {

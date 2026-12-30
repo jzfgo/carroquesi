@@ -780,14 +780,10 @@ describe('useListItems — the stored copy', () => {
   })
 
   it('takes the copy another tab left, and asks from its cursor', async () => {
-    const refreshStack = vi.fn(async () => {})
     fakeClock()
     onTestFinished(() => void vi.useRealTimers())
     const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
-        refresh: refreshStack,
-        needsRefresh: () => false,
-      }),
+      useListItems('list-1', mockGetToken, mockShowToast),
     )
     await waitFor(async () => expect(await storedItems()).toEqual([item1]))
     const mine = `c${server.cursor}`
@@ -799,7 +795,6 @@ describe('useListItems — the stored copy', () => {
     )
     await nextPoll()
     expect(result.current.items).toEqual([item1])
-    expect(refreshStack).toHaveBeenCalledTimes(1)
     expect(await loadListCopy('list-1')).toMatchObject({
       cursor: 'from-other-tab',
     })
@@ -814,8 +809,7 @@ describe('useListItems — the stored copy', () => {
       'from-other-tab',
     )
     expect(result.current.items).toEqual([item1, item2])
-    await nextPoll()
-    expect(refreshStack).toHaveBeenCalledTimes(1)
+    expect(result.current.cursor).toBe('from-other-tab')
   })
 
   it('moves the cursor on again once every write has settled', async () => {
@@ -1810,16 +1804,10 @@ describe('useListItems — shared refresh', () => {
     vi.useRealTimers()
   })
 
-  const renderWithStack = async (refreshStack: () => Promise<void>) => {
+  const renderList = async () => {
     const statuses: string[] = []
     const { result } = renderHook(() => {
-      const hook = useListItems(
-        'list-1',
-        mockGetToken,
-        mockShowToast,
-        undefined,
-        { refresh: refreshStack, needsRefresh: () => false },
-      )
+      const hook = useListItems('list-1', mockGetToken, mockShowToast)
       statuses.push(hook.status)
       return hook
     })
@@ -1827,59 +1815,47 @@ describe('useListItems — shared refresh', () => {
     return { result, statuses }
   }
 
-  it('refreshes the stack when the poll sees a change, and only then', async () => {
-    const refreshStack = vi.fn(async () => {})
-    await renderWithStack(refreshStack)
-    await nextPoll()
-    expect(refreshStack).not.toHaveBeenCalled()
+  it('paints the lines and the purchases of one read together', async () => {
+    const bought = { ...item1, purchased: true, purchase_id: 'p1' }
+    const purchase = {
+      id: 'p1',
+      list_id: 'list-1',
+      opened_at: '2026-01-01T09:00:00Z',
+      tears_off_at: '2026-01-02T00:00:00Z',
+      closed_at: '2026-01-01T20:00:00Z',
+      store: 'Lidl',
+      total: 5,
+      has_receipt: false,
+      receipt: null,
+    }
+    const seen: [number, number, string | null][] = []
+    const { result } = renderHook(() => {
+      const hook = useListItems('list-1', mockGetToken, mockShowToast)
+      seen.push([
+        hook.items.filter((i) => i.purchased).length,
+        hook.purchases.length,
+        hook.cursor,
+      ])
+      return hook
+    })
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    const before = result.current.cursor
+    expect(result.current.purchases).toEqual([])
 
-    serve()
+    vi.mocked(api.getListChanges).mockResolvedValueOnce({
+      ...wholeList([bought], 'closed'),
+      purchases: [purchase],
+    })
     await nextPoll()
-    expect(refreshStack).toHaveBeenCalledTimes(1)
-    await nextPoll()
-    expect(refreshStack).toHaveBeenCalledTimes(1)
-  })
 
-  it('a refresh reads the stack even when the list did not change', async () => {
-    const refreshStack = vi.fn(async () => {})
-    const { result } = await renderWithStack(refreshStack)
-    await act(() => result.current.refresh())
-    expect(refreshStack).toHaveBeenCalledTimes(1)
-  })
-
-  it('tries again on the next poll when the stack read failed', async () => {
-    const refreshStack = vi.fn<() => Promise<void>>()
-    refreshStack.mockRejectedValueOnce(new Error('Network'))
-    refreshStack.mockResolvedValue(undefined)
-    await renderWithStack(refreshStack)
-    serve()
-    await nextPoll()
-    await nextPoll()
-    await nextPoll()
-    expect(refreshStack).toHaveBeenCalledTimes(2)
-  })
-
-  it('a tick waits for a slow refresh instead of starting another', async () => {
-    let land: () => void = () => {}
-    const refreshStack = vi.fn<() => Promise<void>>()
-    refreshStack.mockImplementationOnce(
-      () => new Promise((resolve) => (land = resolve)),
+    expect(result.current.purchases).toEqual([purchase])
+    expect(new Set(seen.map(String))).toEqual(
+      new Set(['0,0,', `0,0,${before}`, '1,1,closed']),
     )
-    refreshStack.mockResolvedValue(undefined)
-    await renderWithStack(refreshStack)
-    serve()
-    await nextPoll()
-    await nextPoll()
-    expect(refreshStack).toHaveBeenCalledTimes(1)
-
-    serve()
-    await act(async () => land())
-    await nextPoll()
-    expect(refreshStack).toHaveBeenCalledTimes(2)
   })
 
   it('a tick waits for a slow read of the changes', async () => {
-    await renderWithStack(vi.fn(async () => {}))
+    await renderList()
     const landRead = holdNextRead()
     vi.mocked(api.getListChanges).mockClear()
     await nextPoll()
@@ -1895,45 +1871,22 @@ describe('useListItems — shared refresh', () => {
   })
 
   it('a tick still waits for a slow poll after a forced refresh lands', async () => {
-    const refreshStack = vi.fn<() => Promise<void>>()
-    refreshStack.mockImplementationOnce(() => new Promise(() => {}))
-    refreshStack.mockResolvedValue(undefined)
-    const { result } = await renderWithStack(refreshStack)
-    serve()
+    const { result } = await renderList()
+    holdNextRead()
     await nextPoll()
     await act(async () => result.current.refresh())
-    expect(refreshStack).toHaveBeenCalledTimes(2)
+    vi.mocked(api.getListChanges).mockClear()
 
-    serve()
     await nextPoll()
-    expect(refreshStack).toHaveBeenCalledTimes(2)
+    expect(api.getListChanges).not.toHaveBeenCalled()
   })
 
-  it('a refresh that never answers does not stop the poll for good', async () => {
-    const refreshStack = vi.fn<() => Promise<void>>()
-    refreshStack.mockImplementationOnce(() => new Promise(() => {}))
-    refreshStack.mockResolvedValue(undefined)
-    await renderWithStack(refreshStack)
-    serve()
+  it('a read that never answers does not stop the poll for good', async () => {
+    const { result } = await renderList()
+    holdNextRead()
+    serve({ items: [item1, item2] })
     for (let i = 0; i < 8; i++) await nextPoll()
-    expect(refreshStack).toHaveBeenCalledTimes(2)
-  })
-
-  it('reads the stack on the next poll when its first read failed', async () => {
-    let failed = true
-    const refresh = vi.fn(async () => {
-      failed = false
-    })
-    const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
-        refresh,
-        needsRefresh: () => failed,
-      }),
-    )
-    await waitFor(() => expect(result.current.status).toBe('success'))
-    await nextPoll()
-    await nextPoll()
-    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(result.current.items).toEqual([item1, item2])
   })
 
   it('the poll opens the list by itself once the server answers', async () => {
@@ -1975,12 +1928,8 @@ describe('useListItems — shared refresh', () => {
       get.mockRestore()
       vi.useRealTimers()
     })
-    const refreshStack = vi.fn(async () => {})
     const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
-        refresh: refreshStack,
-        needsRefresh: () => false,
-      }),
+      useListItems('list-1', mockGetToken, mockShowToast),
     )
     const wait = (ms: number) =>
       act(async () => {
@@ -1993,13 +1942,10 @@ describe('useListItems — shared refresh', () => {
     serve({ items: [item1, item2] })
     await wait(10_000)
     expect(result.current.items).toEqual([item1, item2])
-    const reads = refreshStack.mock.calls.length
-    await wait(20_000)
-    expect(refreshStack).toHaveBeenCalledTimes(reads)
   })
 
   it('never goes back to loading on a refresh, even with no local cache', async () => {
-    const { result, statuses } = await renderWithStack(vi.fn(async () => {}))
+    const { result, statuses } = await renderList()
     statuses.length = 0
     serve({ items: [{ ...item1, name: 'Leche entera' }] })
 
@@ -2009,20 +1955,15 @@ describe('useListItems — shared refresh', () => {
     expect(new Set(statuses)).toEqual(new Set(['success']))
   })
 
-  it('retry reads the list and the stack again after a failed open', async () => {
+  it('retry reads the list again after a failed open', async () => {
     vi.mocked(api.getListChanges).mockRejectedValueOnce(new Error('Network'))
-    const refreshStack = vi.fn(async () => {})
     const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast, undefined, {
-        refresh: refreshStack,
-        needsRefresh: () => false,
-      }),
+      useListItems('list-1', mockGetToken, mockShowToast),
     )
     await waitFor(() => expect(result.current.status).toBe('error'))
     act(() => result.current.retry())
     expect(result.current.status).toBe('loading')
     await waitFor(() => expect(result.current.status).toBe('success'))
-    expect(refreshStack).toHaveBeenCalledTimes(1)
   })
 
   it('a refresh of the last list that lands late never shows in the next one', async () => {
@@ -2045,10 +1986,13 @@ describe('useListItems — shared refresh', () => {
       await old
     })
     expect(result.current.items).toEqual([other])
+
+    await act(() => result.current.refresh())
+    expect(vi.mocked(api.getListChanges).mock.lastCall?.[1]).toBe('list-9')
   })
 
   it('an older read that lands last does not undo a newer one', async () => {
-    const { result } = await renderWithStack(vi.fn(async () => {}))
+    const { result } = await renderList()
     const landOld = holdNextRead()
     let old: Promise<void> = Promise.resolve()
     await act(async () => {
@@ -2083,28 +2027,26 @@ describe('useListItems — rebuyItem', () => {
     reportRequestOutcome(true)
   })
 
-  const renderReady = async (refreshStack = vi.fn(async () => {})) => {
+  const renderReady = async () => {
     const onListSuspect = vi.fn()
     const { result } = renderHook(() =>
-      useListItems('list-1', mockGetToken, mockShowToast, onListSuspect, {
-        refresh: refreshStack,
-        needsRefresh: () => false,
-      }),
+      useListItems('list-1', mockGetToken, mockShowToast, onListSuspect),
     )
     await waitFor(() => expect(result.current.status).toBe('success'))
-    return { result, refreshStack, onListSuspect }
+    return { result, onListSuspect }
   }
 
-  it('inserts the new line with the pending ones and leaves the stack alone', async () => {
+  it('inserts the new line with the pending ones and asks for no refresh', async () => {
     vi.mocked(api.rebuyPurchaseItem).mockResolvedValue(line)
-    const { result, refreshStack } = await renderReady()
+    const { result } = await renderReady()
+    vi.mocked(api.getListChanges).mockClear()
     await act(() => result.current.rebuyItem('p1', 'bought-1'))
     expect(result.current.items.map((i) => i.id)).toEqual([
       'item-1',
       'line-1',
       'bought-1',
     ])
-    expect(refreshStack).not.toHaveBeenCalled()
+    expect(api.getListChanges).not.toHaveBeenCalled()
   })
 
   it('updates the pending line the server already had', async () => {

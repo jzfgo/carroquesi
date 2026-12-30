@@ -12,7 +12,7 @@ import type {
   NewPurchasedItem,
   PriceHistoryResponse,
   PriceType,
-  PurchasePage,
+  PurchaseHeader,
   ReceiptFileUrlResult,
   ReceiptPriceApplyResult,
   ReceiptScanResult,
@@ -42,7 +42,7 @@ const SEED_PRICE_HISTORY: PriceHistoryResponse = data.SEED_PRICE_HISTORY
 const SEED_RECEIPT_APPLY_RESULT: ReceiptPriceApplyResult =
   data.SEED_RECEIPT_APPLY_RESULT
 
-export const SEED_TRIPS: PurchasePage = data.SEED_TRIPS
+export const SEED_TRIPS: PurchaseHeader[] = data.SEED_TRIPS
 const SEED_FILE_URL_RESULT: ReceiptFileUrlResult = data.SEED_FILE_URL_RESULT
 
 const RECEIPT_FILE_BYTES = readFileSync(
@@ -64,6 +64,7 @@ function wholeList(
   listId: string,
   items: ListItem[],
   cursor: string,
+  purchases: PurchaseHeader[] = [],
 ): ListChanges {
   const list = SEED_LISTS.find((l) => l.id === listId)
   return {
@@ -78,7 +79,7 @@ function wholeList(
         }
       : null,
     items,
-    purchases: [],
+    purchases,
     stores: SEED_STORES[listId] ?? [],
     members: SEED_MEMBERS[listId] ?? [],
     deleted: { items: [], purchases: [], members: [] },
@@ -99,6 +100,32 @@ export async function serveItems(
     route.fulfill({ json: wholeList(listId, items(), 'served-items') }),
   )
 }
+
+interface ServedTrips {
+  listId: string
+  purchases: PurchaseHeader[]
+  lines: ListItem[]
+}
+
+const servedTrips = new WeakMap<Page, ServedTrips[]>()
+
+export function serveTrips(
+  page: Page,
+  listId: string,
+  purchases: PurchaseHeader[],
+  lines: ListItem[] = [],
+): void {
+  const served = servedTrips.get(page) ?? []
+  servedTrips.set(page, [...served, { listId, purchases, lines }])
+}
+
+export const linesOn = (purchase: PurchaseHeader, lines: ListItem[]) =>
+  lines.map((line) => ({
+    ...line,
+    id: `${purchase.id}-${line.id}`,
+    purchase_id: purchase.id,
+    purchase_ends_at: purchase.closed_at ?? purchase.tears_off_at,
+  }))
 
 async function installApiMocks(page: Page): Promise<void> {
   const savedItems: Record<string, ListItem[]> = {}
@@ -198,11 +225,18 @@ async function installApiMocks(page: Page): Promise<void> {
       }
 
       if (sub === '/changes' && method === 'GET') {
-        const cursor = `cursor-${writes}`
+        const served = servedTrips.get(page) ?? []
+        const trips = served.findLast((s) => s.listId === listId)
+        const cursor = `cursor-${writes + served.length}`
         return json(
           url.searchParams.get('since') === cursor
             ? nothingNew(cursor)
-            : wholeList(listId, itemsOf(listId), cursor),
+            : wholeList(
+                listId,
+                [...itemsOf(listId), ...(trips?.lines ?? [])],
+                cursor,
+                trips?.purchases,
+              ),
         )
       }
 
@@ -224,10 +258,6 @@ async function installApiMocks(page: Page): Promise<void> {
 
       if (sub === '/members') {
         if (method === 'GET') return json(SEED_MEMBERS[listId] ?? [])
-      }
-
-      if (sub === '/purchases' && method === 'GET') {
-        return json({ purchases: [], total: 0 })
       }
 
       if (sub === '/purchases/manual' && method === 'POST') {

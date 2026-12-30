@@ -11,7 +11,6 @@ import type {
   PriceHistoryResponse,
   PurchaseCloseBody,
   PurchaseManualBody,
-  PurchasePage,
   PurchasePatchBody,
   PurchaseRead,
   PurchaseSearchResults,
@@ -385,23 +384,6 @@ export function getPriceHistory(
     getToken,
     `/lists/${listId}/items/${itemId}/prices`,
   ) as Promise<PriceHistoryResponse>
-}
-
-export function getPurchases(
-  getToken: () => Promise<string>,
-  listId: string,
-  {
-    offset = 0,
-    limit = 20,
-    includeItems = false,
-  }: { offset?: number; limit?: number; includeItems?: boolean } = {},
-): Promise<PurchasePage> {
-  return apiFetch(
-    getToken,
-    `/lists/${listId}/purchases?offset=${offset}&limit=${limit}${
-      includeItems ? '&include_items=true' : ''
-    }`,
-  ) as Promise<PurchasePage>
 }
 
 export function searchPurchases(

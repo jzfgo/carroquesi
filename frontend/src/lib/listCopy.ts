@@ -3,10 +3,9 @@ import type {
   ListChanges,
   ListItem,
   ListStoreEntry,
+  PurchaseHeader,
 } from '../types'
 import { compareServerInstants, parseServerInstant } from './serverInstant'
-
-type PurchaseHeader = ListChanges['purchases'][number]
 
 export interface ListCopy {
   cursor: string | null
