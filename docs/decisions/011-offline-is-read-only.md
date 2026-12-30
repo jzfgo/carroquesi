@@ -49,8 +49,9 @@ disconnects still arrive through the browser event. The store is module state
 - The list on screen offline is the copy in IndexedDB (`lib/listStore.ts`). It
   holds the full history, and only what the server confirmed. The past
   purchases under the list are built from it, so they can be read offline too.
-  Their search and their receipts need the network. The browser may
-  delete it, although the app asks for persistent storage. A missing copy is a
+  The miniatures of receipts already seen are kept with it. Search in past
+  purchases and full-size receipts need the network. The browser may
+  delete the copy, although the app asks for persistent storage. A missing copy is a
   first download, which needs the network.
 - Reconnect needs no special handling: polling re-syncs within one tick.
 - An offline cold start cannot ask the backend who the user is, though

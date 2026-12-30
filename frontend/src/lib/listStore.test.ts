@@ -62,7 +62,26 @@ async function save(
 const names = (copy: ListCopyModule.ListCopy | null) =>
   copy && [...copy.items.values()].map((i) => i.name)
 
-const openVersion = (version: number) =>
+const withReceipts = (...scanIds: string[]) =>
+  whole('c1', { purchases: scanIds.map((id) => purchase(`t-${id}`, id)) })
+
+const purchase = (id: string, scanId: string | null) =>
+  ({
+    id,
+    receipt: scanId && {
+      scan_id: scanId,
+      content_type: 'image/jpeg',
+      pages: null,
+    },
+  }) as ListChanges['purchases'][number]
+
+const photo = (content: string | Uint8Array<ArrayBuffer>) =>
+  new Blob([content], { type: 'image/jpeg' })
+
+const seen = async (tab: Tab, scanId: string, listId = 'l1') =>
+  (await tab.loadThumb(listId, scanId))?.text()
+
+const openVersion = (version?: number) =>
   new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('cqs_lists', version)
     request.onsuccess = () => resolve(request.result)
@@ -70,7 +89,7 @@ const openVersion = (version: number) =>
   })
 
 async function storedKeys() {
-  const db = await openVersion(1)
+  const db = await openVersion()
   const keys = await Promise.all(
     [...db.objectStoreNames].map(
       (name) =>
@@ -190,6 +209,197 @@ describe('the stored copy of a list', () => {
     await save(tab, null, whole(null))
     await save(tab, null, whole(null, { items: [line('sal')] }))
     expect(names(await tab.loadListCopy('l1'))).toEqual(['sal'])
+  })
+})
+
+describe('the miniature of a receipt', () => {
+  const MB = 1024 * 1024
+  const big = () => photo(new Uint8Array(4 * MB))
+  const stored = async () =>
+    (await storedKeys()).filter((k) => Array.isArray(k) && k.length === 2)
+
+  function atTime(ms: number) {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(ms)
+    onTestFinished(() => now.mockRestore())
+  }
+
+  async function tabWith(...scanIds: string[]) {
+    const tab = await openTab()
+    const { next } = await save(tab, null, withReceipts(...scanIds))
+    return { tab, copy: next }
+  }
+
+  it('comes back in a new tab, as the same image', async () => {
+    const { tab } = await tabWith('s1', 's2')
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    const again = await openTab()
+    const thumb = await again.loadThumb('l1', 's1')
+    expect(thumb?.type).toBe('image/jpeg')
+    expect(await thumb?.text()).toBe('uno')
+    expect(await again.loadThumb('l1', 's2')).toBeNull()
+    expect(await again.loadThumb('l2', 's1')).toBeNull()
+  })
+
+  it('is kept as plain bytes, since Safari can lose a stored Blob', async () => {
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put')
+    onTestFinished(() => put.mockRestore())
+    const { tab } = await tabWith('s1')
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    expect(put).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        bytes: expect.objectContaining({ byteLength: 3 }),
+        type: 'image/jpeg',
+        size: 3,
+      }),
+      ['l1', 's1'],
+    )
+  })
+
+  it('goes when 10 MB are passed, the one used longest ago first', async () => {
+    const { tab } = await tabWith('s1', 's2', 's3', 's4')
+    atTime(1)
+    await tab.saveThumb('l1', 's1', big())
+    atTime(2)
+    await tab.saveThumb('l1', 's2', big())
+    atTime(3)
+    await tab.loadThumb('l1', 's1')
+    atTime(4)
+    await tab.saveThumb('l1', 's3', big())
+    expect(await stored()).toEqual([
+      ['l1', 's1'],
+      ['l1', 's3'],
+    ])
+    atTime(5)
+    await tab.saveThumb('l1', 's4', photo(new Uint8Array(2 * MB)))
+    expect(await stored()).toHaveLength(3)
+    atTime(6)
+    await tab.saveThumb('l1', 's2', photo('uno'))
+    expect(await stored()).toEqual([
+      ['l1', 's2'],
+      ['l1', 's3'],
+      ['l1', 's4'],
+    ])
+  })
+
+  it('counts the miniatures of every list together', async () => {
+    const { tab } = await tabWith('s1')
+    await save(tab, null, withReceipts('s2'), null, 'l2')
+    await save(tab, null, withReceipts('s3'), null, 'l3')
+    atTime(1)
+    await tab.saveThumb('l1', 's1', big())
+    atTime(2)
+    await tab.saveThumb('l2', 's2', big())
+    atTime(3)
+    await tab.saveThumb('l3', 's3', big())
+    expect(await stored()).toEqual([
+      ['l2', 's2'],
+      ['l3', 's3'],
+    ])
+  })
+
+  it.each([
+    [
+      'its purchase is deleted',
+      answer('c2', { deleted: { purchases: ['t-s1'] } }),
+    ],
+    [
+      'its purchase has a newer receipt',
+      answer('c2', { purchases: [purchase('t-s1', 's9')] }),
+    ],
+    [
+      'its purchase loses the receipt',
+      answer('c2', { purchases: [purchase('t-s1', null)] }),
+    ],
+    ['the whole list comes without it', withReceipts('s2')],
+  ])('goes when %s, and no other does', async (_, change) => {
+    const { tab, copy } = await tabWith('s1', 's2')
+    await save(tab, null, withReceipts('s1'), null, 'l2')
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    await tab.saveThumb('l1', 's2', photo('dos'))
+    await tab.saveThumb('l2', 's1', photo('de otra'))
+    await save(tab, 'c1', change, copy)
+    expect(await stored()).toEqual([
+      ['l1', 's2'],
+      ['l2', 's1'],
+    ])
+  })
+
+  it('stays when the whole list comes again with its receipt', async () => {
+    const { tab, copy } = await tabWith('s1')
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    await save(tab, 'c1', withReceipts('s1'), copy)
+    expect(await seen(tab, 's1')).toBe('uno')
+  })
+
+  it('goes with its list, and with every list', async () => {
+    const { tab } = await tabWith('s1')
+    await save(tab, null, withReceipts('s2'), null, 'l2')
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    await tab.saveThumb('l2', 's2', photo('dos'))
+    await tab.deleteListCopy('l1')
+    expect(await stored()).toEqual([['l2', 's2']])
+    await tab.clearListCopies()
+    expect(await storedKeys()).toEqual([])
+  })
+
+  it.each(['clearListCopies', 'deleteListCopy'] as const)(
+    'is not saved when its bytes arrive after %s, in this tab or another',
+    async (cleanup) => {
+      const { tab } = await tabWith('s1')
+      const other = await openTab()
+      await other[cleanup]('l1')
+      await tab.saveThumb('l1', 's1', photo('tarde'))
+      expect(await storedKeys()).toEqual([])
+    },
+  )
+
+  it('a cleanup that starts during a save still wins', async () => {
+    const { tab } = await tabWith('s1')
+    const saving = tab.saveThumb('l1', 's1', photo('uno'))
+    await tab.clearListCopies()
+    await saving
+    expect(await storedKeys()).toEqual([])
+  })
+
+  it('is not saved when its purchase no longer has that receipt', async () => {
+    const { tab } = await tabWith('s2')
+    await tab.saveThumb('l1', 's1', photo('tarde'))
+    expect(await stored()).toEqual([])
+  })
+
+  it('a cleanup that starts while it is read leaves nothing behind', async () => {
+    const { tab } = await tabWith('s1')
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    const reading = seen(tab, 's1')
+    await Promise.all([reading, tab.clearListCopies()])
+    expect(await reading).toBe('uno')
+    expect(await storedKeys()).toEqual([])
+  })
+
+  it('a full store saves nothing, and still shows what it has', async () => {
+    const { tab } = await tabWith('s1', 's2')
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    const put = vi
+      .spyOn(IDBObjectStore.prototype, 'put')
+      .mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError')
+      })
+    onTestFinished(() => put.mockRestore())
+    await expect(
+      tab.saveThumb('l1', 's2', photo('dos')),
+    ).resolves.toBeUndefined()
+    expect(await seen(tab, 's1')).toBe('uno')
+    await tab.loadListCopy('l1')
+    expect(await stored()).toEqual([['l1', 's1']])
+  })
+
+  it('is absent, with no error, when there is no storage', async () => {
+    vi.stubGlobal('indexedDB', undefined)
+    const tab = await openTab()
+    expect(await tab.loadThumb('l1', 's1')).toBeNull()
+    await expect(
+      tab.saveThumb('l1', 's1', photo('uno')),
+    ).resolves.toBeUndefined()
   })
 })
 
@@ -319,11 +529,31 @@ describe('the version of the copy', () => {
   it('drops the copies of an older version, and stores new ones', async () => {
     await save(await openTab(), null, whole('c1'))
     const open = indexedDB.open.bind(indexedDB)
-    vi.spyOn(indexedDB, 'open').mockImplementation((name) => open(name, 2))
+    vi.spyOn(indexedDB, 'open').mockImplementation((name) => open(name, 3))
     const tab = await openTab()
     expect(await tab.loadListCopy('l1')).toBeNull()
     await save(tab, null, whole('c2', { items: [line('sal')] }))
     expect(names(await tab.loadListCopy('l1'))).toEqual(['sal'])
+  })
+
+  it('replaces a version 1 database, which had no place for miniatures', async () => {
+    await new Promise<void>((resolve) => {
+      const request = indexedDB.open('cqs_lists', 1)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        db.createObjectStore('lists').put({ cursor: 'c1', header: null }, 'l1')
+        db.createObjectStore('rows').put(line('pan'), ['l1', 'items', 'pan'])
+      }
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+    })
+    const tab = await openTab()
+    expect(await tab.loadListCopy('l1')).toBeNull()
+    await save(tab, null, withReceipts('s1'))
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    expect(await seen(tab, 's1')).toBe('uno')
   })
 
   it('lets a newer tab upgrade, and then works with no copy', async () => {

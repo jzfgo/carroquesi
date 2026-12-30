@@ -96,7 +96,7 @@ function StackOf({
         searchResults,
         searchHits: null,
         loadReceiptFileUrl: vi.fn(),
-        loadReceiptThumbUrl: vi.fn(),
+        loadReceiptThumb: vi.fn(),
       }}
       {...props}
     />

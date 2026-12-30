@@ -2,12 +2,7 @@ import { ChevronDown, Pencil, Stamp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatAmount } from '../lib/formatPrice'
 import { tripDateInput, tripDateLabel } from '../lib/itemCost'
-import type {
-  ListItem,
-  PurchaseSummary,
-  ReceiptFileUrlResult,
-  ReceiptThumbUrlResult,
-} from '../types'
+import type { ListItem, PurchaseSummary, ReceiptFileUrlResult } from '../types'
 import { ItemCard } from './ItemCard'
 import { ReceiptFileViewer } from './ReceiptFileViewer'
 import type { ReceiptScanTarget } from './ReceiptScanSheet'
@@ -31,7 +26,7 @@ interface Props {
   matchingLines?: ListItem[]
   receiptScan?: boolean
   loadReceiptFileUrl?: (scanId: string) => Promise<ReceiptFileUrlResult>
-  loadReceiptThumbUrl?: (scanId: string) => Promise<ReceiptThumbUrlResult>
+  loadReceiptThumb?: (scanId: string) => Promise<Blob | string>
   onScanReceipt?: (target: ReceiptScanTarget) => void
   onReceiptError?: () => void
   onCorrect?: (trip: PurchaseSummary) => void
@@ -68,7 +63,7 @@ export function TripCard({
   matchingLines,
   receiptScan = false,
   loadReceiptFileUrl,
-  loadReceiptThumbUrl,
+  loadReceiptThumb,
   onScanReceipt,
   onReceiptError,
   onCorrect,
@@ -130,7 +125,7 @@ export function TripCard({
     <TripReceiptThumb
       key={receipt?.scan_id}
       receipt={receipt}
-      loadThumbUrl={loadReceiptThumbUrl}
+      loadThumb={loadReceiptThumb}
       onScan={() =>
         onScanReceipt?.({
           purchaseId: trip.id,
