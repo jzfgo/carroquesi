@@ -5,6 +5,7 @@ import {
   hidePrimingCard,
   SEED_ITEMS,
   SEED_LISTS,
+  serveItems,
   test,
 } from './fixtures'
 
@@ -15,7 +16,7 @@ const PACKS = {
   l1: { count: 1, content: 1, unit: 'l' },
   l15: { count: 1, content: 1.5, unit: 'l' },
   mini: { count: 6, content: 200, unit: 'ml' },
-}
+} as const
 
 const MILK: [string, string | null, string, number, keyof typeof PACKS][] = [
   ['2026-12-21', 'Central Lechera Asturiana', 'Mercadona', 1.97, 'l15'],
@@ -99,11 +100,7 @@ async function openSheet(page: Page) {
   await page.route(/\/items\/[^/]+\/prices$/, (route) =>
     route.fulfill({ json: historyOf(lines) }),
   )
-  await page.route(new RegExp(`/lists/${LIST_ID}/items$`), (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({ json: [...SEED_ITEMS[LIST_ID], ...lines] })
-      : route.fallback(),
-  )
+  await serveItems(page, LIST_ID, () => [...SEED_ITEMS[LIST_ID], ...lines])
   await page.route(/\/items\/milk-\d+$/, (route) => {
     const id = route.request().url().split('/').pop()
     const patch = route.request().postDataJSON() as Partial<MilkLine>

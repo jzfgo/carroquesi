@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ApiError, getList } from '../lib/api'
 import type { ArchiveNotice } from '../lib/listArchive'
+import { deleteListCopy } from '../lib/listStore'
 import { isNetworkError } from '../lib/networkError'
 import type { ApiList } from '../types'
 import { ListScreen } from './ListScreen'
@@ -18,6 +19,14 @@ export function ListRoute() {
   >(null)
   usePageTitle(list?.name ?? undefined)
 
+  const loseList = useCallback(
+    (reason: 'not_found' | 'forbidden') => {
+      if (id) void deleteListCopy(id)
+      setError(reason)
+    },
+    [id],
+  )
+
   useEffect(() => {
     if (!id) return
     let cancelled = false
@@ -27,16 +36,16 @@ export function ListRoute() {
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        if (err instanceof ApiError && err.status === 404) setError('not_found')
+        if (err instanceof ApiError && err.status === 404) loseList('not_found')
         else if (err instanceof ApiError && err.status === 403)
-          setError('forbidden')
+          loseList('forbidden')
         else if (isNetworkError(err)) setError('offline')
         else setError('unknown')
       })
     return () => {
       cancelled = true
     }
-  }, [id, getToken])
+  }, [id, getToken, loseList])
 
   if (error) {
     return (
@@ -128,7 +137,7 @@ export function ListRoute() {
         setList((prev) => (prev ? { ...prev, archived_at: null } : null))
       }
       onBack={() => navigate(list.archived_at ? '/archived' : '/')}
-      onListGone={setError}
+      onListGone={loseList}
     />
   )
 }

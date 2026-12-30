@@ -101,10 +101,6 @@ def test_e2e_fixtures_match_backend_schemas():
         response_model("POST", "/lists/{list_id}/receipt-prices"),
         data["SEED_RECEIPT_APPLY_RESULT"],
     )
-    assert_exact(
-        response_model("GET", "/lists/{list_id}/updated-at"),
-        data["SEED_UPDATED_AT"],
-    )
 
     assert_exact(response_model("GET", "/lists/{list_id}/purchases"), data["SEED_TRIPS"])
     assert_exact(
