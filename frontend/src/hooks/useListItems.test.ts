@@ -127,6 +127,7 @@ function holdNextRead() {
 async function seedCopy(listId = 'list-1', items = [item1], cursor = 'old') {
   const answer = wholeList(items, cursor)
   await listCopyWriter(listId)(null, answer, applyChanges(null, answer))
+  await waitForStorage()
 }
 
 async function storedItems(listId = 'list-1') {

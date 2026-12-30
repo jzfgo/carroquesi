@@ -324,6 +324,30 @@ describe('the miniature of a receipt', () => {
     ])
   })
 
+  it('never holds back the save of its list, and goes with the next one', async () => {
+    const { tab, copy } = await tabWith('s1')
+    await tab.saveThumb('l1', 's1', photo('uno'))
+    const getAllKeys = vi
+      .spyOn(IDBObjectStore.prototype, 'getAllKeys')
+      .mockImplementation(() => {
+        throw new DOMException('broken', 'UnknownError')
+      })
+    onTestFinished(() => getAllKeys.mockRestore())
+    const { next } = await save(
+      tab,
+      'c1',
+      answer('c2', { deleted: { purchases: ['t-s1'] } }),
+      copy,
+    )
+    expect(await tab.loadListCopy('l1')).toEqual(next)
+    expect(getAllKeys).toHaveBeenCalled()
+
+    getAllKeys.mockRestore()
+    expect(await stored()).toEqual([['l1', 's1']])
+    await save(tab, 'c2', answer('c3'), next)
+    expect(await stored()).toEqual([])
+  })
+
   it('stays when the whole list comes again with its receipt', async () => {
     const { tab, copy } = await tabWith('s1')
     await tab.saveThumb('l1', 's1', photo('uno'))

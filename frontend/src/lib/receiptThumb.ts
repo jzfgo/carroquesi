@@ -13,7 +13,7 @@ export async function loadReceiptThumb(
     const answer = await fetch(url)
     if (!answer.ok) return url
     const thumb = await answer.blob()
-    void saveThumb(listId, scanId, thumb)
+    if (thumb.type.startsWith('image/')) void saveThumb(listId, scanId, thumb)
     return thumb
   } catch {
     return url

@@ -26,7 +26,10 @@ const answer = {
 const load = () => loadReceiptThumb(getToken, 'l1', 's1')
 const jpeg = () =>
   new Response('jpeg', { headers: { 'Content-Type': 'image/jpeg' } })
-const isStored = async () => (await loadThumb('l1', 's1')) !== null
+const isStored = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  return (await loadThumb('l1', 's1')) !== null
+}
 
 beforeEach(async () => {
   vi.stubGlobal('fetch', request)
@@ -62,6 +65,13 @@ describe('loadReceiptThumb', () => {
   ])('gives the URL when %s, and keeps nothing', async (_, respond) => {
     request.mockImplementationOnce(respond)
     expect(await load()).toBe(SIGNED)
+    expect(await isStored()).toBe(false)
+  })
+
+  it('does not keep an answer that is not an image', async () => {
+    const page = { headers: { 'Content-Type': 'text/html' } }
+    request.mockResolvedValueOnce(new Response('<p>', page))
+    await load()
     expect(await isStored()).toBe(false)
   })
 

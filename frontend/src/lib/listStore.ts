@@ -202,16 +202,21 @@ function receiptsOf(purchases: Iterable<PurchaseHeader>) {
   return new Set([...purchases].map((purchase) => purchase.receipt?.scan_id))
 }
 
-async function dropUnlinkedThumbs(
-  tx: IDBTransaction,
-  listId: string,
-  copy: ListCopy,
-): Promise<void> {
-  const thumbs = tx.objectStore(THUMBS)
-  const keys = await resultOf(thumbs.getAllKeys(keysOfList(listId)))
-  const receipts = receiptsOf(copy.purchases.values())
-  for (const key of keys as [string, string][]) {
-    if (!receipts.has(key[1])) thumbs.delete(key)
+async function dropUnlinkedThumbs(listId: string): Promise<void> {
+  try {
+    await transactInTime([ROWS, THUMBS], 'readwrite', async (tx) => {
+      const thumbs = tx.objectStore(THUMBS)
+      const [keys, purchases] = await Promise.all([
+        resultOf(thumbs.getAllKeys(keysOfList(listId))),
+        rowsOfKind(tx, listId, 'purchases'),
+      ])
+      const receipts = receiptsOf(purchases)
+      for (const key of keys as [string, string][]) {
+        if (!receipts.has(key[1])) thumbs.delete(key)
+      }
+    })
+  } catch {
+    return
   }
 }
 
@@ -268,21 +273,22 @@ export function listCopyWriter(listId: string) {
     next: ListCopy,
   ): Promise<ListCopy | null> => {
     try {
-      return await transactInTime(
-        [LISTS, ROWS, THUMBS],
+      const kept = await transactInTime(
+        [LISTS, ROWS],
         'readwrite',
         async (tx) => {
           if (cleanups !== cleanupsBefore) return next
           const stored = await readStoredList(tx, listId)
           if ((stored?.cursor ?? null) === since) {
             writeChanges(tx, listId, answer, next)
-            await dropUnlinkedThumbs(tx, listId, next)
             if (!stored) void askToPersist()
             return next
           }
           return stored?.cursor === answer.cursor ? next : readCopy(tx, listId)
         },
       )
+      void dropUnlinkedThumbs(listId)
+      return kept
     } catch {
       return next
     }
