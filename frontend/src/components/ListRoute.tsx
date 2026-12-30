@@ -1,24 +1,55 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { useOnline } from '../hooks/useOnline'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ApiError, getList } from '../lib/api'
+import { loadDashboardCache } from '../lib/dashboardCache'
 import type { ArchiveNotice } from '../lib/listArchive'
-import { deleteListCopy } from '../lib/listStore'
+import { deleteListCopy, loadListHeader } from '../lib/listStore'
 import { isNetworkError } from '../lib/networkError'
 import type { ApiList } from '../types'
 import { ListScreen } from './ListScreen'
 
+type OpenList = Pick<
+  ApiList,
+  'id' | 'name' | 'emoji' | 'owner_id' | 'is_default' | 'archived_at'
+>
+
+async function loadStoredList(
+  userId: string,
+  listId: string,
+): Promise<OpenList | null> {
+  const header = await loadListHeader(listId)
+  if (!header) return null
+  const onDashboard = loadDashboardCache(userId)?.find((l) => l.id === listId)
+  return {
+    ...header,
+    is_default: onDashboard?.is_default ?? false,
+    archived_at: onDashboard?.archived_at ?? null,
+  }
+}
+
 export function ListRoute() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { getToken } = useAuth()
-  const [list, setList] = useState<ApiList | null>(null)
+  const { getToken, user } = useAuth()
+  const userId = user!.id
+  const online = useOnline()
+  const [list, setList] = useState<(OpenList & { isAnswered: boolean }) | null>(
+    null,
+  )
+  const [edits, setEdits] = useState(0)
+  const isOpen = list !== null && list.id === id
+  const isAnswered = isOpen && list.isAnswered
   const [failure, setFailure] = useState<{
     listId: string
     reason: 'not_found' | 'forbidden' | 'offline' | 'unknown'
   } | null>(null)
-  const error = failure?.listId === id ? failure?.reason : undefined
+  const isLost =
+    failure?.reason === 'not_found' || failure?.reason === 'forbidden'
+  const error =
+    failure?.listId === id && (isLost || !isOpen) ? failure?.reason : undefined
   usePageTitle(list?.name ?? undefined)
 
   const loseList = useCallback(
@@ -29,14 +60,29 @@ export function ListRoute() {
     [],
   )
 
+  const applyEdit = (listId: string, patch: Partial<OpenList>) => {
+    setList((prev) => (prev?.id === listId ? { ...prev, ...patch } : prev))
+    setEdits((n) => n + 1)
+  }
+
   useEffect(() => {
-    if (!id) return
+    if (!id || isAnswered) return
     let cancelled = false
+    const stored = loadStoredList(userId, id)
+    void stored.then((copy) => {
+      if (!copy || cancelled) return
+      setList((prev) =>
+        prev?.id === id ? prev : { ...copy, isAnswered: false },
+      )
+    })
     getList(getToken, id)
       .then((data) => {
-        if (!cancelled) setList(data as ApiList)
+        if (cancelled) return
+        setList({ ...(data as ApiList), isAnswered: true })
+        setFailure(null)
       })
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
+        await stored
         if (cancelled) return
         if (err instanceof ApiError && err.status === 404)
           loseList(id, 'not_found')
@@ -51,7 +97,7 @@ export function ListRoute() {
     return () => {
       cancelled = true
     }
-  }, [id, getToken, loseList])
+  }, [id, userId, getToken, loseList, online, isAnswered, edits])
 
   if (error) {
     return (
@@ -125,11 +171,10 @@ export function ListRoute() {
       listOwnerId={list.owner_id}
       isDefault={list.is_default}
       isArchived={Boolean(list.archived_at)}
-      onRename={(newName) =>
-        setList((prev) => (prev ? { ...prev, name: newName } : null))
-      }
+      onRename={(name) => applyEdit(list.id, { name })}
+      onEmojiChange={(emoji) => applyEdit(list.id, { emoji })}
       onSetDefault={(isDefault) =>
-        setList((prev) => (prev ? { ...prev, is_default: isDefault } : null))
+        applyEdit(list.id, { is_default: isDefault })
       }
       onArchived={(wasDefault) => {
         const notice: ArchiveNotice = {
@@ -139,9 +184,7 @@ export function ListRoute() {
         }
         navigate('/', { replace: true, state: { notice } })
       }}
-      onUnarchived={() =>
-        setList((prev) => (prev ? { ...prev, archived_at: null } : null))
-      }
+      onUnarchived={() => applyEdit(list.id, { archived_at: null })}
       onBack={() => navigate(list.archived_at ? '/archived' : '/')}
       onListGone={loseList}
     />

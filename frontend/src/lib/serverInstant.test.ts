@@ -45,4 +45,16 @@ describe('compareServerInstants', () => {
     )
     expect(sorted).toEqual(['2026-11-04T10:00:00Z', '2026-11-04T10:00:01'])
   })
+  it('orders two instants of the same millisecond by their microseconds', () => {
+    const instants = [
+      '2026-11-04T10:00:00.250900Z',
+      '2026-11-04T10:00:00.25Z',
+      '2026-11-04T10:00:00.250100Z',
+    ]
+    expect(instants.sort(compareServerInstants)).toEqual([
+      '2026-11-04T10:00:00.25Z',
+      '2026-11-04T10:00:00.250100Z',
+      '2026-11-04T10:00:00.250900Z',
+    ])
+  })
 })

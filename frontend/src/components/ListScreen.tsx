@@ -91,6 +91,7 @@ interface Props {
   isDefault?: boolean
   isArchived?: boolean
   onRename?: (newName: string) => void
+  onEmojiChange?: (emoji: string | null) => void
   onSetDefault?: (isDefault: boolean) => void
   onArchived?: (wasDefault: boolean) => void
   onUnarchived?: () => void
@@ -120,6 +121,7 @@ export function ListScreen({
   isDefault = false,
   isArchived = false,
   onRename,
+  onEmojiChange,
   onSetDefault,
   onArchived,
   onUnarchived,
@@ -232,12 +234,13 @@ export function ListScreen({
       setLocalEmoji(emoji)
       try {
         await updateList(getToken, listId, { emoji })
+        onEmojiChange?.(emoji)
       } catch {
         setLocalEmoji(previous)
         setToast('No se pudo cambiar el emoji')
       }
     },
-    [getToken, isOffline, listId, localEmoji, setToast],
+    [getToken, isOffline, listId, localEmoji, onEmojiChange, setToast],
   )
 
   const handleDelete = useCallback(
@@ -340,10 +343,11 @@ export function ListScreen({
     storeToAdd,
     dismiss: dismissInferredStore,
   } = useOwnBrandInference(parsed.brand, parsed.stores)
-  const stack = useStack(listId, getToken, searching ? filterQuery : '')
   const {
     status,
     items,
+    purchases,
+    cursor,
     members,
     storeEntries,
     displayStore,
@@ -355,7 +359,12 @@ export function ListScreen({
     rebuyItem,
     retry,
     refresh,
-  } = useListItems(listId, getToken, setToast, confirmListGone, stack)
+  } = useListItems(listId, getToken, setToast, confirmListGone)
+  const stack = useStack(listId, getToken, searching ? filterQuery : '', {
+    cursor,
+    purchases,
+    items,
+  })
 
   const commitDelete = useCallback(
     async (item: ListItem) => {

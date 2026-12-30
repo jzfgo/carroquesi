@@ -47,7 +47,9 @@ disconnects still arrive through the browser event. The store is module state
   `reconcileItems` stay — they guard online read-write races, which exist
   regardless of the queue.
 - The list on screen offline is the copy in IndexedDB (`lib/listStore.ts`). It
-  holds the full history, and only what the server confirmed. The browser may
+  holds the full history, and only what the server confirmed. The past
+  purchases under the list are built from it, so they can be read offline too.
+  Their search and their receipts need the network. The browser may
   delete it, although the app asks for persistent storage. A missing copy is a
   first download, which needs the network.
 - Reconnect needs no special handling: polling re-syncs within one tick.

@@ -125,6 +125,27 @@ export function lineAmount(
   return factor === null ? null : price * factor
 }
 
+function countedAmount(item: ListItem): number | null {
+  if (item.price == null) return null
+  const quantity =
+    item.purchased && item.purchased_quantity != null
+      ? item.purchased_quantity
+      : item.quantity
+  const factor = parseQuantityFactor(quantity, item.price_per)
+  return factor === null ? null : item.price * factor
+}
+
+function roundHalfToEvenCent(amount: number): number {
+  const isHalfAboveEvenCent = (amount * 8) % 4 === 1
+  return Number((isHalfAboveEvenCent ? amount - 0.001 : amount).toFixed(2))
+}
+
+export function linesTotal(lines: ListItem[]): number | null {
+  const amounts = lines.map(countedAmount).filter((amount) => amount !== null)
+  if (amounts.length === 0) return null
+  return roundHalfToEvenCent(amounts.reduce((sum, amount) => sum + amount, 0))
+}
+
 export interface CostSummary {
   total: number
   partial: boolean
@@ -134,20 +155,9 @@ export function computeCostSummary(items: ListItem[]): CostSummary | null {
   let total = 0
   let partial = false
   for (const item of items) {
-    if (item.price == null) {
-      partial = true
-      continue
-    }
-    const effectiveQty =
-      item.purchased && item.purchased_quantity != null
-        ? item.purchased_quantity
-        : item.quantity
-    const factor = parseQuantityFactor(effectiveQty, item.price_per)
-    if (factor === null) {
-      partial = true
-      continue
-    }
-    total += item.price * factor
+    const amount = countedAmount(item)
+    if (amount === null) partial = true
+    else total += amount
   }
   return total === 0 ? null : { total, partial }
 }

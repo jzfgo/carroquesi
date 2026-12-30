@@ -102,7 +102,8 @@ def test_e2e_fixtures_match_backend_schemas():
         data["SEED_RECEIPT_APPLY_RESULT"],
     )
 
-    assert_exact(response_model("GET", "/lists/{list_id}/purchases"), data["SEED_TRIPS"])
+    changes_model = response_model("GET", "/lists/{list_id}/changes")
+    assert_exact(changes_model.model_fields["purchases"].annotation, data["SEED_TRIPS"])
     assert_exact(
         response_model("GET", "/lists/{list_id}/receipts/{scan_id}/file-url"),
         data["SEED_FILE_URL_RESULT"],

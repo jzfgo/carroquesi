@@ -34,8 +34,8 @@ import type {
   ListStoreEntry,
   Member,
   ParsedInput,
+  PurchaseHeader,
 } from '../types'
-import type { TripStack } from './useStack'
 
 const DUPLICATE_TOAST = 'Ya está en la lista'
 const OFFLINE_TOAST = 'Sin conexión'
@@ -88,12 +88,11 @@ export function useListItems(
   getToken: () => Promise<string>,
   showToast: (msg: string) => void,
   onListSuspect?: () => void,
-  stack?: Pick<TripStack, 'refresh' | 'needsRefresh'>,
 ) {
-  const refreshStack = stack?.refresh
-  const stackNeedsRefresh = stack?.needsRefresh
   const [status, setStatus] = useState<Status>('loading')
   const [items, setItems] = useState<ListItem[]>([])
+  const [purchases, setPurchases] = useState<PurchaseHeader[]>([])
+  const [cursor, setCursor] = useState<string | null>(null)
   const [members, setMembers] = useState<Map<string, Member>>(new Map())
   const [storeEntries, setStoreEntries] = useState<ListStoreEntry[]>([])
   const itemsRef = useRef<ListItem[]>(items)
@@ -105,8 +104,6 @@ export function useListItems(
   const writeClock = useRef(0)
   const writtenAt = useRef(new Map<string, number>())
   const screenIsBehind = useRef(false)
-  const stackWanted = useRef(0)
-  const stackRead = useRef(0)
   const openListId = useRef(listId)
   const readSeq = useRef(0)
   const appliedRead = useRef(0)
@@ -158,6 +155,8 @@ export function useListItems(
             (writtenAt.current.get(`${listId}:${id}`) ?? 0) > readStartedAt,
         ),
       )
+      setPurchases([...painted.purchases.values()])
+      setCursor(painted.cursor)
       setMembers(
         new Map(membersOf(painted).map((m, i) => [m.user_id, toMember(m, i)])),
       )
@@ -167,7 +166,7 @@ export function useListItems(
     [listId],
   )
 
-  const readChanges = useCallback(async (): Promise<boolean> => {
+  const readChanges = useCallback(async (): Promise<void> => {
     const read = ++readSeq.current
     const startedAt = writeClock.current
     const base = copy.current
@@ -177,10 +176,10 @@ export function useListItems(
       openListId.current !== listId || read < appliedRead.current
 
     const answer = await getListChanges(getToken, listId, since)
-    if (isStale()) return false
+    if (isStale()) return
     appliedRead.current = read
-    const changed = answer.cursor !== since
-    if (!changed && !answer.full && !screenIsBehind.current) return false
+    const isUnchanged = answer.cursor === since && !answer.full
+    if (isUnchanged && !screenIsBehind.current) return
 
     const next = applyChanges(base, answer)
     const racedAWrite = [...writtenAt.current.values()].some(
@@ -188,17 +187,13 @@ export function useListItems(
     )
     paint(next, startedAt)
     screenIsBehind.current = racedAWrite
-    if (racedAWrite) return changed
+    if (racedAWrite) return
 
     const kept = await saveCopy(since, answer, next)
     if (!isStale()) {
       copy.current = kept
-      if (kept !== next) {
-        screenIsBehind.current = true
-        stackWanted.current += 1
-      }
+      if (kept !== next) screenIsBehind.current = true
     }
-    return changed
   }, [listId, getToken, paint])
 
   const trackRead = useCallback(
@@ -245,8 +240,7 @@ export function useListItems(
 
   const retry = useCallback(() => {
     void openList()
-    refreshStack?.().catch(() => undefined)
-  }, [openList, refreshStack])
+  }, [openList])
 
   const sync = useCallback(
     async (force: boolean) => {
@@ -256,25 +250,13 @@ export function useListItems(
       if (!force && isReading) return
       await trackRead(async () => {
         try {
-          if (force) stackWanted.current += 1
-          if (await readChanges()) stackWanted.current += 1
-          const wanted = stackWanted.current
-          if (stackRead.current >= wanted && !stackNeedsRefresh?.()) return
-          await refreshStack?.()
-          stackRead.current = Math.max(stackRead.current, wanted)
+          await readChanges()
         } catch (err) {
           suspectListGone(err)
         }
       })
     },
-    [
-      listId,
-      readChanges,
-      trackRead,
-      suspectListGone,
-      refreshStack,
-      stackNeedsRefresh,
-    ],
+    [listId, readChanges, trackRead, suspectListGone],
   )
 
   const refresh = useCallback(() => sync(true), [sync])
@@ -527,6 +509,8 @@ export function useListItems(
   return {
     status,
     items,
+    purchases,
+    cursor,
     members,
     storeEntries,
     displayStore,
