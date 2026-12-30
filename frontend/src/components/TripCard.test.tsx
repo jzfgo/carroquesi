@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { tripDateLabel } from '../lib/itemCost'
-import type { ListItem, PurchaseSummary } from '../types'
+import type { ListItem, PurchaseReceipt, PurchaseSummary } from '../types'
 import { TripCard } from './TripCard'
 
 const PAST = '2026-07-21T09:00:00'
@@ -16,6 +16,7 @@ const makeTrip = (over: Partial<PurchaseSummary> = {}): PurchaseSummary => ({
   total: 8.13,
   line_count: 2,
   has_receipt: false,
+  receipt: null,
   items_total: null,
   items: null,
   ...over,
@@ -175,80 +176,82 @@ test('search mode keeps the re-buy disc on a matched line', async () => {
   expect(onRebuy).toHaveBeenCalledWith('p1', 'milk')
 })
 
-const scan = (over = {}) => ({
-  id: 's1',
-  store: 'Mercadona',
-  receipt_at: '2026-07-21',
-  receipt_total: 8.13,
-  has_file: true,
-  file_content_type: 'image/jpeg',
-  file_pages: null,
-  created_at: '2026-07-21T20:00:00',
+const paper = (over: Partial<PurchaseReceipt> = {}): PurchaseReceipt => ({
+  scan_id: 's1',
+  content_type: 'image/jpeg',
+  pages: null,
   ...over,
 })
 
+const withPaper = (over: Partial<PurchaseReceipt> = {}) =>
+  makeTrip({ has_receipt: true, receipt: paper(over) })
+
+let reach: (() => void)[] = []
+
+class ScreenObserver {
+  callback: IntersectionObserverCallback
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback
+  }
+  observe() {
+    reach.push(() =>
+      this.callback(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      ),
+    )
+  }
+  disconnect() {}
+}
+
+beforeEach(() => {
+  reach = []
+  vi.stubGlobal('IntersectionObserver', ScreenObserver)
+})
+
+const scrollToCard = () => act(async () => reach.forEach((enter) => enter()))
+
 const thumbUrl = () => ({ url: 'https://storage.example/signed-thumb' })
 
-test('stored paper shows to a member without the scan capability', async () => {
-  const loadScans = vi.fn(async () => [scan()])
-  const loadThumbUrl = vi.fn(async () => thumbUrl())
+test('stored paper shows to a member without the scan capability', () => {
   const { container } = render(
-    <TripCard
-      trip={makeTrip({ has_receipt: true })}
-      loadItems={noItems}
-      loadReceiptScans={loadScans}
-      loadReceiptThumbUrl={loadThumbUrl}
-    />,
+    <TripCard trip={withPaper()} loadItems={noItems} />,
   )
-  await waitFor(() =>
-    expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument(),
-  )
+  expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
   expect(screen.getByText('Ticket guardado')).toBeInTheDocument()
 })
 
-test('without the scan capability an empty record draws no hole', () => {
-  const loadScans = vi.fn(async () => [scan()])
+test('a trip with no stored file draws no hole without the scan capability', () => {
   const { container } = render(
-    <TripCard
-      trip={makeTrip()}
-      loadItems={noItems}
-      loadReceiptScans={loadScans}
-    />,
+    <TripCard trip={makeTrip({ has_receipt: true })} loadItems={noItems} />,
   )
   expect(container.querySelector('.trip-thumb')).not.toBeInTheDocument()
   expect(screen.queryByText('Sin ticket · escanéalo')).not.toBeInTheDocument()
-  expect(loadScans).not.toHaveBeenCalled()
 })
 
-test('a file-less scan settles to no hole without the scan capability', async () => {
-  const loadScans = vi.fn(async () => [scan({ has_file: false })])
+test('a server that does not say whether there is a receipt gets no claim about it', () => {
+  const { container } = render(
+    <TripCard
+      trip={makeTrip({ has_receipt: true, receipt: undefined })}
+      loadItems={noItems}
+      receiptScan
+    />,
+  )
+  expect(container.querySelector('.trip-thumb')).not.toBeInTheDocument()
+  expect(screen.queryByText('Ticket guardado')).not.toBeInTheDocument()
+  expect(screen.queryByText('Sin ticket · escanéalo')).not.toBeInTheDocument()
+})
+
+test('a trip with no stored file invites a scan', () => {
   const { container } = render(
     <TripCard
       trip={makeTrip({ has_receipt: true })}
       loadItems={noItems}
-      loadReceiptScans={loadScans}
-    />,
-  )
-  await waitFor(() =>
-    expect(container.querySelector('.trip-thumb')).not.toBeInTheDocument(),
-  )
-  expect(loadScans).toHaveBeenCalled()
-  expect(screen.queryByText('Sin ticket · escanéalo')).not.toBeInTheDocument()
-})
-
-test('has_receipt=false renders the dashed hole with zero fetches', () => {
-  const loadScans = vi.fn(async () => [scan()])
-  const { container } = render(
-    <TripCard
-      trip={makeTrip()}
-      loadItems={noItems}
       receiptScan
-      loadReceiptScans={loadScans}
     />,
   )
   expect(container.querySelector('.trip-thumb--empty')).toBeInTheDocument()
   expect(screen.getByText('Sin ticket · escanéalo')).toBeInTheDocument()
-  expect(loadScans).not.toHaveBeenCalled()
 })
 
 test('the dashed hole launches a scan aimed at this purchase', () => {
@@ -287,7 +290,6 @@ test('a fresh trip object for the same card drops the cached lines and re-reads'
 })
 
 test('a stored image renders the server-made miniature, never the original', async () => {
-  const loadScans = vi.fn(async () => [scan()])
   const loadThumbUrl = vi.fn(async () => thumbUrl())
   const loadFileUrl = vi.fn(async () => ({
     url: 'https://storage.example/signed-original',
@@ -296,119 +298,105 @@ test('a stored image renders the server-made miniature, never the original', asy
   }))
   const { container } = render(
     <TripCard
-      trip={makeTrip({ has_receipt: true })}
+      trip={withPaper()}
       loadItems={noItems}
-      receiptScan
-      loadReceiptScans={loadScans}
       loadReceiptThumbUrl={loadThumbUrl}
       loadReceiptFileUrl={loadFileUrl}
     />,
   )
-  await waitFor(() =>
-    expect(container.querySelector('.trip-thumb__img')).toBeInTheDocument(),
-  )
+  await scrollToCard()
   expect(container.querySelector('.trip-thumb__img')).toHaveAttribute(
     'src',
     'https://storage.example/signed-thumb',
   )
-  expect(screen.getByText('Ticket guardado')).toBeInTheDocument()
   expect(loadThumbUrl).toHaveBeenCalledWith('s1')
   expect(loadFileUrl).not.toHaveBeenCalled()
+})
+
+test('a card away from the screen asks for no miniature', () => {
+  const loadThumbUrl = vi.fn(async () => thumbUrl())
+  render(
+    <TripCard
+      trip={withPaper()}
+      loadItems={noItems}
+      loadReceiptThumbUrl={loadThumbUrl}
+    />,
+  )
+  expect(reach).toHaveLength(1)
+  expect(loadThumbUrl).not.toHaveBeenCalled()
+})
+
+test('a refreshed trip with the same receipt keeps its miniature', async () => {
+  const loadThumbUrl = vi.fn(async () => thumbUrl())
+  const card = () => (
+    <TripCard
+      trip={withPaper()}
+      loadItems={noItems}
+      loadReceiptThumbUrl={loadThumbUrl}
+    />
+  )
+  const { container, rerender } = render(card())
+  await scrollToCard()
+  rerender(card())
+  expect(container.querySelector('.trip-thumb__img')).toBeInTheDocument()
+  expect(reach).toHaveLength(1)
+})
+
+test('a miniature that cannot load still says the receipt is stored', async () => {
+  const { container } = render(
+    <TripCard
+      trip={withPaper()}
+      loadItems={noItems}
+      receiptScan
+      loadReceiptThumbUrl={vi.fn(async () => {
+        throw new Error('500')
+      })}
+    />,
+  )
+  await scrollToCard()
+  expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
+  expect(screen.getByText('Ticket guardado')).toBeInTheDocument()
 })
 
 test('a stored receipt that cannot open says so', async () => {
   const onReceiptError = vi.fn()
   render(
     <TripCard
-      trip={makeTrip({ has_receipt: true })}
+      trip={withPaper()}
       loadItems={noItems}
-      receiptScan
-      loadReceiptScans={vi.fn(async () => [scan()])}
-      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
       loadReceiptFileUrl={vi.fn(async () => {
         throw new Error('offline')
       })}
       onReceiptError={onReceiptError}
     />,
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'Ver el ticket' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ver el ticket' }))
   await waitFor(() => expect(onReceiptError).toHaveBeenCalledOnce())
 })
 
-test('several scans with files: the latest wins', async () => {
-  const loadScans = vi.fn(async () => [
-    scan({ id: 'old' }),
-    scan({ id: 'newest' }),
-  ])
-  const loadThumbUrl = vi.fn(async () => thumbUrl())
-  render(
-    <TripCard
-      trip={makeTrip({ has_receipt: true })}
-      loadItems={noItems}
-      receiptScan
-      loadReceiptScans={loadScans}
-      loadReceiptThumbUrl={loadThumbUrl}
-    />,
-  )
-  await waitFor(() => expect(loadThumbUrl).toHaveBeenCalledWith('newest'))
-})
-
-test('a PDF renders the icon box with its page count, no URL fetch', async () => {
-  const loadScans = vi.fn(async () => [
-    scan({ file_content_type: 'application/pdf', file_pages: 3 }),
-  ])
-  const loadThumbUrl = vi.fn(async () => thumbUrl())
+test('a PDF renders the icon box with its page count, no URL fetch', () => {
   const { container } = render(
     <TripCard
-      trip={makeTrip({ has_receipt: true })}
+      trip={withPaper({ content_type: 'application/pdf', pages: 3 })}
       loadItems={noItems}
-      receiptScan
-      loadReceiptScans={loadScans}
-      loadReceiptThumbUrl={loadThumbUrl}
+      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
     />,
   )
-  await waitFor(() =>
-    expect(container.querySelector('.trip-thumb__pages')).toHaveTextContent(
-      '3',
-    ),
+  expect(container.querySelector('.trip-thumb__pages')).toHaveTextContent('3')
+  expect(reach).toHaveLength(0)
+})
+
+test('a PDF whose page count was never read is still a PDF', () => {
+  const { container } = render(
+    <TripCard
+      trip={withPaper({ content_type: 'application/pdf' })}
+      loadItems={noItems}
+      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+    />,
   )
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
-  expect(loadThumbUrl).not.toHaveBeenCalled()
-})
-
-test('a PDF whose page count was never read is still a PDF', async () => {
-  const loadScans = vi.fn(async () => [
-    scan({ file_content_type: 'application/pdf', file_pages: null }),
-  ])
-  const loadThumbUrl = vi.fn(async () => thumbUrl())
-  const { container } = render(
-    <TripCard
-      trip={makeTrip({ has_receipt: true })}
-      loadItems={noItems}
-      receiptScan
-      loadReceiptScans={loadScans}
-      loadReceiptThumbUrl={loadThumbUrl}
-    />,
-  )
-  await waitFor(() =>
-    expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument(),
-  )
-  expect(loadThumbUrl).not.toHaveBeenCalled()
-})
-
-test('a reconciled scan without a file settles to the dashed hole', async () => {
-  const loadScans = vi.fn(async () => [scan({ has_file: false })])
-  const { container } = render(
-    <TripCard
-      trip={makeTrip({ has_receipt: true })}
-      loadItems={noItems}
-      receiptScan
-      loadReceiptScans={loadScans}
-    />,
-  )
-  await waitFor(() =>
-    expect(container.querySelector('.trip-thumb--empty')).toBeInTheDocument(),
-  )
+  expect(container.querySelector('.trip-thumb__pages')).not.toBeInTheDocument()
+  expect(reach).toHaveLength(0)
 })
 
 test('a proto card never shows the hole', () => {
@@ -423,20 +411,14 @@ test('a proto card never shows the hole', () => {
 })
 
 test('a broken miniature falls back to the icon box', async () => {
-  const loadScans = vi.fn(async () => [scan()])
-  const loadThumbUrl = vi.fn(async () => thumbUrl())
   const { container } = render(
     <TripCard
-      trip={makeTrip({ has_receipt: true })}
+      trip={withPaper()}
       loadItems={noItems}
-      receiptScan
-      loadReceiptScans={loadScans}
-      loadReceiptThumbUrl={loadThumbUrl}
+      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
     />,
   )
-  await waitFor(() =>
-    expect(container.querySelector('.trip-thumb__img')).toBeInTheDocument(),
-  )
+  await scrollToCard()
   fireEvent.error(container.querySelector('.trip-thumb__img')!)
   expect(container.querySelector('.trip-thumb__img')).not.toBeInTheDocument()
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()

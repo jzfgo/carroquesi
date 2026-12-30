@@ -247,6 +247,7 @@ test.describe('functional', () => {
               total: 1.0,
               line_count: 1,
               has_receipt: true,
+              receipt: null,
               items_total: 1.0,
             },
           ],

@@ -393,6 +393,11 @@
         "total": 8.13,
         "line_count": 2,
         "has_receipt": true,
+        "receipt": {
+          "scan_id": "scan-e2e-1",
+          "content_type": "image/jpeg",
+          "pages": null
+        },
         "items_total": 8.13,
         "items": null
       },
@@ -406,24 +411,13 @@
         "total": 23.44,
         "line_count": 1,
         "has_receipt": false,
+        "receipt": null,
         "items_total": null,
         "items": null
       }
     ],
     "total": 2
   },
-  "SEED_RECEIPT_SCANS": [
-    {
-      "id": "scan-e2e-1",
-      "store": "Mercadona",
-      "receipt_at": "2026-07-10T00:00:00Z",
-      "receipt_total": 8.13,
-      "has_file": true,
-      "file_content_type": "image/jpeg",
-      "file_pages": null,
-      "created_at": "2026-07-10T20:15:00Z"
-    }
-  ],
   "SEED_FILE_URL_RESULT": {
     "url": "http://localhost:8000/__gcs__/receipts/seed-list-compra/scan-e2e-1.png",
     "content_type": "image/png",

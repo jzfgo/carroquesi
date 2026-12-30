@@ -54,6 +54,7 @@ const trip = (
   total: 10,
   line_count: 3,
   has_receipt: false,
+  receipt: null,
   items_total: null,
   items: null,
   ...over,

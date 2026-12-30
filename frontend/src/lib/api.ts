@@ -19,7 +19,6 @@ import type {
   ReceiptPriceApplyResult,
   ReceiptPriceBatch,
   ReceiptScanResult,
-  ReceiptScanSummary,
   ReceiptThumbUrlResult,
   ReportPref,
   Suggestion,
@@ -549,17 +548,6 @@ export function getReceiptThumbUrl(
     getToken,
     `/lists/${listId}/receipts/${scanId}/thumb-url`,
   ) as Promise<ReceiptThumbUrlResult>
-}
-
-export function getReceiptScans(
-  getToken: () => Promise<string>,
-  listId: string,
-  purchaseId: string,
-): Promise<ReceiptScanSummary[]> {
-  return apiFetch(
-    getToken,
-    `/lists/${listId}/purchases/${purchaseId}/receipt-scans`,
-  ) as Promise<ReceiptScanSummary[]>
 }
 
 export function registerPushToken(

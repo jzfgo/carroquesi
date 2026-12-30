@@ -1,17 +1,51 @@
 import { Camera, Receipt } from 'lucide-react'
-import { useState } from 'react'
-import type { TripReceiptState } from '../hooks/useTripReceipt'
+import { useEffect, useRef, useState } from 'react'
+import type { PurchaseReceipt, ReceiptThumbUrlResult } from '../types'
 
 interface Props {
-  state: Exclude<TripReceiptState, { status: 'off' }>
+  receipt: PurchaseReceipt | null
+  loadThumbUrl?: (scanId: string) => Promise<ReceiptThumbUrlResult>
   onView: () => void
   onScan: () => void
 }
 
-export function TripReceiptThumb({ state, onView, onScan }: Props) {
-  const [broken, setBroken] = useState(false)
+const NEAR_SCREEN = '200px'
 
-  if (state.status === 'empty') {
+export function TripReceiptThumb({
+  receipt,
+  loadThumbUrl,
+  onView,
+  onScan,
+}: Props) {
+  const boxRef = useRef<HTMLButtonElement>(null)
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null)
+  const isPdf = receipt?.content_type === 'application/pdf'
+  const imageScanId = receipt && !isPdf ? receipt.scan_id : null
+
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box || imageScanId === null || !loadThumbUrl) return
+    let cancelled = false
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return
+        io.disconnect()
+        loadThumbUrl(imageScanId)
+          .then((r) => {
+            if (!cancelled) setThumbUrl(r.url)
+          })
+          .catch(() => undefined)
+      },
+      { rootMargin: NEAR_SCREEN },
+    )
+    io.observe(box)
+    return () => {
+      cancelled = true
+      io.disconnect()
+    }
+  }, [imageScanId, loadThumbUrl])
+
+  if (!receipt) {
     return (
       <button
         type="button"
@@ -24,28 +58,26 @@ export function TripReceiptThumb({ state, onView, onScan }: Props) {
     )
   }
 
-  const miniature =
-    state.status === 'image' && state.thumbUrl != null && !broken
   return (
     <button
+      ref={boxRef}
       type="button"
       className="trip-thumb trip-thumb--solid"
       onClick={onView}
-      disabled={state.status === 'loading'}
       aria-label="Ver el ticket"
     >
-      {miniature ? (
+      {thumbUrl !== null ? (
         <img
           className="trip-thumb__img"
-          src={state.thumbUrl ?? undefined}
+          src={thumbUrl}
           alt=""
-          onError={() => setBroken(true)}
+          onError={() => setThumbUrl(null)}
         />
-      ) : state.status !== 'loading' ? (
+      ) : (
         <Receipt size={16} strokeWidth={1.8} aria-hidden />
-      ) : null}
-      {state.status === 'pdf' && state.pages != null && (
-        <span className="trip-thumb__pages">{state.pages}</span>
+      )}
+      {isPdf && receipt.pages !== null && (
+        <span className="trip-thumb__pages">{receipt.pages}</span>
       )}
     </button>
   )

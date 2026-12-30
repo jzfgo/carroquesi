@@ -62,6 +62,7 @@ async function installClosedTrip(page: Page) {
             total,
             line_count: records.length,
             has_receipt: false,
+            receipt: null,
             items_total: total,
           },
         ],
