@@ -51,7 +51,7 @@ class ListChange(SQLModel, table=True):
     __table_args__ = (Index("ix_list_changes_list_id_revision", "list_id", "revision"),)
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    list_id: str = Field(foreign_key="lists.id")
+    list_id: str = Field(foreign_key="lists.id", ondelete="CASCADE")
     revision: int
     kind: str
     entity_id: str

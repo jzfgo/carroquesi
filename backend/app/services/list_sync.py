@@ -78,6 +78,7 @@ def _read(
     members = _members(session, rows(MEMBER, ListMember, ListMember.user_id))
     header = None
     if changed is None or wanted(LIST):
+        session.refresh(lst)
         header = ListHeader(id=lst.id, name=lst.name, emoji=lst.emoji, owner_id=lst.owner_id)
     return ListChangesRead(
         cursor=cursor,

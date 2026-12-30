@@ -4,11 +4,12 @@ from datetime import UTC, datetime
 from pydantic import TypeAdapter
 from sqlmodel import Session, col, select
 
-from app.db.models import Category, ListItem, ListProduct, Purchase, ReceiptScan
+from app.db.models import Category, ListItem, ListProduct, Purchase
 from app.schemas.categories import CategoryRead, CategorySource
 from app.schemas.items import ItemRead
 from app.services import trips
 from app.services.fold import product_key
+from app.services.trip_receipts import scanned_trips
 
 ORPHAN_PURCHASE_ENDS_AT = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -44,19 +45,13 @@ def read_items(session: Session, items: Sequence[ListItem]) -> list[ItemRead]:
         return []
     trip_ids = {item.purchase_id for item in items if item.purchase_id is not None}
     trips_by_id: dict[str, Purchase] = {}
-    scanned: set[str | None] = set()
+    scanned: set[str] = set()
     if trip_ids:
         trips_by_id = {
             trip.id: trip
             for trip in session.exec(select(Purchase).where(col(Purchase.id).in_(trip_ids))).all()
         }
-        scanned = set(
-            session.exec(
-                select(ReceiptScan.purchase_id)
-                .where(col(ReceiptScan.purchase_id).in_(trip_ids))
-                .distinct()
-            ).all()
-        )
+        scanned = scanned_trips(session, trip_ids)
     weighed = session.exec(
         select(ListItem.list_id, ListItem.name, ListItem.brand, ListItem.ean).where(
             col(ListItem.list_id).in_({item.list_id for item in items}),

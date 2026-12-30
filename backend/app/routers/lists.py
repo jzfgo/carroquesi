@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Response, status
-from sqlalchemy import delete, func
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -11,7 +11,6 @@ from app.db.models import (
     ChainArticleMapping,
     List,
     ListArchive,
-    ListChange,
     ListInvite,
     ListItem,
     ListMember,
@@ -310,7 +309,6 @@ def delete_list(
         session.delete(row)
     for row in session.exec(select(ListProduct).where(ListProduct.list_id == lst.id)).all():
         session.delete(row)
-    session.exec(delete(ListChange).where(col(ListChange.list_id) == lst.id))
     session.flush()
     for trip in session.exec(select(Purchase).where(Purchase.list_id == lst.id)).all():
         session.delete(trip)

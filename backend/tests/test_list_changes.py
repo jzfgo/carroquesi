@@ -12,13 +12,21 @@ from app.db.models import (
     Category,
     List,
     ListChange,
+    ListInvite,
     ListItem,
     ListMember,
     Purchase,
     ReceiptScan,
     User,
+    UserFeature,
 )
-from app.services.product_category import fill_from_openfoodfacts
+from app.services.list_sync import read_changes
+from app.services.product_category import (
+    FLAG,
+    classify_with_ai,
+    fill_from_openfoodfacts,
+    run_deadline,
+)
 from tests.list_mirror import ListMirror
 
 MILKS = "en:milks"
@@ -376,3 +384,115 @@ def test_deleting_a_list_deletes_its_log(client, session, foreign_keys_enforced,
 
 def test_an_outsider_cannot_read_the_changes(other_client, list_id):
     assert other_client.get(f"/lists/{list_id}/changes").status_code == 403
+
+
+def test_a_manual_purchase_is_logged(client, list_id, mirror):
+    body = {"store": "Dia", "date": "2026-01-05", "total": 12.5}
+    client.post(f"/lists/{list_id}/purchases/manual", json=body).raise_for_status()
+
+    assert [trip["total"] for trip in mirror.assert_in_step()["purchases"]] == [12.5]
+
+
+def test_buying_a_line_again_is_logged(client, session, list_id, mirror):
+    item = _add(client, list_id, "Leche")
+    _patch(client, item, purchased=True)
+    trip = _close(client, list_id, item)
+    mirror.sync()
+
+    client.post(
+        f"/lists/{list_id}/purchases/{trip['id']}/items/{item['id']}/rebuy"
+    ).raise_for_status()
+
+    assert [row["purchased"] for row in mirror.assert_in_step()["items"]] == [False]
+
+
+def test_a_receipt_apply_is_logged(client, session, user, list_id, mirror):
+    user.receipt_consent = "granted"
+    session.add(user)
+    session.add(
+        UserFeature(
+            user_id=user.id, feature="ai_receipt_scanning", enabled=True, granted_by="admin"
+        )
+    )
+    scan = ReceiptScan(list_id=list_id, scanned_by=user.id, file_path="receipts/a.jpg")
+    session.add(scan)
+    session.commit()
+    item = _add(client, list_id, "Leche")
+    mirror.sync()
+
+    body = {
+        "scan_id": scan.id,
+        "store": "Dia",
+        "receipt_total": 3.5,
+        "patches": [{"item_id": item["id"], "price": 1.5, "store": "Dia"}],
+        "new_items": [{"name": "Pan", "price": 2, "store": "Dia"}],
+        "mappings": [],
+    }
+    client.post(f"/lists/{list_id}/receipt-prices", json=body).raise_for_status()
+
+    answer = mirror.assert_in_step()
+    assert _changed(answer) == {"Leche", "Pan"}
+    assert answer["purchases"][0]["receipt"]["scan_id"] == scan.id
+
+
+def test_an_accepted_invite_and_a_transfer_are_logged(
+    client, other_client, session, user, other_user, list_id, mirror
+):
+    invite = ListInvite(list_id=list_id, invited_email=other_user.email, invited_by=user.id)
+    session.add(invite)
+    session.commit()
+    other_client.post(f"/invites/{invite.id}/accept").raise_for_status()
+    assert [row["user_id"] for row in mirror.assert_in_step()["members"]] == [other_user.id]
+
+    client.put(f"/lists/{list_id}/owner", json={"user_id": other_user.id}).raise_for_status()
+    assert mirror.assert_in_step()["header"]["owner_id"] == other_user.id
+
+
+def test_the_categories_the_ai_guesses_are_logged(client, session, user, list_id, mirror):
+    class Milks:
+        def classify(self, products, vocabulary):
+            return [MILKS] * len(products)
+
+    user.classify_consent = "granted"
+    session.add(user)
+    session.add(UserFeature(user_id=user.id, feature=FLAG, enabled=True, granted_by="admin"))
+    session.commit()
+    _add(client, list_id, "Leche")
+    mirror.sync()
+
+    assert classify_with_ai(session, Milks(), deadline=run_deadline()) == 1
+
+    assert mirror.assert_in_step()["items"][0]["category_source"] == "ai"
+
+
+def test_the_header_is_as_new_as_the_cursor(session, engine, list_id):
+    lst = session.get_one(List, list_id)
+    assert lst.name == "Casa"
+    with LoggedSession(engine) as other:
+        other.get_one(List, list_id).name = "Playa"
+        other.commit()
+
+    answer = read_changes(session, lst, None)
+
+    assert answer.header is not None
+    assert answer.header.name == "Playa"
+
+
+def test_a_line_the_session_read_before_another_write_is_not_missed(
+    session, engine, user, list_id, mirror
+):
+    held = ListItem(list_id=list_id, name="Pavo", added_by=user.id)
+    other = ListItem(list_id=list_id, name="Pollo", added_by=user.id)
+    session.add_all([held, other])
+    session.commit()
+    assert (held.name, other.name) == ("Pavo", "Pollo")
+    with LoggedSession(engine) as member:
+        member.get_one(ListItem, held.id).name = "Pollo"
+        member.commit()
+    mirror.sync()
+
+    other.price, other.price_per = 5, "KILOGRAM"
+    session.add(other)
+    session.commit()
+
+    assert {row["id"] for row in mirror.assert_in_step()["items"]} == {held.id, other.id}

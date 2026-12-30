@@ -31,7 +31,15 @@ after the lock, so two writers at once cannot miss each other's lines.
 (`backend/app/db/change_log.py`) sees every row a flush adds, changes or
 deletes, and writes the log just before the commit. A new endpoint is logged
 with no work of its own. A bulk `update()` or `delete()` on a logged table does
-not pass through a flush, so the session refuses it.
+not pass through a flush, so the session refuses it. Two cases are allowed.
+`update_purchase` notes the change itself: closing a trip needs an atomic claim.
+A bulk update of `ListMember` passes, because the columns it can change are
+personal marks and not part of the answer.
+
+**The list's row is locked before its products.** The nightly categories and a
+member's own category write the same `list_products` rows, and both take the
+list's lock at commit. `product_category` takes that lock first, or the two could
+block each other.
 
 **`GET /lists/{id}/changes?since=<cursor>`** answers the current state of each
 changed row, once, and the ids of the deleted ones. A pointer whose row is gone
@@ -67,5 +75,8 @@ change costs without the log.
   no log table. A migration or script that changes what a client can see, the
   names in `categories` included, calls `restart_change_logs` at the end. Every
   client then reads the whole list once.
+- The foreign key to `lists` deletes the log with its list. The backend version
+  from before the log can then still delete lists, during a deploy or after a
+  rollback.
 - `GET /items` and `updated-at` stay for clients that do not use the log.
 - ADR-001's polling stays. Only what the poll reads can change.

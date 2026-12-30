@@ -3,7 +3,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import Table, delete, event, insert, inspect, or_, update
+from sqlalchemy import ColumnElement, Table, delete, event, insert, inspect, or_, update
 from sqlalchemy.orm import ORMExecuteState, SessionTransaction
 from sqlmodel import Session, SQLModel, col, select
 
@@ -55,8 +55,19 @@ def note_purchase(session: Session, list_id: str, purchase_id: str) -> None:
     pending.trips.add(purchase_id)
 
 
-def noted_purchase_update():
-    return update(Purchase).execution_options(**{_NOTED: True})
+def update_purchase(
+    session: Session, trip: Purchase, condition: ColumnElement[bool], values: dict[str, Any]
+) -> bool:
+    result = session.exec(
+        update(Purchase)
+        .where(col(Purchase.id) == trip.id, condition)
+        .values(**values)
+        .execution_options(**{_NOTED: True})
+    )
+    if result.rowcount == 0:
+        return False
+    note_purchase(session, trip.list_id, trip.id)
+    return True
 
 
 def _values(row: SQLModel, name: str) -> set[Any]:
@@ -123,6 +134,7 @@ def _affected_lines(session: Session, list_id: str, pending: _Pending) -> Iterat
                 col(ListItem.name_folded).in_({name for name, _ in pending.products}),
             )
         )
+        .execution_options(populate_existing=True)
     ).all()
     for line in lines:
         if (
