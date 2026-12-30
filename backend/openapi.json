@@ -1097,6 +1097,81 @@
         "title": "LabelRead",
         "type": "object"
       },
+      "ListChangesRead": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it back as `since` on the next call. null: send no `since`.",
+            "title": "Cursor"
+          },
+          "deleted": {
+            "$ref": "#/components/schemas/ListDeletions"
+          },
+          "full": {
+            "description": "true: this is the whole list, so replace the local copy. false: apply these rows and deletions to it.",
+            "title": "Full",
+            "type": "boolean"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListHeader"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when it did not change."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRead"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "purchases": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseHeader"
+            },
+            "title": "Purchases",
+            "type": "array"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/StoreRead"
+            },
+            "title": "Stores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cursor",
+          "full",
+          "header",
+          "items",
+          "purchases",
+          "stores",
+          "members",
+          "deleted"
+        ],
+        "title": "ListChangesRead",
+        "type": "object"
+      },
       "ListCreate": {
         "properties": {
           "emoji": {
@@ -1119,6 +1194,71 @@
           "name"
         ],
         "title": "ListCreate",
+        "type": "object"
+      },
+      "ListDeletions": {
+        "properties": {
+          "items": {
+            "description": "Item ids.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "members": {
+            "description": "User ids.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "purchases": {
+            "description": "Purchase ids.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Purchases",
+            "type": "array"
+          }
+        },
+        "title": "ListDeletions",
+        "type": "object"
+      },
+      "ListHeader": {
+        "properties": {
+          "emoji": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emoji"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_id": {
+            "title": "Owner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "emoji",
+          "owner_id"
+        ],
+        "title": "ListHeader",
         "type": "object"
       },
       "ListMemberBrief": {
@@ -1947,6 +2087,88 @@
         "title": "PurchaseCloseBody",
         "type": "object"
       },
+      "PurchaseHeader": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "has_receipt": {
+            "title": "Has Receipt",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "list_id": {
+            "title": "List Id",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          },
+          "tears_off_at": {
+            "format": "date-time",
+            "title": "Tears Off At",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "id",
+          "list_id",
+          "opened_at",
+          "tears_off_at",
+          "closed_at",
+          "store",
+          "total",
+          "has_receipt"
+        ],
+        "title": "PurchaseHeader",
+        "type": "object"
+      },
       "PurchaseLine": {
         "properties": {
           "article": {
@@ -2528,8 +2750,8 @@
           "closed_at",
           "store",
           "total",
-          "line_count",
-          "has_receipt"
+          "has_receipt",
+          "line_count"
         ],
         "title": "PurchaseSummary",
         "type": "object"
@@ -4820,6 +5042,102 @@
         "summary": "Archive List",
         "tags": [
           "lists"
+        ]
+      }
+    },
+    "/lists/{list_id}/changes": {
+      "get": {
+        "description": "What changed in the list since a cursor: the current state of each changed row, once, and the ids of the deleted ones. Without `since`, or with a cursor the server no longer knows, it answers the whole list with `full` true. A row can come again with no change.",
+        "operationId": "get_changes_lists__list_id__changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-dev-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-dev-is-admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Is-Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListChangesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Changes",
+        "tags": [
+          "changes"
         ]
       }
     },

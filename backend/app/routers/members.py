@@ -2,7 +2,7 @@ import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, status
-from sqlmodel import Session, col, select
+from sqlmodel import Session, select
 
 from app.db.models import List, ListInvite, ListMember, User
 from app.dependencies import CurrentSession, CurrentUser, MemberDep, OwnerDep
@@ -13,7 +13,7 @@ from app.schemas.members import (
     TransferOwnershipRequest,
 )
 from app.services.list_archive import unarchive
-from app.services.public_name import public_name
+from app.services.list_sync import read_members
 from app.services.push import notify_ownership_change
 
 logger = logging.getLogger(__name__)
@@ -40,22 +40,7 @@ def get_members(
     session: CurrentSession,
 ):
     lst, _ = list_and_user
-    results = session.exec(
-        select(ListMember, User)
-        .join(User, col(User.id) == ListMember.user_id)
-        .where(ListMember.list_id == lst.id)
-    ).all()
-    return [
-        MemberRead(
-            id=member.id,
-            user_id=member.user_id,
-            list_id=member.list_id,
-            created_at=member.created_at,
-            display_name=public_name(user.display_name, user.email),
-            photo_url=user.photo_url,
-        )
-        for member, user in results
-    ]
+    return read_members(session, lst.id)
 
 
 router.get("", response_model=list[MemberRead])(get_members)

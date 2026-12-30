@@ -13,6 +13,7 @@ from app.routers import (
     barcode,
     categories,
     chains,
+    changes,
     feedback,
     internal,
     invites,
@@ -72,6 +73,7 @@ app.include_router(suggestions.router)
 app.include_router(barcode.router)
 app.include_router(categories.router)
 app.include_router(chains.router)
+app.include_router(changes.router)
 app.include_router(prices.router)
 app.include_router(purchases.router)
 app.include_router(receipt.router)

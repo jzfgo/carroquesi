@@ -50,15 +50,14 @@ def test_backfill_name_folded_fills_stale_rows_and_is_idempotent(session: Sessio
     session.add_all([first, second, already_good])
     session.commit()
 
-    session.exec(
-        sa.update(ListItem)
-        .where(col(ListItem.id).in_([first.id, second.id]))
-        .values(name_folded="")
-    )
-    session.commit()
-
-    backfill_name_folded(session)
-    session.commit()
+    with Session(session.get_bind()) as migration:
+        migration.exec(
+            sa.update(ListItem)
+            .where(col(ListItem.id).in_([first.id, second.id]))
+            .values(name_folded="")
+        )
+        backfill_name_folded(migration)
+        migration.commit()
     session.expire_all()
 
     assert session.get_one(ListItem, first.id).name_folded == "pimenton"
@@ -80,13 +79,12 @@ def test_backfill_name_folded_rewrites_a_fold_left_behind_by_a_rename(session: S
     session.add_all([renamed, in_step])
     session.commit()
 
-    session.exec(
-        sa.update(ListItem).where(col(ListItem.id) == renamed.id).values(name_folded="pan")
-    )
-    session.commit()
-
-    backfill_name_folded(session)
-    session.commit()
+    with Session(session.get_bind()) as migration:
+        migration.exec(
+            sa.update(ListItem).where(col(ListItem.id) == renamed.id).values(name_folded="pan")
+        )
+        backfill_name_folded(migration)
+        migration.commit()
     session.expire_all()
 
     assert session.get_one(ListItem, renamed.id).name_folded == "pan integral"

@@ -43,6 +43,18 @@ class List(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
     create_key: str | None = None
+    revision: int = Field(default=0, sa_column_kwargs={"server_default": text("0")})
+
+
+class ListChange(SQLModel, table=True):
+    __tablename__ = "list_changes"
+    __table_args__ = (Index("ix_list_changes_list_id_revision", "list_id", "revision"),)
+
+    id: str = Field(default_factory=_uuid, primary_key=True)
+    list_id: str = Field(foreign_key="lists.id")
+    revision: int
+    kind: str
+    entity_id: str
 
 
 class ListMember(SQLModel, table=True):

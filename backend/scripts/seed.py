@@ -10,9 +10,11 @@ from sqlalchemy.engine import make_url
 from sqlmodel import Session, select
 
 from app.core.config import get_settings
+from app.db.change_log import LoggedSession
 from app.db.models import (
     BarcodeCache,
     List,
+    ListChange,
     ListInvite,
     ListItem,
     ListMember,
@@ -1693,6 +1695,7 @@ def _delete_seed_rows(session: Session) -> None:
         (ListItem, ListItem.id),
         (Purchase, Purchase.id),
         (ListMember, ListMember.id),
+        (ListChange, ListChange.list_id),
         (List, List.id),
         (BarcodeCache, BarcodeCache.id),
         (User, User.id),
@@ -1724,7 +1727,7 @@ def main() -> None:
         )
 
     print(f"\nSeeding: {database_url}\n")
-    with Session(get_engine()) as session:
+    with LoggedSession(get_engine()) as session:
         _delete_seed_rows(session)
         _insert(session, SEED_USERS)
         print(f"  +{len(SEED_USERS)} users")

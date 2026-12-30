@@ -5,6 +5,7 @@ from sqlalchemy import Engine
 from sqlmodel import Session, create_engine
 
 from app.core.config import get_settings
+from app.db.change_log import LoggedSession
 
 
 @lru_cache
@@ -13,5 +14,5 @@ def get_engine() -> Engine:
 
 
 def get_session() -> Generator[Session]:
-    with Session(get_engine()) as session:
+    with LoggedSession(get_engine()) as session:
         yield session

@@ -1,9 +1,10 @@
 from datetime import UTC, datetime, timedelta, tzinfo
 
-from sqlalchemy import and_, func, or_, update
+from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from app.db.change_log import note_purchase, noted_purchase_update
 from app.db.models import ListItem, Purchase, ReceiptScan
 
 
@@ -139,12 +140,13 @@ def close(
         if dating:
             values["tears_off_at"] = dating[1]
         claimed = session.exec(
-            update(Purchase)
+            noted_purchase_update()
             .where(col(Purchase.id) == trip.id, col(Purchase.closed_at).is_(None))
             .values(**values)
         )
         if claimed.rowcount == 0:
             raise NothingToClose()
+        note_purchase(session, list_id, trip.id)
         session.expire(trip)
         return trip
 
