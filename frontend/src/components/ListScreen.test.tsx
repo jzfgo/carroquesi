@@ -2066,6 +2066,16 @@ describe('the list stops being the reader’s after mount', () => {
     expect(onArchived).not.toHaveBeenCalled()
   })
 
+  it('tells the route the new emoji once it is saved', async () => {
+    const onEmojiChange = vi.fn()
+    openMenu({ listEmoji: '🛒', onEmojiChange })
+    fireEvent.click(screen.getByRole('button', { name: 'Ninguno' }))
+    await waitFor(() => expect(onEmojiChange).toHaveBeenCalledWith(null))
+    expect(api.updateList).toHaveBeenCalledWith(expect.anything(), 'l1', {
+      emoji: null,
+    })
+  })
+
   it('a default refused because the list is archived elsewhere is undone with a toast', async () => {
     vi.mocked(api.setDefaultList).mockRejectedValue(apiError(409))
     const onSetDefault = vi.fn()

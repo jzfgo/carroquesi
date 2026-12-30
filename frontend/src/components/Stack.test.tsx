@@ -6,11 +6,14 @@ import type { ListItem, PurchaseSearchTrip, PurchaseSummary } from '../types'
 import { Stack } from './Stack'
 
 let ioCallback: IntersectionObserverCallback | null = null
+let observed: Element | null = null
 class MockIO {
   constructor(cb: IntersectionObserverCallback) {
     ioCallback = cb
   }
-  observe() {}
+  observe(el: Element) {
+    observed = el
+  }
   unobserve() {}
   disconnect() {}
   takeRecords() {
@@ -194,6 +197,17 @@ test('a deleted trip leaves no gap and takes no other with it', () => {
   rerender(<StackOf trips={manyTrips(1, 60).filter((t) => t.id !== 'n5.')} />)
   expect(shownStores()).toEqual([...names(1, 4), ...names(6, 31)])
   expect(card(30)).toBe(last)
+})
+
+test('scrolling goes on painting after a search', () => {
+  const trips = manyTrips(1, 65)
+  const { rerender } = render(<StackOf trips={trips} />)
+  openArchive()
+  rerender(<StackOf trips={trips} searchQuery="pan" />)
+  rerender(<StackOf trips={trips} />)
+  expect(observed).toBe(document.querySelector('.stack__sentinel'))
+  reachSentinel()
+  expect(shownStores()).toEqual(names(1, 50))
 })
 
 test('search mode renders all matching trips and hides both doors', () => {

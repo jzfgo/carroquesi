@@ -66,10 +66,11 @@ export function Stack({
   }
   const painted = archive?.painted ?? VISIBLE
   const hasMore = painted < total
+  const isSearching = searchQuery !== ''
   const sentinelRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (!archive || !hasMore) return
+    if (!archive || !hasMore || isSearching) return
     const el = sentinelRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver((entries) => {
@@ -78,9 +79,9 @@ export function Stack({
     })
     io.observe(el)
     return () => io.disconnect()
-  }, [archive, hasMore])
+  }, [archive, hasMore, isSearching])
 
-  if (searchQuery !== '') {
+  if (isSearching) {
     return (
       <section className="stack" aria-label="Resultados">
         {searchResults.map((r) => (

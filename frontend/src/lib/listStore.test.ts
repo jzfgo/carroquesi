@@ -113,6 +113,16 @@ describe('the stored copy of a list', () => {
     expect(await (await openTab()).loadListCopy('l1')).toEqual(next)
   })
 
+  it('gives its header alone, without reading the rows', async () => {
+    const tab = await openTab()
+    await save(tab, null, whole('c1'))
+    const getAll = vi.spyOn(IDBObjectStore.prototype, 'getAll')
+    onTestFinished(() => getAll.mockRestore())
+    expect(await tab.loadListHeader('l1')).toEqual(whole('c1').header)
+    expect(await tab.loadListHeader('never-read')).toBeNull()
+    expect(getAll).not.toHaveBeenCalled()
+  })
+
   it('is null for a list never read', async () => {
     const tab = await openTab()
     await save(tab, null, whole('c1'))

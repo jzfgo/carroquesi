@@ -193,6 +193,19 @@ export async function loadListCopy(listId: string): Promise<ListCopy | null> {
   }
 }
 
+export async function loadListHeader(
+  listId: string,
+): Promise<ListCopy['header']> {
+  try {
+    const stored = await transactInTime('readonly', (tx) =>
+      readStoredList(tx, listId),
+    )
+    return stored?.header ?? null
+  } catch {
+    return null
+  }
+}
+
 export function listCopyWriter(listId: string) {
   const cleanupsBefore = cleanups
   return async (
