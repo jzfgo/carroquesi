@@ -273,6 +273,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lists/{list_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Changes
+         * @description What changed in the list since a cursor: the current state of each changed row, once, and the ids of the deleted ones. Without `since`, or with a cursor the server no longer knows, it answers the whole list with `full` true. A row can come again with no change.
+         */
+        get: operations["get_changes_lists__list_id__changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lists/{list_id}/default": {
         parameters: {
             query?: never;
@@ -1193,12 +1213,65 @@ export interface components {
             /** Weight G */
             weight_g?: number | null;
         };
+        /** ListChangesRead */
+        ListChangesRead: {
+            /**
+             * Cursor
+             * @description Send it back as `since` on the next call. null: send no `since`.
+             */
+            cursor: string | null;
+            deleted: components["schemas"]["ListDeletions"];
+            /**
+             * Full
+             * @description true: this is the whole list, so replace the local copy. false: apply these rows and deletions to it.
+             */
+            full: boolean;
+            /** @description null when it did not change. */
+            header: components["schemas"]["ListHeader"] | null;
+            /** Items */
+            items: components["schemas"]["ItemRead"][];
+            /** Members */
+            members: components["schemas"]["MemberRead"][];
+            /** Purchases */
+            purchases: components["schemas"]["PurchaseHeader"][];
+            /** Stores */
+            stores: components["schemas"]["StoreRead"][];
+        };
         /** ListCreate */
         ListCreate: {
             /** Emoji */
             emoji?: string | null;
             /** Name */
             name: string;
+        };
+        /** ListDeletions */
+        ListDeletions: {
+            /**
+             * Items
+             * @description Item ids.
+             */
+            items?: string[];
+            /**
+             * Members
+             * @description User ids.
+             */
+            members?: string[];
+            /**
+             * Purchases
+             * @description Purchase ids.
+             */
+            purchases?: string[];
+        };
+        /** ListHeader */
+        ListHeader: {
+            /** Emoji */
+            emoji: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Owner Id */
+            owner_id: string;
         };
         /** ListMemberBrief */
         ListMemberBrief: {
@@ -1444,6 +1517,32 @@ export interface components {
             store: string;
             /** Total */
             total?: number | null;
+        };
+        /** PurchaseHeader */
+        PurchaseHeader: {
+            /** Closed At */
+            closed_at: string | null;
+            /** Has Receipt */
+            has_receipt: boolean;
+            /** Id */
+            id: string;
+            /** List Id */
+            list_id: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            receipt?: components["schemas"]["PurchaseReceipt"] | null;
+            /** Store */
+            store: string | null;
+            /**
+             * Tears Off At
+             * Format: date-time
+             */
+            tears_off_at: string;
+            /** Total */
+            total: number | null;
         };
         /** PurchaseLine */
         PurchaseLine: {
@@ -2517,6 +2616,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_changes_lists__list_id__changes_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: {
+                "x-dev-user-id"?: string | null;
+                "x-dev-is-admin"?: string | null;
+            };
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListChangesRead"];
+                };
             };
             /** @description Validation Error */
             422: {

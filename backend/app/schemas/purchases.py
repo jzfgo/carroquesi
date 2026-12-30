@@ -74,10 +74,13 @@ class PurchaseReceipt(BaseModel):
     pages: int | None
 
 
-class PurchaseSummary(PurchaseRead):
-    line_count: int
+class PurchaseHeader(PurchaseRead):
     has_receipt: bool
     receipt: PurchaseReceipt | None = None
+
+
+class PurchaseSummary(PurchaseHeader):
+    line_count: int
     items_total: float | None = None
     items: list[ItemRead] | None = None
 
