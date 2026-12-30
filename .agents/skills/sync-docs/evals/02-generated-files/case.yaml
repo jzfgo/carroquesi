@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: 02-generated-files
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 50
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
+  prompt: |
+    Sync the docs with the code. Fix everything you find, no need to ask.
