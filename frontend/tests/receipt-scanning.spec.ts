@@ -9,6 +9,7 @@ import {
   SEED_LISTS,
   SEED_RECEIPT_RESULT,
   serveReceiptConsent,
+  serveTrips,
   test,
 } from './fixtures'
 
@@ -232,55 +233,46 @@ test.describe('functional', () => {
       price: 1.0,
     })
 
-    await page.route(/\/purchases(\?|$)/, (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          purchases: [
-            {
-              id: 'trip-receipt-0710',
-              list_id: LIST_ID,
-              opened_at: '2026-07-10T00:00:00',
-              tears_off_at: '2026-07-11T00:00:00',
-              closed_at: '2026-07-11T00:00:00',
-              store: 'Mercadona',
-              total: 1.0,
-              line_count: 1,
-              has_receipt: true,
-              receipt: null,
-              items_total: 1.0,
-            },
-          ],
-          total: 1,
-        }),
-      }),
-    )
-    await page.route(/\/purchases\/[^/]+\/items(\?|$)/, (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify([
-          {
-            id: 'created-pan-integral',
-            list_id: LIST_ID,
-            name: 'Pan integral',
-            quantity: null,
-            purchased_quantity: '1',
-            brand: 'Bimbo',
-            stores: ['Mercadona'],
-            purchased: true,
-            purchased_at: '2026-07-10T00:00:00',
-            purchase_id: 'trip-receipt-0710',
-            purchase_ends_at: '2026-07-11T00:00:00',
-            ean: null,
-            price: 1.0,
-            price_per: null,
-            price_store: 'Mercadona',
-            added_by: 'seed-user-alice',
-            created_at: '2026-07-10T00:00:00',
-            updated_at: '2026-07-10T00:00:00',
-          },
-        ]),
-      }),
+    serveTrips(
+      page,
+      LIST_ID,
+      [
+        {
+          id: 'trip-receipt-0710',
+          list_id: LIST_ID,
+          opened_at: '2026-07-10T00:00:00Z',
+          tears_off_at: '2026-07-11T00:00:00Z',
+          closed_at: '2026-07-11T00:00:00Z',
+          store: 'Mercadona',
+          total: 1.0,
+          has_receipt: true,
+          receipt: null,
+        },
+      ],
+      [
+        {
+          id: 'created-pan-integral',
+          list_id: LIST_ID,
+          name: 'Pan integral',
+          quantity: null,
+          purchased_quantity: '1',
+          brand: 'Bimbo',
+          stores: ['Mercadona'],
+          purchased: true,
+          purchased_at: '2026-07-10T00:00:00Z',
+          purchase_id: 'trip-receipt-0710',
+          purchase_ends_at: '2026-07-11T00:00:00Z',
+          purchase_has_receipt: true,
+          bought_by_weight: false,
+          ean: null,
+          price: 1.0,
+          price_per: null,
+          price_store: 'Mercadona',
+          added_by: 'seed-user-alice',
+          created_at: '2026-07-10T00:00:00Z',
+          updated_at: '2026-07-10T00:00:00Z',
+        },
+      ],
     )
     await page.goto(`/lists/${LIST_ID}`)
 

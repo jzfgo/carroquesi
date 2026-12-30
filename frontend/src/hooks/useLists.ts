@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { getLists } from '../lib/api'
-import { loadDashboardCache, saveDashboardCache } from '../lib/dashboardCache'
+import { dashboardCacheWriter, loadDashboardCache } from '../lib/dashboardCache'
 import type { ApiList } from '../types'
 
 function loadOrder(userId: string): string[] | null {
@@ -35,6 +35,7 @@ export function useLists() {
   const refetch = useCallback(async () => {
     const read = ++latestRead.current
     const cached = loadDashboardCache(user!.id)
+    const saveCache = dashboardCacheWriter(user!.id)
     if (cached) {
       setLists(applyOrder(cached, loadOrder(user!.id)))
     } else {
@@ -45,7 +46,7 @@ export function useLists() {
       const data = (await getLists(getToken)) as ApiList[]
       if (read !== latestRead.current) return
       setLists(applyOrder(data, loadOrder(user!.id)))
-      saveDashboardCache(user!.id, data)
+      saveCache(data)
     } catch {
       if (read !== latestRead.current) return
       if (!cached) setFetchError(true)

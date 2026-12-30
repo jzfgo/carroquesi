@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
+from app.db.change_log import LoggedSession
 from app.db.models import User
 from app.db.session import get_session
 from app.dependencies import get_current_user
@@ -34,7 +35,7 @@ def foreign_keys_enforced_fixture(engine):
 
 @pytest.fixture(name="session")
 def session_fixture(engine):
-    with Session(engine) as session:
+    with LoggedSession(engine) as session:
         yield session
 
 
@@ -67,6 +68,7 @@ def _make_client(session: Session, user: User) -> TestClient:
         barcode,
         categories,
         chains,
+        changes,
         feedback,
         invites,
         items,
@@ -102,6 +104,7 @@ def _make_client(session: Session, user: User) -> TestClient:
     test_app.include_router(barcode.router)
     test_app.include_router(categories.router)
     test_app.include_router(chains.router)
+    test_app.include_router(changes.router)
     test_app.include_router(prices.router)
     test_app.include_router(purchases.router)
     test_app.include_router(receipt.router)

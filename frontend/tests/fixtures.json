@@ -111,7 +111,7 @@
         "pack_container_source": null,
         "name_as_entered": null,
         "added_by": "seed-user-alice",
-        "created_at": "2026-06-01T00:00:00Z",
+        "created_at": "2026-06-01T00:01:00Z",
         "updated_at": "2026-06-23T10:00:00Z"
       },
       {
@@ -171,7 +171,7 @@
         "pack_container_source": null,
         "name_as_entered": null,
         "added_by": "seed-user-alice",
-        "created_at": "2026-07-10T09:00:00Z",
+        "created_at": "2026-07-10T09:00:01Z",
         "updated_at": "2026-07-10T09:00:00Z"
       }
     ],
@@ -378,46 +378,34 @@
     "items_created": 1,
     "items_skipped": 0
   },
-  "SEED_UPDATED_AT": {
-    "updated_at": "2026-06-23T10:00:00Z"
-  },
-  "SEED_TRIPS": {
-    "purchases": [
-      {
-        "id": "trip-con-ticket",
-        "list_id": "seed-list-compra",
-        "opened_at": "2026-07-10T09:00:00Z",
-        "tears_off_at": "2026-07-11T00:00:00Z",
-        "closed_at": "2026-07-11T00:00:00Z",
-        "store": "Mercadona",
-        "total": 8.13,
-        "line_count": 2,
-        "has_receipt": true,
-        "receipt": {
-          "scan_id": "scan-e2e-1",
-          "content_type": "image/jpeg",
-          "pages": null
-        },
-        "items_total": 8.13,
-        "items": null
-      },
-      {
-        "id": "trip-sin-ticket",
-        "list_id": "seed-list-compra",
-        "opened_at": "2026-07-08T18:30:00Z",
-        "tears_off_at": "2026-07-09T00:00:00Z",
-        "closed_at": "2026-07-09T00:00:00Z",
-        "store": "Lidl",
-        "total": 23.44,
-        "line_count": 1,
-        "has_receipt": false,
-        "receipt": null,
-        "items_total": null,
-        "items": null
+  "SEED_TRIPS": [
+    {
+      "id": "trip-con-ticket",
+      "list_id": "seed-list-compra",
+      "opened_at": "2026-07-10T09:00:00Z",
+      "tears_off_at": "2026-07-11T00:00:00Z",
+      "closed_at": "2026-07-11T00:00:00Z",
+      "store": "Mercadona",
+      "total": 8.13,
+      "has_receipt": true,
+      "receipt": {
+        "scan_id": "scan-e2e-1",
+        "content_type": "image/jpeg",
+        "pages": null
       }
-    ],
-    "total": 2
-  },
+    },
+    {
+      "id": "trip-sin-ticket",
+      "list_id": "seed-list-compra",
+      "opened_at": "2026-07-08T18:30:00Z",
+      "tears_off_at": "2026-07-09T00:00:00Z",
+      "closed_at": "2026-07-09T00:00:00Z",
+      "store": "Lidl",
+      "total": 23.44,
+      "has_receipt": false,
+      "receipt": null
+    }
+  ],
   "SEED_FILE_URL_RESULT": {
     "url": "http://localhost:8000/__gcs__/receipts/seed-list-compra/scan-e2e-1.png",
     "content_type": "image/png",

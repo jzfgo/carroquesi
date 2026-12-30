@@ -1,257 +1,263 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, expect, test, vi } from 'vitest'
-import { getPurchases, searchPurchases } from '../lib/api'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { getReceiptFileUrl, searchPurchases } from '../lib/api'
+import { loadReceiptThumb } from '../lib/receiptThumb'
 import type {
-  PurchasePage,
+  ListItem,
+  PurchaseHeader,
   PurchaseSearchResults,
   PurchaseSummary,
 } from '../types'
 import { useStack } from './useStack'
 
 vi.mock('../lib/api')
+vi.mock('../lib/receiptThumb')
 
 const getToken = () => Promise.resolve('t')
 
-const trip = (id: string): PurchaseSummary => ({
+const trip = (
+  id: string,
+  over: Partial<PurchaseHeader> = {},
+): PurchaseHeader => ({
   id,
   list_id: 'l1',
-  opened_at: '2026-07-20T09:00:00',
-  tears_off_at: '2026-07-21T00:00:00',
-  closed_at: '2026-07-20T20:00:00',
+  opened_at: '2026-07-20T09:00:00Z',
+  tears_off_at: '2026-07-21T00:00:00Z',
+  closed_at: '2026-07-20T20:00:00Z',
   store: null,
   total: 10,
-  line_count: 0,
   has_receipt: false,
   receipt: null,
-  items_total: null,
-  items: [],
+  ...over,
 })
 
-const page = (...ids: string[]): PurchasePage => ({
-  purchases: ids.map(trip),
-  total: ids.length,
-})
+const line = (id: string, over: Partial<ListItem> = {}) =>
+  ({
+    id,
+    name: id,
+    purchase_id: 'a',
+    purchased: true,
+    purchased_at: '2026-07-20T10:00:00Z',
+    created_at: '2026-07-20T09:00:00Z',
+    ...over,
+  }) as ListItem
 
 const hits = (...ids: string[]): PurchaseSearchResults => ({
-  results: ids.map((id) => ({ trip: trip(id), lines: [] })),
+  results: [
+    {
+      trip: { ...trip('a'), line_count: 9 } as PurchaseSummary,
+      lines: ids.map((id) => line(id)),
+    },
+  ],
 })
 
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {}
-  let reject: (reason: unknown) => void = () => {}
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
+interface Painted {
+  listId?: string
+  query?: string
+  cursor?: string | null
+  purchases?: PurchaseHeader[]
+  items?: ListItem[]
 }
 
-function renderStackHook(initial: { listId: string; query?: string }) {
-  return renderHook(
-    ({ listId, query }: { listId: string; query?: string }) =>
-      useStack(listId, getToken, query),
+function renderStack(initial: Painted) {
+  let renders = 0
+  const { result, rerender } = renderHook(
+    ({
+      listId = 'l1',
+      query = '',
+      cursor = 'c1',
+      purchases = [],
+      items = [],
+    }: Painted) => {
+      renders += 1
+      return useStack(listId, getToken, query, { cursor, purchases, items })
+    },
     { initialProps: initial },
   )
+  return { result, rerender, renders: () => renders }
 }
 
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+const found = (results: { lines: ListItem[] }[]) =>
+  results.map(({ lines }) => lines.map(({ name }) => name))
+
 beforeEach(() => {
-  vi.mocked(getPurchases).mockResolvedValue(page('a'))
+  vi.useFakeTimers({ now: new Date('2026-07-20T21:59:50Z') })
+  vi.mocked(searchPurchases).mockReset()
 })
 
-test('opening another list hides the trips of the last one until its own land', async () => {
-  const { result, rerender } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.loading).toBe(false))
+afterEach(() => void vi.useRealTimers())
 
-  const next = deferred<PurchasePage>()
-  vi.mocked(getPurchases).mockReturnValueOnce(next.promise)
+describe('the trips', () => {
+  const cart = trip('cart', {
+    closed_at: null,
+    tears_off_at: '2026-07-20T22:00:00Z',
+  })
+  const inCart = line('pan', { purchase_id: 'cart' })
+  const ids = (trips: PurchaseSummary[]) => trips.map(({ id }) => id)
+
+  test('the open cart joins the stack at midnight, with no change to tell it', async () => {
+    const purchases = [trip('a'), cart]
+    const items = [inCart]
+    const { result } = renderStack({ purchases, items })
+    expect(ids(result.current.trips)).toEqual(['a'])
+    await wait(9000)
+    expect(ids(result.current.trips)).toEqual(['a'])
+    await wait(1000)
+    expect(ids(result.current.trips)).toEqual(['cart', 'a'])
+    expect(result.current.trips[0].items).toEqual([inCart])
+  })
+
+  test('each unclosed trip joins at its own midnight', async () => {
+    const later = { ...cart, id: 'later', tears_off_at: '2026-07-20T22:00:30Z' }
+    const purchases = [later, cart]
+    const items = [inCart, line('ajo', { purchase_id: 'later' })]
+    const { result } = renderStack({ purchases, items })
+    await wait(10_000)
+    expect(ids(result.current.trips)).toEqual(['cart'])
+    await wait(30_000)
+    expect(ids(result.current.trips)).toEqual(['later', 'cart'])
+  })
+
+  test('a cart that a sync brings joins at midnight too', async () => {
+    const { result, rerender, renders } = renderStack({})
+    const purchases = [cart]
+    const items = [inCart]
+    rerender({ purchases, items })
+    const rendersBefore = renders()
+    await wait(9000)
+    expect(renders()).toBe(rendersBefore)
+    await wait(1000)
+    expect(ids(result.current.trips)).toEqual(['cart'])
+  })
+
+  test('the clock runs only while a trip is open', () => {
+    const purchases = [cart]
+    const items = [inCart]
+    const { rerender } = renderStack({ purchases, items })
+    expect(vi.getTimerCount()).toBe(1)
+    rerender({ purchases: [trip('a')], items })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('the search', () => {
+  const items = [line('leche'), line('pan')]
+
+  test('waits for the typing to stop and drops the answer to an older query', async () => {
+    let landOld!: (answer: PurchaseSearchResults) => void
+    vi.mocked(searchPurchases).mockReturnValueOnce(
+      new Promise((resolve) => (landOld = resolve)),
+    )
+    const { result, rerender } = renderStack({ query: ' pa ', items })
+    await wait(299)
+    expect(searchPurchases).not.toHaveBeenCalled()
+    await wait(1)
+    expect(searchPurchases).toHaveBeenCalledWith(getToken, 'l1', 'pa')
+
+    vi.mocked(searchPurchases).mockReturnValueOnce(new Promise(() => {}))
+    rerender({ query: 'leche', items })
+    await wait(300)
+    await act(async () => landOld(hits('pan')))
+    expect(result.current.searchHits).toBeNull()
+    expect(result.current.searchResults).toEqual([])
+  })
+
+  test('runs again when a sync brings changes, and keeps its results meanwhile', async () => {
+    vi.mocked(searchPurchases).mockResolvedValueOnce(hits('leche'))
+    const { result, rerender } = renderStack({ query: 'e', items })
+    await wait(300)
+    expect(result.current.searchHits).toBe(1)
+
+    let land!: (answer: PurchaseSearchResults) => void
+    vi.mocked(searchPurchases).mockReturnValueOnce(
+      new Promise((resolve) => (land = resolve)),
+    )
+    rerender({ query: 'e', items: [...items], cursor: 'c1' })
+    await wait(300)
+    expect(searchPurchases).toHaveBeenCalledTimes(1)
+    rerender({ query: 'e', items, cursor: 'c2' })
+    await wait(300)
+    expect(searchPurchases).toHaveBeenCalledTimes(2)
+    expect(found(result.current.searchResults)).toEqual([['leche']])
+    await act(async () => land(hits('leche', 'pan')))
+    expect(found(result.current.searchResults)).toEqual([['leche', 'pan']])
+  })
+
+  test('shows the lines as they are on screen, without a deleted one', async () => {
+    vi.mocked(searchPurchases).mockResolvedValue(hits('leche', 'pan'))
+    const { result, rerender } = renderStack({ query: 'e', items })
+    await wait(300)
+    rerender({ query: 'e', items: [line('pan', { name: 'Pan integral' })] })
+    expect(found(result.current.searchResults)).toEqual([['Pan integral']])
+    expect(result.current.searchHits).toBe(1)
+    rerender({ query: 'e', items: [] })
+    expect(result.current.searchHits).toBe(0)
+  })
+
+  test('a failed first search counts zero and tries again', async () => {
+    vi.mocked(searchPurchases)
+      .mockRejectedValueOnce(new Error('Network'))
+      .mockResolvedValueOnce(hits('leche'))
+    const { result } = renderStack({ query: 'leche', items })
+    await wait(300)
+    expect(result.current.searchHits).toBe(0)
+    await wait(5000)
+    expect(result.current.searchHits).toBe(1)
+    await wait(60_000)
+    expect(searchPurchases).toHaveBeenCalledTimes(2)
+  })
+
+  test('a failed repeat keeps the results, and leaving stops the retries', async () => {
+    vi.mocked(searchPurchases)
+      .mockResolvedValueOnce(hits('leche'))
+      .mockRejectedValue(new Error('Network'))
+    const { result, rerender } = renderStack({ query: 'leche', items })
+    await wait(300)
+    rerender({ query: 'leche', items, cursor: 'c2' })
+    await wait(300)
+    expect(searchPurchases).toHaveBeenCalledTimes(2)
+    expect(result.current.searchHits).toBe(1)
+
+    rerender({ query: '', items, cursor: 'c2' })
+    await wait(60_000)
+    expect(searchPurchases).toHaveBeenCalledTimes(2)
+    expect(result.current.searchHits).toBeNull()
+    expect(result.current.searchResults).toEqual([])
+  })
+
+  test('a search that fails after the query changed says nothing', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(searchPurchases)
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockReturnValue(new Promise(() => {}))
+    const { result, rerender } = renderStack({ query: 'pan', items })
+    await wait(300)
+    rerender({ query: 'leche', items })
+    await act(async () => fail(new Error('Network')))
+    expect(result.current.searchHits).toBeNull()
+    await wait(60_000)
+    expect(searchPurchases).toHaveBeenCalledTimes(2)
+  })
+
+  test('the hits of one list never count in another', async () => {
+    vi.mocked(searchPurchases)
+      .mockResolvedValueOnce(hits('leche'))
+      .mockReturnValue(new Promise(() => {}))
+    const { result, rerender } = renderStack({ query: 'leche', items })
+    await wait(300)
+    rerender({ listId: 'l2', query: 'leche', items })
+    expect(result.current.searchHits).toBeNull()
+    await wait(300)
+    expect(searchPurchases).toHaveBeenLastCalledWith(getToken, 'l2', 'leche')
+  })
+})
+
+test('receipt files are asked for by list and scan', () => {
+  const { result, rerender } = renderStack({})
   rerender({ listId: 'l2' })
-  expect(result.current.loading).toBe(true)
-  expect(result.current.trips).toEqual([])
-
-  await act(async () => next.resolve(page('b')))
-  expect(result.current.trips.map((t) => t.id)).toEqual(['b'])
-})
-
-test('a read of the last list that lands late never shows in the next one', async () => {
-  const { result, rerender } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.loading).toBe(false))
-
-  const late = deferred<PurchasePage>()
-  vi.mocked(getPurchases).mockReturnValueOnce(late.promise)
-  act(() => void result.current.refresh())
-  vi.mocked(getPurchases).mockReturnValueOnce(new Promise(() => {}))
-  rerender({ listId: 'l2' })
-  await act(async () => late.resolve(page('a')))
-
-  expect(result.current.loading).toBe(true)
-  expect(result.current.trips).toEqual([])
-})
-
-test('a failed first read shows an empty stack, and a refresh fills it', async () => {
-  vi.mocked(getPurchases).mockRejectedValueOnce(new Error('Network'))
-  const { result } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.loading).toBe(false))
-  expect(result.current.trips).toEqual([])
-  expect(result.current.needsRefresh()).toBe(true)
-
-  await act(() => result.current.refresh())
-  expect(result.current.trips.map((t) => t.id)).toEqual(['a'])
-  expect(result.current.needsRefresh()).toBe(false)
-})
-
-test('a failed refresh rejects and keeps the trips on screen', async () => {
-  const { result } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.loading).toBe(false))
-  vi.mocked(getPurchases).mockRejectedValueOnce(new Error('Network'))
-  await act(() => expect(result.current.refresh()).rejects.toThrow('Network'))
-  expect(result.current.trips.map((t) => t.id)).toEqual(['a'])
-})
-
-test('an answer to the last search never counts for the next one', async () => {
-  const late = deferred<PurchaseSearchResults>()
-  vi.mocked(searchPurchases).mockReturnValueOnce(late.promise)
-  const { result, rerender } = renderStackHook({ listId: 'l1', query: 'pan' })
-  await waitFor(() => expect(searchPurchases).toHaveBeenCalledTimes(1))
-
-  vi.mocked(searchPurchases).mockReturnValueOnce(new Promise(() => {}))
-  rerender({ listId: 'l1', query: 'leche' })
-  await act(async () => late.resolve(hits('a')))
-  expect(result.current.searchHits).toBeNull()
-  expect(result.current.searchResults).toEqual([])
-})
-
-test('a refresh keeps the search results until the new ones land', async () => {
-  vi.mocked(searchPurchases).mockResolvedValueOnce(hits('a', 'b'))
-  const { result } = renderStackHook({ listId: 'l1', query: 'pan' })
-  await waitFor(() => expect(result.current.searchHits).toBe(2))
-
-  const next = deferred<PurchaseSearchResults>()
-  vi.mocked(searchPurchases).mockReturnValueOnce(next.promise)
-  let refreshed: Promise<void> = Promise.resolve()
-  await act(async () => {
-    refreshed = result.current.refresh()
-  })
-  expect(result.current.searchHits).toBe(2)
-  await act(async () => {
-    next.resolve(hits('b'))
-    await refreshed
-  })
-  expect(result.current.searchHits).toBe(1)
-})
-
-const ids = (from: number, to: number) =>
-  Array.from({ length: to - from + 1 }, (_, i) => `t${from + i}`)
-
-test('loading more stops when the trips left were deleted', async () => {
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page(...ids(1, 12)),
-    total: 13,
-  })
-  const { result } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.hasMore).toBe(true))
-
-  vi.mocked(getPurchases).mockResolvedValueOnce({ ...page('t12'), total: 12 })
-  await act(async () => result.current.loadMore())
-
-  expect(result.current.total).toBe(12)
-  expect(result.current.hasMore).toBe(false)
-  expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 12))
-})
-
-test('loading more takes the lower total along with the trips it adds', async () => {
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page(...ids(1, 12)),
-    total: 14,
-  })
-  const { result } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.hasMore).toBe(true))
-
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page('t12', 't13'),
-    total: 13,
-  })
-  await act(async () => result.current.loadMore())
-
-  expect(result.current.total).toBe(13)
-  expect(result.current.hasMore).toBe(false)
-  expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 13))
-})
-
-test('loading more keeps its total when a trip was added on top meanwhile', async () => {
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page(...ids(1, 12)),
-    total: 13,
-  })
-  const { result } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.hasMore).toBe(true))
-
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page('t11', 't12', 't13'),
-    total: 14,
-  })
-  await act(async () => result.current.loadMore())
-
-  expect(result.current.total).toBe(13)
-  expect(result.current.hasMore).toBe(false)
-  expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 13))
-})
-
-test('a refresh after loading more still makes room for a trip added on top', async () => {
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page(...ids(1, 12)),
-    total: 13,
-  })
-  const { result } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.hasMore).toBe(true))
-
-  const stored = ['t0', ...ids(1, 13)]
-  vi.mocked(getPurchases).mockImplementation(
-    async (_getToken, _listId, { offset = 0, limit = 20 } = {}) => ({
-      ...page(...stored.slice(offset, offset + limit)),
-      total: stored.length,
-    }),
-  )
-  await act(async () => result.current.loadMore())
-  expect(result.current.trips.map((t) => t.id)).toEqual(ids(1, 13))
-
-  await act(() => result.current.refresh())
-  expect(result.current.trips.map((t) => t.id)).toEqual(stored)
-})
-
-test('loading more leaves the stack as it is when the answer brings nothing new', async () => {
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page(...ids(1, 12)),
-    total: 13,
-  })
-  const { result } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.hasMore).toBe(true))
-  const before = result.current.trips
-
-  vi.mocked(getPurchases).mockResolvedValueOnce({ ...page('t12'), total: 13 })
-  await act(async () => result.current.loadMore())
-
-  expect(result.current.trips).toBe(before)
-})
-
-test('trips loaded late never replace the ones a refresh brought meanwhile', async () => {
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page(...ids(1, 12)),
-    total: 13,
-  })
-  const { result } = renderStackHook({ listId: 'l1' })
-  await waitFor(() => expect(result.current.hasMore).toBe(true))
-
-  const late = deferred<PurchasePage>()
-  vi.mocked(getPurchases).mockReturnValueOnce(late.promise)
-  act(() => result.current.loadMore())
-  vi.mocked(getPurchases).mockResolvedValueOnce({
-    ...page('t0', ...ids(1, 11)),
-    total: 13,
-  })
-  await act(() => result.current.refresh())
-  const refreshed = result.current.trips
-
-  await act(async () => late.resolve({ ...page('t12'), total: 12 }))
-  expect(result.current.trips).toBe(refreshed)
-  expect(result.current.total).toBe(13)
+  void result.current.loadReceiptFileUrl('s1')
+  void result.current.loadReceiptThumb('s2')
+  expect(getReceiptFileUrl).toHaveBeenCalledWith(getToken, 'l2', 's1')
+  expect(loadReceiptThumb).toHaveBeenCalledWith(getToken, 'l2', 's2')
 })

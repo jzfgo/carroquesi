@@ -33,6 +33,7 @@ import { isTripOpen } from '../lib/isTripOpen'
 import { computeCostSummary, tripDateInput } from '../lib/itemCost'
 import type { ItemDraft } from '../lib/itemDraft'
 import { archive, ARCHIVE_COPY, unarchive } from '../lib/listArchive'
+import { deleteListCopy } from '../lib/listStore'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { countPdfPages } from '../lib/pdfPages'
@@ -90,11 +91,12 @@ interface Props {
   isDefault?: boolean
   isArchived?: boolean
   onRename?: (newName: string) => void
+  onEmojiChange?: (emoji: string | null) => void
   onSetDefault?: (isDefault: boolean) => void
   onArchived?: (wasDefault: boolean) => void
   onUnarchived?: () => void
   onBack?: () => void
-  onListGone?: (reason: 'not_found' | 'forbidden') => void
+  onListGone?: (listId: string, reason: 'not_found' | 'forbidden') => void
 }
 
 type EanLookupState =
@@ -119,6 +121,7 @@ export function ListScreen({
   isDefault = false,
   isArchived = false,
   onRename,
+  onEmojiChange,
   onSetDefault,
   onArchived,
   onUnarchived,
@@ -176,11 +179,11 @@ export function ListScreen({
       return false
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
-        onListGone('not_found')
+        onListGone(listId, 'not_found')
         return true
       }
       if (err instanceof ApiError && err.status === 403) {
-        onListGone('forbidden')
+        onListGone(listId, 'forbidden')
         return true
       }
       return false
@@ -231,12 +234,13 @@ export function ListScreen({
       setLocalEmoji(emoji)
       try {
         await updateList(getToken, listId, { emoji })
+        onEmojiChange?.(emoji)
       } catch {
         setLocalEmoji(previous)
         setToast('No se pudo cambiar el emoji')
       }
     },
-    [getToken, isOffline, listId, localEmoji, setToast],
+    [getToken, isOffline, listId, localEmoji, onEmojiChange, setToast],
   )
 
   const handleDelete = useCallback(
@@ -247,10 +251,12 @@ export function ListScreen({
       }
       try {
         await deleteList(getToken, listId)
+        void deleteListCopy(listId)
         setMenuOpen(false)
         onBack?.()
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
+          void deleteListCopy(listId)
           setMenuOpen(false)
           onBack?.()
           return
@@ -337,10 +343,11 @@ export function ListScreen({
     storeToAdd,
     dismiss: dismissInferredStore,
   } = useOwnBrandInference(parsed.brand, parsed.stores)
-  const stack = useStack(listId, getToken, searching ? filterQuery : '')
   const {
     status,
     items,
+    purchases,
+    cursor,
     members,
     storeEntries,
     displayStore,
@@ -352,7 +359,12 @@ export function ListScreen({
     rebuyItem,
     retry,
     refresh,
-  } = useListItems(listId, getToken, setToast, confirmListGone, stack)
+  } = useListItems(listId, getToken, setToast, confirmListGone)
+  const stack = useStack(listId, getToken, searching ? filterQuery : '', {
+    cursor,
+    purchases,
+    items,
+  })
 
   const commitDelete = useCallback(
     async (item: ListItem) => {
@@ -1166,7 +1178,10 @@ export function ListScreen({
           onDefaultLocked={() =>
             setToast('Para cambiarla, marca otra lista como predeterminada')
           }
-          onLeftList={() => onBack?.()}
+          onLeftList={() => {
+            void deleteListCopy(listId)
+            onBack?.()
+          }}
           onListSuspect={() => void confirmListGone()}
           onReceiptScan={
             isEnabled(FLAGS.AI_RECEIPT_SCANNING)

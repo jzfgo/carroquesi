@@ -4,7 +4,7 @@ from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import delete, func, update
+from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app.db.models import List, ListItem, Purchase, ReceiptScan, User, pack_columns
@@ -40,6 +40,7 @@ from app.services.push import notify_list_change
 from app.services.quantity import line_amount
 from app.services.store_key import store_key
 from app.services.store_registry import ensure_stores
+from app.services.trip_receipts import scanned_trips, stored_receipts
 
 logger = logging.getLogger(__name__)
 
@@ -151,31 +152,8 @@ def list_purchases(
                 .group_by(ListItem.purchase_id)
             ).all()
         )
-        scanned = set(
-            session.exec(
-                select(ReceiptScan.purchase_id)
-                .where(col(ReceiptScan.purchase_id).in_(page_ids))
-                .distinct()
-            ).all()
-        )
-        stored = session.exec(
-            select(
-                ReceiptScan.purchase_id,
-                ReceiptScan.id,
-                ReceiptScan.file_content_type,
-                ReceiptScan.file_pages,
-            )
-            .where(
-                col(ReceiptScan.purchase_id).in_(page_ids),
-                col(ReceiptScan.file_path).is_not(None),
-            )
-            .order_by(col(ReceiptScan.created_at).asc(), col(ReceiptScan.id).asc())
-        ).all()
-        receipts = {
-            purchase_id: PurchaseReceipt(scan_id=scan_id, content_type=content_type, pages=pages)
-            for purchase_id, scan_id, content_type, pages in stored
-            if purchase_id is not None
-        }
+        scanned = scanned_trips(session, page_ids)
+        receipts = stored_receipts(session, page_ids)
         acc: dict[str, float] = {}
         priced_lines = session.exec(
             select(ListItem).where(
@@ -672,10 +650,12 @@ def delete_purchase(
     lst, _ = list_and_user
     now = datetime.now(UTC)
     trip = _recorded_trip(session, lst.id, purchase_id, now)
-    session.exec(
-        update(ReceiptScan).where(col(ReceiptScan.purchase_id) == trip.id).values(purchase_id=None)
-    )
-    session.exec(delete(ListItem).where(col(ListItem.purchase_id) == trip.id))
+    for scan in session.exec(select(ReceiptScan).where(ReceiptScan.purchase_id == trip.id)).all():
+        scan.purchase_id = None
+        session.add(scan)
+    for item in session.exec(select(ListItem).where(ListItem.purchase_id == trip.id)).all():
+        session.delete(item)
+    session.flush()
     session.delete(trip)
     lst.updated_at = now
     session.add(lst)

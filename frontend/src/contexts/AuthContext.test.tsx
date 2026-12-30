@@ -1,8 +1,13 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
+import 'fake-indexeddb/auto'
 import type { User as FirebaseUser } from 'firebase/auth'
 import * as FirebaseAuth from 'firebase/auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLists } from '../hooks/useLists'
 import * as Api from '../lib/api'
+import { loadDashboardCache } from '../lib/dashboardCache'
+import { applyChanges } from '../lib/listCopy'
+import { listCopyWriter, loadListCopy } from '../lib/listStore'
 import { AuthProvider, useAuth } from './AuthContext'
 
 vi.mock('firebase/auth', () => ({
@@ -30,6 +35,7 @@ vi.mock('../lib/push', () => ({
 vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof Api>()),
   syncUser: vi.fn(),
+  getLists: vi.fn(),
   setClassifyConsent: vi.fn(async () => undefined),
 }))
 
@@ -170,6 +176,108 @@ describe('AuthProvider', () => {
     act(() => emitAuth(ALICE))
     await waitFor(() => expect(Api.syncUser).toHaveBeenCalledTimes(3))
     expect(screen.getByText('loading')).toBeInTheDocument()
+  })
+})
+
+describe('lists stored on the device', () => {
+  const STORED = {
+    cursor: 'c1',
+    full: true,
+    header: null,
+    items: [],
+    purchases: [],
+    stores: [],
+    members: [],
+    deleted: {},
+  }
+  const saveCopy = (listId: string) =>
+    listCopyWriter(listId)(null, STORED, applyChanges(null, STORED))
+
+  it('are removed when the user signs out', async () => {
+    vi.mocked(Api.syncUser).mockResolvedValueOnce(SYNCED)
+    renderSignedIn()
+    await screen.findByText('user:Alice')
+    await saveCopy('list-1')
+
+    act(() => emitAuth(null))
+
+    await screen.findByText('no-user')
+    expect(await loadListCopy('list-1')).toBeNull()
+  })
+
+  it('are removed when the app opens with nobody signed in', async () => {
+    await saveCopy('list-1')
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    act(() => emitAuth(null))
+
+    await screen.findByText('no-user')
+    expect(await loadListCopy('list-1')).toBeNull()
+  })
+
+  it('are removed when the server refuses the user', async () => {
+    await saveCopy('list-1')
+    vi.mocked(Api.syncUser).mockRejectedValue(new Api.ApiError(401, ''))
+    renderSignedIn()
+
+    await screen.findByText('no-user')
+    expect(await loadListCopy('list-1')).toBeNull()
+  })
+
+  function Dashboard() {
+    useLists()
+    return <p>dashboard</p>
+  }
+
+  function DashboardWhenSignedIn() {
+    return useAuth().user ? <Dashboard /> : <p>no-user</p>
+  }
+
+  it.each([
+    ['is not saved after a sign-out', true],
+    ['is saved when the user only left the screen', false],
+  ])('a dashboard read still in flight %s', async (_, signsOut) => {
+    let answer!: (lists: unknown[]) => void
+    vi.mocked(Api.syncUser).mockResolvedValueOnce(SYNCED)
+    vi.mocked(Api.getLists).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const view = render(
+      <AuthProvider>
+        <DashboardWhenSignedIn />
+      </AuthProvider>,
+    )
+    act(() => emitAuth(ALICE))
+    await screen.findByText('dashboard')
+
+    if (signsOut) {
+      act(() => emitAuth(null))
+      await screen.findByText('no-user')
+    } else {
+      view.unmount()
+    }
+    await act(async () => answer([]))
+
+    expect(loadDashboardCache('u1')).toEqual(signsOut ? null : [])
+  })
+
+  it('stay when a signed-in cold start cannot reach the server', async () => {
+    vi.mocked(Api.syncUser).mockResolvedValueOnce(SYNCED)
+    const first = renderSignedIn()
+    await screen.findByText('user:Alice')
+    await saveCopy('list-1')
+    first.unmount()
+
+    vi.mocked(Api.syncUser).mockRejectedValue(new TypeError('Failed to fetch'))
+    renderSignedIn()
+
+    await screen.findByText('user:Alice')
+    expect(await loadListCopy('list-1')).not.toBeNull()
   })
 })
 

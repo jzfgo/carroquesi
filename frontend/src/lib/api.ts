@@ -5,13 +5,12 @@ import type {
   DueSuggestion,
   ElsewhereMatch,
   LabelRead,
+  ListChanges,
   ListItem,
-  ListUpdatedAt,
   PackSource,
   PriceHistoryResponse,
   PurchaseCloseBody,
   PurchaseManualBody,
-  PurchasePage,
   PurchasePatchBody,
   PurchaseRead,
   PurchaseSearchResults,
@@ -168,10 +167,6 @@ export function setReportPref(
   })
 }
 
-export function getListItems(getToken: () => Promise<string>, listId: string) {
-  return apiFetch(getToken, `/lists/${listId}/items`)
-}
-
 export function getListMembers(
   getToken: () => Promise<string>,
   listId: string,
@@ -179,18 +174,16 @@ export function getListMembers(
   return apiFetch(getToken, `/lists/${listId}/members`)
 }
 
-export function getListUpdatedAt(
+export function getListChanges(
   getToken: () => Promise<string>,
   listId: string,
-): Promise<ListUpdatedAt> {
+  since: string | null,
+): Promise<ListChanges> {
+  const query = since ? `?${new URLSearchParams({ since }).toString()}` : ''
   return apiFetch(
     getToken,
-    `/lists/${listId}/updated-at`,
-  ) as Promise<ListUpdatedAt>
-}
-
-export function getListStores(getToken: () => Promise<string>, listId: string) {
-  return apiFetch(getToken, `/lists/${listId}/stores`)
+    `/lists/${listId}/changes${query}`,
+  ) as Promise<ListChanges>
 }
 
 export function renameStore(
@@ -391,23 +384,6 @@ export function getPriceHistory(
     getToken,
     `/lists/${listId}/items/${itemId}/prices`,
   ) as Promise<PriceHistoryResponse>
-}
-
-export function getPurchases(
-  getToken: () => Promise<string>,
-  listId: string,
-  {
-    offset = 0,
-    limit = 20,
-    includeItems = false,
-  }: { offset?: number; limit?: number; includeItems?: boolean } = {},
-): Promise<PurchasePage> {
-  return apiFetch(
-    getToken,
-    `/lists/${listId}/purchases?offset=${offset}&limit=${limit}${
-      includeItems ? '&include_items=true' : ''
-    }`,
-  ) as Promise<PurchasePage>
 }
 
 export function searchPurchases(

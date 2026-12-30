@@ -16,7 +16,7 @@ export function PrivacyScreen({ contact }: Props) {
     <main className="privacy">
       <a href="/">CarroQueSí</a>
       <h1>Política de privacidad</h1>
-      <p>Última actualización: 29 de diciembre de 2026.</p>
+      <p>Última actualización: 30 de diciembre de 2026.</p>
 
       <h2>Quién responde de tus datos</h2>
       <p>
@@ -87,7 +87,9 @@ export function PrivacyScreen({ contact }: Props) {
       <h2>Cookies y datos en tu dispositivo</h2>
       <p>
         La app guarda en tu navegador lo que necesita para funcionar: tu sesión,
-        tus preferencias y una copia de tus listas para verlas sin conexión.
+        tus preferencias y una copia de tus listas para verlas sin conexión, con
+        las miniaturas de los tickets que ya has visto. Esa copia se borra al
+        cerrar sesión.
       </p>
       {analytics && (
         <p>

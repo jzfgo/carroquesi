@@ -75,6 +75,12 @@ def _set(row: ListProduct, category: str, source: str) -> bool:
     return True
 
 
+def _lock_list(session: Session, list_id: str) -> None:
+    session.exec(
+        select(ListModel.id).where(ListModel.id == list_id).with_for_update(key_share=True)
+    )
+
+
 def _write(
     session: Session,
     list_id: str,
@@ -84,6 +90,7 @@ def _write(
     keeps: set[str],
     known: set[str],
 ) -> bool:
+    _lock_list(session, list_id)
     row = _row(session, list_id, key)
     if row is None:
         row = ListProduct(
@@ -181,10 +188,12 @@ def fill_from_openfoodfacts(session: Session) -> FillSummary:
     placed = 0
     for (list_id, key), category in latest.items():
         row = stored.get((list_id, key))
-        if row is None:
-            placed += _write(session, list_id, key, category, OPENFOODFACTS, {TYPED}, known)
-        elif not (row.category_source == TYPED and row.category in known):
-            placed += _set(row, category, OPENFOODFACTS)
+        if row is not None and (
+            (row.category, row.category_source) == (category, OPENFOODFACTS)
+            or (row.category_source == TYPED and row.category in known)
+        ):
+            continue
+        placed += _write(session, list_id, key, category, OPENFOODFACTS, {TYPED}, known)
     session.commit()
     return FillSummary(placed=placed)
 

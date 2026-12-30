@@ -691,3 +691,29 @@ def test_receipt_mappings_migration_keeps_one_name_per_person(
         assert conn.execute(names).scalars().all() == ["new"]
     with pytest.raises(IntegrityError), engine.begin() as conn:
         conn.execute(insert, old)
+
+
+def test_change_log_migration_starts_every_list_with_one_row(
+    alembic_config: Config, file_db_url: str
+) -> None:
+    command.upgrade(alembic_config, "56b86201b309")
+    engine = _engine(file_db_url)
+    with engine.begin() as conn:
+        _insert_household(conn, "list-1")
+        _insert_household(conn, "list-2")
+
+    command.upgrade(alembic_config, "c4a7d19e2b83")
+
+    with engine.connect() as conn:
+        rows = conn.execute(
+            sa.text("SELECT list_id, revision, kind, entity_id FROM list_changes ORDER BY list_id")
+        ).all()
+    assert [tuple(row) for row in rows] == [
+        ("list-1", 0, "list", "list-1"),
+        ("list-2", 0, "list", "list-2"),
+    ]
+
+    command.downgrade(alembic_config, "56b86201b309")
+    inspector = sa.inspect(_engine(file_db_url))
+    assert "list_changes" not in inspector.get_table_names()
+    assert "revision" not in {c["name"] for c in inspector.get_columns("lists")}

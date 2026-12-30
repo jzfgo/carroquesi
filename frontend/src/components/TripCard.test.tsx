@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { tripDateLabel } from '../lib/itemCost'
 import type { ListItem, PurchaseReceipt, PurchaseSummary } from '../types'
 import { TripCard } from './TripCard'
@@ -45,11 +45,9 @@ const makeLine = (over: Partial<ListItem> = {}): ListItem => ({
   ...over,
 })
 
-const noItems = () => Promise.resolve([])
-
 test('folded closed trip shows store · date, the total and a down-chevron', () => {
   const trip = makeTrip()
-  const { container } = render(<TripCard trip={trip} loadItems={noItems} />)
+  const { container } = render(<TripCard trip={trip} />)
   const label = screen.getByText(
     `${trip.store} · ${tripDateLabel(trip.opened_at, false)}`,
   )
@@ -61,20 +59,16 @@ test('folded closed trip shows store · date, the total and a down-chevron', () 
 })
 
 test('an empty closed record (no lines) shows the total but no chevron — nothing to unfold', () => {
-  const loadItems = vi.fn(() => Promise.resolve([] as ListItem[]))
   const trip = makeTrip({ line_count: 0, total: 41.6 })
-  const { container } = render(
-    <TripCard trip={trip} defaultExpanded loadItems={loadItems} />,
-  )
+  const { container } = render(<TripCard trip={trip} defaultExpanded />)
   expect(screen.getByText('41,60 €')).toBeInTheDocument()
   expect(container.querySelector('.trip-card__chevron')).not.toBeInTheDocument()
   expect(container.querySelector('.trip-card__toggle')).not.toBeInTheDocument()
-  expect(loadItems).not.toHaveBeenCalled()
 })
 
 test('a proto-ticket (closed_at null) shows «Sin tienda», the date, and the seal — no total', () => {
   const trip = makeTrip({ closed_at: null, store: null, total: null })
-  render(<TripCard trip={trip} defaultExpanded loadItems={noItems} />)
+  render(<TripCard trip={trip} defaultExpanded />)
   expect(
     screen.getByText(`Sin tienda · ${tripDateLabel(trip.opened_at, true)}`),
   ).toBeInTheDocument()
@@ -84,42 +78,31 @@ test('a proto-ticket (closed_at null) shows «Sin tienda», the date, and the se
 
 test('a folded proto shows the compact seal badge, not the full «Cerrar compra»', () => {
   const trip = makeTrip({ closed_at: null, store: null, total: null })
-  render(<TripCard trip={trip} loadItems={noItems} />)
+  render(<TripCard trip={trip} />)
   expect(screen.getByLabelText('Sin cerrar')).toBeInTheDocument()
   expect(screen.queryByText('Cerrar compra')).not.toBeInTheDocument()
 })
 
 test('a folded proto with priced lines shows both the provisional «≈ total» and the seal badge', () => {
   const trip = makeTrip({ closed_at: null, total: null, items_total: 12.4 })
-  render(<TripCard trip={trip} loadItems={noItems} />)
+  render(<TripCard trip={trip} />)
   expect(screen.getByText(/≈\s*12,40\s*€/)).toBeInTheDocument()
   expect(screen.getByLabelText('Sin cerrar')).toBeInTheDocument()
 })
 
-test('expanding a folded trip lazy-loads its lines', async () => {
-  const loadItems = vi.fn(() => Promise.resolve([makeLine()]))
-  render(<TripCard trip={makeTrip()} loadItems={loadItems} />)
-  expect(loadItems).not.toHaveBeenCalled()
+test('expanding a folded trip shows its lines', () => {
+  render(<TripCard trip={makeTrip({ items: [makeLine()] })} />)
+  expect(screen.queryByText('Yogur natural')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { expanded: false }))
-  await waitFor(() =>
-    expect(screen.getByText('Yogur natural')).toBeInTheDocument(),
-  )
-  expect(loadItems).toHaveBeenCalledWith('p1')
-})
-
-test('the latest trip opens expanded and loads on mount', async () => {
-  const loadItems = vi.fn(() => Promise.resolve([makeLine()]))
-  render(<TripCard trip={makeTrip()} defaultExpanded loadItems={loadItems} />)
-  await waitFor(() => expect(loadItems).toHaveBeenCalledWith('p1'))
+  expect(screen.getByText('Yogur natural')).toBeInTheDocument()
 })
 
 test('the rebuy disc re-buys the line from its own trip', async () => {
   const onRebuy = vi.fn()
   render(
     <TripCard
-      trip={makeTrip()}
+      trip={makeTrip({ items: [makeLine({ id: 'milk' })] })}
       defaultExpanded
-      loadItems={() => Promise.resolve([makeLine({ id: 'milk' })])}
       onRebuy={onRebuy}
     />,
   )
@@ -131,9 +114,13 @@ test('the rebuy disc re-buys the line from its own trip', async () => {
 test('a sin-precio line leaves the amount column blank — no dash', async () => {
   render(
     <TripCard
-      trip={makeTrip({ closed_at: null, store: null, total: null })}
+      trip={makeTrip({
+        closed_at: null,
+        store: null,
+        total: null,
+        items: [makeLine({ price: null })],
+      })}
       defaultExpanded
-      loadItems={() => Promise.resolve([makeLine({ price: null })])}
     />,
   )
   await screen.findByText('Yogur natural')
@@ -144,7 +131,6 @@ test('search mode is force-expanded, shows only the matching lines and «N de M�
   const { container } = render(
     <TripCard
       trip={makeTrip({ line_count: 9 })}
-      loadItems={noItems}
       matchingLines={[makeLine({ id: 'm', name: 'Leche entera' })]}
     />,
   )
@@ -156,7 +142,7 @@ test('search mode is force-expanded, shows only the matching lines and «N de M�
 
 test('search mode renders nothing for a trip with zero matches', () => {
   const { container } = render(
-    <TripCard trip={makeTrip()} loadItems={noItems} matchingLines={[]} />,
+    <TripCard trip={makeTrip()} matchingLines={[]} />,
   )
   expect(container.firstChild).toBeNull()
 })
@@ -166,7 +152,6 @@ test('search mode keeps the re-buy disc on a matched line', async () => {
   render(
     <TripCard
       trip={makeTrip()}
-      loadItems={noItems}
       matchingLines={[makeLine({ id: 'milk' })]}
       onRebuy={onRebuy}
     />,
@@ -211,19 +196,17 @@ beforeEach(() => {
 
 const scrollToCard = () => act(async () => reach.forEach((enter) => enter()))
 
-const thumbUrl = () => ({ url: 'https://storage.example/signed-thumb' })
+const thumbUrl = () => 'https://storage.example/signed-thumb'
 
 test('stored paper shows to a member without the scan capability', () => {
-  const { container } = render(
-    <TripCard trip={withPaper()} loadItems={noItems} />,
-  )
+  const { container } = render(<TripCard trip={withPaper()} />)
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
   expect(screen.getByText('Ticket guardado')).toBeInTheDocument()
 })
 
 test('a trip with no stored file draws no hole without the scan capability', () => {
   const { container } = render(
-    <TripCard trip={makeTrip({ has_receipt: true })} loadItems={noItems} />,
+    <TripCard trip={makeTrip({ has_receipt: true })} />,
   )
   expect(container.querySelector('.trip-thumb')).not.toBeInTheDocument()
   expect(screen.queryByText('Sin ticket · escanéalo')).not.toBeInTheDocument()
@@ -233,7 +216,6 @@ test('a server that does not say whether there is a receipt gets no claim about 
   const { container } = render(
     <TripCard
       trip={makeTrip({ has_receipt: true, receipt: undefined })}
-      loadItems={noItems}
       receiptScan
     />,
   )
@@ -244,11 +226,7 @@ test('a server that does not say whether there is a receipt gets no claim about 
 
 test('a trip with no stored file invites a scan', () => {
   const { container } = render(
-    <TripCard
-      trip={makeTrip({ has_receipt: true })}
-      loadItems={noItems}
-      receiptScan
-    />,
+    <TripCard trip={makeTrip({ has_receipt: true })} receiptScan />,
   )
   expect(container.querySelector('.trip-thumb--empty')).toBeInTheDocument()
   expect(screen.getByText('Sin ticket · escanéalo')).toBeInTheDocument()
@@ -257,12 +235,7 @@ test('a trip with no stored file invites a scan', () => {
 test('the dashed hole launches a scan aimed at this purchase', () => {
   const onScanReceipt = vi.fn()
   render(
-    <TripCard
-      trip={makeTrip()}
-      loadItems={noItems}
-      receiptScan
-      onScanReceipt={onScanReceipt}
-    />,
+    <TripCard trip={makeTrip()} receiptScan onScanReceipt={onScanReceipt} />,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Escanear el ticket' }))
   expect(onScanReceipt).toHaveBeenCalledWith({
@@ -273,20 +246,21 @@ test('the dashed hole launches a scan aimed at this purchase', () => {
   })
 })
 
-test('a fresh trip object for the same card drops the cached lines and re-reads', async () => {
-  const loadItems = vi.fn<(id: string) => Promise<ListItem[]>>()
-  loadItems.mockResolvedValueOnce([makeLine()])
-  loadItems.mockResolvedValueOnce([
-    makeLine(),
-    makeLine({ id: 'i2', name: 'Chicles' }),
-  ])
+test('a synced trip shows its new lines and stays open', () => {
   const { rerender } = render(
-    <TripCard trip={makeTrip()} defaultExpanded loadItems={loadItems} />,
+    <TripCard trip={makeTrip({ items: [makeLine()] })} />,
   )
-  await screen.findByText('Yogur natural')
-  rerender(<TripCard trip={makeTrip()} defaultExpanded loadItems={loadItems} />)
-  await screen.findByText('Chicles')
-  expect(loadItems).toHaveBeenCalledTimes(2)
+  const toggle = screen.getByRole('button', { expanded: false })
+  fireEvent.click(toggle)
+  rerender(
+    <TripCard
+      trip={makeTrip({
+        items: [makeLine(), makeLine({ id: 'i2', name: 'Chicles' })],
+      })}
+    />,
+  )
+  expect(screen.getByText('Chicles')).toBeInTheDocument()
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('a stored image renders the server-made miniature, never the original', async () => {
@@ -299,8 +273,7 @@ test('a stored image renders the server-made miniature, never the original', asy
   const { container } = render(
     <TripCard
       trip={withPaper()}
-      loadItems={noItems}
-      loadReceiptThumbUrl={loadThumbUrl}
+      loadReceiptThumb={loadThumbUrl}
       loadReceiptFileUrl={loadFileUrl}
     />,
   )
@@ -313,15 +286,57 @@ test('a stored image renders the server-made miniature, never the original', asy
   expect(loadFileUrl).not.toHaveBeenCalled()
 })
 
+describe('a miniature kept on the device', () => {
+  const createObjectURL = vi.fn(() => 'blob:miniature')
+  const revokeObjectURL = vi.fn()
+
+  beforeEach(() => {
+    Object.assign(URL, { createObjectURL, revokeObjectURL })
+  })
+  afterEach(() => {
+    for (const name of ['createObjectURL', 'revokeObjectURL'])
+      Reflect.deleteProperty(URL, name)
+  })
+
+  test('shows its bytes, and frees them when the card goes', async () => {
+    const thumb = new Blob(['jpeg'])
+    const { container, unmount } = render(
+      <TripCard
+        trip={withPaper()}
+        loadReceiptThumb={vi.fn(async () => thumb)}
+      />,
+    )
+    await scrollToCard()
+    expect(createObjectURL).toHaveBeenCalledWith(thumb)
+    expect(container.querySelector('.trip-thumb__img')).toHaveAttribute(
+      'src',
+      'blob:miniature',
+    )
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+    unmount()
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:miniature')
+  })
+
+  test('makes no object URL for a card that is gone', async () => {
+    let arrive!: (thumb: Blob) => void
+    const { unmount } = render(
+      <TripCard
+        trip={withPaper()}
+        loadReceiptThumb={vi.fn(
+          () => new Promise<Blob>((resolve) => (arrive = resolve)),
+        )}
+      />,
+    )
+    await scrollToCard()
+    unmount()
+    await act(async () => arrive(new Blob(['jpeg'])))
+    expect(createObjectURL).not.toHaveBeenCalled()
+  })
+})
+
 test('a card away from the screen asks for no miniature', () => {
   const loadThumbUrl = vi.fn(async () => thumbUrl())
-  render(
-    <TripCard
-      trip={withPaper()}
-      loadItems={noItems}
-      loadReceiptThumbUrl={loadThumbUrl}
-    />,
-  )
+  render(<TripCard trip={withPaper()} loadReceiptThumb={loadThumbUrl} />)
   expect(reach).toHaveLength(1)
   expect(loadThumbUrl).not.toHaveBeenCalled()
 })
@@ -329,11 +344,7 @@ test('a card away from the screen asks for no miniature', () => {
 test('a refreshed trip with the same receipt keeps its miniature', async () => {
   const loadThumbUrl = vi.fn(async () => thumbUrl())
   const card = () => (
-    <TripCard
-      trip={withPaper()}
-      loadItems={noItems}
-      loadReceiptThumbUrl={loadThumbUrl}
-    />
+    <TripCard trip={withPaper()} loadReceiptThumb={loadThumbUrl} />
   )
   const { container, rerender } = render(card())
   await scrollToCard()
@@ -346,9 +357,8 @@ test('a miniature that cannot load still says the receipt is stored', async () =
   const { container } = render(
     <TripCard
       trip={withPaper()}
-      loadItems={noItems}
       receiptScan
-      loadReceiptThumbUrl={vi.fn(async () => {
+      loadReceiptThumb={vi.fn(async () => {
         throw new Error('500')
       })}
     />,
@@ -363,7 +373,6 @@ test('a stored receipt that cannot open says so', async () => {
   render(
     <TripCard
       trip={withPaper()}
-      loadItems={noItems}
       loadReceiptFileUrl={vi.fn(async () => {
         throw new Error('offline')
       })}
@@ -378,8 +387,7 @@ test('a PDF renders the icon box with its page count, no URL fetch', () => {
   const { container } = render(
     <TripCard
       trip={withPaper({ content_type: 'application/pdf', pages: 3 })}
-      loadItems={noItems}
-      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+      loadReceiptThumb={vi.fn(async () => thumbUrl())}
     />,
   )
   expect(container.querySelector('.trip-thumb__pages')).toHaveTextContent('3')
@@ -390,8 +398,7 @@ test('a PDF whose page count was never read is still a PDF', () => {
   const { container } = render(
     <TripCard
       trip={withPaper({ content_type: 'application/pdf' })}
-      loadItems={noItems}
-      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+      loadReceiptThumb={vi.fn(async () => thumbUrl())}
     />,
   )
   expect(container.querySelector('.trip-thumb--solid')).toBeInTheDocument()
@@ -401,11 +408,7 @@ test('a PDF whose page count was never read is still a PDF', () => {
 
 test('a proto card never shows the hole', () => {
   const { container } = render(
-    <TripCard
-      trip={makeTrip({ closed_at: null })}
-      loadItems={noItems}
-      receiptScan
-    />,
+    <TripCard trip={makeTrip({ closed_at: null })} receiptScan />,
   )
   expect(container.querySelector('.trip-thumb')).not.toBeInTheDocument()
 })
@@ -414,8 +417,7 @@ test('a broken miniature falls back to the icon box', async () => {
   const { container } = render(
     <TripCard
       trip={withPaper()}
-      loadItems={noItems}
-      loadReceiptThumbUrl={vi.fn(async () => thumbUrl())}
+      loadReceiptThumb={vi.fn(async () => thumbUrl())}
     />,
   )
   await scrollToCard()
@@ -428,16 +430,14 @@ const pencil = () =>
   screen.queryByRole('button', { name: 'Corregir la compra' })
 
 test('shows no pencil while a closed trip is collapsed', () => {
-  render(<TripCard trip={makeTrip()} loadItems={noItems} onCorrect={vi.fn()} />)
+  render(<TripCard trip={makeTrip()} onCorrect={vi.fn()} />)
   expect(pencil()).not.toBeInTheDocument()
 })
 
 test('shows the pencil in place of the chevron once expanded, and passes the trip', async () => {
   const onCorrect = vi.fn()
   const trip = makeTrip()
-  const { container } = render(
-    <TripCard trip={trip} loadItems={noItems} onCorrect={onCorrect} />,
-  )
+  const { container } = render(<TripCard trip={trip} onCorrect={onCorrect} />)
   fireEvent.click(screen.getByRole('button', { expanded: false }))
   await waitFor(() =>
     expect(
@@ -449,13 +449,7 @@ test('shows the pencil in place of the chevron once expanded, and passes the tri
 })
 
 test('always shows the pencil on a closed trip with no lines', () => {
-  render(
-    <TripCard
-      trip={makeTrip({ line_count: 0 })}
-      loadItems={noItems}
-      onCorrect={vi.fn()}
-    />,
-  )
+  render(<TripCard trip={makeTrip({ line_count: 0 })} onCorrect={vi.fn()} />)
   expect(pencil()).toBeInTheDocument()
 })
 
@@ -464,7 +458,6 @@ test('never shows the pencil on an open trip', () => {
     <TripCard
       trip={makeTrip({ closed_at: null })}
       defaultExpanded
-      loadItems={noItems}
       onCorrect={vi.fn()}
     />,
   )
@@ -475,7 +468,6 @@ test('never shows the pencil on a search result', () => {
   render(
     <TripCard
       trip={makeTrip()}
-      loadItems={noItems}
       matchingLines={[makeLine()]}
       onCorrect={vi.fn()}
     />,
@@ -484,7 +476,7 @@ test('never shows the pencil on a search result', () => {
 })
 
 test('shows no pencil without onCorrect', () => {
-  render(<TripCard trip={makeTrip()} defaultExpanded loadItems={noItems} />)
+  render(<TripCard trip={makeTrip()} defaultExpanded />)
   expect(pencil()).not.toBeInTheDocument()
 })
 
@@ -511,7 +503,6 @@ test('a fold whose transitions never finish still unmounts, and is inert meanwhi
       <TripCard
         trip={makeTrip({ items: [makeLine()] })}
         defaultExpanded
-        loadItems={noItems}
         onCorrect={vi.fn()}
       />,
     )
@@ -528,25 +519,6 @@ test('a fold whose transitions never finish still unmounts, and is inert meanwhi
   }
 })
 
-test('a load that never answers does not leave the card opening', async () => {
-  vi.useFakeTimers()
-  try {
-    const { container } = render(
-      <TripCard trip={makeTrip()} loadItems={() => new Promise(() => {})} />,
-    )
-    fireEvent.click(screen.getByRole('button', { expanded: false }))
-    expect(container.querySelector('.trip-card--opening')).not.toBeNull()
-    expect(container.querySelector('.trip-card__folded')).toHaveAttribute(
-      'inert',
-    )
-    await act(() => vi.advanceTimersByTimeAsync(1000))
-    expect(container.querySelector('.trip-card--opening')).toBeNull()
-    expect(container.querySelector('.trip-card__folded')).toBeNull()
-  } finally {
-    vi.useRealTimers()
-  }
-})
-
 test('hides lines whose ids are in committingDeleteIds', () => {
   const a = makeLine({ id: 'i1', name: 'Yogur natural' })
   const b = makeLine({ id: 'i2', name: 'Pan integral' })
@@ -554,7 +526,6 @@ test('hides lines whose ids are in committingDeleteIds', () => {
     <TripCard
       trip={makeTrip({ items: [a, b] })}
       defaultExpanded
-      loadItems={noItems}
       committingDeleteIds={new Set(['i1'])}
     />,
   )
@@ -571,7 +542,6 @@ test('passes line menu, pending delete, and undo actions to each ticket line', (
     <TripCard
       trip={makeTrip({ id: 'p9', items: [a, b] })}
       defaultExpanded
-      loadItems={noItems}
       onOpenLineMenu={onOpenLineMenu}
       pendingDeleteIds={new Set(['i2'])}
       onUndoDeleteLine={onUndoDeleteLine}
@@ -595,7 +565,6 @@ test('collapses the whole proto-ticket when its only line is collapsing or commi
     <TripCard
       trip={makeTrip({ closed_at: null, total: null, items: [only] })}
       defaultExpanded
-      loadItems={noItems}
       collapsingDeleteIds={new Set(['i1'])}
     />,
   )
@@ -607,7 +576,6 @@ test('collapses the whole proto-ticket when its only line is collapsing or commi
     <TripCard
       trip={makeTrip({ closed_at: null, total: null, items: [only] })}
       defaultExpanded
-      loadItems={noItems}
       committingDeleteIds={new Set(['i1'])}
     />,
   )
@@ -622,40 +590,10 @@ test('does not collapse a closed trip when its only line is collapsing', () => {
     <TripCard
       trip={makeTrip({ items: [only] })}
       defaultExpanded
-      loadItems={noItems}
       collapsingDeleteIds={new Set(['i1'])}
     />,
   )
   expect(container.querySelector('.trip-card-wrap')).not.toHaveClass(
     'trip-card-wrap--collapsing',
   )
-})
-
-test('a refreshed trip without lines keeps the old ones until the new ones land', async () => {
-  let land: (lines: ListItem[]) => void = () => {}
-  const loadItems = vi.fn(
-    () => new Promise<ListItem[]>((resolve) => (land = resolve)),
-  )
-  const { rerender } = render(
-    <TripCard
-      trip={makeTrip({ items: [makeLine()] })}
-      defaultExpanded
-      loadItems={loadItems}
-    />,
-  )
-  expect(loadItems).not.toHaveBeenCalled()
-
-  rerender(
-    <TripCard
-      trip={makeTrip({ items: null })}
-      defaultExpanded
-      loadItems={loadItems}
-    />,
-  )
-  expect(screen.getByText('Yogur natural')).toBeInTheDocument()
-  expect(loadItems).toHaveBeenCalledTimes(1)
-
-  await act(async () => land([makeLine({ name: 'Yogur griego' })]))
-  expect(screen.getByText('Yogur griego')).toBeInTheDocument()
-  expect(screen.queryByText('Yogur natural')).not.toBeInTheDocument()
 })

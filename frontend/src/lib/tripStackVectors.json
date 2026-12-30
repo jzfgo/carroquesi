@@ -1,0 +1,376 @@
+{
+  "purchases": [
+    {
+      "id": "no-amounts",
+      "opened_at": "2026-07-01T09:00:00Z",
+      "tears_off_at": "2026-07-02T00:00:00Z",
+      "closed_at": "2026-07-01T20:00:00Z"
+    },
+    {
+      "id": "half-cent-down",
+      "opened_at": "2026-07-02T09:00:00Z",
+      "tears_off_at": "2026-07-03T00:00:00Z",
+      "closed_at": "2026-07-02T20:00:00Z"
+    },
+    {
+      "id": "half-cent-up",
+      "opened_at": "2026-07-03T09:00:00Z",
+      "tears_off_at": "2026-07-04T00:00:00Z",
+      "closed_at": "2026-07-03T20:00:00Z"
+    },
+    {
+      "id": "half-cent-down-far",
+      "opened_at": "2026-07-04T09:00:00Z",
+      "tears_off_at": "2026-07-05T00:00:00Z",
+      "closed_at": "2026-07-04T20:00:00Z"
+    },
+    {
+      "id": "half-cent-up-far",
+      "opened_at": "2026-07-05T09:00:00Z",
+      "tears_off_at": "2026-07-06T00:00:00Z",
+      "closed_at": "2026-07-05T20:00:00Z"
+    },
+    {
+      "id": "almost-half-cent",
+      "opened_at": "2026-07-06T09:00:00Z",
+      "tears_off_at": "2026-07-07T00:00:00Z",
+      "closed_at": "2026-07-06T20:00:00Z"
+    },
+    {
+      "id": "no-quantity-counts-one",
+      "opened_at": "2026-07-07T09:00:00Z",
+      "tears_off_at": "2026-07-08T00:00:00Z",
+      "closed_at": "2026-07-07T20:00:00Z"
+    },
+    {
+      "id": "free",
+      "opened_at": "2026-07-08T09:00:00Z",
+      "tears_off_at": "2026-07-09T00:00:00Z",
+      "closed_at": "2026-07-08T20:00:00Z"
+    },
+    {
+      "id": "no-lines",
+      "opened_at": "2026-07-09T09:00:00Z",
+      "tears_off_at": "2026-07-10T00:00:00Z",
+      "closed_at": "2026-07-09T20:00:00Z"
+    },
+    {
+      "id": "never-closed",
+      "opened_at": "2026-07-10T09:00:00Z",
+      "tears_off_at": "2026-07-11T00:00:00Z",
+      "closed_at": null
+    },
+    {
+      "id": "closed-on-a-later-day",
+      "opened_at": "2026-07-08T09:00:00Z",
+      "tears_off_at": "2026-07-09T00:00:00Z",
+      "closed_at": "2026-07-12T10:00:00Z"
+    },
+    {
+      "id": "tie-a",
+      "opened_at": "2026-07-13T09:00:00Z",
+      "tears_off_at": "2026-07-14T00:00:00Z",
+      "closed_at": "2026-07-13T20:00:00.000500Z"
+    },
+    {
+      "id": "tie-c",
+      "opened_at": "2026-07-13T09:00:00Z",
+      "tears_off_at": "2026-07-14T00:00:00Z",
+      "closed_at": "2026-07-13T20:00:00.000500Z"
+    },
+    {
+      "id": "tie-b",
+      "opened_at": "2026-07-13T09:00:00Z",
+      "tears_off_at": "2026-07-14T00:00:00Z",
+      "closed_at": "2026-07-13T20:00:00.000500Z"
+    },
+    {
+      "id": "same-millisecond-later",
+      "opened_at": "2026-07-13T09:00:00Z",
+      "tears_off_at": "2026-07-14T00:00:00Z",
+      "closed_at": "2026-07-13T20:00:00.000900Z"
+    },
+    {
+      "id": "same-millisecond-first",
+      "opened_at": "2026-07-13T09:00:00Z",
+      "tears_off_at": "2026-07-14T00:00:00Z",
+      "closed_at": "2026-07-13T20:00:00Z"
+    },
+    {
+      "id": "dated-today",
+      "opened_at": "2099-01-01T00:00:00Z",
+      "tears_off_at": "2099-01-02T00:00:00Z",
+      "closed_at": "2099-01-02T00:00:00Z"
+    },
+    {
+      "id": "open-cart",
+      "opened_at": "2098-12-31T09:00:00Z",
+      "tears_off_at": "2099-01-01T00:00:00Z",
+      "closed_at": null
+    }
+  ],
+  "lines": [
+    {
+      "id": "in-the-cart",
+      "purchase_id": "open-cart",
+      "purchased_at": "2026-07-14T10:00:00Z",
+      "created_at": "2026-07-14T09:00:00Z",
+      "price": 5.0,
+      "quantity": null,
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "added-first",
+      "purchase_id": "tie-a",
+      "purchased_at": "2026-07-13T10:00:00.000100Z",
+      "created_at": "2026-07-13T09:00:00.000200Z",
+      "price": null,
+      "quantity": null,
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "added-second",
+      "purchase_id": "tie-a",
+      "purchased_at": "2026-07-13T10:00:00.000100Z",
+      "created_at": "2026-07-13T09:00:00.000900Z",
+      "price": null,
+      "quantity": null,
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "bought-later",
+      "purchase_id": "tie-a",
+      "purchased_at": "2026-07-13T10:00:00.000200Z",
+      "created_at": "2026-07-01T00:00:00Z",
+      "price": null,
+      "quantity": null,
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "never-closed-1",
+      "purchase_id": "never-closed",
+      "purchased_at": "2026-07-10T10:00:00Z",
+      "created_at": "2026-07-10T09:00:00Z",
+      "price": 2.0,
+      "quantity": null,
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "free-1",
+      "purchase_id": "free",
+      "purchased_at": "2026-07-08T10:00:00Z",
+      "created_at": "2026-07-08T09:00:00Z",
+      "price": 0.0,
+      "quantity": "2",
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "no-quantity-counts-one-4",
+      "purchase_id": "no-quantity-counts-one",
+      "purchased_at": "2026-07-07T10:03:00Z",
+      "created_at": "2026-07-07T09:00:00Z",
+      "price": null,
+      "quantity": null,
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "no-quantity-counts-one-3",
+      "purchase_id": "no-quantity-counts-one",
+      "purchased_at": "2026-07-07T10:02:00Z",
+      "created_at": "2026-07-07T09:00:00Z",
+      "price": 0.1,
+      "quantity": "3",
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "no-quantity-counts-one-2",
+      "purchase_id": "no-quantity-counts-one",
+      "purchased_at": "2026-07-07T10:01:00Z",
+      "created_at": "2026-07-07T09:00:00Z",
+      "price": 1.79,
+      "quantity": "2",
+      "purchased_quantity": "0,487 kg",
+      "price_per": "KILOGRAM"
+    },
+    {
+      "id": "no-quantity-counts-one-1",
+      "purchase_id": "no-quantity-counts-one",
+      "purchased_at": "2026-07-07T10:00:00Z",
+      "created_at": "2026-07-07T09:00:00Z",
+      "price": 1.9,
+      "quantity": null,
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "almost-half-cent-1",
+      "purchase_id": "almost-half-cent",
+      "purchased_at": "2026-07-06T10:00:00Z",
+      "created_at": "2026-07-06T09:00:00Z",
+      "price": 2.675,
+      "quantity": null,
+      "purchased_quantity": null,
+      "price_per": null
+    },
+    {
+      "id": "half-cent-up-far-1",
+      "purchase_id": "half-cent-up-far",
+      "purchased_at": "2026-07-05T10:00:00Z",
+      "created_at": "2026-07-05T09:00:00Z",
+      "price": 1.75,
+      "quantity": null,
+      "purchased_quantity": "500 g",
+      "price_per": "KILOGRAM"
+    },
+    {
+      "id": "half-cent-down-far-1",
+      "purchase_id": "half-cent-down-far",
+      "purchased_at": "2026-07-04T10:00:00Z",
+      "created_at": "2026-07-04T09:00:00Z",
+      "price": 1.25,
+      "quantity": null,
+      "purchased_quantity": "500 g",
+      "price_per": "KILOGRAM"
+    },
+    {
+      "id": "half-cent-up-1",
+      "purchase_id": "half-cent-up",
+      "purchased_at": "2026-07-03T10:00:00Z",
+      "created_at": "2026-07-03T09:00:00Z",
+      "price": 0.75,
+      "quantity": null,
+      "purchased_quantity": "500 g",
+      "price_per": "KILOGRAM"
+    },
+    {
+      "id": "half-cent-down-1",
+      "purchase_id": "half-cent-down",
+      "purchased_at": "2026-07-02T10:00:00Z",
+      "created_at": "2026-07-02T09:00:00Z",
+      "price": 2.25,
+      "quantity": null,
+      "purchased_quantity": "500 g",
+      "price_per": "KILOGRAM"
+    },
+    {
+      "id": "no-amounts-2",
+      "purchase_id": "no-amounts",
+      "purchased_at": "2026-07-01T10:01:00Z",
+      "created_at": "2026-07-01T09:00:00Z",
+      "price": 3.0,
+      "quantity": "1 ud",
+      "purchased_quantity": null,
+      "price_per": "KILOGRAM"
+    },
+    {
+      "id": "no-amounts-1",
+      "purchase_id": "no-amounts",
+      "purchased_at": "2026-07-01T10:00:00Z",
+      "created_at": "2026-07-01T09:00:00Z",
+      "price": null,
+      "quantity": "2",
+      "purchased_quantity": null,
+      "price_per": null
+    }
+  ],
+  "stack": [
+    {
+      "id": "dated-today",
+      "items_total": null,
+      "items": []
+    },
+    {
+      "id": "same-millisecond-later",
+      "items_total": null,
+      "items": []
+    },
+    {
+      "id": "tie-c",
+      "items_total": null,
+      "items": []
+    },
+    {
+      "id": "tie-b",
+      "items_total": null,
+      "items": []
+    },
+    {
+      "id": "tie-a",
+      "items_total": null,
+      "items": ["added-first", "added-second", "bought-later"]
+    },
+    {
+      "id": "same-millisecond-first",
+      "items_total": null,
+      "items": []
+    },
+    {
+      "id": "closed-on-a-later-day",
+      "items_total": null,
+      "items": []
+    },
+    {
+      "id": "never-closed",
+      "items_total": 2.0,
+      "items": ["never-closed-1"]
+    },
+    {
+      "id": "no-lines",
+      "items_total": null,
+      "items": []
+    },
+    {
+      "id": "free",
+      "items_total": 0.0,
+      "items": ["free-1"]
+    },
+    {
+      "id": "no-quantity-counts-one",
+      "items_total": 3.07,
+      "items": [
+        "no-quantity-counts-one-1",
+        "no-quantity-counts-one-2",
+        "no-quantity-counts-one-3",
+        "no-quantity-counts-one-4"
+      ]
+    },
+    {
+      "id": "almost-half-cent",
+      "items_total": 2.67,
+      "items": ["almost-half-cent-1"]
+    },
+    {
+      "id": "half-cent-up-far",
+      "items_total": 0.88,
+      "items": ["half-cent-up-far-1"]
+    },
+    {
+      "id": "half-cent-down-far",
+      "items_total": 0.62,
+      "items": ["half-cent-down-far-1"]
+    },
+    {
+      "id": "half-cent-up",
+      "items_total": 0.38,
+      "items": ["half-cent-up-1"]
+    },
+    {
+      "id": "half-cent-down",
+      "items_total": 1.12,
+      "items": ["half-cent-down-1"]
+    },
+    {
+      "id": "no-amounts",
+      "items_total": null,
+      "items": ["no-amounts-1", "no-amounts-2"]
+    }
+  ]
+}

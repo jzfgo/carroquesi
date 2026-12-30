@@ -1,33 +1,25 @@
 import type { Page } from '@playwright/test'
+import type { PurchaseHeader } from '../src/types'
 import {
   expect,
   expectScreenshot,
   hidePrimingCard,
+  linesOn,
   SEED_ITEMS,
   SEED_LISTS,
   SEED_TRIPS,
   serveReceiptConsent,
+  serveTrips,
   test,
 } from './fixtures'
 
 const LIST_ID = SEED_LISTS[0].id
-const TRIP_WITH_FILE = SEED_TRIPS.purchases[0]
-const TRIP_WITHOUT = SEED_TRIPS.purchases[1]
+const [TRIP_WITH_FILE, TRIP_WITHOUT] = SEED_TRIPS
+const RECORDS = SEED_ITEMS[LIST_ID].filter((i) => i.purchased)
 
-async function installTrips(page: Page) {
-  const records = SEED_ITEMS[LIST_ID].filter((i) => i.purchased)
-  await page.route(/\/purchases(\?|$)/, (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify(SEED_TRIPS),
-    }),
-  )
-  await page.route(/\/purchases\/[^/]+\/items(\?|$)/, (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify(records),
-    }),
-  )
+function installTrips(page: Page, trips: PurchaseHeader[]) {
+  const lines = trips.flatMap((trip) => linesOn(trip, RECORDS))
+  serveTrips(page, LIST_ID, trips, lines)
 }
 
 function tripCard(page: Page, store: string) {
@@ -39,7 +31,7 @@ const FIXED_NOW = new Date('2026-07-15T10:00:00Z')
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(FIXED_NOW)
   await hidePrimingCard(page)
-  await installTrips(page)
+  installTrips(page, SEED_TRIPS)
   await page.goto(`/lists/${LIST_ID}`)
   await expect(tripCard(page, TRIP_WITHOUT.store ?? '')).toBeVisible()
 })
@@ -61,7 +53,7 @@ for (const { name: themeName, colorScheme } of THEMES) {
 
       const img = withFile.locator('.trip-thumb__img')
       await expect(img).toBeVisible()
-      await expect(img).toHaveAttribute('src', /__gcs__/)
+      await expect(img).toHaveAttribute('src', /^blob:/)
       await expect(withFile.getByText('Ticket guardado')).toBeVisible()
 
       await expect(without.locator('.trip-thumb--empty')).toBeVisible()
@@ -114,6 +106,48 @@ for (const { name: themeName, colorScheme } of THEMES) {
     })
   })
 }
+
+const miniature = (page: Page) =>
+  tripCard(page, TRIP_WITH_FILE.store ?? '').locator('.trip-thumb__img')
+
+const expectDrawn = async (page: Page) => {
+  await expect(miniature(page)).toBeVisible()
+  await expect(miniature(page)).not.toHaveJSProperty('naturalWidth', 0)
+}
+
+test('a miniature seen once shows again with no request', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => {
+    if (/thumb-url|__gcs__/.test(request.url())) asked.push(request.url())
+  })
+  await expect(async () => {
+    asked.length = 0
+    await page.reload()
+    await expectDrawn(page)
+    expect(asked).toEqual([])
+  }).toPass()
+})
+
+test('a miniature whose bytes cannot be read shows from its URL', async ({
+  page,
+}) => {
+  await page.route(/__gcs__/, (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': 'https://other.example' },
+      path: 'tests/receipt-file.png',
+    }),
+  )
+  const neverSeen = {
+    ...TRIP_WITH_FILE,
+    receipt: { ...TRIP_WITH_FILE.receipt!, scan_id: 'scan-no-cors' },
+  }
+  installTrips(page, [neverSeen, TRIP_WITHOUT])
+  await page.reload()
+
+  await expect(miniature(page)).toHaveAttribute('src', /__gcs__/)
+  await expectDrawn(page)
+})
 
 test('a consent-declined member sees stored paper but no dashed hole', async ({
   page,
@@ -233,21 +267,12 @@ test('an open trip folds without moving its header', async ({ page }) => {
     ...TRIP_WITHOUT,
     id: 'trip-sin-cerrar',
     store: 'Sin cerrar',
-    opened_at: '2026-07-15T09:00:00Z',
-    tears_off_at: '2026-07-16T00:00:00Z',
+    opened_at: '2026-07-14T09:00:00Z',
+    tears_off_at: '2026-07-15T00:00:00Z',
     closed_at: null,
     total: null,
-    items_total: 4.2,
   }
-  await page.route(/\/purchases(\?|$)/, (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        ...SEED_TRIPS,
-        purchases: [openTrip, ...SEED_TRIPS.purchases],
-      }),
-    }),
-  )
+  installTrips(page, [openTrip, ...SEED_TRIPS])
   await page.reload()
 
   const card = page.locator('.trip-card--proto')
