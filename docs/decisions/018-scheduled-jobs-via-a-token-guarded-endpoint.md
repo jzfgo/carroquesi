@@ -12,7 +12,7 @@ someone next looks at it), so there was no scheduler.
 The backend runs on Cloud Run, which scales to zero: no process is awake to
 run a timer. A self-hosted deployment may be always on and have plain cron
 instead. Either way, a trigger can fire twice, fail halfway, or fire again
-on retry, and a report must never go out twice.
+on retry, and none of these should send a report twice.
 
 The month belongs to the list owner's calendar (ADR-012), but a scheduled
 request has no `X-Client-Timezone` to read, and no table stored a zone.
@@ -33,17 +33,21 @@ every extra firing costs a full run of model calls. It keeps no ledger,
 because its writes converge. Like the report endpoint, it is kept out of
 the OpenAPI schema. See ADR-025.)*
 
-**The trigger may fire as often as it likes.** Daily is the intended
-cadence. Each list's period is "last month" in its owner's zone, worked out
-at run time, so owners in different zones each get theirs on the first
-trigger after their own month ends.
+**The trigger may fire as often as it likes.** The intended cadence is a few
+times every morning: the canonical deployment uses `0 8,9,10 * * *`. A later
+trigger sends the lists whose report failed and skips those already sent.
+Each list's period is "last month" in its owner's zone, worked out at run
+time, so owners in different zones each get theirs on the first trigger
+after their own month ends.
 
 **A `report_runs` row per (list, period) makes repeats safe.** A run claims
 its row before it sends: an insert for a new period, a conditional update to
 take back a `failed` one. Both are atomic, so of two racing triggers only one
 sends. Statuses are `running`, `sent` and `failed`.
 
-- `failed` is retried by the next trigger.
+- `failed` is retried by the next trigger. This can send a report twice in
+  one case: the mail server takes the message but its answer is lost, so the
+  run is marked `failed`.
 - `running` is never retried automatically. The process may have sent the
   email before it died, and sending twice is the worse mistake. A row still
   `running` an hour after it started (Cloud Run's request limit) comes back
@@ -83,8 +87,18 @@ owner, and a new owner after a transfer has not opted out of anything.
 
 - Deployments that want reports set `REPORT_TRIGGER_TOKEN` and create a
   scheduler job that POSTs to the endpoint with that header.
+- The report's scheduler job should have a few retries, at least a minute
+  apart. `report_runs` makes them safe: two triggers never send the same
+  report at once, and a `sent` one is not repeated. They cover a request that
+  fails as a whole (no answer, or one outside 2xx), such as a database error
+  before the first list. A report the failed request left `running` is not
+  sent again.
+- A list whose report fails does not cause a retry by itself. The endpoint
+  still answers 200, with the list in `failed`. The next trigger covers
+  it, usually the same morning. A trigger that finds email not set up also
+  answers 200.
 - Only last month is ever sent. If the trigger is down for more than a
-  whole month, the month it missed is never sent. A daily trigger makes that
+  whole month, the month it missed is never sent. Daily triggers make that
   unlikely, and catching up would only send old news.
 - A report for a month that has passed is never recomputed or resent. Late
   receipts still change what the app shows for that month (the engine reads

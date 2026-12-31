@@ -50,15 +50,19 @@ Confirmed and shipped:
 
 - Multiple shared lists per user; membership by explicit, opt-in invitation — access is granted only after the invite is accepted.
 - Items with quantity, brand, store, tags, and barcode; a purchased state that records *when*, *how much* was actually bought, and at what price.
-- Purchased items are largely read-only. Price deletion is allowed only while the item's shopping trip is still open, enforced on both the client and the server.
+- A purchased item can still be corrected: its name, brand, quantity, stores, pack format, category and price. Its bought quantity cannot be corrected from the item sheet. A price can be changed at any time, but cleared only while the item's shopping trip is still open, enforced on both the client and the server.
 - A recorded purchase can be deleted by any member, after a confirmation. Its lines and their prices go with it, for good. Its receipt scans stay as records, but the app no longer shows them and they cannot be applied again: redoing the purchase means scanning the ticket again.
 - Smart Input bar with a sigil syntax (`+qty`, `#brand`, `@store`, `|EAN`) for fast entry, alongside plain typing.
 - Suggestions from purchase history, and due-again prompts.
 - Barcode lookup with caching.
 - Receipt scanning: the backend reads the file with Gemini and fuzzy-matches its lines → user review → apply. Behind a feature flag, default off.
-- Web Push via FCM, on item add and on first purchase only. Un-purchasing is a correction and stays silent. Enabled by default; token presence *is* the on/off state.
+- Product categories, from Open Food Facts or set by hand in the item sheet. AI can guess the rest: behind a feature flag, default off, and shown as a guess until a member confirms it.
+- A monthly spend report by email to the list's owner, who can stop it for each list. Behind a feature flag, default off.
+- Consent for AI belongs to the person whose decision it is. Receipt scanning asks each person who scans. Product classification asks the list's owner, for every product in the lists they own, and only from the Ajustes switch: the app never asks on its own.
+- Web Push via FCM, on item add, on first purchase and on ownership transfer only. Un-purchasing is a correction and stays silent. Enabled by default; token presence *is* the on/off state.
 - Each member has at most one default list, set explicitly, never inferred ([ADR-007](docs/decisions/007-per-user-default-list.md)).
-- Any member can archive a list for themselves: it leaves their home and sends them no notifications, nothing is deleted, and the other members see no change ([ADR-021](docs/decisions/021-personal-list-preferences.md)).
+- A list always has an owner. The owner cannot leave until they transfer the list to another member.
+- Any member can archive a list for themselves: it leaves their home and sends them no notifications (nor the monthly report, if they own it), nothing is deleted, and the other members see no change ([ADR-021](docs/decisions/021-personal-list-preferences.md)).
 - In-app feedback submission; early-access waitlist with per-email approval.
 - Per-user feature flags from a server-side registry.
 
@@ -75,7 +79,7 @@ Terminology, as the product uses it:
 Open, deliberately undecided:
 
 - **Language.** The interface is Spanish today, and Spanish is the language of the current users — but this is the present default, not a fixed audience decision. Internationalization is considered likely later. Design and copy work should therefore avoid baking in Spanish-shaped assumptions (fixed label widths, string concatenation, Spain-only price or date formatting), while continuing to ship Spanish copy. The README and all developer-facing documentation are in English; that split is intentional and stays.
-- **Monetization.** Nothing today and nothing planned short-term, but it is an open aspiration rather than a ruled-out option. Two things would open the decision: the app delivering enough value to justify asking for money, or running costs becoming material — the AI features are the cost that scales with usage, so they are the likely forcing function. Two consequences for design work, and they pull in different directions: (a) never show, imply, or invent a price, plan, tier, trial, or upgrade path — none exists; (b) do not design as though per-use cost were zero. Anything with a marginal cost per invocation should stay a deliberate user action, not something the interface fires automatically, repeatedly, or on speculation.
+- **Monetization.** Nothing today and nothing planned short-term, but it is an open aspiration rather than a ruled-out option. Two things would open the decision: the app delivering enough value to justify asking for money, or running costs becoming material — the AI features are the cost that scales with usage, so they are the likely forcing function. The direction being considered is a free version without AI and plans that add it (see *The app is whole without AI*). Two consequences for design work, and they pull in different directions: (a) never show, imply, or invent a price, plan, tier, trial, or upgrade path — none exists; (b) do not design as though per-use cost were zero. Anything with a marginal cost per invocation should stay a deliberate user action, not something the interface fires automatically, repeatedly, or on speculation.
 
 ## Brand Commitments
 
@@ -91,7 +95,7 @@ Real assets that exist and may be used:
 
 - Mascot artwork (`frontend/src/assets/mascot.png`) and the full PWA icon set (`frontend/public/`: favicon, maskable, monochrome, apple-touch, OG image).
 - A realistic seed dataset: 3 users, 4 lists, 128 items with price history across 6 stores (`just backend seed`) — usable for populated states and screenshots.
-- Ten Architecture Decision Records in `docs/decisions/`, a maintained `CHANGELOG.md`, and a versioned release history.
+- Architecture Decision Records in `docs/decisions/`, a maintained `CHANGELOG.md`, and a versioned release history.
 - A working dev auth bypass for capturing real UI without Google Sign-In.
 
 Absences future work must **not** fabricate:
@@ -116,6 +120,7 @@ Absences future work must **not** fabricate:
 The maintainer has closed these. Do not propose them again unless the maintainer reopens one.
 
 - **Gemini is the one model, for now.** It reads receipts ([ADR-004](docs/decisions/004-gemini-via-firebase-ai-sdk-for-receipt-scanning.md)) and classifies products ([ADR-025](docs/decisions/025-generic-product-level.md)). Later, a deployment will bring its own model, or users will choose one. So all AI work runs on the backend, where that choice can be made. Build no provider abstraction before a second model has a caller. A second provider for retries was turned down: retry with backoff covers the need.
+- **The app is whole without AI.** With every AI feature off, a person can still do everything the app offers. Today AI adds convenience only: whatever it does, a person must be able to do by hand and reach the same result. So a new AI feature ships with its manual way, or after it, and no other feature needs AI output to work. A screen with AI off shows no dead end. This keeps the way open for a free version without AI, and for plans that add it or let users bring their own model. It holds for now: a feature that only AI can do needs the maintainer to reopen this.
 - **A list is not a household.** A list is whatever its members use it for. The app is designed around shopping at a nearby supermarket, and docs and designs give no other use as an example. The same people may keep several lists, each with different members. What a list shows (price history, suggestions, comparisons) comes from that list only: two lists are separate on purpose. A view across a user's own lists may come later, and it never reaches a list they are not a member of. What the app learns from people, such as which product a receipt line is, may be shared as widely as possible, as long as it exposes nothing private and resists bad actors: the user's own circle (the people they share a list with) comes first, and a value from strangers counts only when enough independent users agree. Prices are not learned data of this kind: see *No community prices*. Objective data, such as what Open Food Facts says about an EAN, may be shared across all lists.
 - **No community prices.** Prices come only from the list's own purchases (principle 5). The app reads no third-party prices and has no backend for them.
 - **The app icon stays.** The current favicon and PWA icon set stay. Do not propose new marks.

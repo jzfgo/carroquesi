@@ -40,6 +40,8 @@ def _seed(session: Session, user: User) -> List:
                 list_id=lst.id,
                 name="Leche",
                 quantity="12 ud",
+                pack_content=1,
+                pack_content_unit="l",
                 price=price,
                 added_by=user.id,
                 purchase_id=trip.id,

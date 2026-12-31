@@ -7,6 +7,7 @@ from sqlmodel import Session, col, func, select
 
 from app.db.models import ListItem, ListStore, Purchase, User
 from app.services.fold import product_key
+from app.services.pack_from_name import base_size
 from app.services.public_name import public_name
 from app.services.quantity import (
     Basis,
@@ -80,6 +81,7 @@ class Line:
     measure: Literal["ud", "kg"] = "ud"
     reduced: bool = False
     amount_before: float | None = None
+    pack: tuple | None = None
 
 
 @dataclass
@@ -156,6 +158,13 @@ def count_tripless(session: Session, list_id: str, start: datetime, end: datetim
     ).one()
 
 
+def _pack(item: ListItem) -> tuple | None:
+    if item.price_per == "KILOGRAM":
+        return None
+    size = base_size(item.pack_count, item.pack_content, item.pack_content_unit)
+    return (*size, item.pack_container) if size else None
+
+
 def _line(item: ListItem, trip: Trip, tz: tzinfo) -> Line:
     store_raw = item.price_store or trip.store_raw
     amount = line_amount(item.price, item.quantity, item.purchased_quantity, item.price_per)
@@ -195,6 +204,7 @@ def _line(item: ListItem, trip: Trip, tz: tzinfo) -> Line:
         measure="kg" if weighed else "ud",
         reduced=item.price_reduced,
         amount_before=amount_before,
+        pack=_pack(item),
     )
 
 

@@ -6,7 +6,8 @@ exported 2026-08-03 (frames) / 2026-08-06 (bundle refresh).
 
 **This handoff is the canonical visual reference for the 2026-08 redesign.**
 [DESIGN.md](../../../DESIGN.md) is a summary derived from it — when the two
-disagree, the frames here win.
+disagree, the frames here win, except on the points DESIGN.md lists under
+[Where this file wins over the handoff](../../../DESIGN.md#where-this-file-wins-over-the-handoff).
 
 ## Contents
 

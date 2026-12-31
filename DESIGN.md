@@ -134,11 +134,35 @@ components:
 > **This file is the system.** It describes CarroQueSí's visual world. Where
 > this file and the current UI disagree, **this file wins** and the UI is what
 > needs to change. It also wins over the design handoff where it names a frame
-> it overrides, and on the 2026-12 polish points AGENTS.md lists.
+> it overrides, and on the points listed under
+> _Where this file wins over the handoff_.
 >
 > The frontmatter carries light-mode values; every colour has a hand-authored
 > dark counterpart in `colorsAndType.css`, noted in prose below. When you
 > change the system, change the tokens, this file, and Linear together.
+
+## Where this file wins over the handoff
+
+The approved handoff in [docs/design/handoff/](docs/design/handoff/) is
+canonical for the visuals. On these points, this file wins:
+
+- One ground behind every screen, instead of per-list boards.
+- Sheets that bleed to the screen edge.
+- Separation by space instead of lines.
+- The «Nueva lista» floating button, in place of the dashed card.
+- No progress bar under the list header.
+- The search pill takes the whole list header, without the back button.
+- The 16px gutter, with mirrored icon columns.
+- Near-neutral ground, paper and surface layers, with no veil over closed
+  tickets. One cast for the list and the tickets, and 32px between them.
+- The re-buy glyph on a purchase that is not today's: `--ink-2`, 22px, 1.75px
+  stroke.
+- The segmented control's selected pill: no lit edge and, in dark, no shadow
+  (`--shadow-pill`).
+- The bottom sheets' height and fixed foot, with the unreadable ticket's tips
+  above its buttons.
+- The notification invitation above the add bar.
+- The secondary labels and descriptions that the Don't list rules out.
 
 ## Overview
 

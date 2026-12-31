@@ -10,7 +10,7 @@ from app.db.change_log import LoggedSession
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url)
+    return create_engine(get_settings().database_url, pool_pre_ping=True)
 
 
 def get_session() -> Generator[Session]:

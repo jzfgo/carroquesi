@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.43.1] — 2026-12-31
+
+### Fixed
+- **backend:** Say «últimos N meses» only for consecutive months (JAV-581) (#840)
+
+- **backend:** Check pooled connections before use (JAV-579) (#839)
+
+- **backend:** Compare stores only on the same pack format (JAV-578) (#841)
+
+
+---
 ## [0.43.0] — 2026-12-31
 
 ### Added

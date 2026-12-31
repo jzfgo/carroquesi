@@ -165,6 +165,47 @@ def test_a_pack_line_is_priced_on_its_format(session: Session, user: User):
     assert (lines["Pan"].unit_price, lines["Pan"].basis) == (1.10, "unit")
 
 
+@pytest.mark.parametrize(
+    ("fields", "pack"),
+    [
+        ({"pack_count": 1, "pack_content": 1000, "pack_content_unit": "ml"}, (1, 1.0, "l", None)),
+        ({"pack_content": 1, "pack_content_unit": "l"}, (1, 1.0, "l", None)),
+        ({"pack_content": 500, "pack_content_unit": "g"}, (1, 0.5, "kg", None)),
+        ({"pack_content": 0.5, "pack_content_unit": "kg"}, (1, 0.5, "kg", None)),
+        (
+            {
+                "pack_count": 6,
+                "pack_content": 20,
+                "pack_content_unit": "cl",
+                "pack_container": "brik",
+            },
+            (6, 0.2, "l", "brik"),
+        ),
+        ({"pack_count": 12}, (12, None, None, None)),
+        ({"pack_count": 1, "pack_container": "brik"}, None),
+        ({"quantity": "1,5 L"}, None),
+        (
+            {
+                "quantity": "1 kg",
+                "price_per": "KILOGRAM",
+                "pack_content": 500,
+                "pack_content_unit": "g",
+            },
+            None,
+        ),
+    ],
+)
+def test_a_line_carries_its_format(session: Session, user: User, fields: dict, pack: tuple | None):
+    lst = _list(session, user)
+    trip = _trip(session, lst, datetime(2026, 10, 10, 10, tzinfo=UTC))
+    _line(session, lst, trip, user, price=1.0, **fields)
+    start, end = month_bounds("2026-10", MADRID)
+
+    (line,) = load_window(session, lst.id, start, end, MADRID).lines
+
+    assert line.pack == pack
+
+
 def test_trips_outside_the_window_are_not_loaded(session: Session, user: User):
     lst = _list(session, user)
     _trip(session, lst, datetime(2026, 9, 15, 10, tzinfo=UTC))
