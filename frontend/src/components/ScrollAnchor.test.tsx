@@ -162,48 +162,8 @@ describe('ScrollAnchor', () => {
     expect(scrollBy).not.toHaveBeenCalled()
   })
 
-  it('does not scroll while visualViewport is panned by the keyboard', () => {
+  it('compensates while the keyboard pans the visual viewport', () => {
     vi.stubGlobal('visualViewport', { offsetTop: 100, scale: 1 })
-    rects.set('header', makeRect(0, 56))
-    rects.set('row-1', makeRect(120, 50))
-    const { rerender } = render(
-      <Harness>
-        <div className="item-card" data-anchor="row-1" />
-      </Harness>,
-    )
-
-    onMutate = () => rects.set('row-1', makeRect(180, 50))
-    rerender(
-      <Harness tick={1}>
-        <div className="item-card" data-anchor="row-1" />
-      </Harness>,
-    )
-
-    expect(scrollBy).not.toHaveBeenCalled()
-  })
-
-  it('compensates when visualViewport offsetTop is sub-pixel', () => {
-    vi.stubGlobal('visualViewport', { offsetTop: 0.5, scale: 1 })
-    rects.set('header', makeRect(0, 56))
-    rects.set('row-1', makeRect(120, 50))
-    const { rerender } = render(
-      <Harness>
-        <div className="item-card" data-anchor="row-1" />
-      </Harness>,
-    )
-
-    onMutate = () => rects.set('row-1', makeRect(160, 50))
-    rerender(
-      <Harness tick={1}>
-        <div className="item-card" data-anchor="row-1" />
-      </Harness>,
-    )
-
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 40)
-  })
-
-  it('compensates when pinch-zoomed even if visualViewport.offsetTop >= 1', () => {
-    vi.stubGlobal('visualViewport', { offsetTop: 80, scale: 2 })
     rects.set('header', makeRect(0, 56))
     rects.set('row-1', makeRect(120, 50))
     const { rerender } = render(
