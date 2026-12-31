@@ -273,6 +273,36 @@ def test_a_month_within_five_percent_reads_in_line():
     assert sp(headline(t, OCT)) == "Octubre: 440,00 €, en línea con tu media de los últimos 5 meses"
 
 
+@pytest.mark.parametrize(
+    ("period", "months", "against"),
+    [
+        (OCT, ["2026-08", "2026-09"], "tu media de los últimos 2 meses"),
+        (OCT, ["2026-07", "2026-08"], "tu media de 2 meses completos"),
+        (OCT, ["2026-06", "2026-07", "2026-09"], "tu media de 3 meses completos"),
+        ("2026-02", ["2025-11", "2025-12", "2026-01"], "tu media de los últimos 3 meses"),
+        ("2026-02", ["2025-10", "2025-11", "2025-12"], "tu media de 3 meses completos"),
+        ("2026-02", ["2025-11", "2026-01"], "tu media de 2 meses completos"),
+    ],
+    ids=[
+        "up to the previous month",
+        "ending earlier",
+        "with a gap",
+        "across a year",
+        "ending earlier, in the year before",
+        "with a gap across a year",
+    ],
+)
+def test_only_the_months_just_before_the_report_are_called_the_last_ones(period, months, against):
+    baseline = Baseline(months=months, mean=400.0)
+    rise = _totals(period=period, total=500.0, baseline=baseline, vs_average=0.25)
+    in_line = _totals(period=period, total=404.0, baseline=baseline, vs_average=0.01)
+
+    assert headline(rise, period).endswith(f" más que {against}")
+    assert headline(in_line, period).endswith(f", en línea con {against}")
+    assert preheader(rise, period, "Casa").endswith(f" más que {against}.")
+    assert preheader(in_line, period, "Casa").endswith(f", en línea con {against}.")
+
+
 def test_a_one_month_baseline_is_named_by_its_month():
     t = _totals(baseline=Baseline(months=["2026-09"], mean=400.0), vs_average=0.7)
 
@@ -598,7 +628,7 @@ def test_the_email_names_the_baseline_and_the_same_month_last_year(session: Sess
     email = build_report_email(compute_report(session, lst.id, "2026-10", MADRID), lst, user)
 
     text, html = sp(email.text), sp(email.html)
-    assert "Octubre costó 50 € más que tu media de los últimos 3 meses." in text
+    assert "Octubre costó 50 € más que tu media de 3 meses completos." in text
     assert "Media de los 3 meses completos disponibles: 100,00 €." in " ".join(text.split())
     assert "Frente a octubre de 2025: +50 %." in " ".join(text.split())
     assert "Frente a octubre de 2025: +50 %." in html

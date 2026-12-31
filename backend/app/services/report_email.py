@@ -105,8 +105,11 @@ def _trimmed(value: float) -> str:
 
 def baseline_phrase(baseline: Baseline, period: str) -> str:
     months = baseline.months
-    if len(months) > 1:
-        return f"tu media de los últimos {len(months)} meses"
+    n = len(months)
+    if n > 1:
+        if months[0] == shift_month(period, -n):
+            return f"tu media de los últimos {n} meses"
+        return f"tu media de {n} meses completos"
     (only,) = months
     return _month_name(only) if only[:4] == period[:4] else month_label(only)
 
