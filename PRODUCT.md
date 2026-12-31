@@ -50,15 +50,19 @@ Confirmed and shipped:
 
 - Multiple shared lists per user; membership by explicit, opt-in invitation — access is granted only after the invite is accepted.
 - Items with quantity, brand, store, tags, and barcode; a purchased state that records *when*, *how much* was actually bought, and at what price.
-- Purchased items are largely read-only. Price deletion is allowed only while the item's shopping trip is still open, enforced on both the client and the server.
+- A purchased item can still be corrected: its name, brand, quantity, stores, pack format, category and price. Its bought quantity cannot be corrected from the item sheet. A price can be changed at any time, but cleared only while the item's shopping trip is still open, enforced on both the client and the server.
 - A recorded purchase can be deleted by any member, after a confirmation. Its lines and their prices go with it, for good. Its receipt scans stay as records, but the app no longer shows them and they cannot be applied again: redoing the purchase means scanning the ticket again.
 - Smart Input bar with a sigil syntax (`+qty`, `#brand`, `@store`, `|EAN`) for fast entry, alongside plain typing.
 - Suggestions from purchase history, and due-again prompts.
 - Barcode lookup with caching.
 - Receipt scanning: the backend reads the file with Gemini and fuzzy-matches its lines → user review → apply. Behind a feature flag, default off.
-- Web Push via FCM, on item add and on first purchase only. Un-purchasing is a correction and stays silent. Enabled by default; token presence *is* the on/off state.
+- Product categories, from Open Food Facts or set by hand in the item sheet. AI can guess the rest: behind a feature flag, default off, and shown as a guess until a member confirms it.
+- A monthly spend report by email to the list's owner, who can stop it for each list. Behind a feature flag, default off.
+- Consent for AI belongs to the person whose decision it is. Receipt scanning asks each person who scans. Product classification asks the list's owner, for every product in the lists they own, and only from the Ajustes switch: the app never asks on its own.
+- Web Push via FCM, on item add, on first purchase and on ownership transfer only. Un-purchasing is a correction and stays silent. Enabled by default; token presence *is* the on/off state.
 - Each member has at most one default list, set explicitly, never inferred ([ADR-007](docs/decisions/007-per-user-default-list.md)).
-- Any member can archive a list for themselves: it leaves their home and sends them no notifications, nothing is deleted, and the other members see no change ([ADR-021](docs/decisions/021-personal-list-preferences.md)).
+- A list always has an owner. The owner cannot leave until they transfer the list to another member.
+- Any member can archive a list for themselves: it leaves their home and sends them no notifications (nor the monthly report, if they own it), nothing is deleted, and the other members see no change ([ADR-021](docs/decisions/021-personal-list-preferences.md)).
 - In-app feedback submission; early-access waitlist with per-email approval.
 - Per-user feature flags from a server-side registry.
 
@@ -91,7 +95,7 @@ Real assets that exist and may be used:
 
 - Mascot artwork (`frontend/src/assets/mascot.png`) and the full PWA icon set (`frontend/public/`: favicon, maskable, monochrome, apple-touch, OG image).
 - A realistic seed dataset: 3 users, 4 lists, 128 items with price history across 6 stores (`just backend seed`) — usable for populated states and screenshots.
-- Ten Architecture Decision Records in `docs/decisions/`, a maintained `CHANGELOG.md`, and a versioned release history.
+- Architecture Decision Records in `docs/decisions/`, a maintained `CHANGELOG.md`, and a versioned release history.
 - A working dev auth bypass for capturing real UI without Google Sign-In.
 
 Absences future work must **not** fabricate:
