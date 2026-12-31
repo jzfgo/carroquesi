@@ -351,7 +351,10 @@ describe('ListScreen', () => {
       const undoBtn = screen.getByRole('button', {
         name: /deshacer eliminación de pan/i,
       })
-      expect(screen.getByRole('status')).toHaveTextContent('Pan eliminado')
+      expect(screen.getByText('Pan eliminado')).toHaveAttribute(
+        'role',
+        'status',
+      )
       expect(undoBtn).toHaveFocus()
       fireEvent.click(undoBtn)
 
@@ -2226,50 +2229,111 @@ describe('notification priming card', () => {
     localStorage.clear()
   })
 
-  it('retires the card once enabling succeeds', async () => {
-    vi.mocked(push.enablePush).mockImplementation(async () => {
-      permission = 'granted'
-      return 'fcm-token'
-    })
+  const invite = () =>
+    screen.queryByRole('complementary', { name: 'Notificaciones' })
+  const renderList = () =>
     render(<ListScreen listId="l1" listName="Mercado" listOwnerId="u1" />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Activar avisos' }))
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Activar avisos' }),
-      ).not.toBeInTheDocument(),
+  const accept = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Activar notificaciones' }),
     )
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  it('says it is working, then confirms and retires the card', async () => {
+    let finish: () => void = () => undefined
+    vi.mocked(push.enablePush).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            permission = 'granted'
+            resolve('enabled')
+          }
+        }),
+    )
+    renderList()
+    accept()
+
+    expect(screen.getByText('Activando notificaciones…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ahora no' })).toBeNull()
+
+    finish()
+    await waitFor(() => expect(invite()).toBeNull())
+    expect(screen.getByText('Notificaciones activadas')).toHaveClass('sr-only')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('retires the card on a denial instead of re-offering a dead prompt', async () => {
+  it('retires the card on a denial, with no toast', async () => {
     vi.mocked(push.enablePush).mockImplementation(async () => {
       permission = 'denied'
-      return null
+      return 'not-granted'
     })
-    render(<ListScreen listId="l1" listName="Mercado" listOwnerId="u1" />)
+    renderList()
+    accept()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Activar avisos' }))
-
-    await waitFor(() =>
-      expect(screen.queryByRole('complementary')).not.toBeInTheDocument(),
-    )
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(invite()).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('a rejected enable shows a notice instead of failing silently', async () => {
+  it('asks again when the system prompt is closed unanswered', async () => {
+    vi.mocked(push.enablePush).mockImplementation(async () => 'not-granted')
+    renderList()
+    accept()
+
+    expect(
+      await screen.findByRole('button', { name: 'Activar notificaciones' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a failure after the grant shows a toast and can be retried', async () => {
     vi.mocked(push.enablePush).mockImplementation(async () => {
       permission = 'granted'
       throw new Error('network')
     })
-    render(<ListScreen listId="l1" listName="Mercado" listOwnerId="u1" />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Activar avisos' }))
+    renderList()
+    accept()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No se pudieron activar los avisos',
+      'No se pudieron activar las notificaciones',
     )
+    expect(invite()).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    accept()
+    expect(push.enablePush).toHaveBeenCalledTimes(2)
+    await screen.findByRole('alert')
+  })
+
+  it('takes no second answer, leaves, and stays away after «Ahora no»', async () => {
+    const { unmount } = renderList()
+    fireEvent.click(screen.getByRole('button', { name: 'Ahora no' }))
+    expect(
+      screen.queryByRole('button', { name: 'Activar notificaciones' }),
+    ).toBeNull()
+    await waitFor(() => expect(invite()).toBeNull())
+    unmount()
+    renderList()
+    expect(invite()).toBeNull()
+  })
+
+  it('stays hidden without sharing intent', () => {
+    localStorage.clear()
+    renderList()
+    expect(invite()).toBeNull()
+  })
+
+  it('stays hidden once permission was already answered', () => {
+    permission = 'granted'
+    renderList()
+    expect(invite()).toBeNull()
+  })
+
+  it('makes way for the text typed in the bar', () => {
+    renderList()
+    const field = screen.getByPlaceholderText(/añadir producto/i)
+    fireEvent.change(field, { target: { value: 'leche' } })
+    expect(invite()).toBeNull()
+    fireEvent.change(field, { target: { value: '' } })
+    expect(invite()).toBeInTheDocument()
   })
 })
 

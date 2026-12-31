@@ -233,7 +233,8 @@ members (rule 20). Nothing about a list's look is personal.
 Semantic only, never decorative. Dark counterparts in parentheses:
 
 - **Grocer Green** (`--verde-0`, `#2f7a4a` / `#7bc68b`): a purchase confirmed,
-  a price recorded, a toast.
+  a price recorded. Not the toast: its bar only counts the time left, for good
+  news and bad, so it is `--ink-2` on a lighter track of the same ink.
 - **Red Pen** (`--tomate-0`, `#c0392b` / `#e68a82`): destructive actions,
   errors, corrections.
 - **Highlighter** (`--miel-0`, `#c9941f` / `#e6c56a`): attention, promotion,
@@ -628,7 +629,8 @@ tokens.
 **The Spaced-Not-Raised Rule.** Separation inside a screen is space or a
 tone change, never a shadow and never a line (_The Space-Not-Lines Rule_).
 Shadows are reserved for: bottom sheet, dropdown menu, toast, dragging card,
-the «Nueva lista» floating button, the sheets on the ground, and, in light only,
+the «Nueva lista» floating button, the add bar and the notification invitation
+above it, the sheets on the ground, and, in light only,
 the selected pill of a segmented control.
 
 **The Sheets-On-The-Ground Exception.** The list sheet and the receipts are
@@ -939,6 +941,29 @@ no off gesture — the default moves by marking _another_ list (ADR-007). While
 on, it renders dimmed (opacity 0.5, `aria-disabled`); the tap still lands and
 is answered with a toast naming the way out. This overrides the plain switch
 in frame `21a`.
+
+### Notification Invitation
+
+The question «¿Activar notificaciones?» floats above the add bar, in the bar's
+own layer: same surface, same width, same cast (`--pill-cast`). The ground is
+kept for content, so the invitation never sits among the sheets. This replaces
+the rounded card under the list header in the handoff (JAV-558).
+
+It answers with the two discs of the ficha, no then yes (`ChoiceDiscs`). Each
+disc is 28px with a 44px touch area, and the 16px gap keeps the two areas
+apart. On an iPhone without the install there is no question: it explains the
+install and carries a plain ✕.
+
+The answer is shown before the card goes. «No»: the green disc fades, the red
+one slides to its place, and the card sinks behind the add bar. «Yes»: the red
+disc slides under the green one, which turns into a spinner while the title
+says «Activando notificaciones…»; then the card sinks,
+which is the confirmation: there is no success toast. After a failure a toast
+says so and the question comes back. Under reduced
+motion nothing moves.
+
+It gives way to typing, to the search and to any toast. The end of the scroll
+keeps room for it, so it never covers the last row.
 
 ## Do's and Don'ts
 

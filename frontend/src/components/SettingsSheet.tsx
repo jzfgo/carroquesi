@@ -2,13 +2,13 @@ import { ChevronRight } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFeatureFlags } from '../contexts/FeatureFlagsContext'
+import { useEnablePush } from '../hooks/useEnablePush'
 import { usePWAInstall } from '../hooks/usePWAInstall'
 import type { Consent } from '../lib/cachedUser'
 import { FLAGS } from '../lib/featureFlags'
 import {
   canReceivePush,
   disablePush,
-  enablePush,
   isPushEnabled,
   permissionState,
 } from '../lib/push'
@@ -78,6 +78,7 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
 
   const [pushOn, setPushOn] = useState(() => isPushEnabled())
   const [permission, setPermission] = useState(() => permissionState())
+  const { enabling, enable } = useEnablePush(getToken, onToast)
   const [howOpen, setHowOpen] = useState(false)
   const installRowRef = useRef<HTMLElement | null>(null)
   const setInstallRowRef = (el: HTMLElement | null) => {
@@ -111,14 +112,14 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
     setConsentPrompt(null)
   }
 
-  const showAvisos =
+  const showPush =
     isEnabled(FLAGS.PUSH_NOTIFICATIONS) &&
     (canReceivePush({ isIOS, isInstalled }) || (isIOS && !isInstalled))
   const pushBlocker = isInstalled ? 'tu dispositivo' : 'tu navegador'
   const showInstallRow = (isInstallable || isIOS) && !isInstalled
   const showReceiptScanning = isEnabled(FLAGS.AI_RECEIPT_SCANNING)
   const showClassify = isEnabled(FLAGS.AI_PRODUCT_CLASSIFICATION)
-  const showSwitches = showAvisos || showReceiptScanning || showClassify
+  const showSwitches = showPush || showReceiptScanning || showClassify
 
   return (
     <Sheet
@@ -192,7 +193,7 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
 
           {showSwitches && (
             <section className="settings-sheet__block">
-              {showAvisos &&
+              {showPush &&
                 (isIOS && !isInstalled ? (
                   <button
                     type="button"
@@ -206,7 +207,7 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
                   >
                     <span className="settings-sheet__row-text">
                       <span className="settings-sheet__row-title">
-                        Avisos en este dispositivo
+                        Notificaciones en este dispositivo
                       </span>
                       <span className="settings-sheet__row-subtitle">
                         En iPhone hay que instalar la app en la pantalla de
@@ -224,10 +225,10 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
                     <div className="settings-sheet__row">
                       <span className="settings-sheet__row-text">
                         <span className="settings-sheet__row-title">
-                          Avisos en este dispositivo
+                          Notificaciones en este dispositivo
                         </span>
                         <span className="settings-sheet__row-subtitle">
-                          Bloqueados por {pushBlocker}
+                          Bloqueadas por {pushBlocker}
                         </span>
                       </span>
                       <button
@@ -241,8 +242,8 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
                     </div>
                     {howOpen && (
                       <p className="settings-sheet__how-text">
-                        Actívalos en los ajustes de {pushBlocker} para volver a
-                        recibirlos.
+                        Actívalas en los ajustes de {pushBlocker} para volver a
+                        recibirlas.
                       </p>
                     )}
                   </>
@@ -252,10 +253,12 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
                     role="switch"
                     aria-checked={pushOn}
                     className="settings-sheet__row settings-sheet__row--action"
+                    aria-disabled={enabling}
                     onClick={async () => {
+                      if (enabling) return
                       if (pushOn)
                         await disablePush(getToken).catch(() => undefined)
-                      else await enablePush(getToken).catch(() => undefined)
+                      else await enable()
                       setPushOn(isPushEnabled())
 
                       setPermission(permissionState())
@@ -263,14 +266,16 @@ export function SettingsSheet({ onFeedback, onToast, onClose }: Props) {
                   >
                     <span className="settings-sheet__row-text">
                       <span className="settings-sheet__row-title">
-                        Avisos en este dispositivo
+                        Notificaciones en este dispositivo
                       </span>
                       <span className="settings-sheet__row-subtitle">
-                        {pushOn
-                          ? 'Cuando alguien añada o compre en tus listas'
-                          : permission === 'granted'
-                            ? 'Se vuelven a encender sin volver a preguntar'
-                            : 'El sistema te lo preguntará una sola vez'}
+                        {enabling
+                          ? 'Activando…'
+                          : pushOn
+                            ? 'Cuando alguien añada o compre en tus listas'
+                            : permission === 'granted'
+                              ? 'Se vuelven a encender sin volver a preguntar'
+                              : 'El sistema te lo preguntará una sola vez'}
                       </span>
                     </span>
                     <span className="settings-sheet__switch" aria-hidden="true">

@@ -169,9 +169,11 @@ describe('SettingsSheet — Aspecto', () => {
     vi.stubGlobal('Notification', { permission: 'default' })
     renderSheet()
     const aspecto = screen.getByText('Aspecto', { selector: 'h3' })
-    const avisos = screen.getByText('Avisos en este dispositivo')
+    const notificaciones = screen.getByText(
+      'Notificaciones en este dispositivo',
+    )
     expect(
-      aspecto.compareDocumentPosition(avisos) &
+      aspecto.compareDocumentPosition(notificaciones) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
@@ -242,17 +244,17 @@ describe('SettingsSheet — Aspecto', () => {
   })
 })
 
-describe('SettingsSheet — Avisos', () => {
+describe('SettingsSheet — Notificaciones', () => {
   it('hides the row when the push flag is disabled', () => {
     vi.stubGlobal('Notification', { permission: 'default' })
     renderSheet()
-    expect(screen.queryByText('Avisos en este dispositivo')).toBeNull()
+    expect(screen.queryByText('Notificaciones en este dispositivo')).toBeNull()
   })
 
   it('hides the row where push cannot work (non-iOS, no Notification API)', () => {
     enablePushFlag()
     renderSheet()
-    expect(screen.queryByText('Avisos en este dispositivo')).toBeNull()
+    expect(screen.queryByText('Notificaciones en este dispositivo')).toBeNull()
   })
 
   it('shows the row on an uninstalled iPhone even though push cannot work yet', () => {
@@ -264,7 +266,9 @@ describe('SettingsSheet — Avisos', () => {
       promptInstall: vi.fn(async () => undefined),
     })
     renderSheet()
-    expect(screen.getByText('Avisos en este dispositivo')).toBeInTheDocument()
+    expect(
+      screen.getByText('Notificaciones en este dispositivo'),
+    ).toBeInTheDocument()
   })
 
   it('offers the switch, off, when permission has not been answered', () => {
@@ -328,16 +332,53 @@ describe('SettingsSheet — Avisos', () => {
     renderSheet()
     fireEvent.click(screen.getByRole('switch'))
     expect(
-      await screen.findByText('Bloqueados por tu navegador'),
+      await screen.findByText('Bloqueadas por tu navegador'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it('says so when enabling fails, and leaves the switch off', async () => {
+    enablePushFlag()
+    vi.stubGlobal('Notification', {
+      permission: 'granted',
+      requestPermission: vi.fn(async () => 'granted'),
+    })
+    const { onToast } = renderSheet()
+    fireEvent.click(screen.getByRole('switch'))
+    await waitFor(() =>
+      expect(onToast).toHaveBeenCalledWith(
+        'No se pudieron activar las notificaciones',
+      ),
+    )
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('takes no second tap while it is enabling', async () => {
+    enablePushFlag()
+    let answer: (value: string) => void = () => undefined
+    const requestPermission = vi.fn(
+      () => new Promise<string>((resolve) => (answer = resolve)),
+    )
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission })
+    renderSheet()
+    const toggle = screen.getByRole('switch')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('Activando…')).toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(requestPermission).toHaveBeenCalledOnce()
+
+    answer('default')
+    await waitFor(() =>
+      expect(toggle).toHaveAttribute('aria-disabled', 'false'),
+    )
   })
 
   it('shows the blocked message instead of a dead switch when denied', () => {
     enablePushFlag()
     vi.stubGlobal('Notification', { permission: 'denied' })
     renderSheet()
-    expect(screen.getByText('Bloqueados por tu navegador')).toBeInTheDocument()
+    expect(screen.getByText('Bloqueadas por tu navegador')).toBeInTheDocument()
     expect(screen.queryByRole('switch')).toBeNull()
   })
 
@@ -368,7 +409,7 @@ describe('SettingsSheet — Avisos', () => {
     })
     renderSheet()
     expect(
-      screen.getByText('Bloqueados por tu dispositivo'),
+      screen.getByText('Bloqueadas por tu dispositivo'),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cómo' }))
     expect(screen.getByText(/ajustes de tu dispositivo/i)).toBeInTheDocument()
@@ -398,7 +439,9 @@ describe('SettingsSheet — Avisos', () => {
     ).toBeInTheDocument()
 
     fireEvent.click(
-      screen.getByRole('button', { name: /avisos en este dispositivo/i }),
+      screen.getByRole('button', {
+        name: /notificaciones en este dispositivo/i,
+      }),
     )
     expect(scrollIntoView).toHaveBeenCalledOnce()
     expect(scrollIntoView).toHaveBeenCalledWith({
