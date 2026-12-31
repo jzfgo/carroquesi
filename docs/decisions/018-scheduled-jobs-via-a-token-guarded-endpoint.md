@@ -83,6 +83,14 @@ owner, and a new owner after a transfer has not opted out of anything.
 
 - Deployments that want reports set `REPORT_TRIGGER_TOKEN` and create a
   scheduler job that POSTs to the endpoint with that header.
+- The report's scheduler job should have a few retries, at least a minute
+  apart. `report_runs` makes them safe: no report goes out twice. They cover
+  a request that fails as a whole (no answer, or one outside 2xx), such as a
+  database error before the first list. A report the failed request left
+  `running` is not sent again.
+- A list whose report fails does not cause a retry by itself. The endpoint
+  still answers 200, with the list in `failed`, and the list waits for the
+  next trigger. A trigger that finds email not set up also answers 200.
 - Only last month is ever sent. If the trigger is down for more than a
   whole month, the month it missed is never sent. A daily trigger makes that
   unlikely, and catching up would only send old news.
