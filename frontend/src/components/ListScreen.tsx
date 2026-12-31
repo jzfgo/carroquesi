@@ -1,13 +1,5 @@
 import { Camera, Image } from 'lucide-react'
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useOptimistic,
-  useRef,
-  useState,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useFeatureFlags } from '../contexts/FeatureFlagsContext'
 import { useDeferredDelete } from '../hooks/useDeferredDelete'
@@ -19,6 +11,7 @@ import { useOwnBrandInference } from '../hooks/useOwnBrandInference'
 import { usePWAInstall } from '../hooks/usePWAInstall'
 import { usePushInvite } from '../hooks/usePushInvite'
 import { useStack } from '../hooks/useStack'
+import { useUnsavedEdit } from '../hooks/useUnsavedEdit'
 import {
   ApiError,
   deleteList,
@@ -138,9 +131,9 @@ export function ListScreen({
   onListGone,
 }: Props) {
   const { getToken, user, recordReceiptConsent } = useAuth()
-  const [shownName, showName] = useOptimistic(listName)
-  const [shownIsDefault, showIsDefault] = useOptimistic(isDefault)
-  const [shownEmoji, showEmoji] = useOptimistic(listEmoji)
+  const [shownName, saveName] = useUnsavedEdit(listId, listName)
+  const [shownIsDefault, saveIsDefault] = useUnsavedEdit(listId, isDefault)
+  const [shownEmoji, saveEmoji] = useUnsavedEdit(listId, listEmoji)
   const { isEnabled } = useFeatureFlags()
   const { isIOS, isInstalled } = usePWAInstall()
   useListSeen(listId, getToken)
@@ -187,52 +180,45 @@ export function ListScreen({
     }
   }, [getToken, listId, onListGone])
 
-  const saveShowing = (
-    show: () => void,
-    save: () => Promise<void>,
-    failure: string,
-  ) => {
+  const saveOnline = async (save: () => Promise<void>, failure: string) => {
     if (isOffline) {
       setToast('No disponible sin conexión')
       return
     }
-    startTransition(async () => {
-      show()
-      try {
-        await save()
-      } catch {
-        setToast(failure)
-      }
-    })
+    try {
+      await save()
+    } catch {
+      setToast(failure)
+    }
   }
 
   const handleRename = (newName: string) =>
-    saveShowing(
-      () => showName(newName),
-      async () => {
-        await updateList(getToken, listId, { name: newName })
-        onRename?.(newName)
-      },
+    saveOnline(
+      () =>
+        saveName(newName, async () => {
+          await updateList(getToken, listId, { name: newName })
+          onRename?.(newName)
+        }),
       'No se pudo renombrar la lista',
     )
 
   const handleSetDefault = () =>
-    saveShowing(
-      () => showIsDefault(true),
-      async () => {
-        await setDefaultList(getToken, listId)
-        onSetDefault?.(true)
-      },
+    saveOnline(
+      () =>
+        saveIsDefault(true, async () => {
+          await setDefaultList(getToken, listId)
+          onSetDefault?.(true)
+        }),
       'No se pudo marcar como predeterminada',
     )
 
   const handleEmojiChange = (emoji: string | null) =>
-    saveShowing(
-      () => showEmoji(emoji),
-      async () => {
-        await updateList(getToken, listId, { emoji })
-        onEmojiChange?.(emoji)
-      },
+    saveOnline(
+      () =>
+        saveEmoji(emoji, async () => {
+          await updateList(getToken, listId, { emoji })
+          onEmojiChange?.(emoji)
+        }),
       'No se pudo cambiar el emoji',
     )
 
@@ -1178,10 +1164,10 @@ export function ListScreen({
           onArchive={() => void handleArchive()}
           onUnarchive={() => void handleUnarchive()}
           memberCount={members.size}
-          onRename={handleRename}
-          onEmojiChange={handleEmojiChange}
+          onRename={(newName) => void handleRename(newName)}
+          onEmojiChange={(emoji) => void handleEmojiChange(emoji)}
           onDelete={() => void handleDelete(listId)}
-          onSetDefault={handleSetDefault}
+          onSetDefault={() => void handleSetDefault()}
           onDefaultLocked={() =>
             setToast('Para cambiarla, marca otra lista como predeterminada')
           }

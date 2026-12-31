@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
 import * as FeatureFlagsContextModule from '../contexts/FeatureFlagsContext'
@@ -2151,6 +2152,66 @@ describe('the list stops being the reader’s after mount', () => {
     expect(screen.getByRole('heading', { name: 'Casa' })).toBeInTheDocument()
 
     rerender(show('Piso'))
+    expect(screen.getByRole('heading', { name: 'Piso' })).toBeInTheDocument()
+  })
+
+  it('goes back at once while a new name is still saving', async () => {
+    vi.mocked(api.updateList).mockReturnValueOnce(new Promise(() => {}))
+    const OpenList = () => {
+      const navigate = useNavigate()
+      return (
+        <ListScreen
+          listId="l1"
+          listName="Test"
+          listOwnerId="u1"
+          onBack={() => navigate('/')}
+        />
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/lists/l1']}>
+        <Routes>
+          <Route path="/lists/:id" element={<OpenList />} />
+          <Route path="/" element={<p>Inicio</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a las listas' }))
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+  })
+
+  it('shows another list as it is while an edit of the first one saves', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    const { rerender } = render(
+      <ListScreen listId="l1" listName="Test" listOwnerId="u1" />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+
+    rerender(<ListScreen listId="l2" listName="Fiesta" listOwnerId="u1" />)
+    expect(screen.getByRole('heading', { name: 'Fiesta' })).toBeInTheDocument()
+    await act(async () => fail(new Error('Network')))
+    expect(screen.getByRole('heading', { name: 'Fiesta' })).toBeInTheDocument()
+  })
+
+  it('keeps the latest name when an earlier rename fails after it', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList)
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockReturnValueOnce(new Promise(() => {}))
+    openMenu({})
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+    renameTo('Piso')
+    await screen.findByRole('heading', { name: 'Piso' })
+    await act(async () => fail(new Error('Network')))
     expect(screen.getByRole('heading', { name: 'Piso' })).toBeInTheDocument()
   })
 
