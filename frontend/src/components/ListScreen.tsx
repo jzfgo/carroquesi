@@ -1013,6 +1013,12 @@ export function ListScreen({
     getToken,
     onToast: setToast,
   })
+  const { retired: inviteRetired } = pushInvite
+  useEffect(() => {
+    if (inviteRetired && document.activeElement === document.body) {
+      titleRef.current?.focus({ preventScroll: true })
+    }
+  }, [inviteRetired])
 
   return (
     <div

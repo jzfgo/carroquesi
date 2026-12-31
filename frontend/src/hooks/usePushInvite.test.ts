@@ -91,8 +91,9 @@ describe('dismissing', () => {
     expect(result.current).toMatchObject({ kind: 'declining', leaving: true })
     await advance(199)
     expect(result.current.kind).toBe('declining')
+    expect(result.current.retired).toBe(false)
     await advance(1)
-    expect(result.current.kind).toBeNull()
+    expect(result.current).toMatchObject({ kind: null, retired: true })
   })
 
   it('leaves at once from the install card, which has no answer to show', async () => {
@@ -157,7 +158,11 @@ describe('accepting', () => {
     await advance(600)
     expect(result.current.leaving).toBe(true)
     await advance(200)
-    expect(result.current).toMatchObject({ kind: null, enabled: false })
+    expect(result.current).toMatchObject({
+      kind: null,
+      enabled: false,
+      retired: true,
+    })
     expect(onToast).not.toHaveBeenCalled()
   })
 
@@ -166,7 +171,11 @@ describe('accepting', () => {
     const { result } = renderInvite()
     act(() => void result.current.accept())
     await advance(600)
-    expect(result.current).toMatchObject({ kind: 'ask', leaving: false })
+    expect(result.current).toMatchObject({
+      kind: 'ask',
+      leaving: false,
+      retired: false,
+    })
   })
 
   it('stays for a retry after a failure, even with the permission granted', async () => {
@@ -179,7 +188,11 @@ describe('accepting', () => {
     await advance(599)
     expect(onToast).not.toHaveBeenCalled()
     await advance(1)
-    expect(result.current).toMatchObject({ kind: 'ask', leaving: false })
+    expect(result.current).toMatchObject({
+      kind: 'ask',
+      leaving: false,
+      retired: false,
+    })
     expect(onToast).toHaveBeenCalledOnce()
 
     vi.mocked(push.enablePush).mockResolvedValue('enabled')

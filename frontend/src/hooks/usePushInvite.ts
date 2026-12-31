@@ -37,6 +37,7 @@ export function usePushInvite({
   const [permission, setPermission] = useState(() => permissionState())
   const [enabled, setEnabled] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [retired, setRetired] = useState(false)
   const [dismissed, setDismissed] = useState(() =>
     Boolean(localStorage.getItem(DISMISSED_KEY)),
   )
@@ -51,8 +52,9 @@ export function usePushInvite({
     const shown = motion(ACCEPT_MS)
     await enable(async (result) => {
       await shown
-      const answered = permissionState() !== 'default'
-      if (result !== 'failed' && answered) await leave()
+      const settled = result !== 'failed' && permissionState() !== 'default'
+      if (settled) await leave()
+      setRetired(settled)
       setEnabled(result === 'enabled')
       setFailed(result === 'failed')
       setPermission(permissionState())
@@ -68,6 +70,7 @@ export function usePushInvite({
       await motion(DECLINE_MS)
     }
     await leave()
+    setRetired(true)
     setDismissed(true)
   }
 
@@ -81,5 +84,5 @@ export function usePushInvite({
     return isIOS && unanswered ? 'install' : null
   })()
 
-  return { kind, leaving, enabled, accept, dismiss }
+  return { kind, leaving, enabled, retired, accept, dismiss }
 }

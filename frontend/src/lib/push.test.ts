@@ -103,6 +103,12 @@ describe('token lifecycle', () => {
     expect(localStorage.getItem(SUBSCRIBED_KEY)).toBe('1')
   })
 
+  it('enablePush asks for permission inside the tap, before any await', () => {
+    requestPermission.mockReturnValue(new Promise(() => undefined))
+    void enablePush(getAuthToken)
+    expect(requestPermission).toHaveBeenCalledOnce()
+  })
+
   it('enablePush stops at a denied prompt without fetching a token', async () => {
     requestPermission.mockResolvedValue('denied')
 

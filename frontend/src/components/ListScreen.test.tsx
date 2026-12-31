@@ -2223,10 +2223,17 @@ describe('notification priming card', () => {
     permission = 'default'
     vi.mocked(push.permissionState).mockImplementation(() => permission)
     vi.mocked(push.canReceivePush).mockReturnValue(true)
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+        }) as MediaQueryList,
+    )
   })
 
   afterEach(() => {
     localStorage.clear()
+    vi.mocked(window.matchMedia).mockRestore()
   })
 
   const invite = () =>
@@ -2313,6 +2320,24 @@ describe('notification priming card', () => {
     unmount()
     renderList()
     expect(invite()).toBeNull()
+  })
+
+  it('hands the focus to the title once the answer takes the card away', async () => {
+    renderList()
+    const no = screen.getByRole('button', { name: 'Ahora no' })
+    no.focus()
+    fireEvent.click(no)
+    await waitFor(() => expect(invite()).toBeNull())
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
+  it('leaves the focus where the user moved it while the card was going', async () => {
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: 'Ahora no' }))
+    const field = screen.getByPlaceholderText(/añadir producto/i)
+    field.focus()
+    await waitFor(() => expect(invite()).toBeNull())
+    expect(field).toHaveFocus()
   })
 
   it('stays hidden without sharing intent', () => {

@@ -630,8 +630,8 @@ tokens.
 tone change, never a shadow and never a line (_The Space-Not-Lines Rule_).
 Shadows are reserved for: bottom sheet, dropdown menu, toast, dragging card,
 the «Nueva lista» floating button, the add bar and the notification invitation
-above it, the sheets on the ground, and, in light only,
-the selected pill of a segmented control.
+above it, the sheets on the ground, and, in light only, the selected pill of a
+segmented control.
 
 **The Sheets-On-The-Ground Exception.** The list sheet and the receipts are
 genuinely separate physical objects, so each casts real relief — onto the
@@ -957,10 +957,9 @@ install and carries a plain ✕.
 The answer is shown before the card goes. «No»: the green disc fades, the red
 one slides to its place, and the card sinks behind the add bar. «Yes»: the red
 disc slides under the green one, which turns into a spinner while the title
-says «Activando notificaciones…»; then the card sinks,
-which is the confirmation: there is no success toast. After a failure a toast
-says so and the question comes back. Under reduced
-motion nothing moves.
+says «Activando notificaciones…»; then the card sinks, which is the
+confirmation: there is no success toast. After a failure a toast says so and
+the question comes back. Under reduced motion nothing moves.
 
 It gives way to typing, to the search and to any toast. The end of the scroll
 keeps room for it, so it never covers the last row.
