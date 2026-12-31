@@ -35,11 +35,11 @@ def cheaper_elsewhere(
     start = month_end - timedelta(days=th.window_days)
     by_product: dict[tuple, list[_Seen]] = defaultdict(list)
     for line in w.lines:
-        if line.reduced:
+        if line.reduced or (line.pack is None and line.measure != "kg"):
             continue
         if line.unit_price and line.basis and line.store_key and start <= line.day < month_end:
             seen = _Seen(line, line.unit_price, line.basis, line.store_key)
-            by_product[(line.product, line.basis)].append(seen)
+            by_product[(line.product, line.basis, line.pack)].append(seen)
 
     suggestions: list[Suggestion] = []
     for observations in by_product.values():
@@ -62,13 +62,6 @@ def cheaper_elsewhere(
     )
 
 
-def _spreads(seen: list[_Seen], th: SavingsThresholds) -> bool:
-    if seen[0].basis != "unit":
-        return False
-    prices = [o.price for o in seen]
-    return (max(prices) - min(prices)) / min(prices) > th.max_spread_pct
-
-
 def _best_elsewhere(
     w: Window,
     th: SavingsThresholds,
@@ -80,13 +73,12 @@ def _best_elsewhere(
     paid_price = mean(o.price for o in paid)
     by_store: dict[str, list[_Seen]] = defaultdict(list)
     for o in observations:
-        by_store[o.store_key].append(o)
-    if _spreads(by_store.pop(here), th):
-        return None
+        if o.store_key != here:
+            by_store[o.store_key].append(o)
 
     best: _Seen | None = None
     for seen in by_store.values():
-        if len(seen) < th.min_observations or _spreads(seen, th):
+        if len(seen) < th.min_observations:
             continue
         latest = max(seen, key=lambda o: o.line.day)
         if (paid_price - latest.price) / paid_price < th.min_saving_pct:

@@ -5,6 +5,7 @@ from sqlmodel import Session, case, col, select
 
 from app.db.models import BarcodeCache, ListItem, pack_columns
 from app.schemas.items import ContentUnit, PackFormat
+from app.services.quantity import UNIT_TO_BASE
 
 _NUM = r"\d+(?:[.,]\d+)?"
 _UNIT = r"kgs?|kilos?|grs?|gramos?|g|ml|cl|dl|lts?|litros?|l"
@@ -191,6 +192,16 @@ def format_in_quantity(quantity: str | None) -> dict | None:
 
 def has_size(pack: dict | None) -> bool:
     return pack is not None and (pack["content"] is not None or pack["count"] > 1)
+
+
+def base_size(count: int | None, content: float | None, unit: str | None) -> tuple | None:
+    pack = {"count": count or 1, "content": content}
+    if not has_size(pack):
+        return None
+    if content is not None and unit in UNIT_TO_BASE:
+        factor, basis = UNIT_TO_BASE[unit]
+        return count or 1, round(content * factor, 6), basis
+    return count or 1, content, unit
 
 
 _GUESSED = ("name", "receipt", "openfoodfacts", "copied")

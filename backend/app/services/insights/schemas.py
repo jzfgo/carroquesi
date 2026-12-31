@@ -110,7 +110,6 @@ class SavingsThresholds:
     min_monthly_eur: float = 1.0
     min_observations: int = 1
     window_days: int = 90
-    max_spread_pct: float = 0.15
     max_suggestions: int = 5
 
 
