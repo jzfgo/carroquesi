@@ -5,7 +5,6 @@ import {
   RotateCcw,
   ScanBarcode,
   Sparkles,
-  X,
 } from 'lucide-react'
 import {
   type ReactNode,
@@ -56,6 +55,7 @@ import type {
   PriceHistoryResponse,
 } from '../types'
 import { CameraScanner } from './CameraScanner'
+import { ChoiceDiscs } from './ChoiceDiscs'
 import { ClearField } from './ClearField'
 import './ItemFichaSheet.css'
 import { LastPriceBlock } from './LastPriceBlock'
@@ -713,22 +713,12 @@ export function ItemFicha({
           )}
         </span>
         <span className="ficha__tip-actions">
-          <button
-            type="button"
-            className="ficha__disc ficha__disc--no"
-            aria-label={showsUndo ? 'Dejar el nuevo' : 'Ignorar'}
-            onClick={() => (showsUndo ? keepNew(field) : ignore(field))}
-          >
-            <X size={15} strokeWidth={2.4} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="ficha__disc ficha__disc--yes"
-            aria-label={showsUndo ? 'Restaurar' : 'Usar'}
-            onClick={() => (showsUndo ? restore(field) : takeSuggestion(field))}
-          >
-            <Check size={15} strokeWidth={2.4} aria-hidden />
-          </button>
+          <ChoiceDiscs
+            noLabel={showsUndo ? 'Dejar el nuevo' : 'Ignorar'}
+            yesLabel={showsUndo ? 'Restaurar' : 'Usar'}
+            onNo={() => (showsUndo ? keepNew(field) : ignore(field))}
+            onYes={() => (showsUndo ? restore(field) : takeSuggestion(field))}
+          />
         </span>
       </div>
     )
@@ -803,28 +793,18 @@ export function ItemFicha({
           <span className="ficha__tip-value">Sugerido por IA</span>
         </span>
         <span className="ficha__tip-actions">
-          <button
-            type="button"
-            className="ficha__disc ficha__disc--no"
-            aria-label="Ignorar"
-            onClick={() => {
+          <ChoiceDiscs
+            noLabel="Ignorar"
+            yesLabel="Usar"
+            onNo={() => {
               setDroppedGuess(true)
               setOpenTip(null)
             }}
-          >
-            <X size={15} strokeWidth={2.4} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="ficha__disc ficha__disc--yes"
-            aria-label="Usar"
-            onClick={() => {
+            onYes={() => {
               edit({ category: guess.id })
               setOpenTip(null)
             }}
-          >
-            <Check size={15} strokeWidth={2.4} aria-hidden />
-          </button>
+          />
         </span>
       </div>
     )

@@ -6,11 +6,14 @@ import { getMessagingIfSupported } from './firebase'
 export type PermissionState = 'unsupported' | 'default' | 'granted' | 'denied'
 
 const DEVICE_SUBSCRIBED_KEY = 'push-device-subscribed'
+const SERVICE_WORKER_TIMEOUT_MS = 10_000
 
 interface PlatformContext {
   isIOS: boolean
   isInstalled: boolean
 }
+
+export type EnablePushResult = 'enabled' | 'not-granted'
 
 export function canReceivePush({
   isIOS,
@@ -33,26 +36,45 @@ export function isPushEnabled(): boolean {
   )
 }
 
+async function serviceWorkerReady(): Promise<ServiceWorkerRegistration> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('Service worker not ready')),
+      SERVICE_WORKER_TIMEOUT_MS,
+    )
+  })
+  try {
+    return await Promise.race([navigator.serviceWorker.ready, expired])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function enablePush(
   getAuthToken: () => Promise<string>,
-): Promise<string | null> {
-  if (typeof Notification === 'undefined') return null
+): Promise<EnablePushResult> {
+  if (typeof Notification === 'undefined') {
+    throw new Error('Notifications are not supported')
+  }
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') return null
+  if (permission !== 'granted') return 'not-granted'
 
   const messaging = await getMessagingIfSupported()
-  if (!messaging || !FIREBASE_VAPID_KEY) return null
+  if (!messaging || !FIREBASE_VAPID_KEY) {
+    throw new Error('Push messaging is not available')
+  }
 
-  const registration = await navigator.serviceWorker.ready
+  const registration = await serviceWorkerReady()
   const token = await getFcmToken(messaging, {
     vapidKey: FIREBASE_VAPID_KEY,
     serviceWorkerRegistration: registration,
   })
-  if (!token) return null
+  if (!token) throw new Error('FCM returned no token')
 
   await registerPushToken(getAuthToken, token)
   localStorage.setItem(DEVICE_SUBSCRIBED_KEY, '1')
-  return token
+  return 'enabled'
 }
 
 export async function disablePush(

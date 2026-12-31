@@ -88,28 +88,6 @@ input.adjust-field__box:focus {
   color: var(--ink-1);
 }
 
-.adjust-suggest__disc {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border: none;
-  border-radius: 50%;
-  color: var(--accent-fg);
-  cursor: pointer;
-}
-
-.adjust-suggest__disc--yes {
-  background: var(--verde-0);
-}
-
-.adjust-suggest__disc--no {
-  background: var(--tomate-0);
-}
-
 .adjust-sheet__footer {
   display: flex;
   flex-direction: column;

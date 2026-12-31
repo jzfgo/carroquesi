@@ -24,12 +24,12 @@
 
 .toast__progress {
   height: 3px;
-  background: var(--verde-border);
+  background: color-mix(in srgb, var(--ink-2) 25%, var(--surface));
 }
 
 .toast__progress-fill {
   height: 100%;
-  background: var(--verde-0);
+  background: var(--ink-2);
   border-radius: 0 2px 2px 0;
   animation: toast-drain 3s linear forwards;
 }
@@ -46,8 +46,6 @@
 
 .toast__body {
   background: var(--surface);
-  border: 1px solid var(--verde-border);
-  border-top: none;
   padding: 11px 14px;
   display: flex;
   align-items: center;

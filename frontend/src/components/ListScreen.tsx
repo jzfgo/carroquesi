@@ -9,6 +9,7 @@ import { useListSeen } from '../hooks/useListSeen'
 import { useOnline } from '../hooks/useOnline'
 import { useOwnBrandInference } from '../hooks/useOwnBrandInference'
 import { usePWAInstall } from '../hooks/usePWAInstall'
+import { usePushInvite } from '../hooks/usePushInvite'
 import { useStack } from '../hooks/useStack'
 import {
   ApiError,
@@ -37,7 +38,6 @@ import { deleteListCopy } from '../lib/listStore'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { countPdfPages } from '../lib/pdfPages'
-import { canReceivePush, enablePush, permissionState } from '../lib/push'
 import { shrinkReceipt } from '../lib/receiptImage'
 import { isScanAlreadyLinked } from '../lib/scanAlreadyLinked'
 import { isWorthRetrying } from '../lib/scanRetry'
@@ -157,7 +157,6 @@ export function ListScreen({
   const setToast = useCallback((msg: string | null) => {
     setToastState(msg === null ? null : { message: msg })
   }, [])
-  const [pushPermission, setPushPermission] = useState(() => permissionState())
   const [menuOpen, setMenuOpen] = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
   const [searching, setSearching] = useState(false)
@@ -1005,11 +1004,31 @@ export function ListScreen({
     closeSearch()
   }
 
+  const pushInvite = usePushInvite({
+    eligible:
+      isEnabled(FLAGS.PUSH_NOTIFICATIONS) &&
+      (members.size > 1 || hasSharingIntent(listId)),
+    isIOS,
+    isInstalled,
+    getToken,
+    onToast: setToast,
+  })
+  const { retired: inviteRetired } = pushInvite
+  useEffect(() => {
+    if (inviteRetired && document.activeElement === document.body) {
+      titleRef.current?.focus({ preventScroll: true })
+    }
+  }, [inviteRetired])
+
   return (
     <div
-      className={
-        searching ? 'list-screen list-screen--searching' : 'list-screen'
-      }
+      className={[
+        'list-screen',
+        searching ? 'list-screen--searching' : null,
+        pushInvite.kind ? 'list-screen--invite' : null,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <ListHeader
         titleRef={titleRef}
@@ -1028,21 +1047,6 @@ export function ListScreen({
           ) : undefined
         }
       />
-
-      {isEnabled(FLAGS.PUSH_NOTIFICATIONS) && (
-        <NotificationPrimingCard
-          canReceive={canReceivePush({ isIOS, isInstalled })}
-          permission={pushPermission}
-          hasSharingIntent={members.size > 1 || hasSharingIntent(listId)}
-          isIOS={isIOS}
-          listName={localListName}
-          onEnable={() =>
-            void enablePush(getToken)
-              .catch(() => setToast('No se pudieron activar los avisos'))
-              .finally(() => setPushPermission(permissionState()))
-          }
-        />
-      )}
 
       {items.length > 0 && (
         <FilterBar
@@ -1158,6 +1162,9 @@ export function ListScreen({
       <span className="sr-only" role="status" aria-live="polite">
         {deleteAnnouncement}
       </span>
+      <span className="sr-only" role="status">
+        {pushInvite.enabled && 'Notificaciones activadas'}
+      </span>
 
       {menuOpen && (
         <ListActionSheet
@@ -1195,6 +1202,14 @@ export function ListScreen({
       )}
       {!menuOpen && !activeItemId && !actionSheetTarget && (
         <div className="bottom-panel">
+          {pushInvite.kind && !searching && !toast && inputValue === '' && (
+            <NotificationPrimingCard
+              kind={pushInvite.kind}
+              leaving={pushInvite.leaving}
+              onAccept={() => void pushInvite.accept()}
+              onDismiss={() => void pushInvite.dismiss()}
+            />
+          )}
           <SmartInputBar
             value={inputValue}
             parsed={parsed}

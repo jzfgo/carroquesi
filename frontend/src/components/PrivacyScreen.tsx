@@ -16,7 +16,7 @@ export function PrivacyScreen({ contact }: Props) {
     <main className="privacy">
       <a href="/">CarroQueSí</a>
       <h1>Política de privacidad</h1>
-      <p>Última actualización: 30 de diciembre de 2026.</p>
+      <p>Última actualización: 31 de diciembre de 2026.</p>
 
       <h2>Quién responde de tus datos</h2>
       <p>
@@ -47,8 +47,8 @@ export function PrivacyScreen({ contact }: Props) {
           confirmó.
         </li>
         <li>
-          <strong>Avisos.</strong> Si los activas, un identificador de tu
-          dispositivo para enviártelos.
+          <strong>Notificaciones.</strong> Si las activas, un identificador de
+          tu dispositivo para enviártelas.
         </li>
         <li>
           <strong>Informe mensual.</strong> Si eres propietario de una lista,
@@ -67,7 +67,7 @@ export function PrivacyScreen({ contact }: Props) {
       <p>
         Tratamos los datos de tu cuenta, tus listas y tus compras para darte el
         servicio que pides. El escaneo de tickets, la clasificación de
-        productos, los avisos
+        productos, las notificaciones
         {analytics?.needsConsent
           ? ', el acceso anticipado y la medición de visitas'
           : ' y el acceso anticipado'}{' '}
@@ -112,7 +112,7 @@ export function PrivacyScreen({ contact }: Props) {
       <ul>
         <li>
           <strong>Google</strong>: inicio de sesión, alojamiento de la app y de
-          los tickets, avisos
+          los tickets, notificaciones
           {analytics?.id === 'google' ? ', IA y medición de visitas' : ' e IA'}.
         </li>
         <li>

@@ -20,6 +20,7 @@ vi.mock('./api', () => ({
 
 import { deleteToken, getToken } from 'firebase/messaging'
 import { deletePushToken, registerPushToken } from './api'
+import { getMessagingIfSupported } from './firebase'
 import {
   canReceivePush,
   disablePush,
@@ -89,31 +90,67 @@ describe('token lifecycle', () => {
   })
 
   it('enablePush requests permission before ever fetching a token', async () => {
-    const token = await enablePush(getAuthToken)
+    await expect(enablePush(getAuthToken)).resolves.toBe('enabled')
 
-    expect(token).toBe('fcm-tok')
     expect(requestPermission.mock.invocationCallOrder[0]).toBeLessThan(
       (getToken as Mock).mock.invocationCallOrder[0],
     )
+    expect(getToken).toHaveBeenCalledWith(fakeMessaging, {
+      vapidKey: 'vapid-key',
+      serviceWorkerRegistration: { scope: '/' },
+    })
     expect(registerPushToken).toHaveBeenCalledWith(getAuthToken, 'fcm-tok')
     expect(localStorage.getItem(SUBSCRIBED_KEY)).toBe('1')
+  })
+
+  it('enablePush asks for permission inside the tap, before any await', () => {
+    requestPermission.mockReturnValue(new Promise(() => undefined))
+    void enablePush(getAuthToken)
+    expect(requestPermission).toHaveBeenCalledOnce()
   })
 
   it('enablePush stops at a denied prompt without fetching a token', async () => {
     requestPermission.mockResolvedValue('denied')
 
-    const token = await enablePush(getAuthToken)
+    await expect(enablePush(getAuthToken)).resolves.toBe('not-granted')
 
-    expect(token).toBeNull()
     expect(getToken).not.toHaveBeenCalled()
     expect(registerPushToken).not.toHaveBeenCalled()
     expect(localStorage.getItem(SUBSCRIBED_KEY)).toBeNull()
   })
 
-  it('enablePush bails cleanly when Notification is unavailable', async () => {
+  it('enablePush rejects when Notification is unavailable', async () => {
     vi.stubGlobal('Notification', undefined)
-    await expect(enablePush(getAuthToken)).resolves.toBeNull()
+    await expect(enablePush(getAuthToken)).rejects.toThrow()
     expect(getToken).not.toHaveBeenCalled()
+  })
+
+  it('enablePush rejects when messaging is not supported', async () => {
+    vi.mocked(getMessagingIfSupported).mockResolvedValueOnce(null)
+    await expect(enablePush(getAuthToken)).rejects.toThrow()
+    expect(localStorage.getItem(SUBSCRIBED_KEY)).toBeNull()
+  })
+
+  it('enablePush rejects when FCM gives no token', async () => {
+    ;(getToken as Mock).mockResolvedValue('')
+    await expect(enablePush(getAuthToken)).rejects.toThrow()
+    expect(registerPushToken).not.toHaveBeenCalled()
+    expect(localStorage.getItem(SUBSCRIBED_KEY)).toBeNull()
+  })
+
+  it('enablePush gives up on a service worker that never gets ready', async () => {
+    vi.useFakeTimers()
+    try {
+      Object.defineProperty(navigator, 'serviceWorker', {
+        value: { ready: new Promise(() => undefined) },
+        configurable: true,
+      })
+      const rejected = expect(enablePush(getAuthToken)).rejects.toThrow()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await rejected
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('disablePush deletes the token and clears the opt-in', async () => {
