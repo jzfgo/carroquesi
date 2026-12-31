@@ -21,7 +21,9 @@ A line carries two keys, with different jobs.
 
 **Name and brand name the product.** The price history and the spend
 insights group by them, always, never by EAN. One history spans every
-format, and prices are put on one basis (kg, L or ud of a pack). An entry
+format, and prices are put on one basis (kg, L or ud of a pack). Only the
+savings comparison also splits by format
+([ADR-023](023-spend-insights-computed-live.md)). An entry
 on another basis, or with no format, keeps its own price and stays out of
 the minimum and the curve. Kilos and litres are never mixed. Name and brand
 compare folded, like the pending guard below: «Plátanos» and «platanos» are

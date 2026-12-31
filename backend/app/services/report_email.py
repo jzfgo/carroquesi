@@ -402,7 +402,7 @@ def _savings_rule(savings: CheaperElsewhere) -> tuple[str, str]:
     )
     empty = (
         "Este mes no hay sugerencias. Las hacemos cuando has pagado el mismo producto "
-        f"en dos cadenas y la diferencia es de {least}."
+        f"y formato en dos cadenas y la diferencia es de {least}."
     )
     return shown, empty
 

@@ -551,6 +551,10 @@ def test_a_suggestion_names_the_day_of_the_cheaper_price():
         "Solo mostramos ahorros de al menos un 10 % y 1 € al mes, "
         "con precios que ya has pagado en los últimos 90 días."
     )
+    assert sp(view["savings_empty"]) == (
+        "Este mes no hay sugerencias. Las hacemos cuando has pagado el mismo producto y formato "
+        "en dos cadenas y la diferencia es de al menos un 10 % y 1 € al mes."
+    )
 
 
 def test_a_unit_suggestion_names_its_unit():

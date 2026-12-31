@@ -35,13 +35,14 @@ def line(
     *,
     brand: str | None = None,
     unit_price: float | None = None,
-    basis: Literal["kg", "unit"] | None = "unit",
+    basis: Literal["kg", "l", "ud", "unit"] | None = "unit",
     store: str | None = None,
     added_by: str = "u-alice",
     quantity: float | None = 1.0,
     measure: Literal["ud", "kg"] = "ud",
     reduced: bool = False,
     amount_before: float | None = None,
+    pack: tuple | None = None,
 ) -> Line:
     raw = store if store is not None else t.store_raw
     priced = amount is not None
@@ -63,6 +64,7 @@ def line(
         measure=measure,
         reduced=reduced,
         amount_before=amount_before,
+        pack=pack,
     )
 
 
