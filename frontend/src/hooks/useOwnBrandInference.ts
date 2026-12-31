@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { lookupOwnBrandStore } from '../lib/ownBrands'
 import { storeKey } from '../lib/storeKey'
 
@@ -12,12 +12,9 @@ export function useOwnBrandInference(
   brand: string | null,
   explicitStores: string[],
 ): OwnBrandInference {
-  const [dismissed, setDismissed] = useState(false)
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDismissed(false)
-  }, [brand])
+  const [dismissedBrand, setDismissedBrand] = useState<string | null>(null)
+  if (dismissedBrand !== null && dismissedBrand !== brand)
+    setDismissedBrand(null)
 
   const inferredStore = lookupOwnBrandStore(brand)
 
@@ -25,11 +22,11 @@ export function useOwnBrandInference(
     inferredStore !== null &&
     explicitStores.some((s) => storeKey(s) === storeKey(inferredStore))
 
-  const active = !dismissed && !alreadyAdded && inferredStore !== null
+  const active = !alreadyAdded && dismissedBrand !== brand
 
   return {
     visibleChip: active ? inferredStore : null,
     storeToAdd: active ? inferredStore : null,
-    dismiss: () => setDismissed(true),
+    dismiss: () => setDismissedBrand(brand),
   }
 }

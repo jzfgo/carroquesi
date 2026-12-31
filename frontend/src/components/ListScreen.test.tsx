@@ -566,6 +566,36 @@ describe('ListScreen', () => {
     expect(correctItemMock).toHaveBeenCalledWith('i1', { brand: 'Danone' })
   })
 
+  it('never shows the other list of an older search under a new one', async () => {
+    vi.useFakeTimers()
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [makeItem({ id: 'i1', name: 'Manzanas' })],
+    })
+    vi.mocked(api.searchPurchases).mockResolvedValue({ results: [] })
+    vi.mocked(api.getElsewhereMatch)
+      .mockResolvedValueOnce({
+        list_id: 'l2',
+        list_name: 'Casa',
+        last_purchased_at: null,
+      })
+      .mockReturnValueOnce(new Promise(() => {}))
+    render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en la lista' }))
+    const search = screen.getByRole('textbox', { name: 'Buscar en la lista' })
+
+    fireEvent.change(search, { target: { value: 'leche' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(screen.getByText('Casa')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'pan' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(
+      screen.getByRole('button', { name: 'Añadir «pan»' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Casa')).not.toBeInTheDocument()
+  })
+
   it('adding a missing search term with an own brand carries its store', async () => {
     const addItemMock = vi.fn(async () => null)
     vi.mocked(useListItemsModule.useListItems).mockReturnValue({
@@ -2077,6 +2107,72 @@ describe('the list stops being the reader’s after mount', () => {
     expect(api.updateList).toHaveBeenCalledWith(expect.anything(), 'l1', {
       emoji: null,
     })
+  })
+
+  const renameTo = (name: string) => {
+    const input = screen.getByRole('textbox', { name: 'Nombre de la lista' })
+    fireEvent.change(input, { target: { value: name } })
+    fireEvent.blur(input)
+  }
+
+  it('shows the new name while it saves, and the old one if it fails', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    const onRename = vi.fn()
+    openMenu({ onRename })
+    renameTo('Casa')
+    expect(
+      await screen.findByRole('heading', { name: 'Casa' }),
+    ).toBeInTheDocument()
+
+    await act(async () => fail(new Error('Network')))
+    expect(screen.getByRole('heading', { name: 'Test' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No se pudo renombrar la lista',
+    )
+    expect(onRename).not.toHaveBeenCalled()
+  })
+
+  it('keeps the new name once the route has it, and follows a later one', async () => {
+    vi.mocked(api.updateList).mockResolvedValueOnce(null)
+    const show = (listName: string) => (
+      <ListScreen
+        listId="l1"
+        listName={listName}
+        listOwnerId="u1"
+        onRename={(name) => rerender(show(name))}
+      />
+    )
+    const { rerender } = render(show('Test'))
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    await act(async () => renameTo('Casa'))
+    expect(screen.getByRole('heading', { name: 'Casa' })).toBeInTheDocument()
+
+    rerender(show('Piso'))
+    expect(screen.getByRole('heading', { name: 'Piso' })).toBeInTheDocument()
+  })
+
+  it('a failed emoji change goes back to the old emoji', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    openMenu({ listEmoji: '🛒' })
+    fireEvent.click(screen.getByRole('button', { name: 'Ninguno' }))
+    await waitFor(() =>
+      expect(
+        document.querySelector('.list-options__emoji-tile'),
+      ).toBeEmptyDOMElement(),
+    )
+    await act(async () => fail(new Error('Network')))
+    expect(
+      document.querySelector('.list-options__emoji-tile'),
+    ).toHaveTextContent('🛒')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No se pudo cambiar el emoji',
+    )
   })
 
   it('a default refused because the list is archived elsewhere is undone with a toast', async () => {
