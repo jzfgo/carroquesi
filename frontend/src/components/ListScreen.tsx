@@ -77,6 +77,7 @@ import ReceiptScanSheet, {
   type ReceiptScanTarget,
 } from './ReceiptScanSheet'
 import { SaveTicketSheet } from './SaveTicketSheet'
+import { ScrollAnchor } from './ScrollAnchor'
 import { Sheet, type SheetHandle } from './Sheet'
 import { SmartInputBar } from './SmartInputBar'
 import { SmartSearchPill } from './SmartSearchPill'
@@ -920,6 +921,7 @@ export function ListScreen({
     null,
   )
   const [deletedTripId, setDeletedTripId] = useState<string | null>(null)
+  const screenRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (deletedTripId) titleRef.current?.focus()
@@ -1022,6 +1024,7 @@ export function ListScreen({
 
   return (
     <div
+      ref={screenRef}
       className={[
         'list-screen',
         searching ? 'list-screen--searching' : null,
@@ -1048,66 +1051,71 @@ export function ListScreen({
         }
       />
 
-      {items.length > 0 && (
-        <FilterBar
-          stores={stores}
-          query={filterQuery}
-          onChange={setFilterQuery}
-          hidden={searching}
-        />
-      )}
-
-      <ItemList
-        status={status}
-        items={filteredItems}
-        totalItems={allUnpurchasedCount}
-        searching={searching}
-        query={filterQuery}
-        elsewhereMatch={elsewhereMatch}
-        onAddFromSearch={handleAddFromSearch}
-        stackHits={stack.searchHits}
-        onTogglePurchased={handleTogglePurchased}
-        onOpenActions={handleItemMenuOpen}
-        onOpenMenu={handleOpenRowMenu}
-        onDeleteItem={handleDeleteById}
-        pendingDeleteIds={pendingDeleteIds}
-        collapsingDeleteIds={collapsingDeleteIds}
-        onUndoDelete={undoDelete}
-        focusUndoId={focusUndoId}
-        onUndoFocused={clearPendingUndoFocus}
-        onRetry={retry}
-        onClone={handleCloneItem}
-        pendingCost={pendingCost}
-        stack={
-          <Stack
-            stack={stack}
-            onRebuy={handleStackRebuy}
-            onOpenLine={handleItemMenuOpen}
-            onOpenLineMenu={handleOpenLineMenu}
-            onDeleteLine={scheduleDelete}
-            pendingDeleteIds={pendingDeleteIds}
-            collapsingDeleteIds={collapsingDeleteIds}
-            committingDeleteIds={committingDeleteIds}
-            onUndoDeleteLine={undoDelete}
-            focusUndoId={focusUndoId}
-            onUndoFocused={clearPendingUndoFocus}
-            onCloseTrip={handleCloseTrip}
-            onSaveTicket={handleSaveTicket}
-            receiptScan={
-              isEnabled(FLAGS.AI_RECEIPT_SCANNING) &&
-              user?.receiptConsent === 'granted'
-            }
-            onScanReceipt={handleReceiptScan}
-            onReceiptError={() => setToast('No se pudo abrir el ticket')}
-            onCorrect={setCorrectingTrip}
+      <ScrollAnchor
+        containerRef={screenRef}
+        resetKey={`${listId}\0${status}\0${searching ? '1' : '0'}\0${filterQuery}`}
+      >
+        {items.length > 0 && (
+          <FilterBar
+            stores={stores}
+            query={filterQuery}
+            onChange={setFilterQuery}
+            hidden={searching}
           />
-        }
-        displayStore={displayStore}
-        onCloseTrip={handleCloseTrip}
-        suggestions={filteredDueSuggestions}
-        onSuggestionAdd={handleSuggestionAdd}
-        onSuggestionDismiss={handleSuggestionDismiss}
-      />
+        )}
+
+        <ItemList
+          status={status}
+          items={filteredItems}
+          totalItems={allUnpurchasedCount}
+          searching={searching}
+          query={filterQuery}
+          elsewhereMatch={elsewhereMatch}
+          onAddFromSearch={handleAddFromSearch}
+          stackHits={stack.searchHits}
+          onTogglePurchased={handleTogglePurchased}
+          onOpenActions={handleItemMenuOpen}
+          onOpenMenu={handleOpenRowMenu}
+          onDeleteItem={handleDeleteById}
+          pendingDeleteIds={pendingDeleteIds}
+          collapsingDeleteIds={collapsingDeleteIds}
+          onUndoDelete={undoDelete}
+          focusUndoId={focusUndoId}
+          onUndoFocused={clearPendingUndoFocus}
+          onRetry={retry}
+          onClone={handleCloneItem}
+          pendingCost={pendingCost}
+          stack={
+            <Stack
+              stack={stack}
+              onRebuy={handleStackRebuy}
+              onOpenLine={handleItemMenuOpen}
+              onOpenLineMenu={handleOpenLineMenu}
+              onDeleteLine={scheduleDelete}
+              pendingDeleteIds={pendingDeleteIds}
+              collapsingDeleteIds={collapsingDeleteIds}
+              committingDeleteIds={committingDeleteIds}
+              onUndoDeleteLine={undoDelete}
+              focusUndoId={focusUndoId}
+              onUndoFocused={clearPendingUndoFocus}
+              onCloseTrip={handleCloseTrip}
+              onSaveTicket={handleSaveTicket}
+              receiptScan={
+                isEnabled(FLAGS.AI_RECEIPT_SCANNING) &&
+                user?.receiptConsent === 'granted'
+              }
+              onScanReceipt={handleReceiptScan}
+              onReceiptError={() => setToast('No se pudo abrir el ticket')}
+              onCorrect={setCorrectingTrip}
+            />
+          }
+          displayStore={displayStore}
+          onCloseTrip={handleCloseTrip}
+          suggestions={filteredDueSuggestions}
+          onSuggestionAdd={handleSuggestionAdd}
+          onSuggestionDismiss={handleSuggestionDismiss}
+        />
+      </ScrollAnchor>
 
       {activeItemId &&
         (() => {
