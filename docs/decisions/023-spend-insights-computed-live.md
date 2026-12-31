@@ -77,20 +77,20 @@ more trust than a missing one.
 - Prices meet only on the same product in the same pack format
   ([ADR-019](019-product-and-format-keys.md)). A bigger pack is often cheaper
   per litre, and that is not a store being cheaper.
-- A format is its unit count, its size and its container. Sizes compare in a
-  base unit, so 1000 ml is 1 L, but 2 × 500 g is not 1 kg. A unit count alone
-  («12 ud») is a format.
+- A format is the pack's unit count, its size and its container. Sizes compare
+  in a base unit, so 1000 ml is 1 L, but 2 × 500 g is not 1 kg. A pack's unit
+  count alone (a pack of 12) is a format.
 - The container must match too: a brik and a bottle of 1 L are two formats. A
   size with a known container never meets the same size with none, because the
   container may differ. Two sizes with no container do meet: most lines name
   none.
 - A line with no format is never compared, not even with another one: nobody
-  knows whether they are the same size. A container alone, or a size written
-  only in the quantity, counts as no format.
+  knows whether they are the same size. A container alone counts as no format. So
+  does a size or a count written only in the quantity: «12 ud» there says how
+  many were bought, not what the pack holds.
 - Lines sold by weight need no format. They meet each other by €/kg, and a
   format hidden on one is ignored. They never meet a pack priced per kg.
-- The thresholds in `SavingsThresholds` were agreed on real data. They leave
-  0–3 suggestions a month.
+- The thresholds in `SavingsThresholds` were agreed on real data.
 
 **Markdowns count only lines with an old price** copied from the label
 ([ADR-017](017-chain-profiles-in-the-backend.md)). The saving is taken from
