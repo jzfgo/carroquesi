@@ -33,8 +33,9 @@ every extra firing costs a full run of model calls. It keeps no ledger,
 because its writes converge. Like the report endpoint, it is kept out of
 the OpenAPI schema. See ADR-025.)*
 
-**The trigger may fire as often as it likes.** Daily is the intended
-cadence. Each list's period is "last month" in its owner's zone, worked out
+**The trigger may fire as often as it likes.** The intended cadence is a few
+times every morning: the canonical deployment uses `0 8,9,10 * * *`. A later
+trigger sends the lists whose report failed and skips those already sent. Each list's period is "last month" in its owner's zone, worked out
 at run time, so owners in different zones each get theirs on the first
 trigger after their own month ends.
 
@@ -89,8 +90,8 @@ owner, and a new owner after a transfer has not opted out of anything.
   database error before the first list. A report the failed request left
   `running` is not sent again.
 - A list whose report fails does not cause a retry by itself. The endpoint
-  still answers 200, with the list in `failed`, and the list waits for the
-  next trigger. A trigger that finds email not set up also answers 200.
+  still answers 200, with the list in `failed`. The next trigger of the same
+  morning covers it. A trigger that finds email not set up also answers 200.
 - Only last month is ever sent. If the trigger is down for more than a
   whole month, the month it missed is never sent. A daily trigger makes that
   unlikely, and catching up would only send old news.
