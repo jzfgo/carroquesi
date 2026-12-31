@@ -11,6 +11,7 @@ import { useOwnBrandInference } from '../hooks/useOwnBrandInference'
 import { usePWAInstall } from '../hooks/usePWAInstall'
 import { usePushInvite } from '../hooks/usePushInvite'
 import { useStack } from '../hooks/useStack'
+import { useUnsavedEdit } from '../hooks/useUnsavedEdit'
 import {
   ApiError,
   deleteList,
@@ -130,21 +131,9 @@ export function ListScreen({
   onListGone,
 }: Props) {
   const { getToken, user, recordReceiptConsent } = useAuth()
-  const [localListName, setLocalListName] = useState(listName)
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: resets optimistic local title when polling confirms external rename
-    setLocalListName(listName)
-  }, [listName])
-  const [localIsDefault, setLocalIsDefault] = useState(isDefault)
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: syncs optimistic default flag when the route's list data refreshes
-    setLocalIsDefault(isDefault)
-  }, [isDefault])
-  const [localEmoji, setLocalEmoji] = useState(listEmoji)
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: resets optimistic emoji when the route's list data refreshes
-    setLocalEmoji(listEmoji)
-  }, [listEmoji])
+  const [shownName, saveName] = useUnsavedEdit(listId, listName)
+  const [shownIsDefault, saveIsDefault] = useUnsavedEdit(listId, isDefault)
+  const [shownEmoji, saveEmoji] = useUnsavedEdit(listId, listEmoji)
   const { isEnabled } = useFeatureFlags()
   const { isIOS, isInstalled } = usePWAInstall()
   useListSeen(listId, getToken)
@@ -161,9 +150,10 @@ export function ListScreen({
   const [menuOpen, setMenuOpen] = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
   const [searching, setSearching] = useState(false)
-  const [elsewhereMatch, setElsewhereMatch] = useState<ElsewhereMatch | null>(
-    null,
-  )
+  const [elsewhere, setElsewhere] = useState<{
+    key: string
+    match: ElsewhereMatch | null
+  } | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
   const [actionSheetTarget, setActionSheetTarget] = useState<{
     item: ListItem
@@ -190,58 +180,47 @@ export function ListScreen({
     }
   }, [getToken, listId, onListGone])
 
-  const handleRename = useCallback(
-    async (listId: string, newName: string) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      const previous = localListName
-      setLocalListName(newName)
-      try {
-        await updateList(getToken, listId, { name: newName })
-        onRename?.(newName)
-      } catch {
-        setLocalListName(previous)
-        setToast('No se pudo renombrar la lista')
-      }
-    },
-    [getToken, isOffline, localListName, onRename, setToast],
-  )
-
-  const handleSetDefault = useCallback(async () => {
+  const saveOnline = async (save: () => Promise<void>, failure: string) => {
     if (isOffline) {
       setToast('No disponible sin conexión')
       return
     }
-    setLocalIsDefault(true)
     try {
-      await setDefaultList(getToken, listId)
-      onSetDefault?.(true)
+      await save()
     } catch {
-      setLocalIsDefault(false)
-      setToast('No se pudo marcar como predeterminada')
+      setToast(failure)
     }
-  }, [getToken, isOffline, listId, onSetDefault, setToast])
+  }
 
-  const handleEmojiChange = useCallback(
-    async (emoji: string | null) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      const previous = localEmoji
-      setLocalEmoji(emoji)
-      try {
-        await updateList(getToken, listId, { emoji })
-        onEmojiChange?.(emoji)
-      } catch {
-        setLocalEmoji(previous)
-        setToast('No se pudo cambiar el emoji')
-      }
-    },
-    [getToken, isOffline, listId, localEmoji, onEmojiChange, setToast],
-  )
+  const handleRename = (newName: string) =>
+    saveOnline(
+      () =>
+        saveName(newName, async () => {
+          await updateList(getToken, listId, { name: newName })
+          onRename?.(newName)
+        }),
+      'No se pudo renombrar la lista',
+    )
+
+  const handleSetDefault = () =>
+    saveOnline(
+      () =>
+        saveIsDefault(true, async () => {
+          await setDefaultList(getToken, listId)
+          onSetDefault?.(true)
+        }),
+      'No se pudo marcar como predeterminada',
+    )
+
+  const handleEmojiChange = (emoji: string | null) =>
+    saveOnline(
+      () =>
+        saveEmoji(emoji, async () => {
+          await updateList(getToken, listId, { emoji })
+          onEmojiChange?.(emoji)
+        }),
+      'No se pudo cambiar el emoji',
+    )
 
   const handleDelete = useCallback(
     async (listId: string) => {
@@ -287,7 +266,7 @@ export function ListScreen({
 
   const handleArchive = async () => {
     if (await writeArchive(archive, ARCHIVE_COPY.archiveFailed))
-      onArchived?.(localIsDefault)
+      onArchived?.(shownIsDefault)
   }
 
   const handleUnarchive = async () => {
@@ -956,28 +935,27 @@ export function ListScreen({
     [dueSuggestions],
   )
 
+  const elsewhereQuery =
+    searching && filteredItems.length === 0 ? filterQuery.trim() : ''
+  const elsewhereKey = `${listId}:${elsewhereQuery}`
+  const elsewhereMatch =
+    elsewhere?.key === elsewhereKey ? elsewhere.match : null
+
   useEffect(() => {
-    const query = filterQuery.trim()
-    if (!searching || query === '' || filteredItems.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the stale answer on leaving the no-results state
-      setElsewhereMatch(null)
-      return
-    }
+    if (elsewhereQuery === '') return
     let cancelled = false
     const id = setTimeout(() => {
-      void getElsewhereMatch(getToken, listId, query)
+      void getElsewhereMatch(getToken, listId, elsewhereQuery)
+        .catch(() => null)
         .then((match) => {
-          if (!cancelled) setElsewhereMatch(match)
-        })
-        .catch(() => {
-          if (!cancelled) setElsewhereMatch(null)
+          if (!cancelled) setElsewhere({ key: elsewhereKey, match })
         })
     }, 300)
     return () => {
       cancelled = true
       clearTimeout(id)
     }
-  }, [searching, filterQuery, filteredItems.length, getToken, listId])
+  }, [elsewhereKey, elsewhereQuery, getToken, listId])
 
   const pendingCost = useMemo(
     () => computeCostSummary(filteredItems.filter((item) => !item.purchased)),
@@ -1035,8 +1013,8 @@ export function ListScreen({
     >
       <ListHeader
         titleRef={titleRef}
-        title={localListName}
-        emoji={localEmoji}
+        title={shownName}
+        emoji={shownEmoji}
         onMenuOpen={handleMenuToggle}
         onBack={onBack}
         onSearch={items.length > 0 && !searching ? openSearch : undefined}
@@ -1177,16 +1155,16 @@ export function ListScreen({
       {menuOpen && (
         <ListActionSheet
           listId={listId}
-          listName={localListName}
-          listEmoji={localEmoji}
+          listName={shownName}
+          listEmoji={shownEmoji}
           currentUserId={currentUserId}
           ownerId={listOwnerId}
-          isDefault={localIsDefault}
+          isDefault={shownIsDefault}
           isArchived={isArchived}
           onArchive={() => void handleArchive()}
           onUnarchive={() => void handleUnarchive()}
           memberCount={members.size}
-          onRename={(newName) => void handleRename(listId, newName)}
+          onRename={(newName) => void handleRename(newName)}
           onEmojiChange={(emoji) => void handleEmojiChange(emoji)}
           onDelete={() => void handleDelete(listId)}
           onSetDefault={() => void handleSetDefault()}

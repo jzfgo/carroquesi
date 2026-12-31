@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
 import * as FeatureFlagsContextModule from '../contexts/FeatureFlagsContext'
@@ -564,6 +565,36 @@ describe('ListScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(correctItemMock).toHaveBeenCalledWith('i1', { brand: 'Danone' })
+  })
+
+  it('never shows the other list of an older search under a new one', async () => {
+    vi.useFakeTimers()
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [makeItem({ id: 'i1', name: 'Manzanas' })],
+    })
+    vi.mocked(api.searchPurchases).mockResolvedValue({ results: [] })
+    vi.mocked(api.getElsewhereMatch)
+      .mockResolvedValueOnce({
+        list_id: 'l2',
+        list_name: 'Casa',
+        last_purchased_at: null,
+      })
+      .mockReturnValueOnce(new Promise(() => {}))
+    render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en la lista' }))
+    const search = screen.getByRole('textbox', { name: 'Buscar en la lista' })
+
+    fireEvent.change(search, { target: { value: 'leche' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(screen.getByText('Casa')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'pan' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(
+      screen.getByRole('button', { name: 'Añadir «pan»' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Casa')).not.toBeInTheDocument()
   })
 
   it('adding a missing search term with an own brand carries its store', async () => {
@@ -2077,6 +2108,132 @@ describe('the list stops being the reader’s after mount', () => {
     expect(api.updateList).toHaveBeenCalledWith(expect.anything(), 'l1', {
       emoji: null,
     })
+  })
+
+  const renameTo = (name: string) => {
+    const input = screen.getByRole('textbox', { name: 'Nombre de la lista' })
+    fireEvent.change(input, { target: { value: name } })
+    fireEvent.blur(input)
+  }
+
+  it('shows the new name while it saves, and the old one if it fails', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    const onRename = vi.fn()
+    openMenu({ onRename })
+    renameTo('Casa')
+    expect(
+      await screen.findByRole('heading', { name: 'Casa' }),
+    ).toBeInTheDocument()
+
+    await act(async () => fail(new Error('Network')))
+    expect(screen.getByRole('heading', { name: 'Test' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No se pudo renombrar la lista',
+    )
+    expect(onRename).not.toHaveBeenCalled()
+  })
+
+  it('keeps the new name once the route has it, and follows a later one', async () => {
+    vi.mocked(api.updateList).mockResolvedValueOnce(null)
+    const show = (listName: string) => (
+      <ListScreen
+        listId="l1"
+        listName={listName}
+        listOwnerId="u1"
+        onRename={(name) => rerender(show(name))}
+      />
+    )
+    const { rerender } = render(show('Test'))
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    await act(async () => renameTo('Casa'))
+    expect(screen.getByRole('heading', { name: 'Casa' })).toBeInTheDocument()
+
+    rerender(show('Piso'))
+    expect(screen.getByRole('heading', { name: 'Piso' })).toBeInTheDocument()
+  })
+
+  it('goes back at once while a new name is still saving', async () => {
+    vi.mocked(api.updateList).mockReturnValueOnce(new Promise(() => {}))
+    const OpenList = () => {
+      const navigate = useNavigate()
+      return (
+        <ListScreen
+          listId="l1"
+          listName="Test"
+          listOwnerId="u1"
+          onBack={() => navigate('/')}
+        />
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/lists/l1']}>
+        <Routes>
+          <Route path="/lists/:id" element={<OpenList />} />
+          <Route path="/" element={<p>Inicio</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a las listas' }))
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+  })
+
+  it('shows another list as it is while an edit of the first one saves', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    const { rerender } = render(
+      <ListScreen listId="l1" listName="Test" listOwnerId="u1" />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+
+    rerender(<ListScreen listId="l2" listName="Fiesta" listOwnerId="u1" />)
+    expect(screen.getByRole('heading', { name: 'Fiesta' })).toBeInTheDocument()
+    await act(async () => fail(new Error('Network')))
+    expect(screen.getByRole('heading', { name: 'Fiesta' })).toBeInTheDocument()
+  })
+
+  it('keeps the latest name when an earlier rename fails after it', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList)
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockReturnValueOnce(new Promise(() => {}))
+    openMenu({})
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+    renameTo('Piso')
+    await screen.findByRole('heading', { name: 'Piso' })
+    await act(async () => fail(new Error('Network')))
+    expect(screen.getByRole('heading', { name: 'Piso' })).toBeInTheDocument()
+  })
+
+  it('a failed emoji change goes back to the old emoji', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    openMenu({ listEmoji: '🛒' })
+    fireEvent.click(screen.getByRole('button', { name: 'Ninguno' }))
+    await waitFor(() =>
+      expect(
+        document.querySelector('.list-options__emoji-tile'),
+      ).toBeEmptyDOMElement(),
+    )
+    await act(async () => fail(new Error('Network')))
+    expect(
+      document.querySelector('.list-options__emoji-tile'),
+    ).toHaveTextContent('🛒')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No se pudo cambiar el emoji',
+    )
   })
 
   it('a default refused because the list is archived elsewhere is undone with a toast', async () => {
