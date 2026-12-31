@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.43.0] — 2026-12-31
+
+### Added
+- **frontend:** Ask for notifications above the add bar (JAV-558) (#831)
+
+
+### Changed
+- **frontend:** Drop labels that repeat what the layout says (#829)
+
+
+### Fixed
+- **frontend:** Keep list scroll position when Safari drops overflow-anchor (JAV-524) (#830)
+
+- **frontend:** Never show an older search's list under a new one (JAV-565) (#833)
+
+
+---
 ## [0.42.0] — 2026-12-30
 
 ### Added

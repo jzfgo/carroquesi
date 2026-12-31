@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-21T23:29:03Z",
+  "generatedAt": "2026-12-30T22:22:22Z",
   "title": "Design System: CarroQueSí",
   "extensions": {
     "colorMeta": {
@@ -244,7 +244,7 @@
         "canonical": "#2f7a4a",
         "oklch": "oklch(52% 0.106 152.6deg)",
         "dark": "#7bc68b",
-        "note": "A purchase confirmed, a price recorded, a toast. Semantic only.",
+        "note": "A purchase confirmed, a price recorded. Semantic only; the toast's bar is ink, not green.",
         "tonalRamp": [
           "#050e07",
           "#112a19",
@@ -366,6 +366,13 @@
         "value": "var(--shadow-sm)",
         "light": " 0 1px 1px oklch(26.1% 0.038 273deg / 10%), 0 2px 4px -2px oklch(26.1% 0.038 273deg / 14%)",
         "purpose": "A card lifted off the stack; suggestion popovers. Cards carry no shadow at rest."
+      },
+      {
+        "name": "shadow-pill",
+        "value": "var(--shadow-pill)",
+        "light": " 0 1px 1px oklch(26.1% 0.038 273deg / 10%), 0 2px 4px -2px oklch(26.1% 0.038 273deg / 14%)",
+        "dark": "none",
+        "purpose": "The selected pill of a segmented control: --shadow-sm in light, none in dark, where the pill is darker than its track. No lit edge in either theme."
       },
       {
         "name": "shadow-md",
@@ -535,13 +542,18 @@
       }
     },
     "layout": {
-      "note": "There are no width breakpoints. The app is fluid and mobile-first; the only width constraint is a content cap. Do not author min-width/max-width media queries -- the CSS carries none, and the only media queries in the product are prefers-color-scheme and prefers-reduced-motion.",
+      "note": "There are no width breakpoints. The app is fluid and mobile-first; the only width constraint is a content cap. Do not author min-width/max-width media queries -- the CSS carries none.",
       "contentCap": {
         "selector": "#root",
         "value": "1126px",
         "where": "index.css"
       },
-      "mediaQueries": ["prefers-color-scheme", "prefers-reduced-motion"],
+      "mediaQueries": [
+        "prefers-color-scheme",
+        "prefers-reduced-motion",
+        "hover: hover (CreateList.css)",
+        "height < 760px (AnalyticsNotice.css)"
+      ],
       "grid": {
         "gutter": "16px on both sides (--gutter); the inset of the content, not a margin around the paper",
         "sheets": "Full bleed (full width of #root), square corners, parted by --space-6 (32px) of ground",
@@ -550,7 +562,9 @@
         "trailingColumn": "The pencil's glyph ends on the right gutter; chevrons, the fold chevron and the item count centre on the pencil; amounts end at 2 × gutter + 14px",
         "grouping": "Rows touch; groups part with --space-5 (24px) and a label; never a line",
         "systemBars": "theme-color and the manifest take --ground in both lights",
-        "header": "List header 56px min, sticky on --ground, no hairline. Back is an accent arrow in a 32px column that mirrors the menu's; 20px icons; the title is centred between the icons. Search takes the whole header (JAV-348)"
+        "header": "List header 56px min, sticky on --ground, no hairline. Back is an accent arrow in a 32px column that mirrors the menu's; 20px icons; the title is centred between the icons. Search takes the whole header (JAV-348)",
+        "bottomSheets": "A body and a foot. The sheet fits its content and grows up to 28px below the top of the screen, plus the top safe area and the environment band; heights are in dvh. When the content does not fit, only the body scrolls. The buttons that finish the step sit in the foot, always in sight, with --space-5 above them and no line. An action that is one more row of the content scrolls with it",
+        "homeList": "A row shows the emoji, the name and the date of last activity, with an accent star before the date on the default list. The «Archivadas» row follows the lists after 24px, in --ink-1, with its count and a chevron, only when there is one"
       }
     }
   },
@@ -616,7 +630,7 @@
       "kind": "custom",
       "description": "Fixed above the input bar, respecting the safe area. A draining progress bar reads as time remaining.",
       "html": "<div class=\"ds-toast\"><div class=\"ds-toast-bar\"><div class=\"ds-toast-fill\"></div></div><div class=\"ds-toast-body\"><span class=\"ds-toast-text\"><strong>Leche entera</strong> añadida</span><button class=\"ds-toast-cta\">Deshacer</button></div></div>",
-      "css": ".ds-toast { margin: 0 16px; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 4px oklch(26.1% 0.038 273deg / 14%), 0 16px 32px -8px oklch(26.1% 0.038 273deg / 24%); font-family: var(--font-sans, 'Geist', system-ui, sans-serif); } .ds-toast-bar { height: 3px; background: oklch(52% 0.106 152.6deg / 32%); } .ds-toast-fill { height: 100%; width: 60%; background: var(--verde-0, #2f7a4a); border-radius: 0 2px 2px 0; } .ds-toast-body { background: var(--surface, #ffffff); padding: 11px 14px; display: flex; align-items: center; gap: 8px; } .ds-toast-text { flex: 1; font-size: var(--fs-14, 0.875rem); color: var(--ink-1, #353742); } .ds-toast-text strong { color: var(--ink-0, #15161b); font-weight: 600; } .ds-toast-cta { font-size: var(--fs-14, 0.875rem); font-weight: 700; color: var(--tinta-0, #1a3fa0); background: none; border: none; cursor: pointer; } .ds-toast-cta:focus-visible { outline: 2px solid var(--tinta-0, #1a3fa0); outline-offset: 2px; }"
+      "css": ".ds-toast { margin: 0 16px; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 4px oklch(26.1% 0.038 273deg / 14%), 0 16px 32px -8px oklch(26.1% 0.038 273deg / 24%); font-family: var(--font-sans, 'Geist', system-ui, sans-serif); } .ds-toast-bar { height: 3px; background: color-mix(in srgb, var(--ink-2, #666976) 25%, var(--surface, #ffffff)); } .ds-toast-fill { height: 100%; width: 60%; background: var(--ink-2, #666976); border-radius: 0 2px 2px 0; } .ds-toast-body { background: var(--surface, #ffffff); padding: 11px 14px; display: flex; align-items: center; gap: 8px; } .ds-toast-text { flex: 1; font-size: var(--fs-14, 0.875rem); color: var(--ink-1, #353742); } .ds-toast-text strong { color: var(--ink-0, #15161b); font-weight: 600; } .ds-toast-cta { font-size: var(--fs-14, 0.875rem); font-weight: 700; color: var(--tinta-0, #1a3fa0); background: none; border: none; cursor: pointer; } .ds-toast-cta:focus-visible { outline: 2px solid var(--tinta-0, #1a3fa0); outline-offset: 2px; }"
     }
   ],
   "narrative": {
@@ -669,7 +683,7 @@
       },
       {
         "name": "The Tabular Numerals Rule",
-        "body": "**The Tabular Numerals Rule.** Every figure in the **amount column** — price, unit price, total — plus every EAN is `font-variant-numeric: tabular-nums` in JetBrains Mono. Amounts must stay aligned across rows; proportional digits break the column and the column is the point. The exception is the quantity on a pending line: it sits inline in the meta row, it is something the members _wrote_, and alignment is not a property an inline figure has.",
+        "body": "**The Tabular Numerals Rule.** Every figure in the **amount column** — price, unit price, total — plus every EAN is `font-variant-numeric: tabular-nums` in JetBrains Mono. Amounts must stay aligned across rows; proportional digits break the column and the column is the point. The exception is the quantity on a pending line: it sits inline in the meta row, it is something a member _wrote_, and alignment is not a property an inline figure has.",
         "section": "typography"
       },
       {
@@ -679,7 +693,7 @@
       },
       {
         "name": "The Type-In-Rem Rule",
-        "body": "**The Type-In-Rem Rule.** Type is set in `rem` and geometry in `px`. Every `font-size` resolves through the `--fs-*` scale, whose steps are in `rem`, and the root stays at `100%`, so type follows the text size the person picks in the browser or, through `<meta name=\"text-scale\">`, in the phone's settings. Spacing, margins, icons, borders, radii and touch areas stay in `px`: the implicit grid depends on them. An emoji in a fixed tile and a fixed-column field glyph in the item ficha are icons and keep their size in `px`. A box that holds text takes `min-height`, never `height`, so the text is not cut when it grows. A sheet's height is a share of `dvh`, the visible screen, not of `vh`. Stylelint refuses any other `font-size`. The px values on this page are the size at the default 16px.",
+        "body": "**The Type-In-Rem Rule.** Type is set in `rem` and geometry in `px`. Every `font-size` resolves through the `--fs-*` scale, whose steps are in `rem`, and the root stays at `100%`, so type follows the text size the person picks in the browser or, through `<meta name=\"text-scale\">`, in the phone's settings. Spacing, margins, icons, borders, radii and touch areas stay in `px`: the implicit grid depends on them. An emoji in a fixed tile and a fixed-column field glyph in the item ficha are icons and keep their size in `px`. A box that holds text takes `min-height`, never `height`, so the text is not cut when it grows. A sheet's height is measured in `dvh`, the visible screen, not in `vh`. Stylelint refuses any other `font-size`. The px values on this page are the size at the default 16px.",
         "section": "typography"
       },
       {
@@ -714,12 +728,12 @@
       },
       {
         "name": "The Spaced-Not-Raised Rule",
-        "body": "**The Spaced-Not-Raised Rule.** Separation inside a screen is space or a tone change, never a shadow and never a line (_The Space-Not-Lines Rule_). Shadows are reserved for: bottom sheet, dropdown menu, toast, dragging card, the «Nueva lista» floating button, and the sheets on the ground.",
+        "body": "**The Spaced-Not-Raised Rule.** Separation inside a screen is space or a tone change, never a shadow and never a line (_The Space-Not-Lines Rule_). Shadows are reserved for: bottom sheet, dropdown menu, toast, dragging card, the «Nueva lista» floating button, the add bar and the notification invitation above it, the sheets on the ground, and, in light only, the selected pill of a segmented control.",
         "section": "elevation"
       },
       {
         "name": "The Sheets-On-The-Ground Exception",
-        "body": "**The Sheets-On-The-Ground Exception.** The list sheet and the receipts are genuinely separate physical objects, so each casts real relief — onto the **ground**, not onto each other. They bleed to the screen edge, so the relief is only the thin cast below and the lit edge above, and the ground between two sheets does the rest. The list sheet and the receipts cast the same relief: what tells them apart is the perforation, the rim light on the receipt's cut edge and its miniature. A closed ticket has the same face and the same cast as the live sheet: no layer dims it. This is the **only** sanctioned in-page relief and it does not generalise to cards, rows, or sections.",
+        "body": "**The Sheets-On-The-Ground Exception.** The list sheet and the receipts are genuinely separate physical objects, so each casts real relief — onto the **ground**, not onto each other. They bleed to the screen edge, so the relief is only the thin cast below and the lit edge above, and the ground between two sheets does the rest. The list sheet and the receipts cast the same relief: what tells them apart is the perforation, the rim light on the receipt's cut edge and its miniature. A closed ticket has the same face and the same cast as the live sheet: no layer dims it. This is the **only** sanctioned in-page relief besides the segmented control's pill (`--shadow-pill`, below), and it does not generalise to cards, rows, or sections.",
         "section": "elevation"
       },
       {
@@ -785,6 +799,7 @@
       "**Don't** round paper. Sheets are square at a bleed edge and `--r-sheet` elsewhere; a 14px corner turns paper into a card.",
       "**Don't** let the paper leave the list. Sheet, perforation and handwriting belong to an open list; the rest of the app is flat interface on the same ground.",
       "**Don't** draw a line between rows, sections, or the header and the screen. Use space, a label and the grid (_The Space-Not-Lines Rule_).",
+      "**Don't** add a secondary label or description that repeats what the layout already says. Keep the copy that prevents a mistake: destructive actions, consent, units, and accessible names.",
       "**Don't** give one screen or one list a ground of its own. The ground is one colour across the app and the system bars, or the choice is not offered.",
       "**Don't** illustrate the paper metaphor. No torn edges, no photographic paper texture, no curled corners, no coffee stains. The material lives in the palette, the geometry and the light.",
       "**Don't** add a shadow between sections, rows, or cards inside a screen. The sheets-on-the-ground relief is an exception for genuinely separate objects, not licence.",
@@ -795,5 +810,10 @@
       "**Don't** build an enterprise dashboard: dense sortable grids, sidebar nav, KPI tiles. This is a phone in an aisle with one hand occupied.",
       "**Don't** style a store name as a brand. Store names are user-entered **data** and get no brand colour, no logo, no chrome of their own — PRODUCT.md forbids implied supermarket endorsement and this is its visual counterpart."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "bcfb7ec5e4cbcde1fc899b1dd7e7ba383d8850848fe45b4cce26e742334a10ca"
   }
 }

@@ -67,13 +67,10 @@ export function useStack(
     key: string
     results: PurchaseSearchTrip[]
   } | null>(null)
+  if (search && searchQuery === '') setSearch(null)
 
   useEffect(() => {
-    if (searchQuery === '') {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale results when leaving search
-      setSearch(null)
-      return
-    }
+    if (searchQuery === '') return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout>
     const run = async () => {

@@ -1,4 +1,3 @@
-import { Check, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { BRAND_MAX_LENGTH } from '../lib/fieldLimits'
 import { formatAmount, formatFigure, parseAmount } from '../lib/formatPrice'
@@ -10,6 +9,7 @@ import {
 import { formatPack, samePack } from '../lib/packFormat'
 import type { LineLabel } from '../lib/weighedLabel'
 import './AdjustProductSheet.css'
+import { ChoiceDiscs } from './ChoiceDiscs'
 import { ClearField } from './ClearField'
 import { PackFormatField } from './PackFormatField'
 import { PrimaryButton, SheetBackButton } from './PurchaseSheetParts'
@@ -217,22 +217,12 @@ export function AdjustProductSheet({
               <span className="adjust-suggest__q">
                 ¿Usar el último precio registrado en esta tienda?
               </span>
-              <button
-                type="button"
-                className="adjust-suggest__disc adjust-suggest__disc--no"
-                onClick={() => setPriceTouched(true)}
-                aria-label="No usar el precio sugerido"
-              >
-                <X size={15} strokeWidth={2.4} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className="adjust-suggest__disc adjust-suggest__disc--yes"
-                onClick={confirmSuggested}
-                aria-label="Usar el precio sugerido"
-              >
-                <Check size={15} strokeWidth={2.4} aria-hidden />
-              </button>
+              <ChoiceDiscs
+                noLabel="No usar el precio sugerido"
+                yesLabel="Usar el precio sugerido"
+                onNo={() => setPriceTouched(true)}
+                onYes={confirmSuggested}
+              />
             </div>
           ) : (
             <div className="adjust-linetotal">

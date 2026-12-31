@@ -161,9 +161,6 @@ test('edit mode prefills the trip and uses its own copy', () => {
   expect(
     screen.getByRole('heading', { name: 'Corregir la compra' }),
   ).toBeInTheDocument()
-  expect(
-    screen.getByText('Cambia la tienda, la fecha o el total'),
-  ).toBeInTheDocument()
   expect(screen.getByLabelText<HTMLInputElement>('Fecha').value).toBe(
     tripDateInput(trip.opened_at),
   )

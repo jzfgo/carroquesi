@@ -263,6 +263,9 @@ export function CloseTripSheet({
     (l) => l.price == null && l.suggested != null,
   ).length
 
+  const hasUnpriced = included.some((l) => lineTotal(l) == null)
+  const hasUnconfirmed = included.some((l) => lineTotal(l)?.confirmed === false)
+
   const confirmAllSuggested = () => {
     setLines((prev) =>
       prev.map((line, i) => {
@@ -613,12 +616,18 @@ export function CloseTripSheet({
             </button>
 
             <PurchaseTotal value={total} />
-            <PurchaseHelp>
-              Toca una línea para ajustarla. Lo que dejes sin precio se guarda
-              como comprado, sin inventar el importe. Los importes en
-              discontinuo son precios de la última compra: no cuentan hasta que
-              los confirmas.
-            </PurchaseHelp>
+            {hasUnpriced && (
+              <PurchaseHelp>
+                Lo que dejes sin precio se guarda como comprado, sin inventar el
+                importe.
+              </PurchaseHelp>
+            )}
+            {hasUnconfirmed && (
+              <PurchaseHelp>
+                Los importes en discontinuo son precios de la última compra: no
+                cuentan hasta que los confirmas.
+              </PurchaseHelp>
+            )}
           </PurchaseTable>
 
           <div className="psheet-foot modal-sheet__foot">

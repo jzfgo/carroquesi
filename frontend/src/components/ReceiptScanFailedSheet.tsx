@@ -24,12 +24,7 @@ export function ReceiptScanFailedSheet({
         <span className="rill-head__thumb" aria-hidden>
           <ImageOff size={20} strokeWidth={1.8} />
         </span>
-        <span className="rill-head__text">
-          <span className="rill-head__title">{title}</span>
-          <span className="rill-head__sub">
-            Puedes reintentarlo tal cual o elegir otra foto
-          </span>
-        </span>
+        <span className="rill-head__title">{title}</span>
       </div>
 
       <div className="rill-actions modal-sheet__foot">

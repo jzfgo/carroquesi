@@ -49,7 +49,8 @@ key is not yet registered.
 **`store_key` is immutable; `display_name` is unconstrained.** A rename
 may produce a display name whose own key differs from the row's key
 (fixing `Merca` to `Mercadona`). That divergence is display-only and
-harmless; making the keys converge is aliasing, which is deferred.
+harmless; making the keys converge is aliasing, which this ADR rejects
+(see Consequences).
 
 ## Consequences
 
@@ -57,9 +58,12 @@ harmless; making the keys converge is aliasing, which is deferred.
   per shop, fixable once by any member of the list.
 - Vocabulary variants (`BM` vs `BM Supermercados`) remain two stores. No
   deterministic rule can merge them without also merging `Carrefour` into
-  `Carrefour Express`; merging needs a human decision. Suggest-on-entry
-  and explicit alias/merge are follow-up work, and the registry is the
-  natural place to hang an alias when that lands.
+  `Carrefour Express`; merging needs a human decision. There is no
+  alias or manual merge. It would make every store comparison depend on
+  the list's data, in the backend and in the frontend, and a check of the
+  production lists on 2026-12-31 found no store split this way. If real
+  lists start to show such splits, reopen the question; the registry is
+  the natural place for an alias.
 - The list cache grows a `stores` slice so offline paints canonical
   labels; old caches without it degrade to raw strings.
 - A store that exists only in historical data enters the registry via the

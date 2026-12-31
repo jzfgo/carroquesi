@@ -9,7 +9,9 @@ import { useListSeen } from '../hooks/useListSeen'
 import { useOnline } from '../hooks/useOnline'
 import { useOwnBrandInference } from '../hooks/useOwnBrandInference'
 import { usePWAInstall } from '../hooks/usePWAInstall'
+import { usePushInvite } from '../hooks/usePushInvite'
 import { useStack } from '../hooks/useStack'
+import { useUnsavedEdit } from '../hooks/useUnsavedEdit'
 import {
   ApiError,
   deleteList,
@@ -37,7 +39,6 @@ import { deleteListCopy } from '../lib/listStore'
 import { loadChains, withOwnBrandStore } from '../lib/ownBrands'
 import { FIELD_SIGILS, parseInput } from '../lib/parseInput'
 import { countPdfPages } from '../lib/pdfPages'
-import { canReceivePush, enablePush, permissionState } from '../lib/push'
 import { shrinkReceipt } from '../lib/receiptImage'
 import { isScanAlreadyLinked } from '../lib/scanAlreadyLinked'
 import { isWorthRetrying } from '../lib/scanRetry'
@@ -77,6 +78,7 @@ import ReceiptScanSheet, {
   type ReceiptScanTarget,
 } from './ReceiptScanSheet'
 import { SaveTicketSheet } from './SaveTicketSheet'
+import { ScrollAnchor } from './ScrollAnchor'
 import { Sheet, type SheetHandle } from './Sheet'
 import { SmartInputBar } from './SmartInputBar'
 import { SmartSearchPill } from './SmartSearchPill'
@@ -129,21 +131,9 @@ export function ListScreen({
   onListGone,
 }: Props) {
   const { getToken, user, recordReceiptConsent } = useAuth()
-  const [localListName, setLocalListName] = useState(listName)
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: resets optimistic local title when polling confirms external rename
-    setLocalListName(listName)
-  }, [listName])
-  const [localIsDefault, setLocalIsDefault] = useState(isDefault)
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: syncs optimistic default flag when the route's list data refreshes
-    setLocalIsDefault(isDefault)
-  }, [isDefault])
-  const [localEmoji, setLocalEmoji] = useState(listEmoji)
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: resets optimistic emoji when the route's list data refreshes
-    setLocalEmoji(listEmoji)
-  }, [listEmoji])
+  const [shownName, saveName] = useUnsavedEdit(listId, listName)
+  const [shownIsDefault, saveIsDefault] = useUnsavedEdit(listId, isDefault)
+  const [shownEmoji, saveEmoji] = useUnsavedEdit(listId, listEmoji)
   const { isEnabled } = useFeatureFlags()
   const { isIOS, isInstalled } = usePWAInstall()
   useListSeen(listId, getToken)
@@ -157,13 +147,13 @@ export function ListScreen({
   const setToast = useCallback((msg: string | null) => {
     setToastState(msg === null ? null : { message: msg })
   }, [])
-  const [pushPermission, setPushPermission] = useState(() => permissionState())
   const [menuOpen, setMenuOpen] = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
   const [searching, setSearching] = useState(false)
-  const [elsewhereMatch, setElsewhereMatch] = useState<ElsewhereMatch | null>(
-    null,
-  )
+  const [elsewhere, setElsewhere] = useState<{
+    key: string
+    match: ElsewhereMatch | null
+  } | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
   const [actionSheetTarget, setActionSheetTarget] = useState<{
     item: ListItem
@@ -190,58 +180,47 @@ export function ListScreen({
     }
   }, [getToken, listId, onListGone])
 
-  const handleRename = useCallback(
-    async (listId: string, newName: string) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      const previous = localListName
-      setLocalListName(newName)
-      try {
-        await updateList(getToken, listId, { name: newName })
-        onRename?.(newName)
-      } catch {
-        setLocalListName(previous)
-        setToast('No se pudo renombrar la lista')
-      }
-    },
-    [getToken, isOffline, localListName, onRename, setToast],
-  )
-
-  const handleSetDefault = useCallback(async () => {
+  const saveOnline = async (save: () => Promise<void>, failure: string) => {
     if (isOffline) {
       setToast('No disponible sin conexión')
       return
     }
-    setLocalIsDefault(true)
     try {
-      await setDefaultList(getToken, listId)
-      onSetDefault?.(true)
+      await save()
     } catch {
-      setLocalIsDefault(false)
-      setToast('No se pudo marcar como predeterminada')
+      setToast(failure)
     }
-  }, [getToken, isOffline, listId, onSetDefault, setToast])
+  }
 
-  const handleEmojiChange = useCallback(
-    async (emoji: string | null) => {
-      if (isOffline) {
-        setToast('No disponible sin conexión')
-        return
-      }
-      const previous = localEmoji
-      setLocalEmoji(emoji)
-      try {
-        await updateList(getToken, listId, { emoji })
-        onEmojiChange?.(emoji)
-      } catch {
-        setLocalEmoji(previous)
-        setToast('No se pudo cambiar el emoji')
-      }
-    },
-    [getToken, isOffline, listId, localEmoji, onEmojiChange, setToast],
-  )
+  const handleRename = (newName: string) =>
+    saveOnline(
+      () =>
+        saveName(newName, async () => {
+          await updateList(getToken, listId, { name: newName })
+          onRename?.(newName)
+        }),
+      'No se pudo renombrar la lista',
+    )
+
+  const handleSetDefault = () =>
+    saveOnline(
+      () =>
+        saveIsDefault(true, async () => {
+          await setDefaultList(getToken, listId)
+          onSetDefault?.(true)
+        }),
+      'No se pudo marcar como predeterminada',
+    )
+
+  const handleEmojiChange = (emoji: string | null) =>
+    saveOnline(
+      () =>
+        saveEmoji(emoji, async () => {
+          await updateList(getToken, listId, { emoji })
+          onEmojiChange?.(emoji)
+        }),
+      'No se pudo cambiar el emoji',
+    )
 
   const handleDelete = useCallback(
     async (listId: string) => {
@@ -287,7 +266,7 @@ export function ListScreen({
 
   const handleArchive = async () => {
     if (await writeArchive(archive, ARCHIVE_COPY.archiveFailed))
-      onArchived?.(localIsDefault)
+      onArchived?.(shownIsDefault)
   }
 
   const handleUnarchive = async () => {
@@ -921,6 +900,7 @@ export function ListScreen({
     null,
   )
   const [deletedTripId, setDeletedTripId] = useState<string | null>(null)
+  const screenRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (deletedTripId) titleRef.current?.focus()
@@ -955,28 +935,27 @@ export function ListScreen({
     [dueSuggestions],
   )
 
+  const elsewhereQuery =
+    searching && filteredItems.length === 0 ? filterQuery.trim() : ''
+  const elsewhereKey = `${listId}:${elsewhereQuery}`
+  const elsewhereMatch =
+    elsewhere?.key === elsewhereKey ? elsewhere.match : null
+
   useEffect(() => {
-    const query = filterQuery.trim()
-    if (!searching || query === '' || filteredItems.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the stale answer on leaving the no-results state
-      setElsewhereMatch(null)
-      return
-    }
+    if (elsewhereQuery === '') return
     let cancelled = false
     const id = setTimeout(() => {
-      void getElsewhereMatch(getToken, listId, query)
+      void getElsewhereMatch(getToken, listId, elsewhereQuery)
+        .catch(() => null)
         .then((match) => {
-          if (!cancelled) setElsewhereMatch(match)
-        })
-        .catch(() => {
-          if (!cancelled) setElsewhereMatch(null)
+          if (!cancelled) setElsewhere({ key: elsewhereKey, match })
         })
     }, 300)
     return () => {
       cancelled = true
       clearTimeout(id)
     }
-  }, [searching, filterQuery, filteredItems.length, getToken, listId])
+  }, [elsewhereKey, elsewhereQuery, getToken, listId])
 
   const pendingCost = useMemo(
     () => computeCostSummary(filteredItems.filter((item) => !item.purchased)),
@@ -1005,16 +984,37 @@ export function ListScreen({
     closeSearch()
   }
 
+  const pushInvite = usePushInvite({
+    eligible:
+      isEnabled(FLAGS.PUSH_NOTIFICATIONS) &&
+      (members.size > 1 || hasSharingIntent(listId)),
+    isIOS,
+    isInstalled,
+    getToken,
+    onToast: setToast,
+  })
+  const { retired: inviteRetired } = pushInvite
+  useEffect(() => {
+    if (inviteRetired && document.activeElement === document.body) {
+      titleRef.current?.focus({ preventScroll: true })
+    }
+  }, [inviteRetired])
+
   return (
     <div
-      className={
-        searching ? 'list-screen list-screen--searching' : 'list-screen'
-      }
+      ref={screenRef}
+      className={[
+        'list-screen',
+        searching ? 'list-screen--searching' : null,
+        pushInvite.kind ? 'list-screen--invite' : null,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <ListHeader
         titleRef={titleRef}
-        title={localListName}
-        emoji={localEmoji}
+        title={shownName}
+        emoji={shownEmoji}
         onMenuOpen={handleMenuToggle}
         onBack={onBack}
         onSearch={items.length > 0 && !searching ? openSearch : undefined}
@@ -1029,81 +1029,71 @@ export function ListScreen({
         }
       />
 
-      {isEnabled(FLAGS.PUSH_NOTIFICATIONS) && (
-        <NotificationPrimingCard
-          canReceive={canReceivePush({ isIOS, isInstalled })}
-          permission={pushPermission}
-          hasSharingIntent={members.size > 1 || hasSharingIntent(listId)}
-          isIOS={isIOS}
-          listName={localListName}
-          onEnable={() =>
-            void enablePush(getToken)
-              .catch(() => setToast('No se pudieron activar los avisos'))
-              .finally(() => setPushPermission(permissionState()))
-          }
-        />
-      )}
-
-      {items.length > 0 && (
-        <FilterBar
-          stores={stores}
-          query={filterQuery}
-          onChange={setFilterQuery}
-          hidden={searching}
-        />
-      )}
-
-      <ItemList
-        status={status}
-        items={filteredItems}
-        totalItems={allUnpurchasedCount}
-        searching={searching}
-        query={filterQuery}
-        elsewhereMatch={elsewhereMatch}
-        onAddFromSearch={handleAddFromSearch}
-        stackHits={stack.searchHits}
-        onTogglePurchased={handleTogglePurchased}
-        onOpenActions={handleItemMenuOpen}
-        onOpenMenu={handleOpenRowMenu}
-        onDeleteItem={handleDeleteById}
-        pendingDeleteIds={pendingDeleteIds}
-        collapsingDeleteIds={collapsingDeleteIds}
-        onUndoDelete={undoDelete}
-        focusUndoId={focusUndoId}
-        onUndoFocused={clearPendingUndoFocus}
-        onRetry={retry}
-        onClone={handleCloneItem}
-        pendingCost={pendingCost}
-        stack={
-          <Stack
-            stack={stack}
-            onRebuy={handleStackRebuy}
-            onOpenLine={handleItemMenuOpen}
-            onOpenLineMenu={handleOpenLineMenu}
-            onDeleteLine={scheduleDelete}
-            pendingDeleteIds={pendingDeleteIds}
-            collapsingDeleteIds={collapsingDeleteIds}
-            committingDeleteIds={committingDeleteIds}
-            onUndoDeleteLine={undoDelete}
-            focusUndoId={focusUndoId}
-            onUndoFocused={clearPendingUndoFocus}
-            onCloseTrip={handleCloseTrip}
-            onSaveTicket={handleSaveTicket}
-            receiptScan={
-              isEnabled(FLAGS.AI_RECEIPT_SCANNING) &&
-              user?.receiptConsent === 'granted'
-            }
-            onScanReceipt={handleReceiptScan}
-            onReceiptError={() => setToast('No se pudo abrir el ticket')}
-            onCorrect={setCorrectingTrip}
+      <ScrollAnchor
+        containerRef={screenRef}
+        resetKey={`${listId}\0${status}\0${searching ? '1' : '0'}\0${filterQuery}`}
+      >
+        {items.length > 0 && (
+          <FilterBar
+            stores={stores}
+            query={filterQuery}
+            onChange={setFilterQuery}
+            hidden={searching}
           />
-        }
-        displayStore={displayStore}
-        onCloseTrip={handleCloseTrip}
-        suggestions={filteredDueSuggestions}
-        onSuggestionAdd={handleSuggestionAdd}
-        onSuggestionDismiss={handleSuggestionDismiss}
-      />
+        )}
+
+        <ItemList
+          status={status}
+          items={filteredItems}
+          totalItems={allUnpurchasedCount}
+          searching={searching}
+          query={filterQuery}
+          elsewhereMatch={elsewhereMatch}
+          onAddFromSearch={handleAddFromSearch}
+          stackHits={stack.searchHits}
+          onTogglePurchased={handleTogglePurchased}
+          onOpenActions={handleItemMenuOpen}
+          onOpenMenu={handleOpenRowMenu}
+          onDeleteItem={handleDeleteById}
+          pendingDeleteIds={pendingDeleteIds}
+          collapsingDeleteIds={collapsingDeleteIds}
+          onUndoDelete={undoDelete}
+          focusUndoId={focusUndoId}
+          onUndoFocused={clearPendingUndoFocus}
+          onRetry={retry}
+          onClone={handleCloneItem}
+          pendingCost={pendingCost}
+          stack={
+            <Stack
+              stack={stack}
+              onRebuy={handleStackRebuy}
+              onOpenLine={handleItemMenuOpen}
+              onOpenLineMenu={handleOpenLineMenu}
+              onDeleteLine={scheduleDelete}
+              pendingDeleteIds={pendingDeleteIds}
+              collapsingDeleteIds={collapsingDeleteIds}
+              committingDeleteIds={committingDeleteIds}
+              onUndoDeleteLine={undoDelete}
+              focusUndoId={focusUndoId}
+              onUndoFocused={clearPendingUndoFocus}
+              onCloseTrip={handleCloseTrip}
+              onSaveTicket={handleSaveTicket}
+              receiptScan={
+                isEnabled(FLAGS.AI_RECEIPT_SCANNING) &&
+                user?.receiptConsent === 'granted'
+              }
+              onScanReceipt={handleReceiptScan}
+              onReceiptError={() => setToast('No se pudo abrir el ticket')}
+              onCorrect={setCorrectingTrip}
+            />
+          }
+          displayStore={displayStore}
+          onCloseTrip={handleCloseTrip}
+          suggestions={filteredDueSuggestions}
+          onSuggestionAdd={handleSuggestionAdd}
+          onSuggestionDismiss={handleSuggestionDismiss}
+        />
+      </ScrollAnchor>
 
       {activeItemId &&
         (() => {
@@ -1158,20 +1148,23 @@ export function ListScreen({
       <span className="sr-only" role="status" aria-live="polite">
         {deleteAnnouncement}
       </span>
+      <span className="sr-only" role="status">
+        {pushInvite.enabled && 'Notificaciones activadas'}
+      </span>
 
       {menuOpen && (
         <ListActionSheet
           listId={listId}
-          listName={localListName}
-          listEmoji={localEmoji}
+          listName={shownName}
+          listEmoji={shownEmoji}
           currentUserId={currentUserId}
           ownerId={listOwnerId}
-          isDefault={localIsDefault}
+          isDefault={shownIsDefault}
           isArchived={isArchived}
           onArchive={() => void handleArchive()}
           onUnarchive={() => void handleUnarchive()}
           memberCount={members.size}
-          onRename={(newName) => void handleRename(listId, newName)}
+          onRename={(newName) => void handleRename(newName)}
           onEmojiChange={(emoji) => void handleEmojiChange(emoji)}
           onDelete={() => void handleDelete(listId)}
           onSetDefault={() => void handleSetDefault()}
@@ -1195,6 +1188,14 @@ export function ListScreen({
       )}
       {!menuOpen && !activeItemId && !actionSheetTarget && (
         <div className="bottom-panel">
+          {pushInvite.kind && !searching && !toast && inputValue === '' && (
+            <NotificationPrimingCard
+              kind={pushInvite.kind}
+              leaving={pushInvite.leaving}
+              onAccept={() => void pushInvite.accept()}
+              onDismiss={() => void pushInvite.dismiss()}
+            />
+          )}
           <SmartInputBar
             value={inputValue}
             parsed={parsed}

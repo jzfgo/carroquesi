@@ -1,64 +1,42 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { PushInviteKind } from '../hooks/usePushInvite'
 import { NotificationPrimingCard } from './NotificationPrimingCard'
 
-const props = {
-  canReceive: true,
-  permission: 'default' as const,
-  hasSharingIntent: true,
-  isIOS: false,
-  listName: 'Casa',
-  onEnable: vi.fn(),
+function renderCard(kind: PushInviteKind) {
+  const handlers = { onAccept: vi.fn(), onDismiss: vi.fn() }
+  render(<NotificationPrimingCard kind={kind} leaving={false} {...handlers} />)
+  return handlers
 }
 
 describe('NotificationPrimingCard', () => {
-  beforeEach(() => {
-    localStorage.clear()
-    vi.clearAllMocks()
+  it('asks a question with a no and a yes, in that order', () => {
+    const { onAccept, onDismiss } = renderCard('ask')
+    expect(screen.getByText('¿Activar notificaciones?')).toBeInTheDocument()
+    const [no, yes] = screen.getAllByRole('button')
+    expect(no).toHaveAccessibleName('Ahora no')
+    expect(yes).toHaveAccessibleName('Activar notificaciones')
+
+    fireEvent.click(yes)
+    expect(onAccept).toHaveBeenCalledOnce()
+    expect(onDismiss).not.toHaveBeenCalled()
+    fireEvent.click(no)
+    expect(onDismiss).toHaveBeenCalledOnce()
   })
 
-  it('offers to enable notifications when sharing intent exists', () => {
-    render(<NotificationPrimingCard {...props} />)
-    expect(
-      screen.getByRole('button', { name: /activar avisos/i }),
-    ).toBeInTheDocument()
+  it('offers no buttons while it is enabling', () => {
+    renderCard('enabling')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Activando notificaciones…',
+    )
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('names the list it watches', () => {
-    render(<NotificationPrimingCard {...props} />)
-    expect(
-      screen.getByText(/te avisamos cuando alguien añada o compre algo en/i),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Casa')).toBeInTheDocument()
-  })
-
-  it('stays hidden without sharing intent', () => {
-    render(<NotificationPrimingCard {...props} hasSharingIntent={false} />)
-    expect(screen.queryByRole('button', { name: /activar avisos/i })).toBeNull()
-  })
-
-  it('stays hidden once permission was already answered', () => {
-    render(<NotificationPrimingCard {...props} permission="granted" />)
-    expect(screen.queryByRole('button', { name: /activar avisos/i })).toBeNull()
-  })
-
-  it('guides iOS users to install instead of offering a prompt that cannot work', () => {
-    render(<NotificationPrimingCard {...props} canReceive={false} isIOS />)
-    expect(screen.getByText(/pantalla de inicio/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /activar avisos/i })).toBeNull()
-  })
-
-  it('stays hidden after dismissal', () => {
-    const { unmount } = render(<NotificationPrimingCard {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: /descartar/i }))
-    unmount()
-    render(<NotificationPrimingCard {...props} />)
-    expect(screen.queryByRole('button', { name: /activar avisos/i })).toBeNull()
-  })
-
-  it('calls onEnable from the user gesture', () => {
-    render(<NotificationPrimingCard {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: /activar avisos/i }))
-    expect(props.onEnable).toHaveBeenCalledOnce()
+  it('explains the install on an iPhone and only offers to close', () => {
+    const { onDismiss } = renderCard('install')
+    expect(screen.getByText(/pantalla de inicio/)).toBeInTheDocument()
+    expect(screen.queryByText('¿Activar notificaciones?')).toBeNull()
+    fireEvent.click(screen.getByRole('button'))
+    expect(onDismiss).toHaveBeenCalledOnce()
   })
 })

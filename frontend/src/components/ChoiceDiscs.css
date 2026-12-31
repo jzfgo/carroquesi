@@ -1,0 +1,105 @@
+.choice-discs {
+  --disc-size: 28px;
+
+  display: flex;
+  flex-shrink: 0;
+  gap: calc(var(--hit-min) - var(--disc-size));
+}
+
+.choice-discs__disc {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--disc-size);
+  height: var(--disc-size);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: var(--accent-fg);
+  cursor: pointer;
+  transition:
+    transform var(--dur-base) var(--ease-in-out),
+    opacity var(--dur-base) var(--ease-in-out),
+    background-color var(--dur-base) var(--ease-in-out);
+}
+
+.choice-discs__disc::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--disc-size) - var(--hit-min)) / 2);
+}
+
+.choice-discs__disc--yes {
+  background-color: var(--verde-0);
+}
+
+.choice-discs__disc--no {
+  background-color: var(--tomate-0);
+}
+
+.choice-discs__disc svg {
+  transition: opacity var(--dur-base) var(--ease-in-out);
+}
+
+.choice-discs__disc:disabled {
+  cursor: default;
+}
+
+.choice-discs--chose-no .choice-discs__disc--no,
+.choice-discs--chose-yes .choice-discs__disc--no {
+  transform: translateX(var(--hit-min));
+}
+
+.choice-discs--chose-no .choice-discs__disc--no {
+  z-index: 1;
+}
+
+.choice-discs--chose-no .choice-discs__disc--yes {
+  opacity: 0;
+  transition-duration: var(--dur-fast);
+}
+
+.choice-discs--chose-yes .choice-discs__disc--no {
+  opacity: 0;
+  transition-delay: 0s, var(--dur-base);
+  transition-duration: var(--dur-base), 0s;
+}
+
+.choice-discs--chose-yes .choice-discs__disc--yes {
+  background-color: transparent;
+  transition-delay: var(--dur-base);
+}
+
+.choice-discs--chose-yes .choice-discs__disc--yes svg {
+  opacity: 0;
+  transition-delay: var(--dur-base);
+}
+
+.choice-discs--chose-yes .choice-discs__disc--yes::after {
+  inset: 0;
+  border: 3px solid var(--verde-border);
+  border-top-color: var(--verde-0);
+  border-radius: 50%;
+  animation:
+    choice-discs-ring var(--dur-base) var(--ease-in-out) var(--dur-base)
+      backwards,
+    spin 0.8s linear infinite;
+}
+
+@keyframes choice-discs-ring {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice-discs .choice-discs__disc,
+  .choice-discs .choice-discs__disc svg {
+    transition: none;
+  }
+
+  .choice-discs--chose-yes .choice-discs__disc--yes::after {
+    animation: none;
+  }
+}

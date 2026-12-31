@@ -10,14 +10,6 @@
   color: var(--ink-0);
 }
 
-.save-sheet__subtitle {
-  margin: 2px 0 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-13);
-  line-height: 1.4;
-  color: var(--ink-2);
-}
-
 .save-sheet__field-block {
   display: flex;
   flex-direction: column;

@@ -226,6 +226,19 @@ describe('the search', () => {
     expect(result.current.searchResults).toEqual([])
   })
 
+  test('a new search never starts with the results of one already left', async () => {
+    vi.mocked(searchPurchases)
+      .mockResolvedValueOnce(hits('leche'))
+      .mockReturnValue(new Promise(() => {}))
+    const { result, rerender } = renderStack({ query: 'leche', items })
+    await wait(300)
+    expect(found(result.current.searchResults)).toEqual([['leche']])
+    rerender({ query: '', items })
+    expect(result.current.searchResults).toEqual([])
+    rerender({ query: 'pan', items })
+    expect(result.current.searchResults).toEqual([])
+  })
+
   test('a search that fails after the query changed says nothing', async () => {
     let fail!: (err: Error) => void
     vi.mocked(searchPurchases)

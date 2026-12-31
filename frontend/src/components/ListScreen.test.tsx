@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as AuthContext from '../contexts/AuthContext'
 import * as FeatureFlagsContextModule from '../contexts/FeatureFlagsContext'
@@ -351,7 +352,10 @@ describe('ListScreen', () => {
       const undoBtn = screen.getByRole('button', {
         name: /deshacer eliminación de pan/i,
       })
-      expect(screen.getByRole('status')).toHaveTextContent('Pan eliminado')
+      expect(screen.getByText('Pan eliminado')).toHaveAttribute(
+        'role',
+        'status',
+      )
       expect(undoBtn).toHaveFocus()
       fireEvent.click(undoBtn)
 
@@ -561,6 +565,36 @@ describe('ListScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(correctItemMock).toHaveBeenCalledWith('i1', { brand: 'Danone' })
+  })
+
+  it('never shows the other list of an older search under a new one', async () => {
+    vi.useFakeTimers()
+    vi.mocked(useListItemsModule.useListItems).mockReturnValue({
+      ...emptyHookResult,
+      items: [makeItem({ id: 'i1', name: 'Manzanas' })],
+    })
+    vi.mocked(api.searchPurchases).mockResolvedValue({ results: [] })
+    vi.mocked(api.getElsewhereMatch)
+      .mockResolvedValueOnce({
+        list_id: 'l2',
+        list_name: 'Casa',
+        last_purchased_at: null,
+      })
+      .mockReturnValueOnce(new Promise(() => {}))
+    render(<ListScreen listId="l1" listName="Test" listOwnerId="u1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en la lista' }))
+    const search = screen.getByRole('textbox', { name: 'Buscar en la lista' })
+
+    fireEvent.change(search, { target: { value: 'leche' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(screen.getByText('Casa')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'pan' } })
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(
+      screen.getByRole('button', { name: 'Añadir «pan»' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Casa')).not.toBeInTheDocument()
   })
 
   it('adding a missing search term with an own brand carries its store', async () => {
@@ -2076,6 +2110,132 @@ describe('the list stops being the reader’s after mount', () => {
     })
   })
 
+  const renameTo = (name: string) => {
+    const input = screen.getByRole('textbox', { name: 'Nombre de la lista' })
+    fireEvent.change(input, { target: { value: name } })
+    fireEvent.blur(input)
+  }
+
+  it('shows the new name while it saves, and the old one if it fails', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    const onRename = vi.fn()
+    openMenu({ onRename })
+    renameTo('Casa')
+    expect(
+      await screen.findByRole('heading', { name: 'Casa' }),
+    ).toBeInTheDocument()
+
+    await act(async () => fail(new Error('Network')))
+    expect(screen.getByRole('heading', { name: 'Test' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No se pudo renombrar la lista',
+    )
+    expect(onRename).not.toHaveBeenCalled()
+  })
+
+  it('keeps the new name once the route has it, and follows a later one', async () => {
+    vi.mocked(api.updateList).mockResolvedValueOnce(null)
+    const show = (listName: string) => (
+      <ListScreen
+        listId="l1"
+        listName={listName}
+        listOwnerId="u1"
+        onRename={(name) => rerender(show(name))}
+      />
+    )
+    const { rerender } = render(show('Test'))
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    await act(async () => renameTo('Casa'))
+    expect(screen.getByRole('heading', { name: 'Casa' })).toBeInTheDocument()
+
+    rerender(show('Piso'))
+    expect(screen.getByRole('heading', { name: 'Piso' })).toBeInTheDocument()
+  })
+
+  it('goes back at once while a new name is still saving', async () => {
+    vi.mocked(api.updateList).mockReturnValueOnce(new Promise(() => {}))
+    const OpenList = () => {
+      const navigate = useNavigate()
+      return (
+        <ListScreen
+          listId="l1"
+          listName="Test"
+          listOwnerId="u1"
+          onBack={() => navigate('/')}
+        />
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/lists/l1']}>
+        <Routes>
+          <Route path="/lists/:id" element={<OpenList />} />
+          <Route path="/" element={<p>Inicio</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a las listas' }))
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+  })
+
+  it('shows another list as it is while an edit of the first one saves', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    const { rerender } = render(
+      <ListScreen listId="l1" listName="Test" listOwnerId="u1" />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /abrir menú/i }))
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+
+    rerender(<ListScreen listId="l2" listName="Fiesta" listOwnerId="u1" />)
+    expect(screen.getByRole('heading', { name: 'Fiesta' })).toBeInTheDocument()
+    await act(async () => fail(new Error('Network')))
+    expect(screen.getByRole('heading', { name: 'Fiesta' })).toBeInTheDocument()
+  })
+
+  it('keeps the latest name when an earlier rename fails after it', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList)
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockReturnValueOnce(new Promise(() => {}))
+    openMenu({})
+    renameTo('Casa')
+    await screen.findByRole('heading', { name: 'Casa' })
+    renameTo('Piso')
+    await screen.findByRole('heading', { name: 'Piso' })
+    await act(async () => fail(new Error('Network')))
+    expect(screen.getByRole('heading', { name: 'Piso' })).toBeInTheDocument()
+  })
+
+  it('a failed emoji change goes back to the old emoji', async () => {
+    let fail!: (err: Error) => void
+    vi.mocked(api.updateList).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    )
+    openMenu({ listEmoji: '🛒' })
+    fireEvent.click(screen.getByRole('button', { name: 'Ninguno' }))
+    await waitFor(() =>
+      expect(
+        document.querySelector('.list-options__emoji-tile'),
+      ).toBeEmptyDOMElement(),
+    )
+    await act(async () => fail(new Error('Network')))
+    expect(
+      document.querySelector('.list-options__emoji-tile'),
+    ).toHaveTextContent('🛒')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No se pudo cambiar el emoji',
+    )
+  })
+
   it('a default refused because the list is archived elsewhere is undone with a toast', async () => {
     vi.mocked(api.setDefaultList).mockRejectedValue(apiError(409))
     const onSetDefault = vi.fn()
@@ -2220,56 +2380,142 @@ describe('notification priming card', () => {
     permission = 'default'
     vi.mocked(push.permissionState).mockImplementation(() => permission)
     vi.mocked(push.canReceivePush).mockReturnValue(true)
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+        }) as MediaQueryList,
+    )
   })
 
   afterEach(() => {
     localStorage.clear()
+    vi.mocked(window.matchMedia).mockRestore()
   })
 
-  it('retires the card once enabling succeeds', async () => {
-    vi.mocked(push.enablePush).mockImplementation(async () => {
-      permission = 'granted'
-      return 'fcm-token'
-    })
+  const invite = () =>
+    screen.queryByRole('complementary', { name: 'Notificaciones' })
+  const renderList = () =>
     render(<ListScreen listId="l1" listName="Mercado" listOwnerId="u1" />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Activar avisos' }))
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Activar avisos' }),
-      ).not.toBeInTheDocument(),
+  const accept = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Activar notificaciones' }),
     )
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  it('says it is working, then confirms and retires the card', async () => {
+    let finish: () => void = () => undefined
+    vi.mocked(push.enablePush).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            permission = 'granted'
+            resolve('enabled')
+          }
+        }),
+    )
+    renderList()
+    accept()
+
+    expect(screen.getByText('Activando notificaciones…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ahora no' })).toBeNull()
+
+    finish()
+    await waitFor(() => expect(invite()).toBeNull())
+    expect(screen.getByText('Notificaciones activadas')).toHaveClass('sr-only')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('retires the card on a denial instead of re-offering a dead prompt', async () => {
+  it('retires the card on a denial, with no toast', async () => {
     vi.mocked(push.enablePush).mockImplementation(async () => {
       permission = 'denied'
-      return null
+      return 'not-granted'
     })
-    render(<ListScreen listId="l1" listName="Mercado" listOwnerId="u1" />)
+    renderList()
+    accept()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Activar avisos' }))
-
-    await waitFor(() =>
-      expect(screen.queryByRole('complementary')).not.toBeInTheDocument(),
-    )
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(invite()).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('a rejected enable shows a notice instead of failing silently', async () => {
+  it('asks again when the system prompt is closed unanswered', async () => {
+    vi.mocked(push.enablePush).mockImplementation(async () => 'not-granted')
+    renderList()
+    accept()
+
+    expect(
+      await screen.findByRole('button', { name: 'Activar notificaciones' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a failure after the grant shows a toast and can be retried', async () => {
     vi.mocked(push.enablePush).mockImplementation(async () => {
       permission = 'granted'
       throw new Error('network')
     })
-    render(<ListScreen listId="l1" listName="Mercado" listOwnerId="u1" />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Activar avisos' }))
+    renderList()
+    accept()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No se pudieron activar los avisos',
+      'No se pudieron activar las notificaciones',
     )
+    expect(invite()).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    accept()
+    expect(push.enablePush).toHaveBeenCalledTimes(2)
+    await screen.findByRole('alert')
+  })
+
+  it('takes no second answer, leaves, and stays away after «Ahora no»', async () => {
+    const { unmount } = renderList()
+    fireEvent.click(screen.getByRole('button', { name: 'Ahora no' }))
+    expect(
+      screen.queryByRole('button', { name: 'Activar notificaciones' }),
+    ).toBeNull()
+    await waitFor(() => expect(invite()).toBeNull())
+    unmount()
+    renderList()
+    expect(invite()).toBeNull()
+  })
+
+  it('hands the focus to the title once the answer takes the card away', async () => {
+    renderList()
+    const no = screen.getByRole('button', { name: 'Ahora no' })
+    no.focus()
+    fireEvent.click(no)
+    await waitFor(() => expect(invite()).toBeNull())
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
+  it('leaves the focus where the user moved it while the card was going', async () => {
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: 'Ahora no' }))
+    const field = screen.getByPlaceholderText(/añadir producto/i)
+    field.focus()
+    await waitFor(() => expect(invite()).toBeNull())
+    expect(field).toHaveFocus()
+  })
+
+  it('stays hidden without sharing intent', () => {
+    localStorage.clear()
+    renderList()
+    expect(invite()).toBeNull()
+  })
+
+  it('stays hidden once permission was already answered', () => {
+    permission = 'granted'
+    renderList()
+    expect(invite()).toBeNull()
+  })
+
+  it('makes way for the text typed in the bar', () => {
+    renderList()
+    const field = screen.getByPlaceholderText(/añadir producto/i)
+    fireEvent.change(field, { target: { value: 'leche' } })
+    expect(invite()).toBeNull()
+    fireEvent.change(field, { target: { value: '' } })
+    expect(invite()).toBeInTheDocument()
   })
 })
 

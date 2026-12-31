@@ -24,7 +24,7 @@ describe('PrivacyScreen', () => {
 
     expect(screen.queryByText(/Analytics|medición/)).toBeNull()
     expect(
-      screen.getByText(/los avisos y el acceso anticipado dependen/),
+      screen.getByText(/las notificaciones y el acceso anticipado dependen/),
     ).toBeInTheDocument()
   })
 
@@ -37,7 +37,7 @@ describe('PrivacyScreen', () => {
     )
     expect(
       screen.getByText(
-        /los avisos, el acceso anticipado y la medición de visitas dependen/,
+        /las notificaciones, el acceso anticipado y la medición de visitas dependen/,
       ),
     ).toBeInTheDocument()
     expect(screen.getByText(/IA y medición de visitas/)).toBeInTheDocument()

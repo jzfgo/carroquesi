@@ -539,36 +539,7 @@ button.ficha__last {
 .ficha__tip-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
   padding-top: 8px;
-}
-
-.ficha__disc {
-  position: relative;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  color: var(--accent-fg);
-  cursor: pointer;
-}
-
-.ficha__disc::after {
-  content: '';
-  position: absolute;
-  inset: -8px;
-}
-
-.ficha__disc--yes {
-  background: var(--verde-0);
-}
-
-.ficha__disc--no {
-  background: var(--tomate-0);
 }
 
 .ficha__header--plain {
@@ -586,14 +557,6 @@ button.ficha__last {
 
 .ficha__code {
   padding: 0 var(--gutter);
-}
-
-.ficha__code-label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: var(--fs-13);
-  font-weight: 600;
-  color: var(--ink-1);
 }
 
 .ficha__input-row--flush {

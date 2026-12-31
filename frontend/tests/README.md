@@ -92,7 +92,7 @@ Pin the clock at midday in the pinned zone, as the specs do: `10:00Z` is 12:00 i
 
 The settings sheet prints the app version, which every release changes. `smoke.spec.ts` sets its text to `v0.0.0` before the screenshot; a unit test checks the real value.
 
-The notification priming card appears only after the member list arrives, and it pushes the screen down. A baseline can match either frame, so the wrong one can keep passing. A spec whose baselines show the card calls `awaitPrimingCard` before the screenshot. A spec about something else calls `hidePrimingCard` to keep the card out of the frame. The card does not render on the iOS projects, so `awaitPrimingCard` waits only on the projects with baselines.
+The notification priming card appears only after the member list arrives. It floats above the add bar, and the end of the scroll grows to make room for it. A baseline can match either frame, so the wrong one can keep passing. A spec whose baselines show the card calls `awaitPrimingCard` before the screenshot. A spec about something else calls `hidePrimingCard` to keep the card out of the frame. The card does not render on the iOS projects, so `awaitPrimingCard` waits only on the projects with baselines.
 
 ### Regenerating baselines
 

@@ -265,7 +265,7 @@ export function ListActionSheet({
               </span>
               <span className="list-options__row-sub">
                 {isArchived
-                  ? 'Vuelve a tu inicio y a tus avisos'
+                  ? 'Vuelve a tu inicio y a tus notificaciones'
                   : 'Solo para ti. No se borra nada'}
               </span>
             </span>
